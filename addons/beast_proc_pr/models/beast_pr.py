@@ -46,8 +46,9 @@ BUSINESS_CASES = [
 # in state 'returned' (targeted return reopens the flagged content).
 PROTECTED_HEADER_FIELDS = {
     'requester_id', 'company_id', 'context_type', 'org_unit_ref', 'event_ref',
+    'department_id', 'event_id',
     'business_case', 'need_date', 'description', 'currency_id', 'line_ids',
-}
+} | {'analytic_account_ids_level_%d' % i for i in range(1, 11)}
 PROTECTED_LINE_FIELDS = {
     'request_id', 'sequence', 'catalogue_item_id', 'pending_catalogue_request_id',
     'name', 'description', 'quantity', 'uom_id', 'price_estimate',
@@ -58,7 +59,12 @@ PROTECTED_LINE_FIELDS = {
 class BeastProcRequest(models.Model):
     _name = 'beast.proc.request'
     _description = 'BEAST PROC Purchase Request'
-    _inherit = ['beast.transaction.mixin', 'mail.thread', 'mail.activity.mixin']
+    # analytic.account.mixin: header-level financial dimensions (levels 1-10
+    # — 9/10 added by beast_proc_mof on the same mixin). Lines inherit the
+    # header values wherever their own level is empty; an explicit line
+    # value always wins.
+    _inherit = ['beast.transaction.mixin', 'mail.thread', 'mail.activity.mixin',
+                'analytic.account.mixin']
     _order = 'id desc'
     _rec_name = 'reference'
 
@@ -72,16 +78,23 @@ class BeastProcRequest(models.Model):
                                  default=lambda self: self.env.company)
     context_type = fields.Selection(
         [('corporate', 'Corporate'), ('event', 'Event')], string='Context',
-        tracking=True,
+        tracking=True, default='corporate',
         help="Exactly one Corporate XOR Event context (flow 9.1 step 1). "
              "Enforced at submission (DEPT-001).")
+    department_id = fields.Many2one(
+        'hr.department', string='Business Org', tracking=True,
+        help="The requesting department. Mandatory at submission for the "
+             "Corporate context (DEPT-001).")
+    event_id = fields.Many2one(
+        'beast.event', string='Event', tracking=True,
+        help="Mandatory when the context is Event (DEPT-001).")
     org_unit_ref = fields.Char(
-        string='Business Unit / Org Unit',
-        help="Corporate Business Unit (or the organizational owner for an "
-             "event request). Mandatory at submission (DEPT-001).")
+        string='Org Unit Ref',
+        help="Technical organizational key (approval-matrix scoping, "
+             "reporting). Auto-filled from the Business Org / Event.")
     event_ref = fields.Char(
-        string='Event',
-        help="Mandatory when the context is Event (e.g. Soundstorm 2027).")
+        string='Event Ref',
+        help="Technical event key — auto-filled from the Event record.")
     business_case = fields.Selection(BUSINESS_CASES, required=True, default='normal')
     need_date = fields.Date(help="Required at submission; must not be in the past.")
     description = fields.Text()
@@ -109,6 +122,65 @@ class BeastProcRequest(models.Model):
                               help="Header roll-up of the first line's cost string.")
 
     # ------------------------------------------------------------------
+    # Org / event technical-key sync (the m2o records are what users pick;
+    # the Char refs remain the downstream keys — matrix scoping, reporting)
+    # ------------------------------------------------------------------
+    @api.model
+    def _sync_org_refs(self, vals, current=None):
+        if vals.get('department_id') and not vals.get('org_unit_ref'):
+            dept = self.env['hr.department'].browse(vals['department_id'])
+            vals['org_unit_ref'] = dept.complete_name or dept.name
+        if vals.get('event_id'):
+            event = self.env['beast.event'].browse(vals['event_id'])
+            if not vals.get('event_ref'):
+                vals['event_ref'] = event.display_name
+            if not vals.get('org_unit_ref') and not (
+                    current and current.org_unit_ref):
+                vals['org_unit_ref'] = event.display_name
+        return vals
+
+    @api.onchange('department_id')
+    def _onchange_department_id(self):
+        for rec in self:
+            if rec.department_id:
+                rec.org_unit_ref = (rec.department_id.complete_name
+                                    or rec.department_id.name)
+
+    @api.onchange('event_id')
+    def _onchange_event_id(self):
+        for rec in self:
+            if rec.event_id:
+                rec.event_ref = rec.event_id.display_name
+                if not rec.org_unit_ref:
+                    rec.org_unit_ref = rec.event_id.display_name
+
+    # ------------------------------------------------------------------
+    # Header → line dimension inheritance (levels 1-10). An explicit line
+    # value always wins; empty line levels take the header value.
+    # ------------------------------------------------------------------
+    LEVEL_FIELDS = ['analytic_account_ids_level_%d' % i for i in range(1, 11)]
+
+    def _apply_header_dimensions(self, lines=None):
+        self.ensure_one()
+        for line in (lines if lines is not None else self.line_ids):
+            vals = {f: self[f].id for f in self.LEVEL_FIELDS
+                    if self[f] and not line[f]}
+            if vals:
+                line.write(vals)
+
+    @api.onchange('analytic_account_ids_level_1', 'analytic_account_ids_level_2',
+                  'analytic_account_ids_level_3', 'analytic_account_ids_level_4',
+                  'analytic_account_ids_level_5', 'analytic_account_ids_level_6',
+                  'analytic_account_ids_level_7', 'analytic_account_ids_level_8',
+                  'analytic_account_ids_level_9', 'analytic_account_ids_level_10')
+    def _onchange_header_dimensions(self):
+        for rec in self:
+            for line in rec.line_ids:
+                for f in self.LEVEL_FIELDS:
+                    if rec[f] and not line[f]:
+                        line[f] = rec[f]
+
+    # ------------------------------------------------------------------
     # ORM
     # ------------------------------------------------------------------
     @api.model_create_multi
@@ -117,6 +189,7 @@ class BeastProcRequest(models.Model):
             if not vals.get('reference'):
                 vals['reference'] = self.env['ir.sequence'].next_by_code(
                     'beast.proc.request') or '/'
+            self._sync_org_refs(vals)
         return super().create(vals_list)
 
     @api.depends('line_ids.subtotal')
@@ -125,6 +198,9 @@ class BeastProcRequest(models.Model):
             rec.amount_total = sum(rec.line_ids.mapped('subtotal'))
 
     def write(self, vals):
+        if {'department_id', 'event_id'} & set(vals):
+            vals = self._sync_org_refs(dict(vals),
+                                       current=self[:1] if self else None)
         # State is the engine's alone (directive 6).
         if 'state' in vals and not self.env.context.get('beast_workflow_engine'):
             self.env['beast.error.code'].raise_error(
@@ -180,23 +256,30 @@ class BeastProcRequest(models.Model):
                          'context is mandatory.'),
                 required_action=_('Choose Corporate or Event before submitting.'),
                 reference=ref)
-        if self.context_type == 'event' and not self.event_ref:
+        if self.context_type == 'event' and not (self.event_id or self.event_ref):
             Err.raise_error(
                 'DEPT-001',
-                reason=_('The Event context requires the event reference '
-                         '(mandatory, searchable field).'),
+                reason=_('The Event context requires the event (mandatory, '
+                         'searchable field).'),
                 required_action=_('Select the event this request belongs to.'),
                 reference=ref)
 
-        # 2. Organizational assignment
-        if not self.org_unit_ref:
+        # 2. Organizational assignment — the requesting department for the
+        #    Corporate context (a technical org_unit_ref alone also
+        #    satisfies the key, e.g. records created through the API)
+        if self.context_type == 'corporate' and not (
+                self.department_id or self.org_unit_ref):
             Err.raise_error(
                 'DEPT-001',
-                reason=_('The request has no business unit / organizational '
-                         'assignment, so approvals and visibility cannot be '
-                         'resolved.'),
-                required_action=_('Set the Business Unit / Org Unit and resubmit.'),
+                reason=_('The request has no Business Org (department), so '
+                         'approvals and visibility cannot be resolved.'),
+                required_action=_('Select the requesting department and '
+                                  'resubmit.'),
                 reference=ref)
+        if not self.org_unit_ref:
+            # event-context requests carry the event as their org key
+            self.write({'org_unit_ref': self.event_id.display_name
+                        or self.event_ref})
 
         # 3. Lines, quantities, UoM, need date
         if not self.line_ids:
@@ -235,8 +318,10 @@ class BeastProcRequest(models.Model):
                     required_action=_('Set the unit of measure on the line.'),
                     reference=lref)
 
-        # 4. Catalogue item present, published & available; no unresolved
-        #    new-item request. 5. Mandatory smart questions answered.
+        # 4. Catalogue lines must be published & available with no unresolved
+        #    new-item request; NON-catalogue lines are allowed through with a
+        #    description — the item is identified and catalogued later
+        #    (needs_cataloguing carries them). 5. Mandatory smart questions.
         for line in self.line_ids:
             lref = '%s / %s' % (ref, line.display_name)
             if not line.catalogue_item_id:
@@ -250,13 +335,16 @@ class BeastProcRequest(models.Model):
                                           'the request (or remove the pending line).'),
                         owner=_('Category Manager'),
                         reference=lref)
-                Err.raise_error(
-                    'ATT-001',
-                    reason=_('Line "%s" has no catalogue item.') % line.display_name,
-                    required_action=_('Select a published catalogue item on the line '
-                                      '(the approved request\'s created item, where '
-                                      'applicable).'),
-                    reference=lref)
+                if not (line.name or '').strip():
+                    Err.raise_error(
+                        'ATT-001',
+                        reason=_('A line without a catalogue item needs a '
+                                 'description of what is being requested.'),
+                        required_action=_('Describe the item/service on the '
+                                          'line (it will be catalogued once '
+                                          'its nature is identified).'),
+                        reference=lref)
+                continue
             item = line.catalogue_item_id
             if not item.is_available_for(self.company_id, self.context_type, today):
                 Err.raise_error(
@@ -278,9 +366,12 @@ class BeastProcRequest(models.Model):
                                       'line, then submit again.'),
                     reference=lref)
 
-        # 6. Financial dimensions: resolve → snapshot → defaults → enforce →
-        #    cost string (requesters never see raw FD jargon; the rule set in
-        #    force is frozen per line — version preservation).
+        # 6. Financial dimensions: header inheritance → resolve → snapshot →
+        #    defaults → enforce → cost string (requesters never see raw FD
+        #    jargon; the rule set in force is frozen per line — version
+        #    preservation). Precedence per level: explicit line value →
+        #    header value → configured rule default.
+        self._apply_header_dimensions()
         Rule = self.env['beast.fd.rule']
         Dimension = self.env['beast.fd.dimension']
         header_cost = []
@@ -316,7 +407,7 @@ class BeastProcRequest(models.Model):
             'config_snapshot': self.env['beast.config.version'].snapshot_refs(),
             'catalogue_snapshot': ', '.join(
                 '%s v%s' % (l.catalogue_item_id.code, l.catalogue_item_id.version)
-                for l in self.line_ids),
+                for l in self.line_ids if l.catalogue_item_id),
             'submitted_at': fields.Datetime.now(),
             'cost_string': header_cost[0] if header_cost else False,
         })
@@ -372,6 +463,11 @@ class BeastProcRequestLine(models.Model):
              "created item is selected.")
     name = fields.Char(string='Description')
     description = fields.Text(string='Detailed Scope')
+    needs_cataloguing = fields.Boolean(
+        compute='_compute_needs_cataloguing', store=True,
+        help="The line was submitted without a catalogue item — it is "
+             "carried over and catalogued once the nature of the item is "
+             "identified.")
     quantity = fields.Float(default=1.0)
     uom_id = fields.Many2one('uom.uom', string='UoM')
     price_estimate = fields.Monetary(currency_field='currency_id')
@@ -396,6 +492,11 @@ class BeastProcRequestLine(models.Model):
     def _compute_subtotal(self):
         for line in self:
             line.subtotal = (line.quantity or 0.0) * (line.price_estimate or 0.0)
+
+    @api.depends('catalogue_item_id')
+    def _compute_needs_cataloguing(self):
+        for line in self:
+            line.needs_cataloguing = not line.catalogue_item_id
 
     @api.onchange('catalogue_item_id')
     def _onchange_catalogue_item_id(self):

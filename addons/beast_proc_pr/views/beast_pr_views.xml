@@ -35,22 +35,58 @@
                             <field name="context_type" widget="radio"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))],
                                            'required': [('state', 'in', ('draft', 'returned'))]}"/>
-                            <field name="org_unit_ref"
-                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
-                            <field name="event_ref"
+                            <field name="department_id"
+                                   attrs="{'invisible': [('context_type', '=', 'event')],
+                                           'required': [('context_type', '=', 'corporate')],
+                                           'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="event_id"
                                    attrs="{'invisible': [('context_type', '!=', 'event')],
                                            'required': [('context_type', '=', 'event')],
                                            'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Request">
-                            <field name="business_case"
-                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                             <field name="need_date"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="amount_total"/>
                             <field name="cost_string" readonly="1"/>
+                        </group>
+                    </group>
+                    <group string="Financial Dimensions">
+                        <group>
+                            <field name="analytic_account_ids_level_1"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="analytic_account_ids_level_2"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="analytic_account_ids_level_3"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="analytic_account_ids_level_9"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                        </group>
+                        <group>
+                            <field name="analytic_account_ids_level_4"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="analytic_account_ids_level_5"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="analytic_account_ids_level_6"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="analytic_account_ids_level_7"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="analytic_account_ids_level_8"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="analytic_account_ids_level_10"
+                                   context="{'hide_locked_analytic': True}"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                         </group>
                     </group>
                     <notebook>
@@ -87,6 +123,7 @@
                                            context="{'hide_locked_analytic': True}"/>
                                     <field name="analytic_account_ids_level_10" optional="hide"
                                            context="{'hide_locked_analytic': True}"/>
+                                    <field name="needs_cataloguing" optional="show"/>
                                     <field name="pending_catalogue_request_id" optional="hide"/>
                                     <field name="survey_user_input_id" optional="hide"/>
                                     <field name="smart_questions_done" optional="hide"/>
@@ -107,9 +144,12 @@
                                 </group>
                                 <group string="Assignment">
                                     <field name="context_type" readonly="1"/>
+                                    <field name="department_id" readonly="1"/>
+                                    <field name="event_id" readonly="1"/>
                                     <field name="org_unit_ref" readonly="1"/>
                                     <field name="event_ref" readonly="1"/>
-                                    <field name="business_case" readonly="1"/>
+                                    <field name="business_case" readonly="1"
+                                           groups="beast_proc_core.group_beast_admin"/>
                                     <field name="need_date" readonly="1"/>
                                 </group>
                             </group>
@@ -139,9 +179,12 @@
                 <field name="reference"/>
                 <field name="requester_id"/>
                 <field name="context_type"/>
-                <field name="org_unit_ref" optional="show"/>
+                <field name="department_id" optional="show"/>
+                <field name="event_id" optional="show"/>
+                <field name="org_unit_ref" optional="hide"/>
                 <field name="event_ref" optional="hide"/>
-                <field name="business_case" optional="hide"/>
+                <field name="business_case" optional="hide"
+                       groups="beast_proc_core.group_beast_admin"/>
                 <field name="need_date"/>
                 <field name="amount_total" sum="Total"/>
                 <field name="currency_id" invisible="1"/>
@@ -158,6 +201,8 @@
             <search string="Purchase Requests">
                 <field name="reference"/>
                 <field name="requester_id"/>
+                <field name="department_id"/>
+                <field name="event_id"/>
                 <field name="org_unit_ref"/>
                 <field name="event_ref"/>
                 <filter name="filter_my" string="My Requests"

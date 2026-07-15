@@ -235,6 +235,90 @@ class TestPrSubmission(TransactionCase):
         self.assertEqual(len(clone.line_ids), 1)
 
     # ------------------------------------------------------------------
+    # Business Org (hr.department) / Event (beast.event) selection
+    # ------------------------------------------------------------------
+    def test_department_selection_fills_org_ref_and_submits(self):
+        dept = self.env['hr.department'].create({'name': 'PR Tech Dept'})
+        pr = self._pr(org_unit_ref=False, department_id=dept.id)
+        self.assertEqual(pr.org_unit_ref,
+                         dept.complete_name or dept.name)
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+
+    def test_corporate_without_department_or_ref_blocks_dept_001(self):
+        pr = self._pr(org_unit_ref=False)
+        self._assert_blocks(pr, 'DEPT-001')
+
+    def test_event_record_selection_fills_refs_and_submits(self):
+        event = self.env['beast.event'].create(
+            {'name': 'Soundstorm 2027', 'code': 'SS27'})
+        line = self._line_vals(item=self.generator)
+        pr = self._pr(lines=[line], context_type='event',
+                      org_unit_ref=False, event_id=event.id)
+        self.assertEqual(pr.event_ref, event.display_name)
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+        self.assertEqual(pr.org_unit_ref, event.display_name)
+
+    def test_event_context_without_event_blocks_dept_001(self):
+        line = self._line_vals(item=self.generator)
+        pr = self._pr(lines=[line], context_type='event',
+                      org_unit_ref='EVT-BU', event_ref=False)
+        self._assert_blocks(pr, 'DEPT-001')
+
+    # ------------------------------------------------------------------
+    # Non-catalogue lines: allowed with a description, flagged for later
+    # cataloguing; blocked only when an item request is still unresolved
+    # ------------------------------------------------------------------
+    def test_free_line_with_description_submits_and_flags(self):
+        free = self._line_vals()
+        free.update(catalogue_item_id=False,
+                    name='Custom stage rigging — nature TBD')
+        pr = self._pr(lines=[self._line_vals(), free])
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+        flagged = pr.line_ids.filtered('needs_cataloguing')
+        self.assertEqual(len(flagged), 1)
+        self.assertFalse(flagged.catalogue_item_id)
+        # the catalogue snapshot only covers catalogued lines
+        self.assertIn(self.laptop.code, pr.catalogue_snapshot)
+
+    def test_free_line_without_description_blocks_att_001(self):
+        free = self._line_vals()
+        free.update(catalogue_item_id=False, name=False)
+        pr = self._pr(lines=[free])
+        self._assert_blocks(pr, 'ATT-001')
+
+    # ------------------------------------------------------------------
+    # Header-level dimensions inherit into lines (explicit line wins)
+    # ------------------------------------------------------------------
+    def test_header_dimensions_inherited_by_lines(self):
+        bare = self._line_vals(analytic_account_ids_level_1=False,
+                               analytic_account_ids_level_2=False,
+                               analytic_account_ids_level_3=False)
+        pr = self._pr(lines=[bare],
+                      analytic_account_ids_level_1=self.aa[1].id,
+                      analytic_account_ids_level_2=self.aa[2].id,
+                      analytic_account_ids_level_3=self.aa[3].id)
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+        line = pr.line_ids
+        self.assertEqual(line.analytic_account_ids_level_1, self.aa[1])
+        self.assertEqual(line.analytic_account_ids_level_2, self.aa[2])
+        self.assertEqual(line.analytic_account_ids_level_3, self.aa[3])
+        self.assertEqual(line.cost_string, 'PRT100-PRT200-PRT300')
+
+    def test_explicit_line_dimension_wins_over_header(self):
+        other = self.env['account.analytic.account'].create(
+            {'name': 'PRT-LINE', 'code': 'PRTLINE'})
+        line = self._line_vals(analytic_account_ids_level_1=other.id)
+        pr = self._pr(lines=[line],
+                      analytic_account_ids_level_1=self.aa[1].id)
+        pr.action_submit()
+        self.assertEqual(pr.line_ids.analytic_account_ids_level_1, other)
+        self.assertEqual(pr.line_ids.cost_string, 'PRTLINE-PRT200-PRT300')
+
+    # ------------------------------------------------------------------
     # Dimension defaults (L1 rule default fills the level at submit)
     # ------------------------------------------------------------------
     def test_dimension_default_applied_on_submit(self):
