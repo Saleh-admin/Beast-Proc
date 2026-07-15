@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- /my home counter (additive, like the tender pages) -->
+    <template id="portal_my_home_beast_po" name="BEAST PO Portal Home Entry"
+              inherit_id="portal.portal_my_home" priority="62">
+        <xpath expr="//div[hasclass('o_portal_docs')]" position="inside">
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="title">Purchase Orders</t>
+                <t t-set="url" t-value="'/vendor/beast/pos'"/>
+                <t t-set="placeholder_count" t-value="'beast_po_ack_count'"/>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- Shared error alert -->
+    <template id="portal_beast_po_error" name="BEAST PO Portal Error">
+        <div t-if="error" class="alert alert-danger mt8" role="alert">
+            <pre class="mb-0" style="white-space: pre-wrap;"><t t-esc="error"/></pre>
+        </div>
+    </template>
+
+    <!-- ============================================================
+         Purchase orders list
+         ============================================================ -->
+    <template id="portal_beast_pos" name="BEAST Purchase Orders">
+        <t t-call="portal.portal_layout">
+            <t t-set="breadcrumbs_searchbar" t-value="True"/>
+            <div class="container">
+                <h3 class="mt16">Purchase Orders</h3>
+                <p t-if="not controls">You have no issued purchase orders yet.</p>
+                <t t-if="controls" t-call="portal.portal_table">
+                    <thead>
+                        <tr class="active">
+                            <th>Purchase Order</th>
+                            <th>Reference</th>
+                            <th class="text-right">Amount</th>
+                            <th>Status</th>
+                            <th/>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="controls" t-as="control">
+                            <td>
+                                <a t-attf-href="/vendor/beast/po/#{control.id}/acknowledge">
+                                    <t t-esc="control.purchase_order_id.name"/>
+                                </a>
+                            </td>
+                            <td><t t-esc="control.reference"/></td>
+                            <td class="text-right">
+                                <t t-esc="control.purchase_order_id.amount_total"
+                                   t-options="{'widget': 'monetary', 'display_currency': control.purchase_order_id.currency_id}"/>
+                            </td>
+                            <td><span class="badge badge-pill badge-info"
+                                      t-esc="control_state_labels.get(control.state)"/></td>
+                            <td>
+                                <span t-if="control.state == 'issued'"
+                                      class="badge badge-pill badge-warning">
+                                    Acknowledgement required
+                                </span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </t>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         PO summary + acknowledgement
+         ============================================================ -->
+    <template id="portal_beast_po_ack" name="BEAST PO Acknowledgement">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">
+                    Purchase Order <t t-esc="po.name"/>
+                    <small class="text-muted"> — <t t-esc="control.reference"/></small>
+                </h3>
+                <t t-call="beast_proc_po.portal_beast_po_error"/>
+                <div class="row mt16">
+                    <div class="col-lg-6">
+                        <strong>Vendor:</strong>
+                        <t t-esc="control.vendor_profile_id.partner_id.display_name"/><br/>
+                        <strong>Source PR:</strong> <t t-esc="control.pr_id.reference"/><br/>
+                        <strong>Status:</strong>
+                        <span class="badge badge-pill badge-info"
+                              t-esc="control_state_labels.get(control.state)"/>
+                    </div>
+                    <div class="col-lg-6">
+                        <strong>Order Date:</strong> <t t-esc="po.date_order"/><br/>
+                        <t t-if="control.acknowledged_at">
+                            <strong>Acknowledged:</strong>
+                            <t t-esc="control.acknowledged_at"/>
+                        </t>
+                    </div>
+                </div>
+                <h5 class="mt16">Lines</h5>
+                <table class="table table-sm">
+                    <thead>
+                        <tr class="active">
+                            <th>Description</th>
+                            <th class="text-right">Quantity</th>
+                            <th class="text-right">Unit Price</th>
+                            <th class="text-right">Subtotal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="po.order_line" t-as="line">
+                            <td><t t-esc="line.name"/></td>
+                            <td class="text-right"><t t-esc="line.product_qty"/></td>
+                            <td class="text-right">
+                                <t t-esc="line.price_unit"
+                                   t-options="{'widget': 'monetary', 'display_currency': po.currency_id}"/>
+                            </td>
+                            <td class="text-right">
+                                <t t-esc="line.price_subtotal"
+                                   t-options="{'widget': 'monetary', 'display_currency': po.currency_id}"/>
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="3" class="text-right"><strong>Total</strong></td>
+                            <td class="text-right">
+                                <strong t-esc="po.amount_total"
+                                        t-options="{'widget': 'monetary', 'display_currency': po.currency_id}"/>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+                <div t-if="control.state == 'issued'" class="mt16">
+                    <form method="POST"
+                          t-attf-action="/vendor/beast/po/#{control.id}/acknowledge">
+                        <input type="hidden" name="csrf_token"
+                               t-att-value="request.csrf_token()"/>
+                        <button type="submit" class="btn btn-primary">
+                            Acknowledge Receipt
+                        </button>
+                        <span class="text-muted ml8">
+                            Acknowledging confirms receipt of this purchase
+                            order. The acknowledgement is recorded on the
+                            BEAST audit trail.
+                        </span>
+                    </form>
+                </div>
+                <div t-if="control.state in ('acknowledged', 'closed')"
+                     class="alert alert-success mt16" role="status">
+                    This purchase order was acknowledged
+                    on <t t-esc="control.acknowledged_at"/>.
+                </div>
+            </div>
+        </t>
+    </template>
+
+</odoo>

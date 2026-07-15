@@ -1,0 +1,11 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_beast_po_control_buyer,beast.po.control buyer,model_beast_po_control,beast_proc_core.group_role_buyer,1,1,1,0
+access_beast_po_control_po_issuer,beast.po.control po issuer,model_beast_po_control,beast_proc_core.group_role_po_issuer,1,1,0,0
+access_beast_po_control_head,beast.po.control head procurement,model_beast_po_control,beast_proc_core.group_role_head_procurement,1,0,0,0
+access_beast_po_control_user,beast.po.control user,model_beast_po_control,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_po_control_portal,beast.po.control portal,model_beast_po_control,base.group_portal,1,0,0,0
+access_beast_po_control_admin,beast.po.control admin,model_beast_po_control,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_po_readiness_item_buyer,beast.po.readiness.item buyer,model_beast_po_readiness_item,beast_proc_core.group_role_buyer,1,1,1,1
+access_beast_po_readiness_item_po_issuer,beast.po.readiness.item po issuer,model_beast_po_readiness_item,beast_proc_core.group_role_po_issuer,1,1,1,1
+access_beast_po_readiness_item_user,beast.po.readiness.item user,model_beast_po_readiness_item,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_po_readiness_item_admin,beast.po.readiness.item admin,model_beast_po_readiness_item,beast_proc_core.group_beast_admin,1,1,1,1

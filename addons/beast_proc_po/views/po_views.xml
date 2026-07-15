@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         PO Readiness & Issuance controls (ZPO01)
+         ============================================================ -->
+    <record id="view_beast_po_control_tree" model="ir.ui.view">
+        <field name="name">beast.po.control.tree</field>
+        <field name="model">beast.po.control</field>
+        <field name="arch" type="xml">
+            <tree string="PO Controls"
+                  decoration-success="state in ('issued', 'acknowledged')"
+                  decoration-muted="state in ('closed', 'cancelled')"
+                  decoration-info="state in ('ready', 'po_created')">
+                <field name="reference"/>
+                <field name="pr_id"/>
+                <field name="award_id"/>
+                <field name="vendor_profile_id"/>
+                <field name="purchase_order_id"/>
+                <field name="po_amount_total" optional="show"/>
+                <field name="acknowledged_at" optional="hide"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_po_control_search" model="ir.ui.view">
+        <field name="name">beast.po.control.search</field>
+        <field name="model">beast.po.control</field>
+        <field name="arch" type="xml">
+            <search string="PO Controls">
+                <field name="reference"/>
+                <field name="pr_id"/>
+                <field name="award_id"/>
+                <field name="vendor_profile_id"/>
+                <field name="purchase_order_id"/>
+                <filter name="filter_ready" string="Ready"
+                        domain="[('state', '=', 'ready')]"/>
+                <filter name="filter_issued" string="Issued"
+                        domain="[('state', '=', 'issued')]"/>
+                <filter name="filter_awaiting_ack" string="Awaiting Acknowledgement"
+                        domain="[('state', '=', 'issued')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_vendor" string="Vendor"
+                            context="{'group_by': 'vendor_profile_id'}"/>
+                    <filter name="group_pr" string="Purchase Request"
+                            context="{'group_by': 'pr_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_po_control_form" model="ir.ui.view">
+        <field name="name">beast.po.control.form</field>
+        <field name="model">beast.po.control</field>
+        <field name="arch" type="xml">
+            <form string="PO Control">
+                <header>
+                    <button name="action_run_readiness" type="object"
+                            string="Run Readiness Checklist" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_po_issuer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('draft', 'ready'))]}"
+                            help="PR, award, vendor, budget, contract gate, dimensions and blockers — every row must pass. Audited PO-READINESS."/>
+                    <button name="action_create_po" type="object"
+                            string="Create PO" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'ready')]}"
+                            help="Generates the Odoo PO from the frozen PR/award content — NO PO approval cycle (D9: all approvals completed at PR level). Consumes the budget reservation."/>
+                    <button name="action_issue" type="object"
+                            string="Issue PO" class="btn-primary"
+                            groups="beast_proc_core.group_role_po_issuer"
+                            attrs="{'invisible': [('state', '!=', 'po_created')]}"
+                            help="Only Procurement can transmit/commit: confirms the PO through the merged guard (issuer role + contract gate re-check), then marks the control issued. Audited PO-ISSUED."/>
+                    <button name="action_close" type="object" string="Close"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_po_issuer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('issued', 'acknowledged'))]}"/>
+                    <button name="action_cancel" type="object" string="Cancel"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_po_issuer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'in', ('closed', 'cancelled'))]}"
+                            confirm="Cancel this PO control? A documented reason is mandatory (record it in the Cancellation Reason field first)."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,ready,po_created,issued,acknowledged,closed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-files-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="award_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="award_line_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="pr_id"/>
+                            <field name="vendor_profile_id"/>
+                        </group>
+                        <group>
+                            <field name="purchase_order_id"/>
+                            <field name="po_amount_total"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Readiness" name="readiness">
+                            <field name="readiness_check_ids" readonly="1" nolabel="1">
+                                <tree decoration-success="state == 'pass'"
+                                      decoration-danger="state == 'fail'"
+                                      decoration-muted="state == 'pending'">
+                                    <field name="sequence" invisible="1"/>
+                                    <field name="code"/>
+                                    <field name="name"/>
+                                    <field name="state" widget="badge"
+                                           decoration-success="state == 'pass'"
+                                           decoration-danger="state == 'fail'"/>
+                                    <field name="note"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Acknowledgement" name="ack">
+                            <group>
+                                <group>
+                                    <field name="acknowledged_at"/>
+                                    <field name="acknowledged_by_ref"/>
+                                </group>
+                                <group>
+                                    <field name="ack_token" groups="beast_proc_core.group_beast_admin"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Cancellation" name="cancel"
+                              attrs="{'invisible': [('cancel_reason', '=', False), ('state', '!=', 'cancelled')]}">
+                            <group>
+                                <field name="cancel_reason"
+                                       attrs="{'readonly': [('state', 'in', ('closed', 'cancelled'))]}"/>
+                            </group>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZPO01) -->
+    <record id="action_zpo01" model="ir.actions.act_window">
+        <field name="name">PO Readiness &amp; Issuance</field>
+        <field name="res_model">beast.po.control</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_po_control_search"/>
+        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a PO control</p>
+            <p>Readiness checklist, PO generation from the frozen PR/award
+               content, procurement-only issuance and vendor
+               acknowledgement. NO PO approval cycle — all approvals were
+               completed at PR level (client decision D9).</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_po_root" name="Purchase Orders (BEAST)"
+              parent="beast_proc_core.menu_beast_root" sequence="65"/>
+    <menuitem id="menu_beast_po_controls" name="PO Readiness &amp; Issuance (ZPO01)"
+              parent="menu_beast_po_root" action="action_zpo01" sequence="10"/>
+
+</odoo>

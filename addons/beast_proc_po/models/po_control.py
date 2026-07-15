@@ -1,0 +1,572 @@
+# -*- coding: utf-8 -*-
+"""PO Readiness, Issuance & Acknowledgement — flow 9.13 (ZPO01).
+
+CLIENT DECISION D9 — THE defining rule of this module: the PO has **NO
+approval cycle**. Every approval is completed at PR level (the PR's DoA
+'awarded' stage was the final authority step); confirming the Odoo
+purchase order requires ONLY:
+
+* the readiness checklist (this model),
+* the signed-contract gate (``beast.contract.index.check_po_gate`` — the
+  caller raises CTR-001), and
+* membership of the Procurement PO Issuer role (procurement-only
+  invariant: only Procurement can transmit/commit).
+
+The legacy per-PO approval requirement (``purchase_approvals_flow``) is
+DECOMMISSIONED behind the feature flag ``beast_po.disable_legacy_approval``
+(default OFF per D9/R-003) — see ``purchase_order_ext.py`` for the merged
+confirm guard and the transition-period shim.
+
+SUB-TRANSACTION NESTED IN THE PR ENGINE WORKFLOW
+------------------------------------------------
+Like ``beast.award`` / ``beast.contract.index``, the PO control is a
+sub-transaction of the governing PR: its own lifecycle (draft → ready →
+po_created → issued → acknowledged → closed / cancelled) is a plain
+selection managed by the explicit, AUDITED actions of this model (PO-*
+events); the workflow ENGINE remains the sole state mutator of the PR
+itself.
+
+SPLIT AWARDS → ONE PO PER VENDOR: one control per ``beast.award.line``
+(the line carries the vendor and the awarded value the PO must align to).
+"""
+import json
+import logging
+import uuid
+
+from odoo import api, fields, models, _
+from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
+
+_logger = logging.getLogger(__name__)
+
+CONTROL_STATES = [
+    ('draft', 'Draft'),
+    ('ready', 'Ready'),
+    ('po_created', 'PO Created'),
+    ('issued', 'Issued'),
+    ('acknowledged', 'Acknowledged'),
+    ('closed', 'Closed'),
+    ('cancelled', 'Cancelled'),
+]
+
+ITEM_STATES = [
+    ('pending', 'Pending'),
+    ('pass', 'Pass'),
+    ('fail', 'Fail'),
+]
+
+#: Readiness checklist (flow 9.13 step 1 blocking validations) — each code
+#: is one row; ALL must pass before the PO draft may be generated.
+READINESS_CODES = [
+    ('AWARD', 'Award approved'),
+    ('GATE', 'Signed-contract gate (CTR)'),
+    ('BUDGET', 'Budget reservation active'),
+    ('VENDOR', 'Active qualified vendor'),
+    ('DIMENSIONS', 'Financial dimensions complete'),
+    ('NO_BLOCKERS', 'No blocking tasks'),
+]
+
+
+class BeastPoControl(models.Model):
+    _name = 'beast.po.control'
+    _description = 'BEAST PROC PO Readiness & Issuance Control'
+    _inherit = ['beast.transaction.mixin', 'mail.thread']
+    _order = 'id desc'
+    _rec_name = 'reference'
+
+    reference = fields.Char(readonly=True, copy=False, index=True,
+                            help="Assigned from the POC/ sequence at creation.")
+    award_id = fields.Many2one(
+        'beast.award', string='Award', required=True, ondelete='restrict',
+        index=True, tracking=True,
+        help="The approved award this PO executes (flow 9.13 entry "
+             "criteria: award approved + contract gate passed).")
+    pr_id = fields.Many2one(
+        related='award_id.pr_id', store=True, readonly=True,
+        string='Purchase Request')
+    award_line_id = fields.Many2one(
+        'beast.award.line', string='Award Line', ondelete='restrict',
+        index=True, domain="[('award_id', '=', award_id)]",
+        help="One control per award line: split awards produce one PO per "
+             "vendor. The line's amount is the alignment baseline for "
+             "amendment tolerance (flow 9.15).")
+    vendor_profile_id = fields.Many2one(
+        related='award_line_id.vendor_profile_id', store=True, readonly=True,
+        string='Vendor')
+    purchase_order_id = fields.Many2one(
+        'purchase.order', string='Purchase Order', readonly=True, copy=False,
+        help="The generated Odoo PO — created by Create PO, never retyped "
+             "(references the frozen PR/award/contract).")
+    state = fields.Selection(
+        CONTROL_STATES, default='draft', required=True, index=True,
+        tracking=True, copy=False,
+        help="Control-record lifecycle — managed exclusively by the audited "
+             "PO-* actions of this model (sub-transaction; see class "
+             "docstring). The PR state remains the engine's alone.")
+    readiness_check_ids = fields.One2many(
+        'beast.po.readiness.item', 'control_id', string='Readiness Checklist')
+    currency_id = fields.Many2one(
+        related='award_id.currency_id', store=True, readonly=True)
+    po_amount_total = fields.Monetary(
+        related='purchase_order_id.amount_total', readonly=True,
+        currency_field='currency_id', string='PO Amount')
+
+    # --- acknowledgement (flow 9.13 step 6) ---
+    ack_token = fields.Char(
+        readonly=True, copy=False, index=True,
+        default=lambda self: uuid.uuid4().hex,
+        help="Portal deep-link token for issuance notifications.")
+    acknowledged_at = fields.Datetime(readonly=True, copy=False)
+    acknowledged_by_ref = fields.Char(
+        readonly=True, copy=False, string='Acknowledged By',
+        help="Portal identity of the acknowledging vendor "
+             "(PORTAL_CONTRACT §1 attribution).")
+    portal_user_id = fields.Many2one(
+        'res.users', string='Portal User', compute='_compute_portal_user',
+        store=True,
+        help="Resolved from the identity chain profile → portal.vendor → "
+             "vendor_user_id (falling back to the partner's user). Stored: "
+             "the vendor-scoped record rule keys on it.")
+    cancel_reason = fields.Text(readonly=True, copy=False)
+    company_id = fields.Many2one(
+        related='pr_id.company_id', store=True, readonly=True)
+
+    # ------------------------------------------------------------------
+    # ORM / computes
+    # ------------------------------------------------------------------
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get('reference'):
+                vals['reference'] = self.env['ir.sequence'].next_by_code(
+                    'beast.po.control') or '/'
+        return super().create(vals_list)
+
+    @api.depends('vendor_profile_id',
+                 'vendor_profile_id.portal_vendor_id',
+                 'vendor_profile_id.portal_vendor_id.vendor_user_id',
+                 'vendor_profile_id.partner_id.user_ids')
+    def _compute_portal_user(self):
+        for rec in self:
+            profile = rec.vendor_profile_id
+            rec.portal_user_id = (
+                profile.portal_vendor_id.vendor_user_id
+                or profile.partner_id.user_ids[:1])
+
+    def _portal_identity(self):
+        """Audit attribution per PORTAL_CONTRACT §1: the portal.vendor
+        reference when it exists, else the partner display name."""
+        self.ensure_one()
+        portal_vendor = self.vendor_profile_id.portal_vendor_id
+        if portal_vendor:
+            return 'portal.vendor,%s' % portal_vendor.id
+        return self.vendor_profile_id.partner_id.display_name or ''
+
+    # ------------------------------------------------------------------
+    # Guards
+    # ------------------------------------------------------------------
+    def _assert_state(self, expected, what):
+        for rec in self:
+            if rec.state not in expected:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('%s requires state %s (current state: %s).')
+                           % (what, ' / '.join(expected), rec.state),
+                    required_action=_('Follow the PO lifecycle: run '
+                                      'readiness → create PO → issue → '
+                                      'acknowledge → close.'),
+                    reference=rec.reference)
+
+    def _assert_issuer(self, what):
+        """Procurement-only invariant (flow 9.13 step 5): only the
+        Procurement PO Issuer role can transmit/commit."""
+        if not (self.env.user.has_group('beast_proc_core.group_role_po_issuer')
+                or self.env.user.has_group(
+                    'beast_proc_core.group_beast_admin')):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('only Procurement issues purchase orders — %s '
+                         'requires the Procurement PO Issuer role.') % what,
+                required_action=_('Route the action to the Procurement PO '
+                                  'Issuer.'),
+                owner=_('Procurement PO Issuer'),
+                reference=self.reference if len(self) == 1 else None)
+
+    # ------------------------------------------------------------------
+    # Step 1 — readiness checklist (each check one auditable row)
+    # ------------------------------------------------------------------
+    def _readiness_results(self):
+        """Evaluate every readiness check. Returns
+        ``[(code, name, ok, note)]`` — pure evaluation, no side effects
+        beyond the CTR-GATE-CHECK audit the contract gate itself logs."""
+        self.ensure_one()
+        pr = self.pr_id
+        results = []
+
+        # AWARD — the award must be DoA-approved (entry criteria)
+        award_ok = self.award_id.state == 'approved'
+        results.append((
+            'AWARD', dict(READINESS_CODES)['AWARD'], award_ok,
+            _('Award %s is %s.') % (self.award_id.reference,
+                                    self.award_id.state)))
+
+        # GATE — signed-contract-before-PO (protected invariant, CTR-001
+        # raised by the caller at confirm; here it is a checklist row)
+        ok, reason = self.env['beast.contract.index'].check_po_gate(pr)
+        results.append(('GATE', dict(READINESS_CODES)['GATE'], ok, reason))
+
+        # BUDGET — a CLEARED reservation must exist for the PR
+        reservation = self.env['beast.budget.reservation'].sudo().search([
+            ('model_name', '=', pr._name),
+            ('res_id', '=', pr.id),
+            ('state', '=', 'cleared'),
+        ], limit=1)
+        results.append((
+            'BUDGET', dict(READINESS_CODES)['BUDGET'], bool(reservation),
+            reservation and _('Cleared reservation %s (%s %.2f).')
+            % (reservation.reference, reservation.currency_id.name,
+               reservation.amount)
+            or _('No cleared budget reservation exists for PR %s.')
+            % pr.reference))
+
+        # VENDOR — still qualified AND unrestricted (QUO-001 gate)
+        profile = self.award_line_id.vendor_profile_id
+        if not profile:
+            results.append((
+                'VENDOR', dict(READINESS_CODES)['VENDOR'], False,
+                _('The control has no award line / vendor.')))
+        else:
+            try:
+                profile.assert_invitable(reference=self.reference)
+                results.append((
+                    'VENDOR', dict(READINESS_CODES)['VENDOR'], True,
+                    _('Vendor %s is qualified and unrestricted.')
+                    % profile.partner_id.display_name))
+            except BeastProcError as exc:
+                results.append(('VENDOR', dict(READINESS_CODES)['VENDOR'],
+                                False, str(exc)))
+
+        # DIMENSIONS — the snapshotted mandatory dimensions must still be
+        # set on every PR line (Spec §5.5 propagation starts from the PR
+        # snapshot; the write-through happens at PO creation)
+        missing = []
+        for line in pr.line_ids:
+            if not line.dimension_rules_snapshot:
+                continue  # never submitted through the FD engine — nothing
+                          # was snapshotted to re-verify
+            try:
+                resolved = json.loads(line.dimension_rules_snapshot)
+            except ValueError:
+                missing.append(_('%s: unreadable dimension snapshot')
+                               % line.display_name)
+                continue
+            for level, spec in resolved.items():
+                if not isinstance(spec, dict) or not spec.get('mandatory'):
+                    continue
+                field = spec.get('field') or \
+                    'analytic_account_ids_level_%s' % level
+                if field in line._fields and not line[field]:
+                    missing.append(
+                        _('%s: mandatory dimension "%s" (level %s) is no '
+                          'longer set') % (line.display_name,
+                                           spec.get('label') or field, level))
+        results.append((
+            'DIMENSIONS', dict(READINESS_CODES)['DIMENSIONS'], not missing,
+            missing and '; '.join(missing)
+            or _('All snapshotted mandatory dimensions are set on every '
+                 'PR line.')))
+
+        # NO_BLOCKERS — no open blocking (evidence-mandated) task on the PR
+        blockers = self.env['beast.task'].sudo().search([
+            ('model_name', '=', pr._name),
+            ('res_id', '=', pr.id),
+            ('status', 'in', ('open', 'in_progress', 'overdue')),
+            ('evidence_required', '=', True),
+        ])
+        results.append((
+            'NO_BLOCKERS', dict(READINESS_CODES)['NO_BLOCKERS'],
+            not blockers,
+            blockers and _('Open blocking task(s): %s.')
+            % ', '.join(blockers.mapped('name'))
+            or _('No open blocking tasks for PR %s.') % pr.reference))
+        return results
+
+    def action_run_readiness(self):
+        """Run (or re-run) the readiness checklist. All rows pass →
+        state ready. Audited PO-READINESS with the pass/fail summary."""
+        Item = self.env['beast.po.readiness.item']
+        for rec in self:
+            rec._assert_state(('draft', 'ready'),
+                              _('Running the readiness checklist'))
+            rec.readiness_check_ids.unlink()
+            results = rec._readiness_results()
+            for sequence, (code, name, ok, note) in enumerate(results,
+                                                              start=10):
+                Item.create({
+                    'control_id': rec.id,
+                    'code': code,
+                    'name': name,
+                    'sequence': sequence,
+                    'state': 'pass' if ok else 'fail',
+                    'note': note or False,
+                })
+            all_pass = all(ok for _c, _n, ok, _note in results)
+            summary = '; '.join('%s=%s' % (code, 'PASS' if ok else 'FAIL')
+                                for code, _n, ok, _note in results)
+            rec.write({'state': 'ready' if all_pass else 'draft'})
+            rec.beast_audit(
+                'PO-READINESS',
+                new_value='ready' if all_pass else 'not-ready',
+                reason=_('Readiness checklist run: %s.') % summary)
+        return True
+
+    # ------------------------------------------------------------------
+    # Step 2 — generate the Odoo PO draft (no retyping; frozen references)
+    # ------------------------------------------------------------------
+    def _resolve_department(self):
+        """``purchase_approvals_flow`` makes ``department_id`` REQUIRED on
+        every purchase order — resolve it from the PR org context
+        (hr.department name_search on ``org_unit_ref``), falling back to
+        the first department with a chatter note."""
+        self.ensure_one()
+        Department = self.env['hr.department'].sudo()
+        pr = self.pr_id
+        if pr.org_unit_ref:
+            found = Department.name_search(pr.org_unit_ref, limit=1)
+            if found:
+                return Department.browse(found[0][0]), False
+        fallback = Department.search([], limit=1, order='id')
+        return fallback, True
+
+    def _po_service_product(self):
+        """DEVIATION NOTE (documented): the assignment asks for product-less
+        PO lines, but ``purchase.order.line.product_id`` is REQUIRED in
+        Odoo 14 — a seeded generic service item carries the description-only
+        lines instead (name/description come from the PR line)."""
+        return self.env.ref('beast_proc_po.product_beast_po_item')
+
+    def action_create_po(self):
+        """Generate the Odoo purchase order from the frozen PR/award
+        content — NO approval anything (D9: all approvals completed at PR
+        level). Consumes the budget reservation. Audited PO-CREATED."""
+        Error = self.env['beast.error.code']
+        for rec in self:
+            if rec.state != 'ready':
+                failing = rec.readiness_check_ids.filtered(
+                    lambda i: i.state != 'pass')
+                Error.raise_error(
+                    'APR-001',
+                    reason=_('the PO draft can only be generated from a '
+                             'READY control (current state: %s)%s.')
+                           % (rec.state,
+                              failing and _(' — failing readiness item(s): '
+                                            '%s')
+                              % ', '.join('%s (%s)' % (i.code,
+                                                       i.note or _('failed'))
+                                          for i in failing) or ''),
+                    required_action=_('Run the readiness checklist and '
+                                      'resolve every failing item.'),
+                    reference=rec.reference)
+            pr = rec.pr_id
+            profile = rec.award_line_id.vendor_profile_id
+            department, fell_back = rec._resolve_department()
+            if not department:
+                Error.raise_error(
+                    'DEPT-001',
+                    reason=_('no hr.department exists to satisfy the '
+                             'legacy department requirement on purchase '
+                             'orders (purchase_approvals_flow).'),
+                    required_action=_('Create/assign the department for '
+                                      'org unit "%s".') % (pr.org_unit_ref
+                                                           or '-'),
+                    owner=_('System Administrator'),
+                    reference=rec.reference)
+            currency = pr.currency_id or self.env.ref(
+                'base.SAR', raise_if_not_found=False) \
+                or self.env.company.currency_id
+            product = rec._po_service_product()
+
+            # Awarded-amount alignment: distribute the award line value
+            # proportionally over the PR line estimates (blocking control
+            # 'PO amounts align award'); estimate-only when no award value.
+            factor = 1.0
+            if rec.award_line_id.amount and pr.amount_total:
+                factor = rec.award_line_id.amount / pr.amount_total
+
+            date_planned = False
+            if pr.need_date:
+                date_planned = fields.Datetime.to_datetime(pr.need_date)
+            line_vals = []
+            for line in pr.line_ids:
+                vals = {
+                    'product_id': product.id,
+                    'name': line.name or line.description
+                            or product.display_name,
+                    'product_qty': line.quantity,
+                    'product_uom': line.uom_id.id or product.uom_po_id.id,
+                    'price_unit': (line.price_estimate or 0.0) * factor,
+                    'date_planned': date_planned or fields.Datetime.now(),
+                }
+                # DIMENSION WRITE-THROUGH (Spec §5.5 propagation start):
+                # copy analytic levels 1..10 from the PR line to the PO
+                # line — the existing PO→JE propagation then carries them
+                # into the journal entries (R-001, untouched).
+                POLine = self.env['purchase.order.line']
+                for level in range(1, 11):
+                    field = 'analytic_account_ids_level_%d' % level
+                    if field in POLine._fields and field in line._fields \
+                            and line[field]:
+                        vals[field] = line[field].id
+                line_vals.append((0, 0, vals))
+
+            po = self.env['purchase.order'].create({
+                'partner_id': profile.partner_id.id,
+                'department_id': department.id,
+                'currency_id': currency.id,
+                'origin': pr.reference,
+                'order_line': line_vals,
+                'beast_po_control_id': rec.id,
+            })
+            if fell_back:
+                rec.message_post(body=_(
+                    'No hr.department matched the PR org unit "%s" — the '
+                    'legacy-required department defaulted to "%s". Verify '
+                    'before issuing.') % (pr.org_unit_ref or '-',
+                                          department.display_name))
+            rec.write({'purchase_order_id': po.id, 'state': 'po_created'})
+            rec.beast_audit(
+                'PO-CREATED', new_value=po.name,
+                reason=_('PO %s generated from the frozen PR/award content '
+                         '(origin %s, vendor %s, %s line(s), factor %.4f). '
+                         'NO PO approval cycle — all approvals completed '
+                         'at PR level (D9).')
+                       % (po.name, pr.reference,
+                          profile.partner_id.display_name,
+                          len(line_vals), factor))
+
+            # Budget: the cleared reservation is consumed by the PO
+            reservation = self.env['beast.budget.reservation'].sudo().search([
+                ('model_name', '=', pr._name),
+                ('res_id', '=', pr.id),
+                ('state', '=', 'cleared'),
+            ], limit=1)
+            if reservation:
+                reservation.action_consume()
+        return True
+
+    # ------------------------------------------------------------------
+    # Step 5 — issue (Procurement only; the merged confirm guard runs)
+    # ------------------------------------------------------------------
+    def action_issue(self):
+        """Confirm the Odoo PO through the MERGED GUARD
+        (``purchase_order_ext.button_confirm``) and mark the control
+        issued. Procurement PO Issuer only — enforced HERE and again
+        inside the guard (defense in depth)."""
+        self._assert_issuer(_('Issuing a purchase order'))
+        for rec in self:
+            rec._assert_state(('po_created',), _('Issuing'))
+            if not rec.purchase_order_id:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('the control has no generated purchase '
+                             'order.'),
+                    required_action=_('Create the PO first.'),
+                    reference=rec.reference)
+            if rec.purchase_order_id.state in ('draft', 'sent'):
+                rec.purchase_order_id.button_confirm()
+            rec.write({'state': 'issued'})
+            rec.beast_audit(
+                'PO-ISSUED', new_value=rec.purchase_order_id.name,
+                reason=_('PO %s issued to vendor %s by Procurement (%s). '
+                         'The vendor cannot be authorized to start before '
+                         'this issuance.')
+                       % (rec.purchase_order_id.name,
+                          rec.vendor_profile_id.partner_id.display_name,
+                          self.env.user.name))
+        return True
+
+    # ------------------------------------------------------------------
+    # Step 6 — vendor acknowledgement (portal controller entry point)
+    # ------------------------------------------------------------------
+    def action_acknowledge(self, portal_identity=None):
+        for rec in self:
+            if rec.state == 'acknowledged':
+                continue  # idempotent
+            if rec.state != 'issued':
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('this purchase order cannot be acknowledged '
+                             '(state: %s) — only ISSUED purchase orders '
+                             'can be acknowledged.') % rec.state,
+                    required_action=_('Wait for Procurement to issue the '
+                                      'PO.'),
+                    owner=_('Vendor'),
+                    reference=rec.reference)
+            identity = portal_identity or rec._portal_identity()
+            rec.write({
+                'state': 'acknowledged',
+                'acknowledged_at': fields.Datetime.now(),
+                'acknowledged_by_ref': identity,
+            })
+            rec.beast_audit(
+                'PO-ACK', new_value='acknowledged',
+                portal_identity=identity,
+                reason=_('Vendor acknowledged receipt of PO %s.')
+                       % (rec.purchase_order_id.name or rec.reference))
+        return True
+
+    # ------------------------------------------------------------------
+    # Close / cancel
+    # ------------------------------------------------------------------
+    def action_close(self):
+        for rec in self:
+            rec._assert_state(('issued', 'acknowledged'), _('Closing'))
+            rec.write({'state': 'closed'})
+            rec.beast_audit(
+                'PO-CLOSE', new_value='closed',
+                reason=_('PO control %s closed (PO %s).')
+                       % (rec.reference,
+                          rec.purchase_order_id.name or '-'))
+        return True
+
+    def action_cancel(self, reason=None):
+        for rec in self:
+            text = (reason or rec.cancel_reason or '').strip()
+            if not text:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('a documented reason is mandatory for every '
+                             'PO control cancellation.'),
+                    required_action=_('Record the cancellation reason, '
+                                      'then cancel.'),
+                    reference=rec.reference)
+            if rec.state == 'closed':
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('a closed PO control cannot be cancelled.'),
+                    required_action=_('Closed records are preserved '
+                                      'as-is.'),
+                    reference=rec.reference)
+            old = rec.state
+            rec.write({'state': 'cancelled', 'cancel_reason': text})
+            rec.beast_audit(
+                'PO-CANCEL', old_value=old, new_value='cancelled',
+                reason=text)
+        return True
+
+
+class BeastPoReadinessItem(models.Model):
+    _name = 'beast.po.readiness.item'
+    _description = 'BEAST PROC PO Readiness Checklist Item'
+    _order = 'control_id, sequence, id'
+
+    control_id = fields.Many2one(
+        'beast.po.control', required=True, ondelete='cascade', index=True)
+    sequence = fields.Integer(default=10)
+    code = fields.Char(required=True,
+                       help="Checklist code (AWARD / GATE / BUDGET / VENDOR "
+                            "/ DIMENSIONS / NO_BLOCKERS).")
+    name = fields.Char(required=True)
+    state = fields.Selection(ITEM_STATES, default='pending', required=True)
+    note = fields.Text(
+        help="Evaluation detail — for GATE this is the exact reason "
+             "returned by beast.contract.index.check_po_gate.")

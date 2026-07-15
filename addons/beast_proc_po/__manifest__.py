@@ -18,8 +18,30 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'author': 'MDLBEAST',
     'website': 'https://mdlbeast.com',
     'license': 'Other proprietary',
-    'depends': ['beast_proc_core', 'beast_proc_contract', 'purchase', 'purchase_order_revision'],
-    'data': [],
+    # ORDERING NOTE (merged confirm guard): 'purchase_approvals_flow' is a
+    # HARD dependency — its button_confirm requirement is exactly what the
+    # beast_po.disable_legacy_approval flag neutralizes (R-003), and its
+    # required department_id shapes BEAST PO creation. Together with
+    # 'purchase_order_revision' this guarantees the BEAST override loads
+    # LAST (outermost) in the button_confirm MRO. 'portal' is transitive
+    # but listed explicitly: this module inherits portal.CustomerPortal
+    # and portal QWeb templates.
+    'depends': [
+        'beast_proc_core',
+        'beast_proc_contract',      # check_po_gate (signature gate, CTR-001)
+        'beast_proc_budget',        # reservation consume at PO creation
+        'purchase',
+        'purchase_approvals_flow',  # legacy PO approval being decommissioned (R-003)
+        'purchase_order_revision',  # amendment mechanism (flow 9.15, R-003)
+        'portal',
+    ],
+    'data': [
+        'security/ir.model.access.csv',
+        'security/po_security.xml',
+        'data/po_data.xml',
+        'views/po_views.xml',
+        'views/portal_templates.xml',
+    ],
     'application': False,
     'installable': True,
     'auto_install': False,
