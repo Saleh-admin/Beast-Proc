@@ -1,0 +1,545 @@
+# -*- coding: utf-8 -*-
+"""Budget Clearance & Reservation (Ticket flow 9.3, Spec v3 D10, ZBUD01/ZFUND01).
+
+Two operating modes producing the SAME "Cleared" outcome:
+
+* **internal** — a matching ``beast.budget.line`` on the single active
+  ``beast.budget.version`` covers the FULL amount → an *official* reservation.
+* **external** (Day-1 default, D10) — FP&A records the external reference and
+  attestation → a *provisional* reservation plus a
+  ``beast.external.budget.confirmation`` row, reconciled to a real line later.
+
+Hard controls (flow 9.3 blocking validations):
+
+* Full-amount, all-or-nothing — **no partial clearance ever** (BUD-001).
+* Duplicate/concurrent reservation check per cleared transaction (BUD-001).
+* Version preservation — a reservation keeps the budget version in force at
+  clearance even after a newer version is published.
+* Reservations capture before/after balance and the exact confirmer (AC).
+
+The mode and the dimension-subset key are configuration, never code:
+``ir.config_parameter`` ``beast_budget.mode`` (external/internal) and
+``beast_budget.key_levels`` (default ``'1,2,3'`` — which analytic levels key
+the budget, D10/A9 registry-driven).
+"""
+from odoo import api, fields, models, _
+from odoo.tools import float_compare
+
+MODE_PARAM = 'beast_budget.mode'
+KEY_LEVELS_PARAM = 'beast_budget.key_levels'
+
+#: reservation states that hold (commit) budget on their line
+RESERVING_STATES = ('cleared', 'consumed')
+
+VERSION_STATES = [
+    ('draft', 'Draft'),
+    ('active', 'Active'),
+    ('superseded', 'Superseded'),
+    ('closed', 'Closed'),
+]
+
+RESERVATION_STATES = [
+    ('draft', 'Draft'),
+    ('cleared', 'Cleared'),
+    ('released', 'Released'),
+    ('consumed', 'Consumed'),
+]
+
+
+class BeastBudgetVersion(models.Model):
+    _name = 'beast.budget.version'
+    _description = 'BEAST PROC Budget Version'
+    _order = 'fiscal_year desc, code'
+
+    code = fields.Char(required=True, index=True)
+    name = fields.Char(required=True)
+    fiscal_year = fields.Char(required=True, help="Fiscal year, e.g. '2026'.")
+    company_id = fields.Many2one(
+        'res.company', required=True, default=lambda self: self.env.company)
+    currency_id = fields.Many2one(
+        related='company_id.currency_id', string='Currency', readonly=True)
+    state = fields.Selection(VERSION_STATES, default='draft', required=True, index=True)
+    line_ids = fields.One2many('beast.budget.line', 'version_id', string='Budget Lines')
+    reservation_ids = fields.One2many(
+        'beast.budget.reservation', 'budget_version_id', string='Reservations')
+    reservation_count = fields.Integer(compute='_compute_reservation_count')
+    notes = fields.Text()
+
+    _sql_constraints = [
+        ('code_company_uniq', 'unique(code, company_id)',
+         'Budget version code must be unique per company.'),
+    ]
+
+    def _compute_reservation_count(self):
+        for rec in self:
+            rec.reservation_count = len(rec.reservation_ids)
+
+    def action_activate(self):
+        """Activate this version. Only ONE active version may exist per
+        company + fiscal year: any other active version of the same key is
+        superseded (its reservations keep pointing at it — version
+        preservation)."""
+        Audit = self.env['beast.audit.event']
+        for rec in self:
+            others = self.search([
+                ('id', '!=', rec.id),
+                ('company_id', '=', rec.company_id.id),
+                ('fiscal_year', '=', rec.fiscal_year),
+                ('state', '=', 'active'),
+            ])
+            others.write({'state': 'superseded'})
+            rec.write({'state': 'active'})
+            Audit.log(
+                rec._name, rec.id, 'BUD-VERSION-ACTIVATE',
+                reason=_('Budget version %s (%s / FY %s) activated.%s') % (
+                    rec.code, rec.company_id.name, rec.fiscal_year,
+                    others and _(' Superseded: %s.') % ', '.join(others.mapped('code')) or ''),
+                new_value='active')
+        return True
+
+    def action_close(self):
+        Audit = self.env['beast.audit.event']
+        for rec in self:
+            rec.write({'state': 'closed'})
+            Audit.log(rec._name, rec.id, 'BUD-VERSION-CLOSE',
+                      reason=_('Budget version %s closed.') % rec.code,
+                      new_value='closed')
+        return True
+
+    def action_view_reservations(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Reservations — %s') % self.code,
+            'res_model': 'beast.budget.reservation',
+            'view_mode': 'tree,form',
+            'domain': [('budget_version_id', '=', self.id)],
+            'context': {'search_default_group_kind': 1},
+        }
+
+
+class BeastBudgetLine(models.Model):
+    _name = 'beast.budget.line'
+    _description = 'BEAST PROC Budget Line'
+    _order = 'version_id, id'
+
+    version_id = fields.Many2one(
+        'beast.budget.version', required=True, ondelete='cascade', index=True)
+    company_id = fields.Many2one(related='version_id.company_id', store=True, readonly=True)
+    currency_id = fields.Many2one(
+        related='version_id.currency_id', string='Currency', readonly=True)
+    name = fields.Char(required=True)
+    gl_account_id = fields.Many2one(
+        'account.account', string='GL Account',
+        help="Empty = wildcard: the line matches any GL account.")
+    org_unit_ref = fields.Char(
+        string='Org Unit',
+        help="Organizational unit reference. Empty = wildcard.")
+    # Configurable dimension-subset key (D10/A9): which of these levels key
+    # the budget is registry-driven (ir.config_parameter beast_budget.key_levels).
+    analytic_account_ids_level_1 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 1',
+        help="Empty = wildcard for this level.")
+    analytic_account_ids_level_2 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 2',
+        help="Empty = wildcard for this level.")
+    analytic_account_ids_level_3 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 3',
+        help="Empty = wildcard for this level.")
+    amount = fields.Monetary(string='Budget Amount', currency_field='currency_id')
+    reserved_amount = fields.Monetary(
+        compute='_compute_amounts', store=True, currency_field='currency_id',
+        help="Sum of active (cleared/consumed) reservations on this line.")
+    available_amount = fields.Monetary(
+        compute='_compute_amounts', store=True, currency_field='currency_id',
+        help="Budget amount minus active reservations.")
+    reservation_ids = fields.One2many(
+        'beast.budget.reservation', 'budget_line_id', string='Reservations')
+
+    @api.depends('amount', 'reservation_ids', 'reservation_ids.state',
+                 'reservation_ids.amount')
+    def _compute_amounts(self):
+        for line in self:
+            reserved = sum(
+                r.amount for r in line.reservation_ids if r.state in RESERVING_STATES)
+            line.reserved_amount = reserved
+            line.available_amount = (line.amount or 0.0) - reserved
+
+    @api.model
+    def _get_key_levels(self):
+        """The configured dimension-subset key (D10/A9) — which analytic
+        levels participate in budget matching. Registry-driven, never
+        hardcoded."""
+        raw = self.env['ir.config_parameter'].sudo().get_param(
+            KEY_LEVELS_PARAM, '1,2,3')
+        levels = []
+        for token in (raw or '').split(','):
+            token = token.strip()
+            if token.isdigit() and ('analytic_account_ids_level_%s' % token) in self._fields:
+                levels.append(int(token))
+        return levels or [1, 2, 3]
+
+    def matches(self, gl_account=None, org_unit_ref=None, level_values=None):
+        """True iff this line matches the given coordinates.
+
+        Matching is on GL account + org unit + the configured key levels.
+        An EMPTY line value is a wildcard (matches anything); a SET line
+        value must equal the provided value.
+
+        :param gl_account: ``account.account`` record or id (or None)
+        :param org_unit_ref: org unit reference string (or None)
+        :param level_values: dict {level_index: analytic account record/id}
+                             (int or str keys accepted)
+        """
+        self.ensure_one()
+        level_values = level_values or {}
+
+        def _rid(value):
+            return value.id if hasattr(value, 'id') else value
+
+        if self.gl_account_id and self.gl_account_id.id != _rid(gl_account):
+            return False
+        if self.org_unit_ref and self.org_unit_ref != org_unit_ref:
+            return False
+        for level in self._get_key_levels():
+            line_value = getattr(self, 'analytic_account_ids_level_%d' % level)
+            if not line_value:
+                continue  # wildcard
+            given = level_values.get(level, level_values.get(str(level)))
+            if line_value.id != _rid(given):
+                return False
+        return True
+
+
+class BeastBudgetReservation(models.Model):
+    _name = 'beast.budget.reservation'
+    _description = 'BEAST PROC Budget Reservation'
+    _order = 'id desc'
+    _rec_name = 'reference'
+
+    reference = fields.Char(
+        readonly=True, copy=False, default=lambda self: _('New'), index=True)
+    model_name = fields.Char(
+        string='Source Model', index=True,
+        help="Model of the cleared transaction (usually beast.proc.request).")
+    res_id = fields.Integer(string='Source Record', index=True)
+    amount = fields.Monetary(required=True, currency_field='currency_id')
+    currency_id = fields.Many2one(
+        'res.currency', required=True,
+        default=lambda self: self.env.company.currency_id)
+    company_id = fields.Many2one(
+        'res.company', default=lambda self: self.env.company)
+    budget_version_id = fields.Many2one(
+        'beast.budget.version', string='Budget Version', readonly=True,
+        help="The budget version in force at clearance. Version preservation: "
+             "this stays even if a newer version supersedes it later.")
+    budget_line_id = fields.Many2one(
+        'beast.budget.line', string='Budget Line', index=True,
+        help="Internal mode only (or set by reconciliation of a provisional "
+             "reservation).")
+    kind = fields.Selection([
+        ('official', 'Official (internal budget)'),
+        ('provisional', 'Provisional (external budget)'),
+    ], required=True, default='provisional', index=True)
+    state = fields.Selection(
+        RESERVATION_STATES, default='draft', required=True, index=True)
+    cleared_by_id = fields.Many2one('res.users', string='Cleared By', readonly=True)
+    cleared_at = fields.Datetime(readonly=True)
+    before_balance = fields.Monetary(
+        readonly=True, currency_field='currency_id',
+        help="Line availability captured immediately before clearance (AC: "
+             "reservation shows before/after balance).")
+    after_balance = fields.Monetary(readonly=True, currency_field='currency_id')
+    external_reference = fields.Char(
+        help="External mode: reference of the outside-BEAST budget confirmation.")
+    external_confirmation_ids = fields.One2many(
+        'beast.external.budget.confirmation', 'reservation_id',
+        string='External Confirmations')
+    notes = fields.Text()
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get('reference') or vals['reference'] == _('New'):
+                vals['reference'] = self.env['ir.sequence'].next_by_code(
+                    'beast.budget.reservation') or _('New')
+        return super().create(vals_list)
+
+    # ------------------------------------------------------------------
+    # Audit helper — all state changes audited (BUD-*), on the CLEARED
+    # TRANSACTION's trail (its timeline shows the budget events) with the
+    # reservation reference as evidence.
+    # ------------------------------------------------------------------
+    def _audit(self, action_code, reason, new_value=None):
+        self.ensure_one()
+        self.env['beast.audit.event'].log(
+            self.model_name or self._name, self.res_id or self.id, action_code,
+            reason=reason, new_value=new_value, evidence_ref=self.reference)
+
+    # ------------------------------------------------------------------
+    # THE clearance API (Phase 4 wiring entry point)
+    # ------------------------------------------------------------------
+    @api.model
+    def clear_for(self, record, amount, gl_account=None, org_unit_ref=None,
+                  level_values=None, external_reference=None, attestation=None):
+        """Clear budget for ``record`` for the FULL ``amount`` — all-or-nothing,
+        no partial clearance ever (flow 9.3 / BUD-001).
+
+        Mode is configuration (``beast_budget.mode``): ``'external'`` (Day-1
+        default, D10) or ``'internal'``. BOTH modes return a ``state='cleared'``
+        reservation — the SAME outcome shape.
+        """
+        Error = self.env['beast.error.code']
+        company = getattr(record, 'company_id', False) or self.env.company
+        currency = company.currency_id
+        reference = '%s,%s' % (record._name, record.id)
+
+        # Duplicate/concurrent reservation check (blocking validation).
+        duplicate = self.search([
+            ('model_name', '=', record._name),
+            ('res_id', '=', record.id),
+            ('state', 'in', ('draft',) + RESERVING_STATES),
+        ], limit=1)
+        if duplicate:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('Duplicate/concurrent reservation: %s already holds a '
+                         'non-released reservation (%s, state %s). A transaction '
+                         'may carry only one active budget clearance.')
+                       % (reference, duplicate.reference, duplicate.state),
+                required_action=_('Release the existing reservation before '
+                                  'clearing again, or use it as-is.'),
+                reference=duplicate.reference)
+
+        mode = self.env['ir.config_parameter'].sudo().get_param(
+            MODE_PARAM, 'external')
+        if mode == 'internal':
+            return self._clear_internal(
+                record, amount, company, currency,
+                gl_account=gl_account, org_unit_ref=org_unit_ref,
+                level_values=level_values)
+        return self._clear_external(
+            record, amount, company, currency,
+            external_reference=external_reference, attestation=attestation)
+
+    @api.model
+    def _clear_internal(self, record, amount, company, currency,
+                        gl_account=None, org_unit_ref=None, level_values=None):
+        Error = self.env['beast.error.code']
+        reference = '%s,%s' % (record._name, record.id)
+        fiscal_year = str(fields.Date.context_today(self).year)
+        version = self.env['beast.budget.version'].search([
+            ('company_id', '=', company.id),
+            ('fiscal_year', '=', fiscal_year),
+            ('state', '=', 'active'),
+        ], limit=1)
+        if not version:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('No active budget version exists for %s / FY %s. '
+                         'Required %s %.2f, available %s 0.00.')
+                       % (company.name, fiscal_year,
+                          currency.name, amount, currency.name),
+                required_action=_('Activate the fiscal-year budget version or '
+                                  'switch to external confirmation mode.'),
+                reference=reference)
+        line = next(
+            (l for l in version.line_ids
+             if l.matches(gl_account=gl_account, org_unit_ref=org_unit_ref,
+                          level_values=level_values)),
+            None)
+        if line is None:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('No budget line of version %s matches the request '
+                         'coordinates (GL account / org unit / key dimension '
+                         'levels). Required %s %.2f, available %s 0.00.')
+                       % (version.code, currency.name, amount, currency.name),
+                required_action=_('Correct the request coordinates or add a '
+                                  'matching budget line.'),
+                reference=reference)
+        if float_compare(line.available_amount, amount,
+                         precision_rounding=currency.rounding or 0.01) < 0:
+            # Full-amount all-or-nothing — NO partial clearance ever.
+            Error.raise_error(
+                'BUD-001',
+                reason=_('Insufficient budget on line "%s" (version %s): '
+                         'required %s %.2f vs available %s %.2f. Partial '
+                         'clearance is not permitted (all-or-nothing).')
+                       % (line.name, version.code,
+                          currency.name, amount,
+                          currency.name, line.available_amount),
+                required_action=_('Revise the request amount, transfer budget, '
+                                  'or return the request.'),
+                reference=reference)
+        before = line.available_amount
+        reservation = self.create({
+            'model_name': record._name,
+            'res_id': record.id,
+            'amount': amount,
+            'currency_id': currency.id,
+            'company_id': company.id,
+            'budget_version_id': version.id,
+            'budget_line_id': line.id,
+            'kind': 'official',
+            'state': 'cleared',
+            'cleared_by_id': self.env.uid,
+            'cleared_at': fields.Datetime.now(),
+            'before_balance': before,
+            'after_balance': before - amount,
+        })
+        reservation._audit(
+            'BUD-CLEARED',
+            _('Internal budget cleared for the full amount %s %.2f on line "%s" '
+              '(version %s). Balance %.2f → %.2f.')
+            % (currency.name, amount, line.name, version.code,
+               before, before - amount),
+            new_value='cleared')
+        return reservation
+
+    @api.model
+    def _clear_external(self, record, amount, company, currency,
+                        external_reference=None, attestation=None):
+        Error = self.env['beast.error.code']
+        reference = '%s,%s' % (record._name, record.id)
+        if not external_reference or not attestation:
+            Error.raise_error(
+                'ATT-001',
+                reason=_('External confirmation requires reference and '
+                         'attestation: the outside-BEAST budget reference and '
+                         'the attestation statement are both mandatory.'),
+                required_action=_('Record the external system/e-mail reference '
+                                  'and the attestation statement (ZFUND01).'),
+                reference=reference)
+        reservation = self.create({
+            'model_name': record._name,
+            'res_id': record.id,
+            'amount': amount,
+            'currency_id': currency.id,
+            'company_id': company.id,
+            'kind': 'provisional',
+            'state': 'cleared',
+            'cleared_by_id': self.env.uid,
+            'cleared_at': fields.Datetime.now(),
+            'external_reference': external_reference,
+        })
+        self.env['beast.external.budget.confirmation'].create({
+            'reservation_id': reservation.id,
+            'reference': external_reference,
+            'attestation': attestation,
+        })
+        reservation._audit(
+            'BUD-CLEARED-EXTERNAL',
+            _('External budget confirmed for the full amount %s %.2f '
+              '(reference: %s). Provisional reservation created; reconciled '
+              'once the internal budget exists.')
+            % (currency.name, amount, external_reference),
+            new_value='cleared')
+        return reservation
+
+    @api.model
+    def reconcile_provisional(self, reservation, budget_line):
+        """Attach a provisional (external-mode) reservation to a real budget
+        line once the internal budget exists (flow 9.3 step 6). Full-amount
+        exact cover required — no partial reconciliation."""
+        Error = self.env['beast.error.code']
+        if reservation.kind != 'provisional':
+            Error.raise_error(
+                'BUD-001',
+                reason=_('Reservation %s is not provisional — only provisional '
+                         '(external-mode) reservations can be reconciled.')
+                       % reservation.reference,
+                reference=reservation.reference)
+        currency = budget_line.currency_id or reservation.currency_id
+        if float_compare(budget_line.available_amount, reservation.amount,
+                         precision_rounding=currency.rounding or 0.01) < 0:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('Budget line "%s" cannot cover reservation %s in full: '
+                         'required %s %.2f vs available %s %.2f. No partial '
+                         'reconciliation.')
+                       % (budget_line.name, reservation.reference,
+                          currency.name, reservation.amount,
+                          currency.name, budget_line.available_amount),
+                required_action=_('Select a line with sufficient availability '
+                                  'or create a blocking reconciliation task.'),
+                reference=reservation.reference)
+        before = budget_line.available_amount
+        reservation.write({
+            'kind': 'official',
+            'budget_line_id': budget_line.id,
+            'budget_version_id': budget_line.version_id.id,
+            'before_balance': before,
+            'after_balance': before - reservation.amount,
+        })
+        reservation._audit(
+            'BUD-RECONCILE',
+            _('Provisional reservation reconciled to budget line "%s" '
+              '(version %s). Balance %.2f → %.2f.')
+            % (budget_line.name, budget_line.version_id.code,
+               before, before - reservation.amount),
+            new_value='official')
+        return reservation
+
+    # ------------------------------------------------------------------
+    # Lifecycle actions
+    # ------------------------------------------------------------------
+    def action_release(self):
+        """Release the reservation (e.g. PR returned/rejected/closed) —
+        frees the budget line availability."""
+        Error = self.env['beast.error.code']
+        for rec in self:
+            if rec.state not in RESERVING_STATES:
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('Only a cleared or consumed reservation can be '
+                             'released (%s is %s).') % (rec.reference, rec.state),
+                    reference=rec.reference)
+            rec.write({'state': 'released'})
+            rec._audit(
+                'BUD-RELEASE',
+                _('Reservation %s released — %s %.2f returned to availability.')
+                % (rec.reference, rec.currency_id.name, rec.amount),
+                new_value='released')
+        return True
+
+    def action_consume(self):
+        """Mark consumption once the PO is issued later in the flow."""
+        Error = self.env['beast.error.code']
+        for rec in self:
+            if rec.state != 'cleared':
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('Only a cleared reservation can be consumed '
+                             '(%s is %s).') % (rec.reference, rec.state),
+                    reference=rec.reference)
+            rec.write({'state': 'consumed'})
+            rec._audit(
+                'BUD-CONSUME',
+                _('Reservation %s consumed (PO issued).') % rec.reference,
+                new_value='consumed')
+        return True
+
+
+class BeastExternalBudgetConfirmation(models.Model):
+    """External-mode attestation record (flow 9.3 step 3, D10: budget confirmed
+    OUTSIDE BEAST at go-live). Its creation completes an external clearance."""
+    _name = 'beast.external.budget.confirmation'
+    _description = 'BEAST PROC External Budget Confirmation'
+    _order = 'id desc'
+    _rec_name = 'reference'
+
+    reservation_id = fields.Many2one(
+        'beast.budget.reservation', required=True, ondelete='cascade', index=True)
+    confirmed_by_id = fields.Many2one(
+        'res.users', string='Confirmed By', required=True, readonly=True,
+        default=lambda self: self.env.user)
+    confirmed_at = fields.Datetime(
+        required=True, readonly=True, default=fields.Datetime.now)
+    reference = fields.Char(
+        required=True,
+        help="The external system / e-mail reference of the budget confirmation.")
+    attestation = fields.Text(
+        required=True, help="The attestation statement.")
+    attachment_id = fields.Many2one(
+        'ir.attachment', string='Evidence', help="Optional evidence attachment.")

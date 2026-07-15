@@ -1,0 +1,225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_beast_proc_request_form" model="ir.ui.view">
+        <field name="name">beast.proc.request.form</field>
+        <field name="model">beast.proc.request</field>
+        <field name="arch" type="xml">
+            <form string="Purchase Request">
+                <header>
+                    <button name="action_submit" type="object" string="Submit"
+                            class="oe_highlight" states="draft,returned"/>
+                    <button name="action_cancel" type="object" string="Cancel"
+                            states="draft"
+                            confirm="Cancel this purchase request? The record and its audit trail are preserved."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,submitted,business_review,budget_check,approved,sourcing,tendering,evaluation,awarded,contracted,po_issued,delivered,closed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-file-text-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1" placeholder="PR/…"/></h1>
+                        <h3><field name="requester_id" attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/></h3>
+                    </div>
+                    <group>
+                        <group string="Context">
+                            <field name="context_type" widget="radio"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))],
+                                           'required': [('state', 'in', ('draft', 'returned'))]}"/>
+                            <field name="org_unit_ref"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="event_ref"
+                                   attrs="{'invisible': [('context_type', '!=', 'event')],
+                                           'required': [('context_type', '=', 'event')],
+                                           'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Request">
+                            <field name="business_case"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="need_date"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="amount_total"/>
+                            <field name="cost_string" readonly="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Lines" name="page_lines">
+                            <field name="line_ids"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}">
+                                <tree editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="catalogue_item_id"/>
+                                    <field name="name"/>
+                                    <field name="quantity"/>
+                                    <field name="uom_id"/>
+                                    <field name="price_estimate"/>
+                                    <field name="subtotal" sum="Total"/>
+                                    <field name="gl_account_id" optional="show"/>
+                                    <field name="cost_string" optional="show"/>
+                                    <field name="analytic_account_ids_level_1" optional="show"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_2" optional="show"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_3" optional="show"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_4" optional="hide"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_5" optional="hide"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_6" optional="hide"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_7" optional="hide"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_8" optional="hide"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_9" optional="hide"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_10" optional="hide"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="pending_catalogue_request_id" optional="hide"/>
+                                    <field name="survey_user_input_id" optional="hide"/>
+                                    <field name="smart_questions_done" optional="hide"/>
+                                    <field name="currency_id" invisible="1"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Timeline" name="page_timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                        <page string="Details" name="page_details">
+                            <group>
+                                <group string="Submission Snapshot (frozen)">
+                                    <field name="submitted_at" readonly="1"/>
+                                    <field name="config_snapshot" readonly="1"/>
+                                    <field name="catalogue_snapshot" readonly="1"/>
+                                    <field name="sourcing_route" readonly="1"/>
+                                </group>
+                                <group string="Assignment">
+                                    <field name="context_type" readonly="1"/>
+                                    <field name="org_unit_ref" readonly="1"/>
+                                    <field name="event_ref" readonly="1"/>
+                                    <field name="business_case" readonly="1"/>
+                                    <field name="need_date" readonly="1"/>
+                                </group>
+                            </group>
+                            <group string="Description">
+                                <field name="description" nolabel="1"
+                                       attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_proc_request_tree" model="ir.ui.view">
+        <field name="name">beast.proc.request.tree</field>
+        <field name="model">beast.proc.request</field>
+        <field name="arch" type="xml">
+            <tree decoration-info="state == 'draft'"
+                  decoration-danger="state in ('rejected', 'cancelled')"
+                  decoration-warning="state == 'returned'">
+                <field name="reference"/>
+                <field name="requester_id"/>
+                <field name="context_type"/>
+                <field name="org_unit_ref" optional="show"/>
+                <field name="event_ref" optional="hide"/>
+                <field name="business_case" optional="hide"/>
+                <field name="need_date"/>
+                <field name="amount_total" sum="Total"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="submitted_at" optional="hide"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_proc_request_search" model="ir.ui.view">
+        <field name="name">beast.proc.request.search</field>
+        <field name="model">beast.proc.request</field>
+        <field name="arch" type="xml">
+            <search string="Purchase Requests">
+                <field name="reference"/>
+                <field name="requester_id"/>
+                <field name="org_unit_ref"/>
+                <field name="event_ref"/>
+                <filter name="filter_my" string="My Requests"
+                        domain="[('requester_id', '=', uid)]"/>
+                <separator/>
+                <filter name="filter_draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="filter_in_flight" string="In Flight"
+                        domain="[('state', 'not in', ('draft', 'closed', 'rejected', 'cancelled'))]"/>
+                <filter name="filter_returned" string="Returned" domain="[('state', '=', 'returned')]"/>
+                <separator/>
+                <filter name="filter_corporate" string="Corporate"
+                        domain="[('context_type', '=', 'corporate')]"/>
+                <filter name="filter_event" string="Event"
+                        domain="[('context_type', '=', 'event')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                    <filter name="group_context" string="Context" context="{'group_by': 'context_type'}"/>
+                    <filter name="group_requester" string="Requester" context="{'group_by': 'requester_id'}"/>
+                    <filter name="group_business_case" string="Business Case"
+                            context="{'group_by': 'business_case'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ZPR01 — Create Purchase Request -->
+    <record id="action_zpr01" model="ir.actions.act_window">
+        <field name="name">Create Purchase Request</field>
+        <field name="res_model">beast.proc.request</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_beast_proc_request_form"/>
+        <field name="target">current</field>
+        <field name="context">{'default_state': 'draft'}</field>
+    </record>
+
+    <!-- ZPR04 — Purchase Request List -->
+    <record id="action_zpr04" model="ir.actions.act_window">
+        <field name="name">Purchase Requests</field>
+        <field name="res_model">beast.proc.request</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_proc_request_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create your first purchase request</p>
+            <p>Pick your Corporate or Event context, select catalogue items and submit (ZPR01).</p>
+        </field>
+    </record>
+
+    <!-- ZPR05 — Purchase Request Monitoring (all, grouped by status) -->
+    <record id="action_zpr05" model="ir.actions.act_window">
+        <field name="name">PR Monitoring</field>
+        <field name="res_model">beast.proc.request</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_proc_request_search"/>
+        <field name="context">{'search_default_group_state': 1}</field>
+    </record>
+
+    <menuitem id="menu_beast_pr_root" name="Purchase Requests"
+              parent="beast_proc_core.menu_beast_root" sequence="5"/>
+    <menuitem id="menu_beast_pr_create" name="Create PR (ZPR01)"
+              parent="menu_beast_pr_root" action="action_zpr01" sequence="10"/>
+    <menuitem id="menu_beast_pr_list" name="Purchase Requests (ZPR04)"
+              parent="menu_beast_pr_root" action="action_zpr04" sequence="20"/>
+    <menuitem id="menu_beast_pr_monitor" name="PR Monitoring (ZPR05)"
+              parent="menu_beast_pr_root" action="action_zpr05" sequence="30"/>
+</odoo>

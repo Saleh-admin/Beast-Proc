@@ -1,0 +1,370 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============ Budget versions (ZBUD01) ============ -->
+    <record id="view_beast_budget_version_tree" model="ir.ui.view">
+        <field name="name">beast.budget.version.tree</field>
+        <field name="model">beast.budget.version</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="state == 'active'"
+                  decoration-muted="state in ('superseded', 'closed')">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="fiscal_year"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="state"/>
+                <field name="currency_id" invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_budget_version_form" model="ir.ui.view">
+        <field name="name">beast.budget.version.form</field>
+        <field name="model">beast.budget.version</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_activate" type="object" string="Activate"
+                            class="oe_highlight" states="draft"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                            confirm="Activating this version supersedes any other active version of the same company and fiscal year. Existing reservations keep their original version. Continue?"/>
+                    <button name="action_close" type="object" string="Close"
+                            states="active,superseded"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,active,superseded,closed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_reservations" type="object"
+                                class="oe_stat_button" icon="fa-lock">
+                            <field name="reservation_count" widget="statinfo"
+                                   string="Reservations"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="code" attrs="{'readonly': [('state', '!=', 'draft')]}"/></h1>
+                        <h3><field name="name"/></h3>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="fiscal_year"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="company_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="currency_id"/>
+                        </group>
+                        <group>
+                            <field name="notes"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Budget Lines" name="lines">
+                            <field name="line_ids"
+                                   attrs="{'readonly': [('state', 'in', ('superseded', 'closed'))]}">
+                                <tree editable="bottom">
+                                    <field name="name"/>
+                                    <field name="gl_account_id"/>
+                                    <field name="org_unit_ref"/>
+                                    <field name="analytic_account_ids_level_1"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_2"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="analytic_account_ids_level_3"
+                                           context="{'hide_locked_analytic': True}"/>
+                                    <field name="amount" sum="Total"/>
+                                    <field name="reserved_amount" sum="Reserved"/>
+                                    <field name="available_amount" sum="Available"/>
+                                    <field name="currency_id" invisible="1"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_budget_version_search" model="ir.ui.view">
+        <field name="name">beast.budget.version.search</field>
+        <field name="model">beast.budget.version</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="fiscal_year"/>
+                <filter name="filter_active" string="Active"
+                        domain="[('state', '=', 'active')]"/>
+                <filter name="filter_draft" string="Draft"
+                        domain="[('state', '=', 'draft')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_fy" string="Fiscal Year"
+                            context="{'group_by': 'fiscal_year'}"/>
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ZBUD01 — Budget Control Center (EXACT xmlid for the T-code seed) -->
+    <record id="action_zbud01" model="ir.actions.act_window">
+        <field name="name">Budget Control Center (ZBUD01)</field>
+        <field name="res_model">beast.budget.version</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_budget_version_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a budget version</p>
+            <p>Versions carry budget lines; activating one supersedes the previous
+               active version of the same company and fiscal year, while existing
+               reservations keep their original version (version preservation).</p>
+        </field>
+    </record>
+
+    <!-- ============ Reservations ============ -->
+    <record id="view_beast_budget_reservation_tree" model="ir.ui.view">
+        <field name="name">beast.budget.reservation.tree</field>
+        <field name="model">beast.budget.reservation</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="state == 'cleared'"
+                  decoration-muted="state == 'released'">
+                <field name="reference"/>
+                <field name="model_name"/>
+                <field name="res_id"/>
+                <field name="kind"/>
+                <field name="amount"/>
+                <field name="before_balance" optional="hide"/>
+                <field name="after_balance" optional="hide"/>
+                <field name="budget_version_id"/>
+                <field name="budget_line_id" optional="show"/>
+                <field name="cleared_by_id"/>
+                <field name="cleared_at"/>
+                <field name="state"/>
+                <field name="currency_id" invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_budget_reservation_form" model="ir.ui.view">
+        <field name="name">beast.budget.reservation.form</field>
+        <field name="model">beast.budget.reservation</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_release" type="object" string="Release"
+                            states="cleared,consumed"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                            confirm="Release this reservation and return the amount to availability?"/>
+                    <button name="action_consume" type="object" string="Mark Consumed"
+                            states="cleared"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,cleared,consumed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="reference"/></h1>
+                    </div>
+                    <group>
+                        <group string="Cleared Transaction">
+                            <field name="model_name"/>
+                            <field name="res_id"/>
+                            <field name="kind"/>
+                            <field name="amount"/>
+                            <field name="currency_id"/>
+                        </group>
+                        <group string="Clearance">
+                            <field name="cleared_by_id"/>
+                            <field name="cleared_at"/>
+                            <field name="before_balance"/>
+                            <field name="after_balance"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Budget (version preserved at clearance)">
+                            <field name="budget_version_id"/>
+                            <field name="budget_line_id"
+                                   attrs="{'readonly': [('kind', '=', 'official')]}"/>
+                        </group>
+                        <group string="External Mode">
+                            <field name="external_reference"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="External Confirmations" name="confirmations"
+                              attrs="{'invisible': [('kind', '=', 'official'), ('external_confirmation_ids', '=', [])]}">
+                            <field name="external_confirmation_ids" readonly="1">
+                                <tree>
+                                    <field name="reference"/>
+                                    <field name="confirmed_by_id"/>
+                                    <field name="confirmed_at"/>
+                                    <field name="attachment_id"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_budget_reservation_search" model="ir.ui.view">
+        <field name="name">beast.budget.reservation.search</field>
+        <field name="model">beast.budget.reservation</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="reference"/>
+                <field name="model_name"/>
+                <field name="external_reference"/>
+                <filter name="filter_open" string="Draft / Cleared"
+                        domain="[('state', 'in', ('draft', 'cleared'))]"/>
+                <filter name="filter_official" string="Official"
+                        domain="[('kind', '=', 'official')]"/>
+                <filter name="filter_provisional" string="Provisional"
+                        domain="[('kind', '=', 'provisional')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_kind" string="Kind"
+                            context="{'group_by': 'kind'}"/>
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_version" string="Budget Version"
+                            context="{'group_by': 'budget_version_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ZFUND01 — FP&A Funding Clearance (EXACT xmlid for the T-code seed) -->
+    <record id="action_zfund01" model="ir.actions.act_window">
+        <field name="name">FP&amp;A Funding Clearance (ZFUND01)</field>
+        <field name="res_model">beast.budget.reservation</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_budget_reservation_search"/>
+        <field name="domain">[('state', 'in', ('draft', 'cleared'))]</field>
+        <field name="context">{'search_default_group_kind': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No pending clearances</p>
+            <p>Run "Clear Budget" to confirm the full amount — internal reservation
+               or external confirmation with reference and attestation. Partial
+               clearance is never available.</p>
+        </field>
+    </record>
+
+    <record id="action_beast_budget_reservation_all" model="ir.actions.act_window">
+        <field name="name">Budget Reservations</field>
+        <field name="res_model">beast.budget.reservation</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_budget_reservation_search"/>
+    </record>
+
+    <!-- ============ External confirmations ============ -->
+    <record id="view_beast_external_budget_confirmation_tree" model="ir.ui.view">
+        <field name="name">beast.external.budget.confirmation.tree</field>
+        <field name="model">beast.external.budget.confirmation</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="reference"/>
+                <field name="reservation_id"/>
+                <field name="confirmed_by_id"/>
+                <field name="confirmed_at"/>
+                <field name="attachment_id"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_external_budget_confirmation_form" model="ir.ui.view">
+        <field name="name">beast.external.budget.confirmation.form</field>
+        <field name="model">beast.external.budget.confirmation</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h1><field name="reference"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="reservation_id"/>
+                            <field name="attachment_id"/>
+                        </group>
+                        <group>
+                            <field name="confirmed_by_id"/>
+                            <field name="confirmed_at"/>
+                        </group>
+                    </group>
+                    <group string="Attestation">
+                        <field name="attestation" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_external_budget_confirmation" model="ir.actions.act_window">
+        <field name="name">External Budget Confirmations</field>
+        <field name="res_model">beast.external.budget.confirmation</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- ============ Clearance wizard (ZFUND01 users, external mode) ============ -->
+    <record id="view_beast_budget_clear_wizard_form" model="ir.ui.view">
+        <field name="name">beast.budget.clear.wizard.form</field>
+        <field name="model">beast.budget.clear.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <div class="alert alert-info" role="alert">
+                    Full-amount clearance only — partial clearance is not available
+                    (all-or-nothing). The operating mode is resolved from
+                    configuration, never chosen here.
+                </div>
+                <group>
+                    <group>
+                        <field name="model_name"/>
+                        <field name="res_id"/>
+                        <field name="amount"/>
+                        <field name="currency_id"/>
+                    </group>
+                    <group>
+                        <field name="mode"/>
+                        <field name="external_reference"
+                               attrs="{'required': [('mode', '=', 'external')]}"/>
+                    </group>
+                </group>
+                <group string="Attestation"
+                       attrs="{'invisible': [('mode', '!=', 'external')]}">
+                    <field name="attestation" nolabel="1"
+                           attrs="{'required': [('mode', '=', 'external')]}"
+                           placeholder="I attest that the full amount is confirmed against the external approved budget..."/>
+                </group>
+                <footer>
+                    <button name="action_clear" type="object" string="Clear Full Amount"
+                            class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_budget_clear_wizard" model="ir.actions.act_window">
+        <field name="name">Clear Budget</field>
+        <field name="res_model">beast.budget.clear.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- ============ Menu ============ -->
+    <menuitem id="menu_beast_budget_root" name="Budget"
+              parent="beast_proc_core.menu_beast_root" sequence="30"/>
+    <menuitem id="menu_beast_budget_zbud01" action="action_zbud01"
+              parent="menu_beast_budget_root" sequence="10"/>
+    <menuitem id="menu_beast_budget_zfund01" action="action_zfund01"
+              parent="menu_beast_budget_root" sequence="20"/>
+    <menuitem id="menu_beast_budget_clear_wizard" action="action_beast_budget_clear_wizard"
+              parent="menu_beast_budget_root" sequence="30"/>
+    <menuitem id="menu_beast_budget_reservations" action="action_beast_budget_reservation_all"
+              parent="menu_beast_budget_root" sequence="40"/>
+    <menuitem id="menu_beast_budget_external_confirmations"
+              action="action_beast_external_budget_confirmation"
+              parent="menu_beast_budget_root" sequence="50"/>
+
+</odoo>

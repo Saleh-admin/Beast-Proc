@@ -1,0 +1,435 @@
+# -*- coding: utf-8 -*-
+"""Purchase Request — flow 9.1 (PR Context, Catalogue & Requirement Capture).
+
+``action_submit`` is the heart of the flow: the ordered blocking validations
+(context, org unit, lines, catalogue availability, smart questions, financial
+dimensions, cost string), then the immutable submission snapshot (config +
+catalogue versions), the PR-SUBMIT audit event, and the hand-off to the
+workflow engine — the SOLE state mutator from that point on (directive 6:
+this model never writes its own ``state``; a guard enforces it).
+
+After submission the captured content is FROZEN (version preservation);
+only a targeted return (state ``returned``) reopens it for correction.
+"""
+import json
+
+from odoo import api, fields, models, _
+
+# Canonical PR statuses (Ticket §18.2) — stage codes of BEAST.PR plus the
+# entry/exit/terminal states the engine syncs.
+PR_STATES = [
+    ('draft', 'Draft'),
+    ('submitted', 'Submitted'),
+    ('business_review', 'Business Review'),
+    ('budget_check', 'Budget Check'),
+    ('approved', 'Approved'),
+    ('sourcing', 'Sourcing'),
+    ('tendering', 'Tendering'),
+    ('evaluation', 'Evaluation'),
+    ('awarded', 'Awarded'),
+    ('contracted', 'Contracted'),
+    ('po_issued', 'PO Issued'),
+    ('delivered', 'Delivered'),
+    ('closed', 'Closed'),
+    ('returned', 'Returned'),
+    ('rejected', 'Rejected'),
+    ('cancelled', 'Cancelled'),
+]
+
+BUSINESS_CASES = [
+    ('normal', 'Normal'),
+    ('soundstorm', 'Soundstorm'),
+    ('artist_fees', 'Artist Fees'),
+]
+
+# Content frozen after submission (version preservation). Editable again only
+# in state 'returned' (targeted return reopens the flagged content).
+PROTECTED_HEADER_FIELDS = {
+    'requester_id', 'company_id', 'context_type', 'org_unit_ref', 'event_ref',
+    'business_case', 'need_date', 'description', 'currency_id', 'line_ids',
+}
+PROTECTED_LINE_FIELDS = {
+    'request_id', 'sequence', 'catalogue_item_id', 'pending_catalogue_request_id',
+    'name', 'description', 'quantity', 'uom_id', 'price_estimate',
+    'gl_account_id', 'survey_user_input_id', 'smart_questions_done',
+} | {'analytic_account_ids_level_%d' % i for i in range(1, 11)}
+
+
+class BeastProcRequest(models.Model):
+    _name = 'beast.proc.request'
+    _description = 'BEAST PROC Purchase Request'
+    _inherit = ['beast.transaction.mixin', 'mail.thread', 'mail.activity.mixin']
+    _order = 'id desc'
+    _rec_name = 'reference'
+
+    reference = fields.Char(readonly=True, copy=False, index=True,
+                            help="Assigned from the PR sequence at creation.")
+    requester_id = fields.Many2one(
+        'res.users', string='Requester', required=True, index=True, tracking=True,
+        default=lambda self: self.env.uid,
+        help="Read-only after submission (frozen content).")
+    company_id = fields.Many2one('res.company', required=True,
+                                 default=lambda self: self.env.company)
+    context_type = fields.Selection(
+        [('corporate', 'Corporate'), ('event', 'Event')], string='Context',
+        tracking=True,
+        help="Exactly one Corporate XOR Event context (flow 9.1 step 1). "
+             "Enforced at submission (DEPT-001).")
+    org_unit_ref = fields.Char(
+        string='Business Unit / Org Unit',
+        help="Corporate Business Unit (or the organizational owner for an "
+             "event request). Mandatory at submission (DEPT-001).")
+    event_ref = fields.Char(
+        string='Event',
+        help="Mandatory when the context is Event (e.g. Soundstorm 2027).")
+    business_case = fields.Selection(BUSINESS_CASES, required=True, default='normal')
+    need_date = fields.Date(help="Required at submission; must not be in the past.")
+    description = fields.Text()
+    currency_id = fields.Many2one(
+        'res.currency', required=True,
+        default=lambda self: self.env.company.currency_id)
+    amount_total = fields.Monetary(
+        compute='_compute_amount_total', store=True, currency_field='currency_id')
+    state = fields.Selection(
+        PR_STATES, default='draft', required=True, readonly=True, index=True,
+        tracking=True, copy=False,
+        help="Written exclusively by the workflow engine (directive 6).")
+    config_snapshot = fields.Char(
+        readonly=True, copy=False,
+        help="Published configuration versions frozen at submission.")
+    catalogue_snapshot = fields.Char(
+        readonly=True, copy=False,
+        help="Catalogue item codes + versions frozen at submission.")
+    submitted_at = fields.Datetime(readonly=True, copy=False)
+    line_ids = fields.One2many('beast.proc.request.line', 'request_id', string='Lines')
+    sourcing_route = fields.Char(readonly=True, copy=False,
+                                 help="Set by the sourcing engine (Phase 5).")
+    cost_string = fields.Char(readonly=True, copy=False,
+                              help="Header roll-up of the first line's cost string.")
+
+    # ------------------------------------------------------------------
+    # ORM
+    # ------------------------------------------------------------------
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get('reference'):
+                vals['reference'] = self.env['ir.sequence'].next_by_code(
+                    'beast.proc.request') or '/'
+        return super().create(vals_list)
+
+    @api.depends('line_ids.subtotal')
+    def _compute_amount_total(self):
+        for rec in self:
+            rec.amount_total = sum(rec.line_ids.mapped('subtotal'))
+
+    def write(self, vals):
+        # State is the engine's alone (directive 6).
+        if 'state' in vals and not self.env.context.get('beast_workflow_engine'):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('The PR status is controlled by the workflow engine and '
+                         'can never be written directly.'),
+                required_action=_('Use the workflow actions (submit / approve / '
+                                  'return / reject).'))
+        # Frozen content after submission (version preservation).
+        if PROTECTED_HEADER_FIELDS & set(vals):
+            for rec in self:
+                if rec.state not in ('draft', 'returned'):
+                    self.env['beast.error.code'].raise_error(
+                        'APR-001',
+                        reason=_('Submitted content is frozen (version preservation).'),
+                        required_action=_('Request a targeted return to reopen the '
+                                          'content that must change.'),
+                        reference=rec.reference)
+        return super().write(vals)
+
+    def unlink(self):
+        for rec in self:
+            if rec.state != 'draft':
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Only draft purchase requests can be deleted.'),
+                    required_action=_('Cancel the request instead — the record and '
+                                      'its audit trail are preserved.'),
+                    reference=rec.reference)
+        return super().unlink()
+
+    def copy(self, default=None):
+        default = dict(default or {},
+                       reference=False, state='draft', config_snapshot=False,
+                       catalogue_snapshot=False, submitted_at=False,
+                       sourcing_route=False, cost_string=False)
+        return super().copy(default)
+
+    # ------------------------------------------------------------------
+    # Submission — flow 9.1 blocking validations, in order
+    # ------------------------------------------------------------------
+    def action_submit(self):
+        self.ensure_one()
+        Err = self.env['beast.error.code']
+        today = fields.Date.context_today(self)
+        ref = self.reference
+
+        # 1. Exactly one Corporate XOR Event context
+        if not self.context_type:
+            Err.raise_error(
+                'DEPT-001',
+                reason=_('No Corporate/Event context is selected. Exactly one '
+                         'context is mandatory.'),
+                required_action=_('Choose Corporate or Event before submitting.'),
+                reference=ref)
+        if self.context_type == 'event' and not self.event_ref:
+            Err.raise_error(
+                'DEPT-001',
+                reason=_('The Event context requires the event reference '
+                         '(mandatory, searchable field).'),
+                required_action=_('Select the event this request belongs to.'),
+                reference=ref)
+
+        # 2. Organizational assignment
+        if not self.org_unit_ref:
+            Err.raise_error(
+                'DEPT-001',
+                reason=_('The request has no business unit / organizational '
+                         'assignment, so approvals and visibility cannot be '
+                         'resolved.'),
+                required_action=_('Set the Business Unit / Org Unit and resubmit.'),
+                reference=ref)
+
+        # 3. Lines, quantities, UoM, need date
+        if not self.line_ids:
+            Err.raise_error(
+                'ATT-001',
+                reason=_('The request has no lines. At least one catalogue line '
+                         'is required.'),
+                required_action=_('Add at least one line from the catalogue.'),
+                reference=ref)
+        if not self.need_date:
+            Err.raise_error(
+                'ATT-001',
+                reason=_('The need-by date is missing.'),
+                required_action=_('Set the date the goods/services are needed.'),
+                reference=ref)
+        if self.need_date < today:
+            Err.raise_error(
+                'THR-001',
+                reason=_('The need-by date (%s) is in the past.') % self.need_date,
+                required_action=_('Set a need-by date of today or later.'),
+                reference=ref)
+        for line in self.line_ids:
+            lref = '%s / %s' % (ref, line.display_name)
+            if line.quantity <= 0:
+                Err.raise_error(
+                    'THR-001',
+                    reason=_('Line "%s" has a non-positive quantity (%s). Every '
+                             'line quantity must be greater than zero.')
+                    % (line.display_name, line.quantity),
+                    required_action=_('Correct the quantity on the line.'),
+                    reference=lref)
+            if not line.uom_id:
+                Err.raise_error(
+                    'ATT-001',
+                    reason=_('Line "%s" has no unit of measure.') % line.display_name,
+                    required_action=_('Set the unit of measure on the line.'),
+                    reference=lref)
+
+        # 4. Catalogue item present, published & available; no unresolved
+        #    new-item request. 5. Mandatory smart questions answered.
+        for line in self.line_ids:
+            lref = '%s / %s' % (ref, line.display_name)
+            if not line.catalogue_item_id:
+                pending = line.pending_catalogue_request_id
+                if pending and pending.state != 'approved':
+                    Err.raise_error(
+                        'ATT-001',
+                        reason=_('Catalogue item request #%s ("%s") is not yet '
+                                 'approved.') % (pending.id, pending.name),
+                        required_action=_('Wait for the Category Manager to resolve '
+                                          'the request (or remove the pending line).'),
+                        owner=_('Category Manager'),
+                        reference=lref)
+                Err.raise_error(
+                    'ATT-001',
+                    reason=_('Line "%s" has no catalogue item.') % line.display_name,
+                    required_action=_('Select a published catalogue item on the line '
+                                      '(the approved request\'s created item, where '
+                                      'applicable).'),
+                    reference=lref)
+            item = line.catalogue_item_id
+            if not item.is_available_for(self.company_id, self.context_type, today):
+                Err.raise_error(
+                    'AA-001',
+                    reason=_('Catalogue item %s is not published/visible for '
+                             'company "%s" and the %s context on %s.')
+                    % (item.display_name, self.company_id.name,
+                       self.context_type, today),
+                    required_action=_('Pick an available catalogue item, or ask the '
+                                      'Category Manager to publish/extend this one.'),
+                    owner=_('Category Manager'),
+                    reference=lref)
+            if item.smart_question_survey_id and not line.smart_questions_done:
+                Err.raise_error(
+                    'ATT-001',
+                    reason=_('Mandatory smart questions for item %s are '
+                             'unanswered.') % item.display_name,
+                    required_action=_('Complete the item\'s question set on the '
+                                      'line, then submit again.'),
+                    reference=lref)
+
+        # 6. Financial dimensions: resolve → snapshot → defaults → enforce →
+        #    cost string (requesters never see raw FD jargon; the rule set in
+        #    force is frozen per line — version preservation).
+        Rule = self.env['beast.fd.rule']
+        Dimension = self.env['beast.fd.dimension']
+        header_cost = []
+        for line in self.line_ids:
+            lref = '%s / %s' % (ref, line.display_name)
+            resolved = Rule.resolve_line(
+                company=self.company_id,
+                context_applicability=self.context_type,
+                gl_account=line.gl_account_id,
+                category=line.catalogue_item_id.category,
+                product=None, partner=None)
+            # apply configured defaults into empty level fields
+            default_vals = {}
+            for level, spec in resolved.items():
+                field = spec.get('field') or 'analytic_account_ids_level_%d' % level
+                if spec.get('default') and field in line._fields and not line[field]:
+                    default_vals[field] = spec['default']
+            if default_vals:
+                line.write(default_vals)
+            line.write({
+                'dimension_rules_snapshot': json.dumps(resolved, default=str),
+            })
+            Dimension.check_line_dimensions(line, resolved, reference=lref)
+            full, short, complete = Dimension.compose_cost_string(
+                line, self.company_id, self.context_type)
+            line.write({'cost_string': short})
+            if not complete:
+                Err.raise_error('COST-001', reference=lref)
+            header_cost.append(short)
+
+        # 7. Immutable submission snapshot (version preservation)
+        self.write({
+            'config_snapshot': self.env['beast.config.version'].snapshot_refs(),
+            'catalogue_snapshot': ', '.join(
+                '%s v%s' % (l.catalogue_item_id.code, l.catalogue_item_id.version)
+                for l in self.line_ids),
+            'submitted_at': fields.Datetime.now(),
+            'cost_string': header_cost[0] if header_cost else False,
+        })
+
+        # 8. Audit + hand off to the engine (sole state mutator from here on)
+        self.beast_audit(
+            'PR-SUBMIT',
+            reason=_('PR submitted — snapshot frozen (%s line(s), total %s %s)')
+            % (len(self.line_ids), self.amount_total, self.currency_id.name),
+            config_version_ref=self.config_snapshot)
+        self.beast_start_workflow('BEAST.PR')
+        return True
+
+    def action_cancel(self):
+        for rec in self:
+            if rec.state != 'draft' and not self.env.user.has_group(
+                    'beast_proc_core.group_beast_admin'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Only draft purchase requests can be cancelled by the '
+                             'requester; in-flight requests are cancelled by an '
+                             'administrator or rejected through the workflow.'),
+                    required_action=_('Ask the current stage owner to reject, or an '
+                                      'administrator to cancel.'),
+                    reference=rec.reference)
+            rec.beast_audit('PR-CANCEL',
+                            reason=_('Cancelled by %s') % self.env.user.name)
+            if rec.beast_instance_id and rec.beast_instance_id.status == 'running':
+                rec.beast_reject(_('Cancelled by %s') % self.env.user.name)
+            else:
+                # No engine instance exists yet (draft) — nothing to sync from;
+                # this is the one sanctioned direct state write path.
+                rec.with_context(beast_workflow_engine=True).write(
+                    {'state': 'cancelled'})
+        return True
+
+
+class BeastProcRequestLine(models.Model):
+    _name = 'beast.proc.request.line'
+    _description = 'BEAST PROC Purchase Request Line'
+    _inherit = ['analytic.account.mixin']
+    _order = 'request_id, sequence, id'
+    _rec_name = 'name'
+
+    request_id = fields.Many2one('beast.proc.request', required=True,
+                                 ondelete='cascade', index=True)
+    sequence = fields.Integer(default=10)
+    catalogue_item_id = fields.Many2one('beast.catalogue.item', string='Catalogue Item')
+    pending_catalogue_request_id = fields.Many2one(
+        'beast.catalogue.request', string='Pending Item Request', copy=False,
+        help="Linked new-item request when the item does not exist yet. The "
+             "line blocks submission until the request is approved and the "
+             "created item is selected.")
+    name = fields.Char(string='Description')
+    description = fields.Text(string='Detailed Scope')
+    quantity = fields.Float(default=1.0)
+    uom_id = fields.Many2one('uom.uom', string='UoM')
+    price_estimate = fields.Monetary(currency_field='currency_id')
+    currency_id = fields.Many2one(related='request_id.currency_id', store=True,
+                                  readonly=True)
+    subtotal = fields.Monetary(compute='_compute_subtotal', store=True,
+                               currency_field='currency_id')
+    gl_account_id = fields.Many2one(
+        'account.account', string='GL Account',
+        help="Proposed from the catalogue item's financial mapping; feeds the "
+             "dimension rule resolution (L2 GL layer).")
+    dimension_rules_snapshot = fields.Text(
+        readonly=True, copy=False,
+        help="Resolved dimension rule set (JSON) frozen at submission.")
+    cost_string = fields.Char(readonly=True, copy=False)
+    survey_user_input_id = fields.Many2one(
+        'survey.user_input', string='Smart Question Answers', copy=False)
+    smart_questions_done = fields.Boolean(copy=False)
+    state = fields.Selection(related='request_id.state', store=True, readonly=True)
+
+    @api.depends('quantity', 'price_estimate')
+    def _compute_subtotal(self):
+        for line in self:
+            line.subtotal = (line.quantity or 0.0) * (line.price_estimate or 0.0)
+
+    @api.onchange('catalogue_item_id')
+    def _onchange_catalogue_item_id(self):
+        for line in self:
+            item = line.catalogue_item_id
+            if item:
+                line.name = item.name
+                line.uom_id = item.uom_id
+                line.gl_account_id = item.gl_account_id
+                line.smart_questions_done = not item.smart_question_survey_id
+
+    # ------------------------------------------------------------------
+    # Frozen after submission (version preservation)
+    # ------------------------------------------------------------------
+    def _check_editable(self):
+        for line in self:
+            if line.request_id.state not in ('draft', 'returned'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Submitted content is frozen (version preservation).'),
+                    required_action=_('Request a targeted return to reopen the '
+                                      'content that must change.'),
+                    reference=line.request_id.reference)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines._check_editable()
+        return lines
+
+    def write(self, vals):
+        if PROTECTED_LINE_FIELDS & set(vals):
+            self._check_editable()
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_editable()
+        return super().unlink()

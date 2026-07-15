@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_beast_proc_request_user,beast.proc.request user,model_beast_proc_request,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_proc_request_admin,beast.proc.request admin,model_beast_proc_request,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_proc_request_line_user,beast.proc.request.line user,model_beast_proc_request_line,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_proc_request_line_admin,beast.proc.request.line admin,model_beast_proc_request_line,beast_proc_core.group_beast_admin,1,1,1,1

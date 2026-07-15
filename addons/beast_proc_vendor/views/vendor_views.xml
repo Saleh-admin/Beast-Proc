@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         Restriction wizard (defined first: referenced by form buttons)
+         ============================================================ -->
+    <record id="view_beast_vendor_restrict_wizard_form" model="ir.ui.view">
+        <field name="name">beast.vendor.restrict.wizard.form</field>
+        <field name="model">beast.vendor.restrict.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Vendor Restriction Decision">
+                <group>
+                    <field name="profile_id" readonly="1"/>
+                    <field name="mode" invisible="1"/>
+                    <field name="restriction"
+                           attrs="{'invisible': [('mode', '=', 'lift')],
+                                   'required': [('mode', '=', 'restrict')]}"/>
+                    <field name="reason"
+                           placeholder="Documented, evidence-backed reason (mandatory)"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Apply Decision"
+                            class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_vendor_restrict_wizard" model="ir.actions.act_window">
+        <field name="name">Vendor Restriction Decision</field>
+        <field name="res_model">beast.vendor.restrict.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- ============================================================
+         Vendor profile (ZVND01)
+         ============================================================ -->
+    <record id="view_beast_vendor_profile_tree" model="ir.ui.view">
+        <field name="name">beast.vendor.profile.tree</field>
+        <field name="model">beast.vendor.profile</field>
+        <field name="arch" type="xml">
+            <tree string="Vendor Profiles"
+                  decoration-danger="restriction != 'none'"
+                  decoration-success="qualification_status == 'qualified' and restriction == 'none'"
+                  decoration-muted="qualification_status == 'expired'">
+                <field name="partner_id"/>
+                <field name="portal_state"/>
+                <field name="portal_info_validated"/>
+                <field name="qualification_status"/>
+                <field name="qualification_expiry"/>
+                <field name="restriction"/>
+                <field name="classification"/>
+                <field name="rolling_score"/>
+                <field name="categories" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_vendor_profile_search" model="ir.ui.view">
+        <field name="name">beast.vendor.profile.search</field>
+        <field name="model">beast.vendor.profile</field>
+        <field name="arch" type="xml">
+            <search string="Vendor Profiles">
+                <field name="partner_id"/>
+                <field name="categories"/>
+                <filter name="filter_invitable" string="Invitable (Qualified &amp; Unrestricted)"
+                        domain="[('qualification_status', '=', 'qualified'), ('restriction', '=', 'none')]"/>
+                <filter name="filter_restricted" string="Restricted / Suspended"
+                        domain="[('restriction', '!=', 'none')]"/>
+                <filter name="filter_expired" string="Qualification Expired"
+                        domain="[('qualification_status', '=', 'expired')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_qualification" string="Qualification Status"
+                            context="{'group_by': 'qualification_status'}"/>
+                    <filter name="group_classification" string="Classification"
+                            context="{'group_by': 'classification'}"/>
+                    <filter name="group_restriction" string="Restriction"
+                            context="{'group_by': 'restriction'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_vendor_profile_form" model="ir.ui.view">
+        <field name="name">beast.vendor.profile.form</field>
+        <field name="model">beast.vendor.profile</field>
+        <field name="arch" type="xml">
+            <form string="Vendor Profile">
+                <header>
+                    <button name="action_start_qualification" type="object"
+                            string="Start Qualification" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer"
+                            attrs="{'invisible': [('qualification_status', 'not in', ('unqualified', 'expired'))]}"/>
+                    <button name="action_mark_qualified" type="object"
+                            string="Mark Qualified" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer"
+                            attrs="{'invisible': [('qualification_status', '!=', 'in_progress')]}"/>
+                    <button name="%(action_beast_vendor_restrict_wizard)d" type="action"
+                            string="Restrict / Suspend"
+                            context="{'default_profile_id': active_id, 'default_mode': 'restrict'}"
+                            groups="beast_proc_core.group_role_head_procurement"/>
+                    <button name="%(action_beast_vendor_restrict_wizard)d" type="action"
+                            string="Lift Restriction"
+                            context="{'default_profile_id': active_id, 'default_mode': 'lift'}"
+                            groups="beast_proc_core.group_role_head_procurement"
+                            attrs="{'invisible': [('restriction', '=', 'none')]}"/>
+                    <field name="qualification_status" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_scorecards" type="object"
+                                class="oe_stat_button" icon="fa-star">
+                            <field name="scorecard_count" widget="statinfo" string="Scorecards"/>
+                        </button>
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-file-text-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="bg-danger"
+                            attrs="{'invisible': [('active', '=', True)]}"/>
+                    <group>
+                        <group string="Vendor">
+                            <field name="active" invisible="1"/>
+                            <field name="partner_id"/>
+                            <field name="categories"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Portal Onboarding (KYC system of record)">
+                            <field name="portal_vendor_id" readonly="1"/>
+                            <field name="portal_state"/>
+                            <field name="portal_info_validated"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Qualification">
+                            <field name="qualification_survey_id"/>
+                            <field name="qualification_input_id"
+                                   domain="[('survey_id', '=', qualification_survey_id)]"
+                                   attrs="{'invisible': [('qualification_survey_id', '=', False)]}"/>
+                            <field name="qualified_on"/>
+                            <field name="qualification_expiry"/>
+                        </group>
+                        <group string="Restriction">
+                            <field name="restriction"/>
+                            <field name="restriction_reason"/>
+                            <field name="restricted_by_id"
+                                   attrs="{'invisible': [('restriction', '=', 'none')]}"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Classification &amp; Performance">
+                            <field name="classification"/>
+                            <field name="rolling_score"/>
+                            <field name="last_scorecard_id"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZVND01) -->
+    <record id="action_zvnd01" model="ir.actions.act_window">
+        <field name="name">Vendor Master &amp; Qualification</field>
+        <field name="res_model">beast.vendor.profile</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_vendor_profile_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a vendor profile</p>
+            <p>Qualification, restriction and classification over the AVL —
+               KYC/onboarding data stays in the vendor portal and is surfaced
+               read-only, never duplicated.</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Vendor scorecards (ZSCO01)
+         ============================================================ -->
+    <record id="view_beast_vendor_scorecard_tree" model="ir.ui.view">
+        <field name="name">beast.vendor.scorecard.tree</field>
+        <field name="model">beast.vendor.scorecard</field>
+        <field name="arch" type="xml">
+            <tree string="Vendor Scorecards"
+                  decoration-success="state == 'approved'"
+                  decoration-info="state == 'submitted'">
+                <field name="partner_id"/>
+                <field name="vendor_profile_id" optional="hide"/>
+                <field name="date"/>
+                <field name="trigger"/>
+                <field name="total_score"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_vendor_scorecard_search" model="ir.ui.view">
+        <field name="name">beast.vendor.scorecard.search</field>
+        <field name="model">beast.vendor.scorecard</field>
+        <field name="arch" type="xml">
+            <search string="Vendor Scorecards">
+                <field name="partner_id"/>
+                <field name="vendor_profile_id"/>
+                <filter name="filter_draft" string="Draft" domain="[('state', '=', 'draft')]"/>
+                <filter name="filter_submitted" string="Submitted" domain="[('state', '=', 'submitted')]"/>
+                <filter name="filter_approved" string="Approved" domain="[('state', '=', 'approved')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_vendor" string="Vendor"
+                            context="{'group_by': 'vendor_profile_id'}"/>
+                    <filter name="group_trigger" string="Trigger"
+                            context="{'group_by': 'trigger'}"/>
+                    <filter name="group_state" string="State"
+                            context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_vendor_scorecard_form" model="ir.ui.view">
+        <field name="name">beast.vendor.scorecard.form</field>
+        <field name="model">beast.vendor.scorecard</field>
+        <field name="arch" type="xml">
+            <form string="Vendor Scorecard">
+                <header>
+                    <button name="action_submit" type="object" string="Submit"
+                            class="btn-primary"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                    <button name="action_approve" type="object" string="Approve"
+                            class="btn-primary"
+                            groups="beast_proc_core.group_role_vendor_performance_owner"
+                            attrs="{'invisible': [('state', '!=', 'submitted')]}"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-file-text-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="vendor_profile_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="partner_id"/>
+                            <field name="date"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                        </group>
+                        <group>
+                            <field name="trigger"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="total_score"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Criteria" name="criteria">
+                            <field name="line_ids"
+                                   attrs="{'readonly': [('state', '=', 'approved')]}">
+                                <tree editable="bottom">
+                                    <field name="criterion"/>
+                                    <field name="weight" sum="Total Weight"/>
+                                    <field name="score"/>
+                                    <field name="reason"/>
+                                    <field name="evidence_ref"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes" nolabel="1"/>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZSCO01) -->
+    <record id="action_zsco01" model="ir.actions.act_window">
+        <field name="name">Vendor Scorecards</field>
+        <field name="res_model">beast.vendor.scorecard</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_vendor_scorecard_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Launch a vendor scorecard</p>
+            <p>Weighted criteria (weights total 100), documented reasons per
+               score, independent approval — low scores soft-flag an
+               improvement plan (D10), never auto-restrict.</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Menus
+         ============================================================ -->
+    <menuitem id="menu_beast_vendor" name="Vendors"
+              parent="beast_proc_core.menu_beast_root" sequence="40"/>
+    <menuitem id="menu_beast_vendor_profiles" name="Vendor Master &amp; Qualification"
+              parent="menu_beast_vendor" action="action_zvnd01" sequence="10"/>
+    <menuitem id="menu_beast_vendor_scorecards" name="Vendor Scorecards"
+              parent="menu_beast_vendor" action="action_zsco01" sequence="20"/>
+
+</odoo>

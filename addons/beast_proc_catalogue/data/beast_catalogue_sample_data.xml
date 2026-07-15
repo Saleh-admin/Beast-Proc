@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- SAMPLE catalogue items (clearly marked as samples).
+             Published at seed so tests and the E2E scenario have usable,
+             available items from day one. Real catalogue content is loaded
+             through ZCAT02 by Category Managers. -->
+        <record id="catalogue_item_sample_laptop" model="beast.catalogue.item">
+            <field name="name">Laptop Standard (SAMPLE)</field>
+            <field name="item_type">goods</field>
+            <field name="description">Sample seed item — standard business laptop, IT hardware category.</field>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="category">IT-HW</field>
+            <field name="context_applicability">both</field>
+            <field name="state">published</field>
+        </record>
+        <record id="catalogue_item_sample_cleaning" model="beast.catalogue.item">
+            <field name="name">Facility Cleaning Services (SAMPLE)</field>
+            <field name="item_type">service</field>
+            <field name="description">Sample seed item — recurring facility cleaning service, corporate context.</field>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="category">FM-SVC</field>
+            <field name="context_applicability">corporate</field>
+            <field name="state">published</field>
+        </record>
+        <record id="catalogue_item_sample_generator" model="beast.catalogue.item">
+            <field name="name">Generator Rental (SAMPLE)</field>
+            <field name="item_type">rental</field>
+            <field name="description">Sample seed item — power generator rental for event production.</field>
+            <field name="uom_id" ref="uom.product_uom_day"/>
+            <field name="category">EVT-PWR</field>
+            <field name="context_applicability">event</field>
+            <field name="state">published</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- BEAST.PR — canonical PR lifecycle (Ticket §18.2). Stage codes ARE
+             the transaction state values; the engine is the sole state
+             mutator. Owner roles are group xmlids — never named users.
+             protected=True stages are invariants Fast Track can never skip. -->
+        <record id="workflow_beast_pr" model="beast.workflow.definition">
+            <field name="code">BEAST.PR</field>
+            <field name="name">Purchase Request Lifecycle</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="entry_state">draft</field>
+            <field name="exit_state">closed</field>
+        </record>
+
+        <record id="stage_pr_submitted" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">10</field>
+            <field name="code">submitted</field>
+            <field name="name">Submitted</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_business_approver</field>
+            <field name="sla_hours">16</field>
+            <field name="description">Requester-side intake completed; awaiting business review pickup.</field>
+        </record>
+        <record id="stage_pr_business_review" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">20</field>
+            <field name="code">business_review</field>
+            <field name="name">Business Review</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_business_approver</field>
+            <field name="is_approval" eval="True"/>
+            <field name="protected" eval="True"/>
+            <field name="sla_hours">16</field>
+        </record>
+        <record id="stage_pr_budget_check" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">30</field>
+            <field name="code">budget_check</field>
+            <field name="name">Budget Check</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_budget_approver</field>
+            <field name="is_approval" eval="True"/>
+            <field name="protected" eval="True"/>
+            <field name="sla_hours">16</field>
+        </record>
+        <record id="stage_pr_approved" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">40</field>
+            <field name="code">approved</field>
+            <field name="name">Approved</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_buyer</field>
+        </record>
+        <record id="stage_pr_sourcing" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">50</field>
+            <field name="code">sourcing</field>
+            <field name="name">Sourcing</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_buyer</field>
+        </record>
+        <record id="stage_pr_tendering" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">60</field>
+            <field name="code">tendering</field>
+            <field name="name">Tendering</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_tender_admin</field>
+        </record>
+        <record id="stage_pr_evaluation" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">70</field>
+            <field name="code">evaluation</field>
+            <field name="name">Evaluation</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_committee_chair</field>
+        </record>
+        <record id="stage_pr_awarded" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">80</field>
+            <field name="code">awarded</field>
+            <field name="name">Awarded</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_award_approver</field>
+            <field name="is_approval" eval="True"/>
+            <field name="protected" eval="True"/>
+        </record>
+        <record id="stage_pr_contracted" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">90</field>
+            <field name="code">contracted</field>
+            <field name="name">Contracted</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_legal_contract_manager</field>
+            <field name="protected" eval="True"/>
+        </record>
+        <record id="stage_pr_po_issued" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">100</field>
+            <field name="code">po_issued</field>
+            <field name="name">PO Issued</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_po_issuer</field>
+        </record>
+        <record id="stage_pr_delivered" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">110</field>
+            <field name="code">delivered</field>
+            <field name="name">Delivered</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_goods_receiver</field>
+        </record>
+        <record id="stage_pr_closed" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">120</field>
+            <field name="code">closed</field>
+            <field name="name">Closed</field>
+        </record>
+    </data>
+</odoo>

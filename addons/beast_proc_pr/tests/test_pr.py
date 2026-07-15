@@ -1,0 +1,250 @@
+# -*- coding: utf-8 -*-
+"""Flow 9.1 acceptance tests: context XOR, blocking submit validations with
+the right error codes, submission snapshot freeze, post-submit immutability,
+dimension defaults."""
+import json
+from datetime import timedelta
+
+from odoo import fields
+from odoo.tests.common import TransactionCase, tagged
+
+from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestPrSubmission(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self.laptop = self.env.ref('beast_proc_catalogue.catalogue_item_sample_laptop')
+        self.cleaning = self.env.ref('beast_proc_catalogue.catalogue_item_sample_cleaning')
+        self.generator = self.env.ref('beast_proc_catalogue.catalogue_item_sample_generator')
+        self.dim1 = self.env.ref('beast_proc_mof.fd_dimension_1')
+        self.today = fields.Date.context_today(self.env['beast.proc.request'])
+        # analytic values for the three enabled/cost-string dimensions
+        self.aa = {
+            i: self.env['account.analytic.account'].create(
+                {'name': 'PRT-%d00' % i, 'code': 'PRT%d00' % i})
+            for i in (1, 2, 3)
+        }
+
+    def _line_vals(self, item=None, **kw):
+        vals = {
+            'catalogue_item_id': (item or self.laptop).id,
+            'name': (item or self.laptop).name,
+            'quantity': 2.0,
+            'uom_id': (item or self.laptop).uom_id.id,
+            'price_estimate': 4500.0,
+            'analytic_account_ids_level_1': self.aa[1].id,
+            'analytic_account_ids_level_2': self.aa[2].id,
+            'analytic_account_ids_level_3': self.aa[3].id,
+        }
+        vals.update(kw)
+        return vals
+
+    def _pr(self, lines=None, **kw):
+        vals = {
+            'context_type': 'corporate',
+            'org_unit_ref': 'BU-TECH',
+            'need_date': self.today + timedelta(days=10),
+            'line_ids': [(0, 0, v) for v in (lines or [self._line_vals()])],
+        }
+        vals.update(kw)
+        return self.env['beast.proc.request'].create(vals)
+
+    def _assert_blocks(self, pr, code):
+        with self.assertRaises(BeastProcError) as cm:
+            pr.action_submit()
+        self.assertEqual(cm.exception.beast_code, code)
+        return cm.exception
+
+    # ------------------------------------------------------------------
+    # Context switch (acceptance: Corporate/Event changes the mandate)
+    # ------------------------------------------------------------------
+    def test_event_context_requires_event_ref(self):
+        line = self._line_vals(item=self.generator)
+        pr = self._pr(lines=[line], context_type='event', event_ref=False)
+        self._assert_blocks(pr, 'DEPT-001')
+        pr.event_ref = 'SOUNDSTORM-2027'
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+
+    def test_corporate_context_does_not_require_event_ref(self):
+        pr = self._pr()  # corporate, no event_ref
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+
+    def test_missing_context_blocks(self):
+        pr = self._pr(context_type=False)
+        self._assert_blocks(pr, 'DEPT-001')
+
+    # ------------------------------------------------------------------
+    # Blocking validations, each with its error code
+    # ------------------------------------------------------------------
+    def test_missing_org_unit_blocks_dept_001(self):
+        pr = self._pr(org_unit_ref=False)
+        self._assert_blocks(pr, 'DEPT-001')
+
+    def test_zero_quantity_blocks_thr_001(self):
+        pr = self._pr(lines=[self._line_vals(quantity=0.0)])
+        self._assert_blocks(pr, 'THR-001')
+
+    def test_past_need_date_blocks_thr_001(self):
+        pr = self._pr(need_date=self.today - timedelta(days=1))
+        self._assert_blocks(pr, 'THR-001')
+
+    def test_no_lines_blocks_att_001(self):
+        pr = self._pr(lines=[])
+        # empty o2m → no line was created
+        pr.line_ids.unlink()
+        self._assert_blocks(pr, 'ATT-001')
+
+    def test_unpublished_item_blocks_aa_001(self):
+        draft_item = self.env['beast.catalogue.item'].create(
+            {'name': 'Unpublished Test Item', 'uom_id': self.laptop.uom_id.id})
+        pr = self._pr(lines=[self._line_vals(item=draft_item)])
+        self._assert_blocks(pr, 'AA-001')
+
+    def test_context_unavailable_item_blocks_aa_001(self):
+        """Generator Rental is event-only — a corporate PR cannot use it."""
+        pr = self._pr(lines=[self._line_vals(item=self.generator)])
+        self._assert_blocks(pr, 'AA-001')
+
+    def test_unresolved_catalogue_request_blocks_att_001(self):
+        request = self.env['beast.catalogue.request'].create({
+            'name': 'Missing Item', 'justification': 'Not in catalogue yet.'})
+        line = self._line_vals()
+        line.update(catalogue_item_id=False, pending_catalogue_request_id=request.id)
+        pr = self._pr(lines=[line])
+        exc = self._assert_blocks(pr, 'ATT-001')
+        self.assertIn('not yet approved', exc.args[0])
+
+    def test_unanswered_smart_questions_block_att_001(self):
+        survey = self.env['survey.survey'].create({'title': 'Laptop Smart Questions'})
+        self.laptop.smart_question_survey_id = survey
+        pr = self._pr(lines=[self._line_vals(smart_questions_done=False)])
+        self._assert_blocks(pr, 'ATT-001')
+        pr.line_ids.smart_questions_done = True
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+
+    def test_missing_mandatory_dimension_blocks_fd_001(self):
+        rule = self.env['beast.fd.rule'].create({
+            'layer': 'l1', 'dimension_id': self.dim1.id, 'mandatory': 'mandatory'})
+        pr = self._pr(lines=[self._line_vals(analytic_account_ids_level_1=False)])
+        self._assert_blocks(pr, 'FD-001')
+        rule.unlink()
+
+    def test_incomplete_cost_string_blocks_cost_001(self):
+        # level 3 is enabled + cost_string_include but not mandatory → the FD
+        # gate passes and the cost-string completeness gate must catch it
+        pr = self._pr(lines=[self._line_vals(analytic_account_ids_level_3=False)])
+        self._assert_blocks(pr, 'COST-001')
+
+    # ------------------------------------------------------------------
+    # Successful submission: snapshot freeze + engine hand-off
+    # ------------------------------------------------------------------
+    def _publish_config_version(self):
+        maker = self.env['res.users'].create({
+            'name': 'PR Maker', 'login': 'beast_pr_maker',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('base.group_system').id,
+                                  self.env.ref('beast_proc_core.group_beast_admin').id])]})
+        checker = self.env['res.users'].create({
+            'name': 'PR Checker', 'login': 'beast_pr_checker',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('base.group_system').id,
+                                  self.env.ref('beast_proc_core.group_beast_admin').id])]})
+        version = self.env['beast.config.version'].with_user(maker).create({
+            'code': 'PR.TEST.POLICY', 'name': 'PR Test Policy', 'domain': 'policy'})
+        version.with_user(maker).action_validate()
+        version.with_user(maker).action_simulate()
+        version.with_user(maker).action_submit_review()
+        version.with_user(checker).action_approve()
+        version.with_user(checker).action_publish()
+        return version
+
+    def test_successful_submit_freezes_snapshots(self):
+        self._publish_config_version()
+        pr = self._pr()
+        self.assertTrue(pr.reference.startswith('PR/'))
+        pr.action_submit()
+        # state moved by the ENGINE, not by the model
+        self.assertEqual(pr.state, 'submitted')
+        self.assertTrue(pr.beast_instance_id)
+        self.assertEqual(pr.beast_instance_id.current_stage_id.code, 'submitted')
+        # config snapshot frozen and non-empty
+        self.assertTrue(pr.config_snapshot)
+        self.assertIn('PR.TEST.POLICY v1', pr.config_snapshot)
+        # catalogue snapshot: item code + version
+        self.assertIn('%s v%s' % (self.laptop.code, self.laptop.version),
+                      pr.catalogue_snapshot)
+        self.assertTrue(pr.submitted_at)
+        # dimension rule set frozen per line as JSON
+        snapshot = json.loads(pr.line_ids.dimension_rules_snapshot)
+        self.assertIn('1', snapshot)
+        self.assertIn('label', snapshot['1'])
+        # cost string composed on line + header roll-up
+        self.assertEqual(pr.line_ids.cost_string, 'PRT100-PRT200-PRT300')
+        self.assertEqual(pr.cost_string, pr.line_ids.cost_string)
+        # timeline: first stage current (YOU ARE HERE NOW)
+        timeline = json.loads(pr.beast_timeline_json)
+        self.assertEqual(timeline[0]['code'], 'submitted')
+        self.assertEqual(timeline[0]['status'], 'current')
+        self.assertTrue(timeline[0]['is_here'])
+        # audit: PR-SUBMIT logged with the config reference; chain verifies
+        Audit = self.env['beast.audit.event']
+        submit_events = Audit.search([
+            ('model_name', '=', 'beast.proc.request'), ('res_id', '=', pr.id),
+            ('action_code', '=', 'PR-SUBMIT')])
+        self.assertEqual(len(submit_events), 1)
+        self.assertIn('PR.TEST.POLICY v1', submit_events.config_version_ref)
+        self.assertTrue(Audit.verify_chain('beast.proc.request', pr.id))
+
+    # ------------------------------------------------------------------
+    # Version preservation: frozen after submit, reopened by return
+    # ------------------------------------------------------------------
+    def test_frozen_after_submit_reopened_on_return(self):
+        pr = self._pr()
+        pr.action_submit()
+        with self.assertRaises(BeastProcError):
+            pr.line_ids[0].write({'quantity': 99})
+        with self.assertRaises(BeastProcError):
+            pr.write({'org_unit_ref': 'BU-OTHER'})
+        with self.assertRaises(BeastProcError):
+            pr.line_ids[0].unlink()
+        with self.assertRaises(BeastProcError):
+            pr.unlink()  # only draft PRs can be deleted
+        # direct state writes are refused — the engine is the sole mutator
+        with self.assertRaises(BeastProcError):
+            pr.write({'state': 'approved'})
+        # a targeted return (engine-driven) reopens the content
+        pr.with_context(beast_workflow_engine=True).write({'state': 'returned'})
+        pr.line_ids[0].write({'quantity': 3})
+        self.assertEqual(pr.line_ids[0].quantity, 3)
+
+    def test_copy_resets_reference_state_and_snapshots(self):
+        pr = self._pr()
+        pr.action_submit()
+        clone = pr.copy()
+        self.assertEqual(clone.state, 'draft')
+        self.assertNotEqual(clone.reference, pr.reference)
+        self.assertFalse(clone.config_snapshot)
+        self.assertFalse(clone.catalogue_snapshot)
+        self.assertFalse(clone.submitted_at)
+        self.assertEqual(len(clone.line_ids), 1)
+
+    # ------------------------------------------------------------------
+    # Dimension defaults (L1 rule default fills the level at submit)
+    # ------------------------------------------------------------------
+    def test_dimension_default_applied_on_submit(self):
+        default_aa = self.env['account.analytic.account'].create(
+            {'name': 'PRT-DEF', 'code': 'PRTDEF'})
+        rule = self.env['beast.fd.rule'].create({
+            'layer': 'l1', 'dimension_id': self.dim1.id,
+            'default_account_id': default_aa.id})
+        pr = self._pr(lines=[self._line_vals(analytic_account_ids_level_1=False)])
+        pr.action_submit()
+        self.assertEqual(pr.line_ids.analytic_account_ids_level_1, default_aa)
+        self.assertEqual(pr.line_ids.cost_string, 'PRTDEF-PRT200-PRT300')
+        rule.unlink()
