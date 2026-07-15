@@ -120,11 +120,15 @@ class TestVendorProfile(TestVendorCommon):
                          self.env.ref('beast_proc_core.group_role_buyer'))
         profile.action_mark_qualified()
         self.assertEqual(profile.qualification_status, 'qualified')
-        self.assertEqual(profile.qualified_on, fields.Date.today())
+        # context_today: the clock the model stamps with — Date.today() is
+        # the UTC date and drifts a day behind around midnight in an
+        # eastern user timezone
+        today = fields.Date.context_today(profile)
+        self.assertEqual(profile.qualified_on, today)
         validity = int(self.env['ir.config_parameter'].sudo().get_param(
             'beast_vendor.qualification_validity_days', '365'))
         self.assertEqual(profile.qualification_expiry,
-                         fields.Date.today() + timedelta(days=validity))
+                         today + timedelta(days=validity))
         self.assertTrue(self._audit_events(profile, 'VND-QUALIFIED'))
 
     def test_mark_qualified_requires_survey_answer(self):

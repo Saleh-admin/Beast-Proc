@@ -173,6 +173,10 @@ class BeastProcurementClosure(models.Model):
     def action_evaluate(self):
         """Evaluate every closure prerequisite → blocked (note listing
         the failures) or ready. Audited CLOSE-EVALUATE."""
+        # the checklist is a non-stored, search-based compute: force a fresh
+        # evaluation — milestone/NCR/scorecard changes made earlier in the
+        # same transaction must be seen, not the cached first read.
+        self.invalidate_cache(fnames=list(CHECK_LABELS), ids=self.ids)
         for rec in self:
             if rec.state == 'closed':
                 self.env['beast.error.code'].raise_error(

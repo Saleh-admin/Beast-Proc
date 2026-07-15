@@ -23,17 +23,16 @@ class BeastAuditEvent(models.Model):
             _('Audit hash-chain verification failed for: %s. Possible tampering — '
               'investigate immediately.') % detail,
             severity='high')
-        warning_type = self.env.ref('mail.mail_activity_data_warning')
-        user_model_id = self.env['ir.model']._get_id('res.users')
+        # Guardians get an SLA-tracked worklist task (beast.task is a
+        # mail.thread; activities cannot target res.users — not a thread).
         rules = self.env['beast.guardian.rule'].sudo().search([('active', '=', True)])
         for user in rules.mapped('guardian_user_ids'):
-            self.env['mail.activity'].sudo().create({
-                'res_model_id': user_model_id,
-                'res_id': user.id,
-                'activity_type_id': warning_type.id,
-                'user_id': user.id,
-                'summary': _('AUDIT CHAIN VERIFICATION FAILED'),
-                'note': _('Hash-chain verification failed for: %s. A breach register '
-                          'entry has been created (ZBRE01).') % detail,
+            self.env['beast.task'].sudo().create({
+                'name': _('AUDIT CHAIN VERIFICATION FAILED'),
+                'assignee_id': user.id,
+                'model_name': 'beast.audit.event',
+                'res_id': 0,
+                'description': _('Hash-chain verification failed for: %s. A breach '
+                                 'register entry has been created (ZBRE01).') % detail,
             })
         return res

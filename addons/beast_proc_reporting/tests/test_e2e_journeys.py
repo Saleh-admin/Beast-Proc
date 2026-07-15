@@ -33,35 +33,39 @@ class E2EBase(TransactionCase):
 
         # actors — distinct users so SoD holds end-to-end
         self.requester = env['res.users'].create({
-            'name': 'E2E Requester', 'login': 'e2e_requester',
+            'name': 'E2E Requester', 'login': 'e2e_requester', 'email': 'e2e_requester@beast.test',
             'groups_id': groups('beast_proc_core.group_role_requester')})
         self.approver = env['res.users'].create({
-            'name': 'E2E Business Approver', 'login': 'e2e_approver',
+            'name': 'E2E Business Approver', 'login': 'e2e_approver', 'email': 'e2e_approver@beast.test',
             'groups_id': groups('beast_proc_core.group_role_business_approver',
-                                'approvals.group_approval_user')})
+                                'approvals.group_approval_user',
+                                'purchase.group_purchase_user')})
         self.budget_user = env['res.users'].create({
-            'name': 'E2E Budget', 'login': 'e2e_budget',
-            'groups_id': groups('beast_proc_core.group_role_budget_approver')})
+            'name': 'E2E Budget', 'login': 'e2e_budget', 'email': 'e2e_budget@beast.test',
+            'groups_id': groups('beast_proc_core.group_role_budget_approver',
+                                'approvals.group_approval_user',
+                                'purchase.group_purchase_user')})
         self.buyer = env['res.users'].create({
-            'name': 'E2E Buyer', 'login': 'e2e_buyer',
+            'name': 'E2E Buyer', 'login': 'e2e_buyer', 'email': 'e2e_buyer@beast.test',
             'groups_id': groups('beast_proc_core.group_role_buyer',
                                 'purchase.group_purchase_user')})
         self.head = env['res.users'].create({
-            'name': 'E2E Head of Procurement', 'login': 'e2e_head',
+            'name': 'E2E Head of Procurement', 'login': 'e2e_head', 'email': 'e2e_head@beast.test',
             'groups_id': groups('beast_proc_core.group_role_head_procurement',
                                 'beast_proc_core.group_role_po_issuer',
                                 'approvals.group_approval_user',
                                 'purchase.group_purchase_manager')})
         self.receiver = env['res.users'].create({
-            'name': 'E2E Receiver', 'login': 'e2e_receiver',
+            'name': 'E2E Receiver', 'login': 'e2e_receiver', 'email': 'e2e_receiver@beast.test',
             'groups_id': groups('beast_proc_core.group_role_goods_receiver')})
         self.certifier = env['res.users'].create({
-            'name': 'E2E Certifier', 'login': 'e2e_certifier',
+            'name': 'E2E Certifier', 'login': 'e2e_certifier', 'email': 'e2e_certifier@beast.test',
             'groups_id': groups('beast_proc_core.group_role_goods_receiver')})
         self.award_approver = env['res.users'].create({
-            'name': 'E2E Award Approver', 'login': 'e2e_award_appr',
+            'name': 'E2E Award Approver', 'login': 'e2e_award_appr', 'email': 'e2e_award_appr@beast.test',
             'groups_id': groups('beast_proc_core.group_role_award_approver',
-                                'approvals.group_approval_user')})
+                                'approvals.group_approval_user',
+                                'purchase.group_purchase_user')})
 
         # approval matrix rows for every approval stage of BEAST.PR
         Matrix = env['beast.approval.matrix']
@@ -109,8 +113,14 @@ class E2EBase(TransactionCase):
         return pr
 
     def _approve_stage(self, pr, user):
-        """Approve the currently open BEAST approval request for the PR."""
-        request = pr.beast_instance_id.approval_request_ids.filtered(
+        """Approve the currently open BEAST approval request for the PR.
+
+        The lookup runs sudo: the test env (uid 1, su=False) is subject to
+        the Approvals app's owner/approver record rules, so a request opened
+        inside another user's decision callback is invisible to it. The
+        DECISION itself still runs as the target user.
+        """
+        request = pr.beast_instance_id.sudo().approval_request_ids.filtered(
             lambda r: r.request_status in ('new', 'pending', 'under_approval'))[:1]
         self.assertTrue(request, 'an approval request should be open')
         request.with_user(user).action_approve()
@@ -147,8 +157,10 @@ class TestDirectLowJourney(E2EBase):
         self._approve_stage(pr, self.approver)
         self.assertEqual(pr.state, 'budget_check')
 
-        # budget gate blocks without clearance, passes after
-        with self.assertRaises(BeastProcError):
+        # budget gate blocks without clearance, passes after.
+        # savepoint: assertRaises does not roll back the partial approval
+        # write in a TransactionCase (a real web request rolls back whole).
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
             self._approve_stage(pr, self.budget_user)
         self._clear_budget(pr)
         self._approve_stage(pr, self.budget_user)
@@ -232,7 +244,7 @@ class TestFastTrackJourney(E2EBase):
     def test_fasttrack_guardian(self):
         env = self.env
         guardian = env['res.users'].create({
-            'name': 'E2E Guardian', 'login': 'e2e_guardian',
+            'name': 'E2E Guardian', 'login': 'e2e_guardian', 'email': 'e2e_guardian@beast.test',
             'groups_id': [(6, 0, [env.ref('base.group_user').id,
                                   env.ref('beast_proc_core.group_beast_user').id,
                                   env.ref('beast_proc_core.group_role_guardian').id])]})
@@ -262,10 +274,13 @@ class TestFastTrackJourney(E2EBase):
         # guardian alerted — never silent
         alerts = ft.guardian_alert_ids
         self.assertEqual(alerts.mapped('guardian_user_id'), guardian)
-        # exception register entry exists
+        # exception register entry exists (logged against the accelerated
+        # TARGET record, not the FT control record)
         exc = env['beast.exception.register'].search([
-            ('model_name', '=', ft._name), ('res_id', '=', ft.id)])
+            ('kind', '=', 'fast_track'),
+            ('model_name', '=', pr._name), ('res_id', '=', pr.id)])
         self.assertTrue(exc)
+        self.assertIn(ft.reference, exc[0].description)
         # protected stages remain unskippable: budget_check/business_review
         # are protected in BEAST.PR — skipping across them must raise
         with self.assertRaises(BeastProcError):

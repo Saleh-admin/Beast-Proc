@@ -172,18 +172,19 @@ class BeastAuditEvent(models.Model):
 
     def _raise_guardian_alert(self, failures):
         """Alert on chain corruption. beast_proc_fasttrack overrides this to feed
-        the Guardian register; the core fallback notifies BEAST administrators."""
+        the Guardian register; the core fallback puts an SLA-tracked task on
+        every BEAST administrator's worklist (beast.task is a mail.thread —
+        activities on res.users would break, it is not one)."""
         admin_group = self.env.ref('beast_proc_core.group_beast_admin')
         detail = ', '.join('%s#%s' % f for f in failures[:20])
         for user in admin_group.users:
-            self.env['mail.activity'].sudo().create({
-                'res_model_id': self.env['ir.model']._get_id('res.users'),
-                'res_id': user.id,
-                'activity_type_id': self.env.ref('mail.mail_activity_data_warning').id,
-                'user_id': user.id,
-                'summary': _('AUDIT CHAIN VERIFICATION FAILED'),
-                'note': _('Hash-chain verification failed for: %s. '
-                          'Investigate immediately — possible tampering.') % detail,
+            self.env['beast.task'].sudo().create({
+                'name': _('AUDIT CHAIN VERIFICATION FAILED'),
+                'assignee_id': user.id,
+                'model_name': 'beast.audit.event',
+                'res_id': 0,
+                'description': _('Hash-chain verification failed for: %s. '
+                                 'Investigate immediately — possible tampering.') % detail,
             })
         self.log('beast.audit.event', 0, 'GDN-CHAIN-FAIL',
                  reason='Chain verification failures: %s' % detail, guardian_flag=True)

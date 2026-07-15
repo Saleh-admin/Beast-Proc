@@ -22,26 +22,26 @@ class TestReportingBase(TransactionCase):
         base_groups = [ref('base.group_user').id,
                        ref('beast_proc_core.group_beast_user').id]
         self.plain = self.env['res.users'].create({
-            'name': 'Rep Plain', 'login': 'beast_rep_plain',
+            'name': 'Rep Plain', 'login': 'beast_rep_plain', 'email': 'beast_rep_plain@beast.test',
             'groups_id': [(6, 0, base_groups)],
         })
         self.buyer = self.env['res.users'].create({
-            'name': 'Rep Buyer', 'login': 'beast_rep_buyer',
+            'name': 'Rep Buyer', 'login': 'beast_rep_buyer', 'email': 'beast_rep_buyer@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 ref('beast_proc_core.group_role_buyer').id])],
         })
         self.admin1 = self.env['res.users'].create({
-            'name': 'Rep Admin One', 'login': 'beast_rep_admin1',
+            'name': 'Rep Admin One', 'login': 'beast_rep_admin1', 'email': 'beast_rep_admin1@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 ref('beast_proc_core.group_beast_admin').id])],
         })
         self.admin2 = self.env['res.users'].create({
-            'name': 'Rep Admin Two', 'login': 'beast_rep_admin2',
+            'name': 'Rep Admin Two', 'login': 'beast_rep_admin2', 'email': 'beast_rep_admin2@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 ref('beast_proc_core.group_beast_admin').id])],
         })
         self.auditor = self.env['res.users'].create({
-            'name': 'Rep Auditor', 'login': 'beast_rep_auditor',
+            'name': 'Rep Auditor', 'login': 'beast_rep_auditor', 'email': 'beast_rep_auditor@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 ref('beast_proc_core.group_role_auditor').id])],
         })

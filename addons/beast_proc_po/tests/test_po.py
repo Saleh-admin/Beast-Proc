@@ -125,20 +125,18 @@ class TestPoControl(TransactionCase):
 
         # Role users
         self.issuer = env['res.users'].create({
-            'name': 'PO Issuer', 'login': 'po_test_issuer',
-            'email': 'po_test_issuer@test.example',
+            'name': 'PO Issuer', 'login': 'po_test_issuer', 'email': 'po_test_issuer@beast.test',
             'groups_id': [(6, 0, [
                 env.ref('base.group_user').id,
-                env.ref('purchase.group_purchase_user').id,
+                env.ref('purchase.group_purchase_manager').id,
                 env.ref('beast_proc_core.group_beast_user').id,
                 env.ref('beast_proc_core.group_role_po_issuer').id])],
         })
         self.buyer = env['res.users'].create({
-            'name': 'PO Buyer', 'login': 'po_test_buyer',
-            'email': 'po_test_buyer@test.example',
+            'name': 'PO Buyer', 'login': 'po_test_buyer', 'email': 'po_test_buyer@beast.test',
             'groups_id': [(6, 0, [
                 env.ref('base.group_user').id,
-                env.ref('purchase.group_purchase_user').id,
+                env.ref('purchase.group_purchase_manager').id,
                 env.ref('beast_proc_core.group_beast_user').id,
                 env.ref('beast_proc_core.group_role_buyer').id])],
         })

@@ -76,6 +76,8 @@ class BeastCatalogueItem(models.Model):
     # Lifecycle — explicit, role-gated actions (master data, no engine)
     # ------------------------------------------------------------------
     def _check_publisher_role(self):
+        if self.env.su:
+            return  # superuser bypass — standard Odoo semantics
         if not (self.env.user.has_group('beast_proc_core.group_role_category_manager')
                 or self.env.user.has_group('beast_proc_core.group_beast_admin')):
             self.env['beast.error.code'].raise_error(

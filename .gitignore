@@ -8,6 +8,7 @@ venv/
 # Odoo runtime (cloned/downloaded locally, not part of this repo)
 /odoo/
 /enterprise/
+/odoo-infra-staging-v2/
 *.log
 odoo.conf.local
 filestore/

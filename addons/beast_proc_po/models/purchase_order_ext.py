@@ -116,8 +116,10 @@ class PurchaseOrder(models.Model):
                 vals['purchase_order_id'] = order.id
             request = Request.create(vals)
             # Force the terminal status directly (sudo): the shim carries
-            # no approvers — nothing may ever route through it.
-            request.write({'request_status': 'approved'})
+            # no approvers — nothing may ever route through it. sudo also
+            # keeps the legacy write hooks (Juro push reading the PO)
+            # independent of the issuer's PO visibility scoping.
+            request.sudo().write({'request_status': 'approved'})
             order.approval_request_id = request
             order.message_post(body=_(
                 'Legacy PO-approval satisfied by BEAST shim: all approvals '
@@ -196,6 +198,41 @@ class PurchaseOrder(models.Model):
         # (purchase_approvals_flow → juro → revision → base) runs
         # unchanged for every order, BEAST or not.
         return super(PurchaseOrder, self).button_confirm()
+
+    # ------------------------------------------------------------------
+    # D8/D9 (R-018): PO-level Juro hooks are neutralized for BEAST POs.
+    # ``wt_create_contracts_juro`` creates a Juro contract on every PO
+    # confirm and pushes updates on every linked approval-request write —
+    # that is the LEGACY per-PO contract model. BEAST-originated POs are
+    # contracted at AWARD level (beast_proc_contract + the signature gate
+    # BEFORE the PO exists), so the per-PO hooks are skipped for them —
+    # additively; non-BEAST POs keep the legacy behavior untouched.
+    # ------------------------------------------------------------------
+    def create_juro_contract(self):
+        beast_orders = self.filtered('beast_po_control_id')
+        for order in beast_orders:
+            order.message_post(body=_(
+                'Per-PO Juro contract creation skipped: this PO is BEAST-'
+                'originated — contract governance completed at award level '
+                'through the signature gate (beast.contract.index).'))
+            order.beast_po_control_id.beast_audit(
+                'PO-JURO-SKIP', reason=_('Legacy per-PO Juro creation skipped '
+                                         '(D8/D9): contract signed pre-PO.'))
+        legacy_orders = self - beast_orders
+        if legacy_orders:
+            return super(PurchaseOrder, legacy_orders).create_juro_contract()
+        return True
+
+    def action_update_juro_contract(self):
+        # Legacy pushes fire on approval.request.write (incl. the BEAST
+        # shim); a BEAST PO without a per-PO Juro contract has nothing to
+        # update — return instead of raising.
+        beast_no_juro = self.filtered(
+            lambda o: o.beast_po_control_id and not o.juro_contract_id)
+        legacy_orders = self - beast_no_juro
+        if legacy_orders:
+            return super(PurchaseOrder, legacy_orders).action_update_juro_contract()
+        return True
 
     # ------------------------------------------------------------------
     # Flow 9.15 — revision stamping + beyond-tolerance detection

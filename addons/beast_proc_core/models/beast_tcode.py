@@ -60,9 +60,13 @@ class BeastTcode(models.Model):
 
         Returns ``{'action': <action dict>}`` or ``{'error': <message>}``.
         Never raises: the palette shows the message as a notification.
+        The registry lookup runs as sudo — the rows are not sensitive and
+        access is enforced by ``_user_allowed`` (group gate), so even users
+        without model read rights get the honest refusal message instead of
+        an AccessError.
         """
         code = (code or '').strip().upper()
-        tcode = self.search([('code', '=', code)], limit=1)
+        tcode = self.sudo().search([('code', '=', code)], limit=1)
         if not tcode:
             return {'error': _('Unknown T-code %s.') % code}
         if not tcode._user_allowed():
@@ -75,10 +79,11 @@ class BeastTcode(models.Model):
 
     @api.model
     def search_codes(self, term, limit=8):
-        """Type-ahead search for the palette (code or name)."""
+        """Type-ahead search for the palette (code or name). Sudo lookup,
+        per-row group filtering — same access model as resolve_code."""
         domain = ['|', ('code', 'ilike', term or ''), ('name', 'ilike', term or '')]
         return [
             {'code': t.code, 'name': t.name}
-            for t in self.search(domain, limit=limit)
+            for t in self.sudo().search(domain, limit=limit)
             if t._user_allowed()
         ]

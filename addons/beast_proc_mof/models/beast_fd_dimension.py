@@ -118,6 +118,10 @@ class BeastFdDimension(models.Model):
         for dim in dims:
             account = record[dim.field_name] if dim.field_name in record._fields else False
             if account:
+                # sudo: composing the display string must not require the
+                # requester to hold analytic-accounting read ACLs (§8.2 —
+                # requesters never interact with raw analytic records).
+                account = account.sudo()
                 code = account.code or account.name
                 short_parts.append(code)
                 full_parts.append('%s:%s' % (dim.name, code))

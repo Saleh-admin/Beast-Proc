@@ -220,10 +220,16 @@ class BeastAward(models.Model):
     def _non_lowest_lines(self):
         """The award lines whose invitation is NOT among the lowest
         normalized price (= best commercial score) qualified vendors —
-        precisely the THR-001 justification trigger."""
+        precisely the THR-001 justification trigger.
+
+        Evaluation-side reads run sudo (here and in the guards/actions
+        below): the buyer consumes the LOCKED evaluation strictly through
+        the §6 interface contract inside audited award actions — the
+        evaluation ACLs stay scoped to the evaluation roles."""
         self.ensure_one()
-        qualified = self.evaluation_id.qualified_invitation_ids
-        ranking = self.evaluation_id.ranking_line_ids.filtered(
+        evaluation = self.evaluation_id.sudo()
+        qualified = evaluation.qualified_invitation_ids
+        ranking = evaluation.ranking_line_ids.filtered(
             lambda r: r.invitation_id in qualified)
         if not ranking:
             return self.env['beast.award.line']
@@ -263,7 +269,7 @@ class BeastAward(models.Model):
         """APR-001 unless the evaluation is LOCKED and its committee is
         CLOSED (flow 9.11 entry criteria: evaluation & committee closure)."""
         for rec in self:
-            evaluation = rec.evaluation_id
+            evaluation = rec.evaluation_id.sudo()
             committee = evaluation.committee_id
             blockers = []
             if evaluation.state != 'locked':
@@ -301,7 +307,7 @@ class BeastAward(models.Model):
         for rec in self:
             rec._assert_state(('draft',), _('Proposing'))
             rec._assert_evaluation_ready()
-            ranking = rec.evaluation_id.ranking_line_ids.sorted(
+            ranking = rec.evaluation_id.sudo().ranking_line_ids.sorted(
                 key=lambda r: (r.rank or 999999, -(r.combined_score or 0.0)))
             if not ranking:
                 self.env['beast.error.code'].raise_error(
@@ -374,7 +380,7 @@ class BeastAward(models.Model):
                     required_action=_('Adjust the line allocation '
                                       'percentages to total exactly 100.'),
                     reference=rec.reference)
-            qualified = rec.evaluation_id.qualified_invitation_ids
+            qualified = rec.evaluation_id.sudo().qualified_invitation_ids
             for line in rec.line_ids:
                 vendor = line.vendor_profile_id.partner_id.display_name
                 # every awarded line must be a QUALIFIED invitation
@@ -452,7 +458,7 @@ class BeastAward(models.Model):
                            _('Committee Chairperson'))
         for rec in self:
             rec._assert_state(('recommended',), _('Endorsing'))
-            committee = rec.evaluation_id.committee_id
+            committee = rec.evaluation_id.sudo().committee_id
             chair_user = None
             for field in ('chair_user_id', 'chair_id'):
                 if committee and field in committee._fields:

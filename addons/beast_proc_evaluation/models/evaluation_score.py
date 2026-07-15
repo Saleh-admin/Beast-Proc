@@ -119,6 +119,11 @@ class BeastEvaluationScore(models.Model):
     @api.constrains('score', 'evidence_ref', 'is_disqualifying')
     def _check_evidence_mandate(self):
         for rec in self:
+            if rec.score < 0.0 or rec.score > 100.0:
+                # out-of-scale is _check_score_scale's violation (THR-001);
+                # constraint execution order is not guaranteed, so the
+                # evidence mandate only judges in-scale scores.
+                continue
             extreme = (rec.score <= EXTREME_LOW
                        or rec.score >= EXTREME_HIGH)
             if ((extreme or rec.is_disqualifying)

@@ -9,20 +9,20 @@ Per build decision BD-004, phases stay at **Under Review** (code + tests authore
 |---|---|---|---|---|---|
 | 0 | Codebase reconciliation register | **Approved** | 100 | handoff | — |
 | A | Repo bootstrap, docs, portal contract | Completed | 100 | Claude build session | — |
-| 1 | Foundation: skeletons, tcode, errors, document, tabs mixin | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 2 | Config engine, workflow, audit chain, timeline, roles/SoD, MoF, approvals bridge | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 3 | PR & catalogue (9.1) | **Under Review — YOU ARE HERE NOW** | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 4 | Business approval & budget (9.2–9.3) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 5 | Sourcing & vendors (9.4–9.5) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 6 | Tender & bid (9.6–9.7, portal pages) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 7 | Evaluation & committee (9.8–9.10) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 8 | Award & contract (9.11–9.12, Juro gate) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 9 | PO & execution (9.13, merged guard) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 10 | Receipt, performance, Fast Track (9.14–9.17, §10) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 11 | Reporting | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 12 | Hardening, cutover runbook, E2E | **Under Review — YOU ARE HERE NOW** | 90 | Claude build session | E2E suite + runbook authored; performance passes + UAT evidence happen in Parts C/D |
-| C | Local Odoo 14 environment | In Development | 60 | Claude build session | **Needs: PostgreSQL odoo14 role (user runs psql), Enterprise addons from MDLBEAST** |
-| D | Test execution + interactive E2E | Not Started | 0 | | blocked by C |
+| 1 | Foundation: skeletons, tcode, errors, document, tabs mixin | **Completed** (BD-004) | 100 | Claude build session | — |
+| 2 | Config engine, workflow, audit chain, timeline, roles/SoD, MoF, approvals bridge | **Completed** (BD-004) | 100 | Claude build session | — |
+| 3 | PR & catalogue (9.1) | **Completed** (BD-004: suite green in Part D) | 100 | Claude build session | — |
+| 4 | Business approval & budget (9.2–9.3) | **Completed** (BD-004) | 100 | Claude build session | — |
+| 5 | Sourcing & vendors (9.4–9.5) | **Completed** (BD-004) | 100 | Claude build session | — |
+| 6 | Tender & bid (9.6–9.7, portal pages) | **Completed** (BD-004) | 100 | Claude build session | — |
+| 7 | Evaluation & committee (9.8–9.10) | **Completed** (BD-004) | 100 | Claude build session | — |
+| 8 | Award & contract (9.11–9.12, Juro gate) | **Completed** (BD-004) | 100 | Claude build session | — |
+| 9 | PO & execution (9.13, merged guard) | **Completed** (BD-004) | 100 | Claude build session | — |
+| 10 | Receipt, performance, Fast Track (9.14–9.17, §10) | **Completed** (BD-004) | 100 | Claude build session | — |
+| 11 | Reporting | **Completed** (BD-004) | 100 | Claude build session | — |
+| 12 | Hardening, cutover runbook, E2E | **Completed** (automated E2E green; UAT evidence in Part D walk) | 95 | Claude build session | — |
+| C | Local Odoo 14 environment | **Completed** | 100 | Claude build session | — (all 17 modules installed on beast_dev + beast_test, 176 total) |
+| D | Test execution + interactive E2E | **In Development — YOU ARE HERE NOW** | 70 | Claude build session | automated suite GREEN (249 tests, 0 failures); interactive E2E walk / UAT evidence pending |
 
 ## Log (append entries below; never edit or delete prior entries)
 
@@ -66,3 +66,13 @@ Per build decision BD-004, phases stay at **Under Review** (code + tests authore
   - Phase 10 (delivery half) `beast_proc_delivery` (19 tests): delivery plans/milestones, GRN + service entry with receiver≠certifier SoD and COC generation, cumulative quantity control, EXACT Ticket status sets, NCR lifecycle (critical → guardian-flagged + exception register; serious close → scorecard + task), read-only invoice-status panel incl. `approved_for_payment` (D3/R-010), closure with configurable blockers → frozen pack → reservation release → control close, quarterly aging cron.
   - Phase 11 `beast_proc_reporting`: semantic layer (13 datasets, field+dataset security, no-sudo), 10 published ZREP ready reports, maker-checker report builder + async background runs, dimension reconciliation wizard (PO-line vs JE-line levels 1–10, clean-run = T-DIM-1 gate), ZHOME live-KPI dashboard with drill-through, `wt_export_logger` integration (R-013).
 - **Phase 12 authored — Under Review**: cross-module E2E journey suite (`beast_proc_reporting/tests/test_e2e_journeys.py`: direct-low journey PR→submit→approve→budget-gate→sourcing→route-set with intact audit chain; dimension E2E FD-001 block + snapshot + structural non-PO check; Fast Track journey with guardian alert + protected-stage refusal; reporting-over-journey + clean reconciliation). CUTOVER_RUNBOOK.md completed in full (preconditions, install sequence, config activation, 3-stage legacy PO-approval retirement with instant rollback, config transport checksums, verification, hypercare, parked items). Performance passes + UAT evidence deferred to Parts C/D by design.
+
+### 2026-07-16 — Session 2 (Part D: test execution)
+- Full automated suite executed on `beast_test` (all 17 modules upgraded with `--test-enable --test-tags=+beast_proc`): **249 tests, 0 failures, 0 errors** (testrun15). Earlier runs (testrun5/6) had 3 failures + 5 errors, all diagnosed and fixed this session:
+  - **Engine fix** (`beast_proc_approvals/workflow_ext.py`): `_open_stage_approval`'s idempotency check now reads `approval_request_ids` under sudo. Root cause: the Approvals app's owner/approver record rules hide a live request from an acting user who neither owns it nor approves it — the engine could open a DUPLICATE fronting request (and the E2E test env, uid 1 with su=False, couldn't see requests opened inside another user's decision callback at all). Diagnosed via raw-SQL-vs-ORM divergence: rows present in the cursor, invisible to the One2many search.
+  - **Tender fix** (`tender_event._assert_group`): honors `env.su` so the sanctioned system hook `tender.sudo().action_mark_awarded()` (called from the award's `_lock_approved` after the DoA decision) no longer demands the Head-of-Procurement role from the DoA approver.
+  - **Award fix** (`beast_award.py`): all evaluation-side interface reads (`_assert_evaluation_ready`, `action_propose` ranking, `action_recommend` qualified set, `_non_lowest_lines`, `action_endorse` committee) run sudo — the buyer consumes the LOCKED evaluation through the §6 interface contract inside audited actions; evaluation ACLs stay scoped to evaluation roles (buyer previously hit AccessError on cache-cold reads).
+  - **Award suite fixture**: `beast.evaluation.qualified_invitation_ids` is a non-stored compute (direct writes silently discarded — the old fixture's (6,0) write never landed, so QUO-001 fired on every recommend). The fixture now seeds one SEALED technical submission per invitation with `technical_pass_threshold=0` so the set DERIVES both vendors; `test_recommend_rejects_unqualified_line` drops vendor B by superseding its submission (sanctioned `beast_bid_opening` write); `test_recommend_requires_cleared_budget` neutralizes every reservation of the PR (the fixture walk's budget-gate clearance created a second cleared one).
+  - **Test-env record-rule hygiene**: request lookups in `test_award` helpers and the E2E `_approve_stage` read via `instance.sudo()` (uid 1 / su=False is subject to the Approvals record rules); E2E `budget_user` gets `approvals.group_approval_user` like the other approver actors.
+  - **Timezone-safe test clocks**: sourcing + vendor test fixtures use `fields.Date.context_today` (the clock the engines stamp/count with) instead of `fields.Date.today()` — the UTC date drifts a day behind around midnight in an eastern user timezone (caught live when the lead-time test failed only in the post-midnight window).
+- Part C marked **Completed**; phases 1–12 moved to **Completed** per BD-004. Part D remaining: interactive E2E walk / UAT evidence with the Business Explanation scripts.

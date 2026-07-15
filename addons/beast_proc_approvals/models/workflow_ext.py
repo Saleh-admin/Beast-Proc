@@ -31,7 +31,12 @@ class BeastWorkflowInstance(models.Model):
         """Open the fronting approval request for an approval stage (idempotent:
         one live request per instance+stage)."""
         self.ensure_one()
-        existing = self.approval_request_ids.filtered(
+        # sudo: the idempotency check must see EVERY live request for the
+        # stage — the Approvals app's record rules scope visibility to the
+        # owner/approvers, and the engine may enter the stage as a user who
+        # can see neither (a requester whose approval was just decided);
+        # without sudo that user would open a DUPLICATE fronting request.
+        existing = self.sudo().approval_request_ids.filtered(
             lambda r: r.beast_stage_code == stage.code
             and r.request_status in ('new', 'pending', 'under_approval'))
         if existing:

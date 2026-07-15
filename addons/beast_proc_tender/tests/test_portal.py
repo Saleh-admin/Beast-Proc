@@ -26,6 +26,7 @@ class TestTenderPortal(HttpCase):
             no_reset_password=True).create({
                 'name': 'Portal Bidder',
                 'login': 'beast_portal_bidder',
+                'email': 'beast_portal_bidder@beast.test',
                 'password': self.password,
                 'email': 'portal.bidder@test.example',
                 'is_vendor': True,
@@ -64,8 +65,7 @@ class TestTenderPortal(HttpCase):
                 'envelope': 'technical', 'mandatory': True})],
         })
         tender_admin = env['res.users'].create({
-            'name': 'Portal TND Admin', 'login': 'portal_tnd_admin',
-            'email': 'portal_tnd_admin@test.example',
+            'name': 'Portal TND Admin', 'login': 'portal_tnd_admin', 'email': 'portal_tnd_admin@beast.test',
             'groups_id': [(6, 0, [
                 env.ref('base.group_user').id,
                 env.ref('beast_proc_core.group_beast_user').id,

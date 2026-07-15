@@ -75,15 +75,15 @@ class TestDelivery(TransactionCase):
         receiver_grp = env.ref('beast_proc_core.group_role_goods_receiver')
         buyer_grp = env.ref('beast_proc_core.group_role_buyer')
         self.receiver = env['res.users'].create({
-            'name': 'GRN Receiver', 'login': 'del_receiver',
+            'name': 'GRN Receiver', 'login': 'del_receiver', 'email': 'del_receiver@beast.test',
             'groups_id': [(6, 0, [group_user.id, beast_user.id,
                                   receiver_grp.id])]})
         self.certifier = env['res.users'].create({
-            'name': 'GRN Certifier', 'login': 'del_certifier',
+            'name': 'GRN Certifier', 'login': 'del_certifier', 'email': 'del_certifier@beast.test',
             'groups_id': [(6, 0, [group_user.id, beast_user.id,
                                   receiver_grp.id])]})
         self.buyer = env['res.users'].create({
-            'name': 'DEL Buyer', 'login': 'del_buyer',
+            'name': 'DEL Buyer', 'login': 'del_buyer', 'email': 'del_buyer@beast.test',
             'groups_id': [(6, 0, [group_user.id, beast_user.id,
                                   buyer_grp.id])]})
 

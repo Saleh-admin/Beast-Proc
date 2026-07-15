@@ -87,8 +87,11 @@ class BeastFdRule(models.Model):
                                              category):
                 self._apply_rule(result[dim.level_index], rule)
 
-        # L2 — the existing engine, UNCHANGED (best-match analytic default)
-        default = self.env['account.analytic.default'].account_get(
+        # L2 — the existing engine, UNCHANGED (best-match analytic default).
+        # sudo: requesters resolve dimension RULES without holding accounting
+        # ACLs (they never see raw analytic administration — Ticket §8.2);
+        # the engine read is configuration lookup, not user data.
+        default = self.env['account.analytic.default'].sudo().account_get(
             product.id if product else None,
             partner.id if partner else None,
             gl_account.id if gl_account else None,

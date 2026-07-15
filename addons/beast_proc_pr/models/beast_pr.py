@@ -101,7 +101,8 @@ class BeastProcRequest(models.Model):
         readonly=True, copy=False,
         help="Catalogue item codes + versions frozen at submission.")
     submitted_at = fields.Datetime(readonly=True, copy=False)
-    line_ids = fields.One2many('beast.proc.request.line', 'request_id', string='Lines')
+    line_ids = fields.One2many('beast.proc.request.line', 'request_id', string='Lines',
+                               copy=True)
     sourcing_route = fields.Char(readonly=True, copy=False,
                                  help="Set by the sourcing engine (Phase 5).")
     cost_string = fields.Char(readonly=True, copy=False,

@@ -304,6 +304,11 @@ class BeastTenderEvent(models.Model):
         return True
 
     def _assert_group(self, group_xmlid, what, owner):
+        if self.env.su:
+            # sanctioned system hook (e.g. the award's _lock_approved calls
+            # tender.sudo().action_mark_awarded() after the DoA decision —
+            # the approver need not hold the tender role)
+            return
         if not (self.env.user.has_group(group_xmlid)
                 or self.env.user.has_group('beast_proc_core.group_beast_admin')):
             self.env['beast.error.code'].raise_error(

@@ -40,13 +40,11 @@ class TestSourcingRoute(TransactionCase):
         buyer_group = self.env.ref('beast_proc_core.group_role_buyer')
         head_group = self.env.ref('beast_proc_core.group_role_head_procurement')
         self.buyer_user = self.env['res.users'].create({
-            'name': 'SRC Test Buyer', 'login': 'src_test_buyer',
-            'email': 'src_buyer@test.example',
+            'name': 'SRC Test Buyer', 'login': 'src_test_buyer', 'email': 'src_test_buyer@beast.test',
             'groups_id': [(6, 0, [group_user.id, beast_user.id, buyer_group.id])],
         })
         self.head_user = self.env['res.users'].create({
-            'name': 'SRC Test Head', 'login': 'src_test_head',
-            'email': 'src_head@test.example',
+            'name': 'SRC Test Head', 'login': 'src_test_head', 'email': 'src_test_head@beast.test',
             'groups_id': [(6, 0, [group_user.id, beast_user.id, head_group.id])],
         })
         self._org_seq = 0
@@ -66,7 +64,11 @@ class TestSourcingRoute(TransactionCase):
             'context_type': 'corporate',
             'org_unit_ref': org_unit,
             'business_case': 'normal',
-            'need_date': fields.Date.today() + timedelta(days=need_days),
+            # context_today: the SAME clock the route engine uses to count
+            # days-to-need — fields.Date.today() is the UTC date and drifts
+            # one day behind around midnight in an eastern user timezone
+            'need_date': fields.Date.context_today(self.env.user)
+            + timedelta(days=need_days),
             'line_ids': [(0, 0, {
                 'name': 'Sourcing test line',
                 'catalogue_item_id': item.id,
@@ -98,7 +100,7 @@ class TestSourcingRoute(TransactionCase):
         })
 
     def _make_active_coverage(self, vendor, **vals):
-        today = fields.Date.today()
+        today = fields.Date.context_today(self.env.user)
         coverage = self.Coverage.create(dict({
             'name': 'FWK IT Hardware 2026',
             'vendor_profile_id': vendor.id,

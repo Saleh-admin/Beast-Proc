@@ -116,7 +116,11 @@ class BeastApprovalMatrixBridge(models.Model):
     # ------------------------------------------------------------------
     @api.model
     def sync_approval_categories(self):
-        Category = self.env['approval.category']
+        # sudo: categories are BRIDGE PLUMBING generated from the matrix —
+        # the transaction actor triggering a stage (a requester advancing a
+        # PR) holds no approvals-admin rights, and authority is re-validated
+        # at decision time against the matrix, never the category.
+        Category = self.env['approval.category'].sudo()
         stages = set(self.search([('active', '=', True)]).mapped('stage_code'))
         created = Category.browse()
         for stage in sorted(stages):
@@ -163,7 +167,11 @@ class BeastApprovalMatrixBridge(models.Model):
                     seen |= user
                     approvers.append((0, 0, {'user_id': user.id}))
         record = self.env[instance.model_name].browse(instance.res_id)
-        request = self.env['approval.request'].create({
+        # sudo: opening the fronting request is plumbing too — the acting
+        # user (owner, preserved below) need not hold approvals ACLs; the
+        # DECISION path re-validates SoD + matrix authority (D1: the app is
+        # UX, never the rule source).
+        request = self.env['approval.request'].sudo().create({
             'name': name or _('%s — %s') % (cat.name, record.display_name),
             'category_id': cat.id,
             'request_owner_id': self.env.uid,

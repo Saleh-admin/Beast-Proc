@@ -146,12 +146,12 @@ class TestPrSubmission(TransactionCase):
     # ------------------------------------------------------------------
     def _publish_config_version(self):
         maker = self.env['res.users'].create({
-            'name': 'PR Maker', 'login': 'beast_pr_maker',
+            'name': 'PR Maker', 'login': 'beast_pr_maker', 'email': 'beast_pr_maker@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('base.group_system').id,
                                   self.env.ref('beast_proc_core.group_beast_admin').id])]})
         checker = self.env['res.users'].create({
-            'name': 'PR Checker', 'login': 'beast_pr_checker',
+            'name': 'PR Checker', 'login': 'beast_pr_checker', 'email': 'beast_pr_checker@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('base.group_system').id,
                                   self.env.ref('beast_proc_core.group_beast_admin').id])]})

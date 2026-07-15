@@ -16,13 +16,13 @@ class TestCatalogueRequest(TransactionCase):
     def setUp(self):
         super().setUp()
         self.requester = self.env['res.users'].create({
-            'name': 'Cat Requester', 'login': 'beast_cat_requester',
+            'name': 'Cat Requester', 'login': 'beast_cat_requester', 'email': 'beast_cat_requester@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('beast_proc_core.group_beast_user').id,
                                   self.env.ref('beast_proc_core.group_role_requester').id])],
         })
         self.cat_manager = self.env['res.users'].create({
-            'name': 'Cat Manager', 'login': 'beast_cat_manager',
+            'name': 'Cat Manager', 'login': 'beast_cat_manager', 'email': 'beast_cat_manager@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('beast_proc_core.group_role_category_manager').id])],
         })
@@ -82,12 +82,12 @@ class TestCatalogueItem(TransactionCase):
     def setUp(self):
         super().setUp()
         self.plain_user = self.env['res.users'].create({
-            'name': 'Plain BEAST User', 'login': 'beast_cat_plain',
+            'name': 'Plain BEAST User', 'login': 'beast_cat_plain', 'email': 'beast_cat_plain@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('beast_proc_core.group_beast_user').id])],
         })
         self.cat_manager = self.env['res.users'].create({
-            'name': 'Cat Manager 2', 'login': 'beast_cat_manager2',
+            'name': 'Cat Manager 2', 'login': 'beast_cat_manager2', 'email': 'beast_cat_manager2@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('beast_proc_core.group_role_category_manager').id])],
         })

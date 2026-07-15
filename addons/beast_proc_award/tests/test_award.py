@@ -28,19 +28,20 @@ class TestAward(TransactionCase):
         group = lambda xmlid: env.ref(xmlid).id  # noqa: E731
         base_groups = [group('base.group_user'),
                        group('beast_proc_core.group_beast_user'),
-                       group('approvals.group_approval_user')]
+                       group('approvals.group_approval_user'),
+                       group('purchase.group_purchase_user')]
         self.buyer = env['res.users'].create({
-            'name': 'AWD Buyer', 'login': 'beast_awd_buyer',
+            'name': 'AWD Buyer', 'login': 'beast_awd_buyer', 'email': 'beast_awd_buyer@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 group('beast_proc_core.group_role_buyer')])],
         })
         self.chair = env['res.users'].create({
-            'name': 'AWD Chair', 'login': 'beast_awd_chair',
+            'name': 'AWD Chair', 'login': 'beast_awd_chair', 'email': 'beast_awd_chair@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 group('beast_proc_core.group_role_committee_chair')])],
         })
         self.approver = env['res.users'].create({
-            'name': 'AWD DoA Approver', 'login': 'beast_awd_approver',
+            'name': 'AWD DoA Approver', 'login': 'beast_awd_approver', 'email': 'beast_awd_approver@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 group('beast_proc_core.group_role_award_approver')])],
         })
@@ -64,7 +65,10 @@ class TestAward(TransactionCase):
 
         # tender (sub-transaction; state set by sanctioned direct write —
         # the release/close lifecycle is Phase 6's suite)
-        case = env['beast.sourcing.case'].create({'pr_id': self.pr.id})
+        # entering the sourcing stage auto-creates the case (workflow_ext
+        # intake hook) — reuse it; one case per PR is a hard constraint
+        case = env['beast.sourcing.case'].search([('pr_id', '=', self.pr.id)]) \
+            or env['beast.sourcing.case'].create({'pr_id': self.pr.id})
         self.tender = env['beast.tender.event'].create({
             'name': 'AWD Test Tender', 'sourcing_case_id': case.id})
         self.inv_a = env['beast.vendor.invitation'].create({
@@ -83,9 +87,19 @@ class TestAward(TransactionCase):
             'name': 'AWD Test Evaluation',
             'tender_id': self.tender.id,
             'committee_id': self.committee.id,
-            'qualified_invitation_ids': [(6, 0, (self.inv_a
-                                                 | self.inv_b).ids)],
+            'technical_pass_threshold': 0.0,
         })
+        # The qualified set is DERIVED (compute over sealed technical
+        # submissions + scores — a direct write is discarded): seed one
+        # sealed technical submission per invitation; with threshold 0 and
+        # no disqualifying scores both vendors qualify.
+        Submission = env['beast.bid.submission'].sudo()
+        self.sub_a = Submission.create({
+            'invitation_id': self.inv_a.id, 'envelope': 'technical',
+            'state': 'sealed'})
+        self.sub_b = Submission.create({
+            'invitation_id': self.inv_b.id, 'envelope': 'technical',
+            'state': 'sealed'})
         # A wins rank 1 (best combined AND best commercial); B is rank 2
         # with a worse commercial score → awarding B is a NON-LOWEST case.
         self.rank_a = self._contract_create('beast.ranking.line', {
@@ -133,7 +147,10 @@ class TestAward(TransactionCase):
         self.evaluation.sudo().write(vals)
 
     def _approve_open_request(self, instance):
-        request = instance.approval_request_ids.filtered(
+        # sudo: the test env (uid 1, su=False) is subject to the Approvals
+        # app's owner/approver record rules — requests opened inside another
+        # user's decision callback are invisible to it.
+        request = instance.sudo().approval_request_ids.filtered(
             lambda r: r.request_status in ('new', 'pending',
                                            'under_approval'))
         self.assertEqual(len(request), 1)
@@ -145,6 +162,12 @@ class TestAward(TransactionCase):
         instance = self.pr.beast_instance_id
         instance.advance(reason='test: to business review')
         self._approve_open_request(instance)   # business_review → budget
+        # the budget_check stage cannot complete without a cleared
+        # reservation (flow 9.3 gate) — clear before approving
+        self.env['beast.budget.reservation'].clear_for(
+            self.pr, self.pr.amount_total or 1.0,
+            external_reference='TEST-BUD-%d' % self.pr.id,
+            attestation='test: external budget confirmation')
         self._approve_open_request(instance)   # budget_check → approved
         instance.advance(reason='test: to sourcing')
         instance.advance(reason='test: to tendering')
@@ -193,8 +216,11 @@ class TestAward(TransactionCase):
 
     def test_recommend_rejects_unqualified_line(self):
         award = self._recommendable_award(invitation=self.inv_b)
-        self.evaluation.sudo().write({
-            'qualified_invitation_ids': [(6, 0, self.inv_a.ids)]})
+        # drop B out of the derived qualified set: its only technical
+        # submission becomes superseded (sanctioned direct write)
+        self.sub_b.sudo().with_context(
+            beast_bid_opening=True).write({'superseded': True})
+        self.evaluation.invalidate_cache(['qualified_invitation_ids'])
         with self.assertRaises(BeastProcError) as err:
             award.with_user(self.buyer).action_recommend()
         self.assertIn('QUO-001', str(err.exception))
@@ -209,7 +235,12 @@ class TestAward(TransactionCase):
 
     def test_recommend_requires_cleared_budget(self):
         award = self._recommendable_award()
-        self.reservation.sudo().write({'state': 'draft'})
+        # neutralize EVERY cleared reservation of the PR — the fixture walk
+        # cleared the budget gate (flow 9.3), which created its own one
+        self.env['beast.budget.reservation'].sudo().search([
+            ('model_name', '=', 'beast.proc.request'),
+            ('res_id', '=', self.pr.id),
+        ]).write({'state': 'draft'})
         with self.assertRaises(BeastProcError) as err:
             award.with_user(self.buyer).action_recommend()
         self.assertIn('BUD-001', str(err.exception))
@@ -254,7 +285,7 @@ class TestAward(TransactionCase):
 
         instance = self.pr.beast_instance_id
         self.assertEqual(self.pr.state, 'awarded')
-        request = instance.approval_request_ids.filtered(
+        request = instance.sudo().approval_request_ids.filtered(
             lambda r: r.beast_stage_code == 'awarded'
             and r.request_status in ('new', 'pending', 'under_approval'))
         self.assertEqual(len(request), 1,

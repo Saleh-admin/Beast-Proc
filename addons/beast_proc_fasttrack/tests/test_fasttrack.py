@@ -19,7 +19,7 @@ class TestFastTrackBase(TransactionCase):
         base_groups = [ref('base.group_user').id,
                        ref('beast_proc_core.group_beast_user').id]
         self.requester = self.env['res.users'].create({
-            'name': 'FT Requester', 'login': 'beast_ft_requester',
+            'name': 'FT Requester', 'login': 'beast_ft_requester', 'email': 'beast_ft_requester@beast.test',
             # head group too, so the self-approval test hits the SoD guard,
             # not the role guard
             'groups_id': [(6, 0, base_groups + [
@@ -27,22 +27,22 @@ class TestFastTrackBase(TransactionCase):
                 ref('beast_proc_core.group_role_head_procurement').id])],
         })
         self.head = self.env['res.users'].create({
-            'name': 'FT Head', 'login': 'beast_ft_head',
+            'name': 'FT Head', 'login': 'beast_ft_head', 'email': 'beast_ft_head@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 ref('beast_proc_core.group_role_head_procurement').id])],
         })
         self.guardian1 = self.env['res.users'].create({
-            'name': 'Guardian One', 'login': 'beast_guardian1',
+            'name': 'Guardian One', 'login': 'beast_guardian1', 'email': 'beast_guardian1@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 ref('beast_proc_core.group_role_guardian').id])],
         })
         self.guardian2 = self.env['res.users'].create({
-            'name': 'Guardian Two', 'login': 'beast_guardian2',
+            'name': 'Guardian Two', 'login': 'beast_guardian2', 'email': 'beast_guardian2@beast.test',
             'groups_id': [(6, 0, base_groups + [
                 ref('beast_proc_core.group_role_guardian').id])],
         })
         self.plain_user = self.env['res.users'].create({
-            'name': 'Plain User', 'login': 'beast_ft_plain',
+            'name': 'Plain User', 'login': 'beast_ft_plain', 'email': 'beast_ft_plain@beast.test',
             'groups_id': [(6, 0, base_groups)],
         })
         self.guardian_rule = self.env['beast.guardian.rule'].create({
@@ -214,13 +214,13 @@ class TestGuardianRuleConstraint(TestFastTrackBase):
 
     def test_more_than_three_guardians_refused(self):
         extra = self.env['res.users'].create({
-            'name': 'Guardian Three', 'login': 'beast_guardian3',
+            'name': 'Guardian Three', 'login': 'beast_guardian3', 'email': 'beast_guardian3@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('beast_proc_core.group_beast_user').id,
                                   self.env.ref('beast_proc_core.group_role_guardian').id])],
         })
         extra2 = self.env['res.users'].create({
-            'name': 'Guardian Four', 'login': 'beast_guardian4',
+            'name': 'Guardian Four', 'login': 'beast_guardian4', 'email': 'beast_guardian4@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('beast_proc_core.group_beast_user').id,
                                   self.env.ref('beast_proc_core.group_role_guardian').id])],
@@ -295,12 +295,18 @@ class TestPostUseReview(TestFastTrackBase):
 
     def test_review_task_created_for_guardian_role(self):
         ft = self._reviewable_ft()
-        task = self.env['beast.task'].sudo().search([
+        # the guardian worklist may also hold alert-acknowledgement tasks
+        # (fire_for) — the assertion targets the post-use REVIEW task,
+        # which carries the evidence mandate.
+        tasks = self.env['beast.task'].sudo().search([
             ('model_name', '=', 'beast.fasttrack'), ('res_id', '=', ft.id),
             ('role_group_id', '=', self.env.ref(
                 'beast_proc_core.group_role_guardian').id)])
-        self.assertTrue(task)
-        self.assertTrue(all(task.mapped('evidence_required')))
+        self.assertTrue(tasks)
+        review_tasks = tasks.filtered(
+            lambda t: 'review' in (t.name or '').lower())
+        self.assertTrue(review_tasks)
+        self.assertTrue(all(review_tasks.mapped('evidence_required')))
 
     def test_close_blocked_for_non_guardian(self):
         ft = self._reviewable_ft()

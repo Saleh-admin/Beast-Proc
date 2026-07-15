@@ -71,9 +71,10 @@ class TestApprovalsBridge(TransactionCase):
     def setUp(self):
         super().setUp()
         self.approver = self.env['res.users'].create({
-            'name': 'Bridge Approver', 'login': 'beast_bridge_appr',
+            'name': 'Bridge Approver', 'login': 'beast_bridge_appr', 'email': 'beast_bridge_appr@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('approvals.group_approval_user').id,
+                                  self.env.ref('purchase.group_purchase_user').id,
                                   self.env.ref('beast_proc_core.group_beast_user').id])],
         })
         self.matrix_row = self.env['beast.approval.matrix'].create({

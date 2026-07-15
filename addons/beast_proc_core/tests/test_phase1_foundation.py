@@ -45,6 +45,7 @@ class TestTcodeRegistry(TransactionCase):
         self.beast_user = self.env['res.users'].create({
             'name': 'Beast Test User',
             'login': 'beast_test_user',
+            'email': 'beast_test_user@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('beast_proc_core.group_beast_user').id])],
         })
@@ -65,10 +66,21 @@ class TestTcodeRegistry(TransactionCase):
 
     def test_unbuilt_screen_answers_honestly(self):
         """Directive 9: a seeded code whose action is not yet built must answer,
-        not dead-end."""
-        result = self.env['beast.tcode'].with_user(self.beast_user).resolve_code('zpr01')
+        not dead-end. (All 40 canonical screens now exist, so an artificial
+        unresolvable code stands in for the not-yet-built case.)"""
+        self.env['beast.tcode'].create({
+            'code': 'ZFUTURE9', 'name': 'Future Screen',
+            'action_xmlid': 'beast_proc_core.action_does_not_exist_yet',
+        })
+        result = self.env['beast.tcode'].with_user(self.beast_user).resolve_code('zfuture9')
         self.assertIn('error', result)
         self.assertIn('not yet available', result['error'])
+
+    def test_built_screen_resolves(self):
+        """Counterpart: a built canonical screen resolves to its action."""
+        result = self.env['beast.tcode'].with_user(self.beast_user).resolve_code('zpr01')
+        self.assertIn('action', result)
+        self.assertEqual(result['action']['type'], 'ir.actions.act_window')
 
     def test_group_gate(self):
         """A code restricted to a group the user lacks is refused."""
@@ -88,7 +100,7 @@ class TestTcodeRegistry(TransactionCase):
 
     def test_non_beast_user_refused(self):
         plain_user = self.env['res.users'].create({
-            'name': 'Plain User', 'login': 'beast_plain_user',
+            'name': 'Plain User', 'login': 'beast_plain_user', 'email': 'beast_plain_user@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id])],
         })
         result = self.env['beast.tcode'].with_user(plain_user).resolve_code('ZHOME')

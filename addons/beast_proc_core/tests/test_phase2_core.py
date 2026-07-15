@@ -52,13 +52,13 @@ class TestConfigLifecycle(TransactionCase):
     def setUp(self):
         super().setUp()
         self.checker = self.env['res.users'].create({
-            'name': 'Checker', 'login': 'beast_checker',
+            'name': 'Checker', 'login': 'beast_checker', 'email': 'beast_checker@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('base.group_system').id,
                                   self.env.ref('beast_proc_core.group_beast_admin').id])],
         })
         self.maker = self.env['res.users'].create({
-            'name': 'Maker', 'login': 'beast_maker',
+            'name': 'Maker', 'login': 'beast_maker', 'email': 'beast_maker@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('base.group_system').id,
                                   self.env.ref('beast_proc_core.group_beast_admin').id])],
@@ -130,7 +130,7 @@ class TestSodEngine(TransactionCase):
     def test_block_and_warn(self):
         """T-SOD-1: block rules raise; warn rules return warnings; both audit."""
         user = self.env['res.users'].create({
-            'name': 'SoD User', 'login': 'beast_sod_user',
+            'name': 'SoD User', 'login': 'beast_sod_user', 'email': 'beast_sod_user@beast.test',
             'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
                                   self.env.ref('beast_proc_core.group_beast_user').id])],
         })
