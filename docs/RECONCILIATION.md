@@ -36,4 +36,7 @@ Confirmed against source during build preparation:
 
 ## New collisions found during build (append below)
 
-*(none yet)*
+| # | Area | Finding | Resolution |
+|---|---|---|---|
+| R-016 | `psae_rental_base` (via `purchase_order_revision → rental_approval_mail → psae_rental_approval`) | Latent missing dependency: manifest declares only `base` but `views/custom_event_views.xml` references `sale_renting.rental_menu_root` — fresh installs fail (dependency graph loads it before `sale_renting`); production never noticed because modules were installed incrementally | **No module modification.** Two-pass install: pass 1 installs the subset incl. `multilevel_analytic_accounting` (which pulls `sale_renting`), pass 2 installs `purchase_order_revision` + its rental chain against the already-present menus. Encoded in the Part C install procedure and CUTOVER_RUNBOOK §1 note for any fresh environment. |
+| R-017 | `psae_rental_approval` kanban + `wt_juro_contract_webhook` | Two more fresh-install landmines: (a) `product_kanban_views.xml` references **Odoo Studio fields** `x_studio_length/height/width_mtrs` that exist only in the production DB — recreated as `ir.model.fields` state='manual' float fields on `product.product` before install (exactly what Studio did); (b) `wt_juro_contract_webhook/models/crm_lead.py` inherits `crm.lead` without depending on `crm` — production has CRM installed; `crm` added to the local install set to match. | No module modification; both steps encoded in the Part C procedure. Flag to MDLBEAST for future manifest hygiene (add `crm` dep; ship Studio fields as code). |

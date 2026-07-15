@@ -20,3 +20,7 @@ Thumbs.db
 
 # Archives
 files.zip
+
+# Enterprise source archive
+enterprise.zip
+.pgpass-note.txt
