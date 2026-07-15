@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ===================== Configuration versions (ZCFG01/ZPOL01) ===================== -->
+    <record id="view_beast_config_version_tree" model="ir.ui.view">
+        <field name="name">beast.config.version.tree</field>
+        <field name="model">beast.config.version</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="status == 'published'" decoration-muted="status == 'superseded'">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="domain"/>
+                <field name="version"/>
+                <field name="status"/>
+                <field name="maker_id"/>
+                <field name="checker_id"/>
+                <field name="published_at"/>
+                <field name="effective_from"/>
+                <field name="effective_to"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_config_version_form" model="ir.ui.view">
+        <field name="name">beast.config.version.form</field>
+        <field name="model">beast.config.version</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_validate" type="object" string="Validate"
+                            states="draft" class="btn-primary"/>
+                    <button name="action_simulate" type="object" string="Simulate"
+                            states="validated" class="btn-primary"/>
+                    <button name="action_submit_review" type="object" string="Submit for Review"
+                            states="simulated" class="btn-primary"/>
+                    <button name="action_approve" type="object" string="Approve (Checker)"
+                            states="under_review" class="btn-primary"
+                            groups="beast_proc_core.group_beast_admin"/>
+                    <button name="action_publish" type="object" string="Publish"
+                            states="approved" class="btn-primary"
+                            groups="beast_proc_core.group_beast_admin"/>
+                    <button name="action_back_to_draft" type="object" string="Back to Draft"
+                            states="validated,simulated,under_review"/>
+                    <button name="action_new_version" type="object" string="New Version"
+                            states="published,superseded"/>
+                    <field name="status" widget="statusbar"
+                           statusbar_visible="draft,validated,simulated,under_review,approved,published"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code" attrs="{'readonly': [('status', '!=', 'draft')]}"/>
+                            <field name="name" attrs="{'readonly': [('status', '!=', 'draft')]}"/>
+                            <field name="domain" attrs="{'readonly': [('status', '!=', 'draft')]}"/>
+                            <field name="version"/>
+                        </group>
+                        <group>
+                            <field name="maker_id"/>
+                            <field name="checker_id"/>
+                            <field name="published_at"/>
+                            <field name="effective_from"/>
+                            <field name="effective_to"/>
+                            <field name="checksum"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Rules">
+                            <field name="rule_ids" attrs="{'readonly': [('status', 'in', ('published', 'superseded'))]}">
+                                <tree editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="condition_domain"/>
+                                    <field name="action_type"/>
+                                    <field name="outcome"/>
+                                    <field name="active"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Notes">
+                            <field name="notes"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_zcfg01" model="ir.actions.act_window">
+        <field name="name">Configuration Center (ZCFG01)</field>
+        <field name="res_model">beast.config.version</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <record id="action_zpol01" model="ir.actions.act_window">
+        <field name="name">Policy &amp; Threshold Configuration (ZPOL01)</field>
+        <field name="res_model">beast.config.version</field>
+        <field name="view_mode">tree,form</field>
+        <field name="domain">[('domain', '=', 'policy')]</field>
+        <field name="context">{'default_domain': 'policy'}</field>
+    </record>
+
+    <!-- ===================== Workflow definitions (ZWF01) ===================== -->
+    <record id="view_beast_workflow_definition_form" model="ir.ui.view">
+        <field name="name">beast.workflow.definition.form</field>
+        <field name="model">beast.workflow.definition</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="model_name"/>
+                        </group>
+                        <group>
+                            <field name="entry_state"/>
+                            <field name="exit_state"/>
+                            <field name="version_id"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Stages">
+                            <field name="stage_ids">
+                                <tree editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="code"/>
+                                    <field name="name"/>
+                                    <field name="owner_group_xmlid"/>
+                                    <field name="is_approval"/>
+                                    <field name="sla_hours"/>
+                                    <field name="parallel_group"/>
+                                    <field name="protected"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_zwf01" model="ir.actions.act_window">
+        <field name="name">Workflow Builder (ZWF01)</field>
+        <field name="res_model">beast.workflow.definition</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- ===================== SoD (ZSOD01) ===================== -->
+    <record id="view_beast_sod_rule_tree" model="ir.ui.view">
+        <field name="name">beast.sod.rule.tree</field>
+        <field name="model">beast.sod.rule</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="action_a"/>
+                <field name="action_b"/>
+                <field name="severity"/>
+                <field name="enforcement"/>
+                <field name="exception_authority"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_zsod01" model="ir.actions.act_window">
+        <field name="name">Segregation of Duties (ZSOD01)</field>
+        <field name="res_model">beast.sod.rule</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <!-- ===================== Notifications / SLA (ZSLA01) ===================== -->
+    <record id="view_beast_notification_rule_tree" model="ir.ui.view">
+        <field name="name">beast.notification.rule.tree</field>
+        <field name="model">beast.notification.rule</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="model_name"/>
+                <field name="trigger_code"/>
+                <field name="channel"/>
+                <field name="template_id"/>
+                <field name="recipient_mode"/>
+                <field name="role_group_id"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_zsla01" model="ir.actions.act_window">
+        <field name="name">SLA &amp; Notifications (ZSLA01)</field>
+        <field name="res_model">beast.notification.rule</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <!-- ===================== Approval matrix (views; ZAPR01 action ships with the bridge) ===================== -->
+    <record id="view_beast_approval_matrix_tree" model="ir.ui.view">
+        <field name="name">beast.approval.matrix.tree</field>
+        <field name="model">beast.approval.matrix</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="stage_code"/>
+                <field name="business_case"/>
+                <field name="org_unit_ref"/>
+                <field name="sequence"/>
+                <field name="value_from"/>
+                <field name="value_to"/>
+                <field name="mode"/>
+                <field name="approver_group_id"/>
+                <field name="approver_user_id"/>
+                <field name="alt_user_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_approval_matrix_form" model="ir.ui.view">
+        <field name="name">beast.approval.matrix.form</field>
+        <field name="model">beast.approval.matrix</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group string="Scope">
+                            <field name="stage_code"/>
+                            <field name="business_case"/>
+                            <field name="context_applicability"/>
+                            <field name="org_unit_ref"/>
+                            <field name="category"/>
+                            <field name="risk"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Value Band (SAR)">
+                            <field name="value_from"/>
+                            <field name="value_to"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="sequence"/>
+                            <field name="mode"/>
+                            <field name="quorum_count" attrs="{'invisible': [('mode', '!=', 'quorum')]}"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Approver Resolution">
+                            <field name="approver_group_id"/>
+                            <field name="approver_user_id"/>
+                        </group>
+                        <group string="Alternate (legacy mechanics preserved)">
+                            <field name="alt_user_id"/>
+                            <field name="alt_date_from"/>
+                            <field name="alt_date_to"/>
+                            <field name="include_both"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="version_id"/>
+                        <field name="legacy_ref"/>
+                        <field name="active"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Configuration menu wiring -->
+    <menuitem id="menu_beast_config_versions" name="Configuration Versions"
+              parent="menu_beast_configuration" action="action_zcfg01" sequence="1"/>
+    <menuitem id="menu_beast_workflows" name="Workflows"
+              parent="menu_beast_configuration" action="action_zwf01" sequence="2"/>
+    <menuitem id="menu_beast_sod" name="Segregation of Duties"
+              parent="menu_beast_configuration" action="action_zsod01" sequence="3"/>
+    <menuitem id="menu_beast_notifications" name="SLA &amp; Notifications"
+              parent="menu_beast_configuration" action="action_zsla01" sequence="4"/>
+    <menuitem id="menu_beast_policy" name="Policy &amp; Thresholds"
+              parent="menu_beast_configuration" action="action_zpol01" sequence="5"/>
+</odoo>

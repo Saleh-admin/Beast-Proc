@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- 10 registry rows (one per mixin level); 3 ENABLED at seed,
+             mirroring today's live levels 1–3 (D4). Business labels are
+             placeholders pending Finance's authoritative names (START_HERE
+             open item 3) — labels are configuration, freely renamable. -->
+        <record id="fd_dimension_1" model="beast.fd.dimension">
+            <field name="level_index">1</field>
+            <field name="sequence">1</field>
+            <field name="name">Cost Center</field>
+            <field name="enabled" eval="True"/>
+            <field name="cost_string_include" eval="True"/>
+            <field name="cost_string_seq">1</field>
+        </record>
+        <record id="fd_dimension_2" model="beast.fd.dimension">
+            <field name="level_index">2</field>
+            <field name="sequence">2</field>
+            <field name="name">Department / BU</field>
+            <field name="enabled" eval="True"/>
+            <field name="cost_string_include" eval="True"/>
+            <field name="cost_string_seq">2</field>
+        </record>
+        <record id="fd_dimension_3" model="beast.fd.dimension">
+            <field name="level_index">3</field>
+            <field name="sequence">3</field>
+            <field name="name">Event / Project</field>
+            <field name="enabled" eval="True"/>
+            <field name="cost_string_include" eval="True"/>
+            <field name="cost_string_seq">3</field>
+        </record>
+        <record id="fd_dimension_4" model="beast.fd.dimension">
+            <field name="level_index">4</field><field name="sequence">4</field>
+            <field name="name">Dimension 4 (reserved)</field>
+        </record>
+        <record id="fd_dimension_5" model="beast.fd.dimension">
+            <field name="level_index">5</field><field name="sequence">5</field>
+            <field name="name">Dimension 5 (reserved)</field>
+        </record>
+        <record id="fd_dimension_6" model="beast.fd.dimension">
+            <field name="level_index">6</field><field name="sequence">6</field>
+            <field name="name">Dimension 6 (reserved)</field>
+        </record>
+        <record id="fd_dimension_7" model="beast.fd.dimension">
+            <field name="level_index">7</field><field name="sequence">7</field>
+            <field name="name">Dimension 7 (reserved)</field>
+        </record>
+        <record id="fd_dimension_8" model="beast.fd.dimension">
+            <field name="level_index">8</field><field name="sequence">8</field>
+            <field name="name">Dimension 8 (reserved)</field>
+        </record>
+        <record id="fd_dimension_9" model="beast.fd.dimension">
+            <field name="level_index">9</field><field name="sequence">9</field>
+            <field name="name">Dimension 9 (reserved)</field>
+        </record>
+        <record id="fd_dimension_10" model="beast.fd.dimension">
+            <field name="level_index">10</field><field name="sequence">10</field>
+            <field name="name">Dimension 10 (reserved)</field>
+        </record>
+
+        <!-- Layer-3 feature flag, default OFF (D4) -->
+        <record id="param_enable_layer3" model="ir.config_parameter">
+            <field name="key">beast_mof.enable_layer3</field>
+            <field name="value">False</field>
+        </record>
+    </data>
+</odoo>

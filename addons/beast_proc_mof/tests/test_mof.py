@@ -1,0 +1,153 @@
+# -*- coding: utf-8 -*-
+"""MoF tests (TESTPLAN T-DIM-1..4). Regression scope: the existing
+`multilevel_analytic_accounting` behavior must be byte-identical for
+levels 1–8 and for non-PO bills."""
+from odoo.tests.common import TransactionCase, tagged
+
+from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestDimensionSubstrate(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self.group_type = self.env['account.analytic.group.type'].create({'name': 'Beast Test Type'})
+        self.aa_group = self.env['account.analytic.group'].create({
+            'name': 'Beast Test Group',
+            'analytical_group_type_id': self.group_type.id,
+        })
+        self.aa_1 = self.env['account.analytic.account'].create({
+            'name': 'BT-100', 'code': 'BT100', 'group_id': self.aa_group.id})
+        self.aa_2 = self.env['account.analytic.account'].create({
+            'name': 'BT-200', 'code': 'BT200', 'group_id': self.aa_group.id})
+
+    def test_levels_9_10_exist_on_substrate_models(self):
+        """The new levels live on the SAME mixin — present on every model the
+        existing module mixes it into (no parallel fields, R-001)."""
+        for model in ('purchase.order.line', 'account.move.line',
+                      'account.analytic.default'):
+            fields_def = self.env[model]._fields
+            for level in (9, 10):
+                self.assertIn('analytic_account_ids_level_%d' % level, fields_def,
+                              '%s missing level %d' % (model, level))
+                self.assertIn('analytic_account_type_level_%d' % level, fields_def)
+
+    def test_propagation_po_line_to_bill_line(self):
+        """T-DIM-1 (unit slice): _prepare_account_move_line carries levels
+        1–8 (existing behavior — regression) AND 9–10 (BEAST extension)."""
+        vendor = self.env['res.partner'].create({'name': 'Dim Vendor'})
+        product = self.env['product.product'].create({
+            'name': 'Dim Product', 'purchase_method': 'purchase'})
+        po = self.env['purchase.order'].create({
+            'partner_id': vendor.id,
+            'order_line': [(0, 0, {
+                'name': 'line', 'product_id': product.id,
+                'product_qty': 1, 'price_unit': 100,
+                'product_uom': product.uom_po_id.id,
+                'date_planned': '2026-08-01',
+                'analytic_account_ids_level_1': self.aa_1.id,
+                'analytic_account_ids_level_9': self.aa_2.id,
+                'analytic_account_ids_level_10': self.aa_1.id,
+            })],
+        })
+        vals = po.order_line._prepare_account_move_line()
+        self.assertEqual(vals['analytic_account_ids_level_1'], self.aa_1.id)   # existing range intact
+        self.assertEqual(vals['analytic_account_ids_level_9'], self.aa_2.id)   # BEAST extension
+        self.assertEqual(vals['analytic_account_ids_level_10'], self.aa_1.id)
+
+    def test_registry_seed_and_enablement(self):
+        Dimension = self.env['beast.fd.dimension']
+        rows = Dimension.search([])
+        self.assertEqual(len(rows), 10)
+        enabled = Dimension.get_enabled()
+        self.assertEqual(sorted(enabled.mapped('level_index')), [1, 2, 3])
+        # enabling a 4th dimension is pure configuration
+        four = rows.filtered(lambda d: d.level_index == 4)
+        four.enabled = True
+        self.assertEqual(len(Dimension.get_enabled()), 4)
+        four.enabled = False
+
+    def test_cost_string(self):
+        Dimension = self.env['beast.fd.dimension']
+        line = self.env['purchase.order.line'].new({
+            'analytic_account_ids_level_1': self.aa_1.id,
+            'analytic_account_ids_level_2': self.aa_2.id,
+        })
+        full, short, complete = Dimension.compose_cost_string(line)
+        self.assertIn('BT100', short)
+        self.assertIn('BT200', short)
+        self.assertFalse(complete)  # level 3 enabled+included but empty
+        line.analytic_account_ids_level_3 = self.aa_1
+        full, short, complete = Dimension.compose_cost_string(line)
+        self.assertTrue(complete)
+        self.assertEqual(short, 'BT100-BT200-BT100')
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestRuleResolution(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self.dim1 = self.env.ref('beast_proc_mof.fd_dimension_1')
+        self.Rule = self.env['beast.fd.rule']
+
+    def test_l1_stricter_wins(self):
+        """T-DIM-4: mandatory beats optional across conflicting L1 rules."""
+        r_opt = self.Rule.create({
+            'layer': 'l1', 'dimension_id': self.dim1.id, 'mandatory': 'optional'})
+        r_mand = self.Rule.create({
+            'layer': 'l1', 'dimension_id': self.dim1.id, 'mandatory': 'mandatory'})
+        resolved = self.Rule.resolve_line(context_applicability='corporate')
+        self.assertTrue(resolved[1]['mandatory'])
+        (r_opt + r_mand).unlink()
+
+    def test_mandatory_hidden_is_config_error(self):
+        """T-DIM-4: mandatory+hidden surfaces in Simulate as a config error."""
+        rules = self.Rule.create([
+            {'layer': 'l1', 'dimension_id': self.dim1.id, 'mandatory': 'mandatory'},
+            {'layer': 'l1', 'dimension_id': self.dim1.id, 'visible': 'hidden'},
+        ])
+        with self.assertRaises(BeastProcError):
+            self.Rule.validate_configuration()
+        rules.unlink()
+
+    def test_layer3_flag_off_by_default(self):
+        """T-DIM-4: L3 rules are inert until beast_mof.enable_layer3 is set."""
+        self.assertFalse(self.Rule._layer3_enabled())
+        group = self.env['account.analytic.group'].create({'name': 'L3 Group'})
+        dim0 = self.env['account.analytic.account'].create({
+            'name': 'L3-AA', 'group_id': group.id})
+        rule = self.Rule.create({
+            'layer': 'l3', 'dimension_id': self.dim1.id,
+            'trigger_group_id': group.id, 'mandatory': 'mandatory'})
+        self.dim1.mandatory_default = False
+        resolved = self.Rule.resolve_line(dim0_account=dim0)
+        self.assertFalse(resolved[1]['mandatory'])  # flag off → L3 inert
+        self.env['ir.config_parameter'].sudo().set_param('beast_mof.enable_layer3', 'True')
+        resolved = self.Rule.resolve_line(dim0_account=dim0)
+        self.assertTrue(resolved[1]['mandatory'])   # flag on → L3 applies
+        self.env['ir.config_parameter'].sudo().set_param('beast_mof.enable_layer3', 'False')
+        rule.unlink()
+
+    def test_pr_only_enforcement_helper(self):
+        """T-DIM-3 (unit slice): the FD-001 blocker fires only when invoked —
+        it is wired to PR submission alone; PO/bill never call it."""
+        Dimension = self.env['beast.fd.dimension']
+        line = self.env['purchase.order.line'].new({})
+        resolved = {1: {'mandatory': True, 'label': 'Cost Center'}}
+        with self.assertRaises(BeastProcError) as cm:
+            Dimension.check_line_dimensions(line, resolved, reference='TEST')
+        self.assertEqual(cm.exception.beast_code, 'FD-001')
+        aa = self.env['account.analytic.account'].create({'name': 'OK'})
+        line.analytic_account_ids_level_1 = aa
+        self.assertTrue(Dimension.check_line_dimensions(line, resolved))
+
+    def test_non_po_bill_fallback_untouched(self):
+        """T-DIM-2 (structural): BEAST adds no constraint on account.move —
+        no BEAST override of _post/_analytical_tag_constrain exists."""
+        move_cls = type(self.env['account.move'])
+        for klass in move_cls.__mro__:
+            module = getattr(klass, '__module__', '')
+            if module.startswith('odoo.addons.beast_proc'):
+                self.fail('BEAST module unexpectedly extends account.move: %s' % module)

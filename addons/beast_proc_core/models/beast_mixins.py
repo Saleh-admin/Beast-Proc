@@ -9,6 +9,8 @@ timeline, task and audit surfaces attach in Phase 2 (the mixin is the single
 place they plug into — transaction models only ever inherit this mixin plus
 ``mail.thread``/``mail.activity.mixin``).
 """
+import json
+
 from odoo import api, fields, models, _
 
 
@@ -19,6 +21,66 @@ class BeastTransactionMixin(models.AbstractModel):
     beast_document_ids = fields.One2many(
         'beast.document', compute='_compute_beast_documents', string='Controlled Documents')
     beast_document_count = fields.Integer(compute='_compute_beast_documents')
+    beast_instance_id = fields.Many2one(
+        'beast.workflow.instance', compute='_compute_beast_instance',
+        string='Workflow Instance')
+    beast_timeline_json = fields.Text(
+        compute='_compute_beast_timeline', string='Timeline',
+        help="Timeline projection rendered by the YOU ARE HERE NOW widget.")
+    beast_audit_count = fields.Integer(compute='_compute_beast_audit_count')
+
+    def _compute_beast_instance(self):
+        Instance = self.env['beast.workflow.instance']
+        for rec in self:
+            rec.beast_instance_id = Instance.search([
+                ('model_name', '=', rec._name), ('res_id', '=', rec.id)],
+                order='id desc', limit=1)
+
+    def _compute_beast_timeline(self):
+        Instance = self.env['beast.workflow.instance']
+        for rec in self:
+            rec.beast_timeline_json = json.dumps(
+                Instance.get_timeline(rec._name, rec.id))
+
+    def _compute_beast_audit_count(self):
+        Audit = self.env['beast.audit.event'].sudo()
+        for rec in self:
+            rec.beast_audit_count = Audit.search_count([
+                ('model_name', '=', rec._name), ('res_id', '=', rec.id)])
+
+    # ------------------------------------------------------------------
+    # Workflow shortcuts — transaction models NEVER write their own state;
+    # they call these (directive 6: the engine is the sole state mutator).
+    # ------------------------------------------------------------------
+    def beast_start_workflow(self, workflow_code):
+        self.ensure_one()
+        return self.env['beast.workflow.instance'].start(self, workflow_code)
+
+    def beast_advance(self, reason=None, fast_track=None):
+        self.ensure_one()
+        return self.beast_instance_id.advance(reason=reason, fast_track=fast_track)
+
+    def beast_return_to(self, stage_code, reason):
+        self.ensure_one()
+        return self.beast_instance_id.return_to(stage_code, reason)
+
+    def beast_reject(self, reason):
+        self.ensure_one()
+        return self.beast_instance_id.reject(reason)
+
+    def beast_audit(self, action_code, **kw):
+        self.ensure_one()
+        return self.env['beast.audit.event'].log(self._name, self.id, action_code, **kw)
+
+    def action_view_beast_audit(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Audit Trail'),
+            'res_model': 'beast.audit.event',
+            'view_mode': 'tree,form',
+            'domain': [('model_name', '=', self._name), ('res_id', '=', self.id)],
+        }
 
     def _compute_beast_documents(self):
         docs = self.env['beast.document'].search([

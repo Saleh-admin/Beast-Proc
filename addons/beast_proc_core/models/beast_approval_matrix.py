@@ -1,0 +1,154 @@
+# -*- coding: utf-8 -*-
+"""Approval matrix — the single rule authority for every approval (D9, Spec v3 §9).
+
+All approvals run at PR level (business need, budget, route deviation,
+award-per-DoA). The matrix resolves who must approve a given stage from:
+entity × context/business case × category × SAR value band × risk × stage.
+
+The Enterprise Approvals app is UX only (``beast_proc_approvals`` fronts the
+matrix with approval.category records); the matrix — not the app — is the
+rule source, and decisions call back into the workflow engine which
+re-validates SoD and authority.
+
+Seeded at migration from the legacy ``hr.department.approver`` table
+(department × business case × amount band × sequence × alternates), so the
+explicit approver/alternate columns exist to preserve today's authorities
+faithfully; role-based resolution takes precedence when configured.
+"""
+from odoo import api, fields, models, _
+
+BUSINESS_CASES = [
+    ('normal', 'Normal'),
+    ('soundstorm', 'Soundstorm'),
+    ('artist_fees', 'Artist Fees'),
+]
+
+
+class BeastApprovalMatrix(models.Model):
+    _name = 'beast.approval.matrix'
+    _description = 'BEAST PROC Approval Matrix'
+    _order = 'stage_code, business_case, sequence, value_to, id'
+
+    name = fields.Char(compute='_compute_name', store=True)
+    company_id = fields.Many2one('res.company', default=lambda self: self.env.company,
+                                 required=True)
+    stage_code = fields.Char(
+        required=True, index=True,
+        help="PR-lifecycle stage this row approves (business_review, budget_check, "
+             "route_deviation, award, ...). Never a PO stage (D9).")
+    business_case = fields.Selection(BUSINESS_CASES, default='normal', required=True, index=True)
+    context_applicability = fields.Selection([
+        ('corporate', 'Corporate'), ('event', 'Events'), ('both', 'Both')],
+        default='both', required=True)
+    org_unit_ref = fields.Char(string='Org Unit / Department Ref',
+                               help="Organizational scope; empty = all. Seeded from "
+                                    "hr.department at migration.")
+    category = fields.Char(help="Procurement category scope; empty = all.")
+    value_from = fields.Monetary(currency_field='currency_id', string='Band From (SAR)')
+    value_to = fields.Monetary(currency_field='currency_id', string='Band To (SAR)',
+                               help="0 = unbounded.")
+    currency_id = fields.Many2one('res.currency',
+                                  default=lambda self: self.env.ref('base.SAR'))
+    risk = fields.Selection([('low', 'Low'), ('medium', 'Medium'), ('high', 'High')])
+    sequence = fields.Integer(default=10, help="Order within a sequential approval chain.")
+    mode = fields.Selection([
+        ('single', 'Single'),
+        ('sequential', 'Sequential'),
+        ('parallel', 'Parallel'),
+        ('quorum', 'Quorum'),
+    ], default='sequential', required=True)
+    quorum_count = fields.Integer(default=0)
+    # Resolution: role first, explicit user as migrated-seed fallback
+    approver_group_id = fields.Many2one(
+        'res.groups', string='Approver Role',
+        domain=lambda self: [('category_id', '=',
+                              self.env.ref('beast_proc_core.module_category_beast_proc').id)])
+    approver_user_id = fields.Many2one(
+        'res.users', string='Approver (seeded)',
+        help="Explicit approver preserved from the legacy DoA table; role-based "
+             "resolution takes precedence when a role is set.")
+    alt_user_id = fields.Many2one('res.users', string='Alternate Approver')
+    alt_date_from = fields.Datetime(string='Alternate From')
+    alt_date_to = fields.Datetime(string='Alternate To')
+    include_both = fields.Boolean(
+        string='Approver + Alternate Both',
+        help="Legacy add_self_and_alt behavior: both approve, not either/or.")
+    version_id = fields.Many2one('beast.config.version', string='Configuration Version')
+    active = fields.Boolean(default=True)
+    legacy_ref = fields.Char(readonly=True,
+                             help="hr.department.approver id this row was migrated from.")
+
+    _sql_constraints = [
+        ('band_valid', 'CHECK (value_to = 0 OR value_to >= value_from)',
+         'The upper band must be greater than or equal to the lower band.'),
+    ]
+
+    @api.depends('stage_code', 'business_case', 'org_unit_ref', 'value_from', 'value_to')
+    def _compute_name(self):
+        for rec in self:
+            rec.name = '%s / %s / %s / %s–%s' % (
+                rec.stage_code or '?', rec.business_case or '-', rec.org_unit_ref or 'all',
+                int(rec.value_from or 0), int(rec.value_to or 0) or '∞')
+
+    # ------------------------------------------------------------------
+    # Resolution
+    # ------------------------------------------------------------------
+    @api.model
+    def resolve(self, stage_code, amount_sar, company=None, business_case='normal',
+                context_applicability=None, org_unit_ref=None, category=None, risk=None):
+        """Return the matrix rows governing an approval, most specific first.
+
+        Row matching: band contains amount; scopes match or are empty.
+        """
+        company = company or self.env.company
+        domain = [
+            ('stage_code', '=', stage_code),
+            ('company_id', '=', company.id),
+            ('business_case', '=', business_case or 'normal'),
+            ('value_from', '<=', amount_sar),
+            '|', ('value_to', '=', 0), ('value_to', '>=', amount_sar),
+        ]
+        rows = self.search(domain)
+        if context_applicability:
+            rows = rows.filtered(
+                lambda r: r.context_applicability in ('both', context_applicability))
+        if org_unit_ref:
+            rows = rows.filtered(lambda r: not r.org_unit_ref or r.org_unit_ref == org_unit_ref)
+        if category:
+            rows = rows.filtered(lambda r: not r.category or r.category == category)
+        if risk:
+            rows = rows.filtered(lambda r: not r.risk or r.risk == risk)
+        return rows.sorted(key=lambda r: (r.sequence, r.id))
+
+    def get_approver_users(self, at=None):
+        """Resolve the concrete approver users of one row (alternate windows
+        preserved from the legacy mechanics)."""
+        self.ensure_one()
+        at = at or fields.Datetime.now()
+        users = self.env['res.users']
+        if self.approver_group_id:
+            assignments = self.env['beast.role.assignment'].search([
+                ('role_group_id', '=', self.approver_group_id.id)])
+            users |= assignments.filtered(lambda a: a.is_effective()).mapped('user_id')
+            if not users:
+                users |= self.approver_group_id.users
+        alt_active = (self.alt_user_id and self.alt_date_from and self.alt_date_to
+                      and self.alt_date_from <= at <= self.alt_date_to)
+        if self.approver_user_id:
+            if alt_active and not self.include_both:
+                users |= self.alt_user_id
+            elif alt_active and self.include_both:
+                users |= self.approver_user_id | self.alt_user_id
+            else:
+                users |= self.approver_user_id
+                if self.include_both and self.alt_user_id:
+                    users |= self.alt_user_id
+        if not users:
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('No approver could be resolved for matrix row %s.') % self.name,
+                required_action=_('Assign the approver role to at least one user '
+                                  '(ZROL01) or set the seeded approver.'),
+                owner=_('System Administrator'),
+                reference=self.name)
+        return users

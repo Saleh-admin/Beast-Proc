@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ============ Dimension registry ============ -->
+    <record id="view_beast_fd_dimension_tree" model="ir.ui.view">
+        <field name="name">beast.fd.dimension.tree</field>
+        <field name="model">beast.fd.dimension</field>
+        <field name="arch" type="xml">
+            <tree decoration-muted="not enabled">
+                <field name="sequence" widget="handle"/>
+                <field name="level_index"/>
+                <field name="name"/>
+                <field name="field_name"/>
+                <field name="group_type_id"/>
+                <field name="enabled"/>
+                <field name="mandatory_default"/>
+                <field name="cost_string_include"/>
+                <field name="cost_string_seq"/>
+                <field name="context_applicability"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_fd_dimension_form" model="ir.ui.view">
+        <field name="name">beast.fd.dimension.form</field>
+        <field name="model">beast.fd.dimension</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group string="Mapping onto the existing substrate">
+                            <field name="level_index"/>
+                            <field name="field_name"/>
+                            <field name="group_type_id"/>
+                            <field name="analytic_group_ids" widget="many2many_tags"/>
+                        </group>
+                        <group string="Governance">
+                            <field name="enabled"/>
+                            <field name="mandatory_default"/>
+                            <field name="context_applicability"/>
+                            <field name="company_ids" widget="many2many_tags"/>
+                            <field name="effective_from"/>
+                            <field name="effective_to"/>
+                            <field name="version_id"/>
+                        </group>
+                    </group>
+                    <group string="Cost String">
+                        <field name="cost_string_include"/>
+                        <field name="cost_string_seq"/>
+                    </group>
+                    <group>
+                        <field name="notes"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_zmof01" model="ir.actions.act_window">
+        <field name="name">Financial / MoF Configuration (ZMOF01)</field>
+        <field name="res_model">beast.fd.dimension</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- ============ Rules (L1/L3) ============ -->
+    <record id="view_beast_fd_rule_tree" model="ir.ui.view">
+        <field name="name">beast.fd.rule.tree</field>
+        <field name="model">beast.fd.rule</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="layer"/>
+                <field name="sequence" widget="handle"/>
+                <field name="dimension_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="context_applicability"/>
+                <field name="category"/>
+                <field name="trigger_group_id"/>
+                <field name="visible"/>
+                <field name="mandatory"/>
+                <field name="default_account_id"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_fd_rules" model="ir.actions.act_window">
+        <field name="name">Dimension Rules (Layer 1 / Layer 3)</field>
+        <field name="res_model">beast.fd.rule</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <!-- L2 surfaced: the EXISTING engine, read/write, unchanged (R-001) -->
+    <record id="action_beast_fd_layer2" model="ir.actions.act_window">
+        <field name="name">Dimension Rules — Layer 2 (GL Account Defaults, existing engine)</field>
+        <field name="res_model">account.analytic.default</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <!-- ============ Simulation ============ -->
+    <record id="view_beast_fd_simulate_form" model="ir.ui.view">
+        <field name="name">beast.fd.simulate.form</field>
+        <field name="model">beast.fd.simulate</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <group>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                        <field name="context_applicability"/>
+                        <field name="gl_account_id"/>
+                        <field name="category"/>
+                    </group>
+                    <group>
+                        <field name="product_id"/>
+                        <field name="partner_id"/>
+                        <field name="dim0_account_id"/>
+                    </group>
+                </group>
+                <group>
+                    <field name="result" widget="text" readonly="1"/>
+                </group>
+                <footer>
+                    <button name="action_simulate" type="object" string="Simulate"
+                            class="btn-primary"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_fd_simulate" model="ir.actions.act_window">
+        <field name="name">Simulate Dimension Rules</field>
+        <field name="res_model">beast.fd.simulate</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- ============ Menu (ZMOF01 center) ============ -->
+    <menuitem id="menu_beast_mof" name="Financial Dimensions (MoF)"
+              parent="beast_proc_core.menu_beast_configuration" sequence="7"
+              groups="beast_proc_core.group_beast_admin"/>
+    <menuitem id="menu_beast_mof_registry" name="Dimension Registry"
+              parent="menu_beast_mof" action="action_zmof01" sequence="1"/>
+    <menuitem id="menu_beast_mof_rules" name="Rules L1 / L3"
+              parent="menu_beast_mof" action="action_beast_fd_rules" sequence="2"/>
+    <menuitem id="menu_beast_mof_layer2" name="Rules L2 (GL Defaults — existing)"
+              parent="menu_beast_mof" action="action_beast_fd_layer2" sequence="3"/>
+    <menuitem id="menu_beast_mof_simulate" name="Simulate"
+              parent="menu_beast_mof" action="action_beast_fd_simulate" sequence="4"/>
+</odoo>

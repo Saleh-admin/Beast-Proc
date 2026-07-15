@@ -3,6 +3,7 @@
     <template id="assets_backend" name="beast_proc_theme assets" inherit_id="web.assets_backend">
         <xpath expr="." position="inside">
             <script type="text/javascript" src="/beast_proc_theme/static/src/js/tcode_palette.js"/>
+            <script type="text/javascript" src="/beast_proc_theme/static/src/js/beast_timeline.js"/>
             <link rel="stylesheet" type="text/css" href="/beast_proc_theme/static/src/css/beast_theme.css"/>
         </xpath>
     </template>

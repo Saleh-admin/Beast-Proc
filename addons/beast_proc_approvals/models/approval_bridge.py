@@ -1,0 +1,181 @@
+# -*- coding: utf-8 -*-
+"""Enterprise Approvals app bridge (D1/D9, Spec v3 §9).
+
+The Approvals app is UX ONLY. ``beast.approval.matrix`` (core) is the rule
+authority; this module:
+
+* maintains one ``approval.category`` per PR-lifecycle approval stage
+  (namespaced ``BEAST PR — …``, R-004);
+* creates ``approval.request`` records for a workflow stage, resolving the
+  approvers from the matrix at request time;
+* on approve/refuse, calls BACK into the workflow engine, which re-validates
+  SoD and matrix authority before moving the transaction — an approval raised
+  outside a BEAST category can never move a BEAST state.
+"""
+from odoo import api, fields, models, _
+
+BEAST_CATEGORY_PREFIX = 'BEAST PR — '
+
+
+class ApprovalCategory(models.Model):
+    _inherit = 'approval.category'
+
+    beast_stage_code = fields.Char(
+        string='BEAST Stage', index=True,
+        help="PR-lifecycle stage this category fronts. Set only on BEAST-managed "
+             "categories (namespaced, R-004).")
+
+
+class ApprovalRequest(models.Model):
+    _inherit = 'approval.request'
+
+    beast_instance_id = fields.Many2one(
+        'beast.workflow.instance', string='BEAST Workflow Instance', index=True,
+        ondelete='set null')
+    beast_stage_code = fields.Char(string='BEAST Stage')
+    beast_matrix_row_ids = fields.Many2many(
+        'beast.approval.matrix', string='Matrix Rows',
+        help="The matrix rows that resolved this request's approvers (rule authority).")
+
+    # ------------------------------------------------------------------
+    # Decision callbacks — the app is UX; the engine re-validates and moves
+    # ------------------------------------------------------------------
+    def action_approve(self, approver=None):
+        res = super().action_approve(approver=approver)
+        for request in self:
+            request._beast_callback()
+        return res
+
+    def action_refuse(self, approver=None):
+        res = super().action_refuse(approver=approver)
+        for request in self:
+            request._beast_callback()
+        return res
+
+    def _beast_callback(self):
+        self.ensure_one()
+        if not self.beast_instance_id:
+            return  # non-BEAST approvals never move BEAST states
+        instance = self.beast_instance_id
+        record = self.env[instance.model_name].browse(instance.res_id)
+        if self.request_status == 'approved':
+            # Re-validate: the app said yes, the rules decide (D1).
+            self.env['beast.sod.rule'].check_action(record, 'PR-APPROVE')
+            self._assert_matrix_authority()
+            self.env['beast.audit.event'].log(
+                instance.model_name, instance.res_id, 'APR-APPROVED',
+                stage_code=self.beast_stage_code,
+                reason=_('Approved via Approvals app request %s') % self.display_name)
+            instance.advance(reason=_('Approval completed: %s') % self.name)
+        elif self.request_status == 'refused':
+            self.env['beast.audit.event'].log(
+                instance.model_name, instance.res_id, 'APR-REFUSED',
+                stage_code=self.beast_stage_code,
+                reason=_('Refused via Approvals app request %s') % self.display_name)
+            stages = instance.workflow_id.stage_ids.sorted('sequence')
+            first = stages[:1]
+            instance.return_to(first.code, _('Approval refused: %s') % self.name)
+
+    def _assert_matrix_authority(self):
+        """The acting approvers must be resolvable from the matrix rows —
+        the app cannot grant authority the matrix does not."""
+        self.ensure_one()
+        if not self.beast_matrix_row_ids:
+            return
+        allowed = self.env['res.users']
+        for row in self.beast_matrix_row_ids:
+            allowed |= row.get_approver_users()
+        acted = self.approver_ids.filtered(
+            lambda a: a.status == 'approved').mapped('user_id')
+        rogue = acted - allowed
+        if rogue:
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('User(s) %s approved but are not authorized by the approval '
+                         'matrix for stage %s.') % (
+                    ', '.join(rogue.mapped('login')), self.beast_stage_code),
+                required_action=_('Route the approval to the matrix-resolved approver(s).'),
+                reference=self.display_name)
+
+
+class BeastApprovalMatrixBridge(models.Model):
+    _inherit = 'beast.approval.matrix'
+
+    department_id = fields.Many2one(
+        'hr.department', string='Department',
+        help="Organizational scope (seeded from hr.department.approver at migration).")
+
+    @api.onchange('department_id')
+    def _onchange_department(self):
+        for rec in self:
+            if rec.department_id:
+                rec.org_unit_ref = rec.department_id.complete_name or rec.department_id.name
+
+    # ------------------------------------------------------------------
+    # Category sync (one namespaced category per approval stage, R-004)
+    # ------------------------------------------------------------------
+    @api.model
+    def sync_approval_categories(self):
+        Category = self.env['approval.category']
+        stages = set(self.search([('active', '=', True)]).mapped('stage_code'))
+        created = Category.browse()
+        for stage in sorted(stages):
+            existing = Category.search([('beast_stage_code', '=', stage)], limit=1)
+            if not existing:
+                created |= Category.create({
+                    'name': '%s%s' % (BEAST_CATEGORY_PREFIX, stage.replace('_', ' ').title()),
+                    'beast_stage_code': stage,
+                    'approval_minimum': 1,
+                })
+        if created:
+            self.env['beast.audit.event'].log(
+                'approval.category', 0, 'APR-CATEGORY-SYNC',
+                reason='Created categories: %s' % ', '.join(created.mapped('name')))
+        return created
+
+    # ------------------------------------------------------------------
+    # Request creation for a workflow stage
+    # ------------------------------------------------------------------
+    @api.model
+    def create_request_for(self, instance, stage_code, amount_sar, business_case='normal',
+                           context_applicability=None, org_unit_ref=None, category=None,
+                           risk=None, name=None):
+        """Resolve the matrix and open the fronting Approvals-app request."""
+        rows = self.resolve(stage_code, amount_sar,
+                            business_case=business_case,
+                            context_applicability=context_applicability,
+                            org_unit_ref=org_unit_ref, category=category, risk=risk)
+        if not rows:
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('No approval matrix row covers stage %s / %s / %s SAR.') % (
+                    stage_code, business_case, amount_sar),
+                required_action=_('Configure the approval matrix (ZAPR01) for this band.'),
+                owner=_('System Administrator'))
+        self.sync_approval_categories()
+        cat = self.env['approval.category'].search(
+            [('beast_stage_code', '=', stage_code)], limit=1)
+        approvers = []
+        seen = self.env['res.users']
+        for row in rows.sorted(key=lambda r: (r.sequence, r.id)):
+            for user in row.get_approver_users():
+                if user not in seen:
+                    seen |= user
+                    approvers.append((0, 0, {'user_id': user.id}))
+        record = self.env[instance.model_name].browse(instance.res_id)
+        request = self.env['approval.request'].create({
+            'name': name or _('%s — %s') % (cat.name, record.display_name),
+            'category_id': cat.id,
+            'request_owner_id': self.env.uid,
+            'approver_ids': approvers,
+            'beast_instance_id': instance.id,
+            'beast_stage_code': stage_code,
+            'beast_matrix_row_ids': [(6, 0, rows.ids)],
+        })
+        request.action_confirm()
+        self.env['beast.audit.event'].log(
+            instance.model_name, instance.res_id, 'APR-REQUESTED',
+            stage_code=stage_code,
+            reason=_('Approval request %s opened; approvers: %s') % (
+                request.display_name, ', '.join(seen.mapped('login'))))
+        return request

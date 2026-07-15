@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+        <!-- The 22 canonical roles (Ticket §5). One res.groups per role, all
+             implying group_beast_user. System Administrator = group_beast_admin
+             (Phase 1). Assignments are granted through beast.role.assignment
+             (effective-dated, scoped) — direct group membership is synced from it. -->
+
+        <record id="group_role_requester" model="res.groups">
+            <field name="name">Requester</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_business_approver" model="res.groups">
+            <field name="name">Business Approver</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_buyer" model="res.groups">
+            <field name="name">Procurement Buyer</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_category_manager" model="res.groups">
+            <field name="name">Category Manager</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_head_procurement" model="res.groups">
+            <field name="name">Head of Procurement</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_role_buyer'))]"/>
+        </record>
+        <record id="group_role_budget_approver" model="res.groups">
+            <field name="name">FP&amp;A Reviewer / Budget Approver</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_tender_admin" model="res.groups">
+            <field name="name">Tender Administrator</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_bid_opener" model="res.groups">
+            <field name="name">Bid Opener</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_technical_evaluator" model="res.groups">
+            <field name="name">Technical Evaluator</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_commercial_evaluator" model="res.groups">
+            <field name="name">Commercial Evaluator</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_committee_chair" model="res.groups">
+            <field name="name">Committee Chairperson</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_committee_secretary" model="res.groups">
+            <field name="name">Committee Secretary</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_award_approver" model="res.groups">
+            <field name="name">Award Approver</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_legal_contract_manager" model="res.groups">
+            <field name="name">Legal / Contract Manager</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_po_issuer" model="res.groups">
+            <field name="name">PO Issuer (Procurement)</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_role_buyer'))]"/>
+            <field name="comment">Only members of this group can issue Purchase Orders
+(protected invariant: procurement-only PO issuance; the PO has no approval cycle — D9).</field>
+        </record>
+        <record id="group_role_goods_receiver" model="res.groups">
+            <field name="name">Goods Receiver / Service Entry Owner</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_vendor_performance_owner" model="res.groups">
+            <field name="name">Vendor Performance Owner</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_fasttrack_user" model="res.groups">
+            <field name="name">Emergency Fast Track User</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_overrider" model="res.groups">
+            <field name="name">Overrider</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+        </record>
+        <record id="group_role_guardian" model="res.groups">
+            <field name="name">BEAST PROC Guardian</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+            <field name="comment">Independent oversight (max 3 named users per rule).
+Alerted on every Fast Track/override; performs post-use reviews.</field>
+        </record>
+        <record id="group_role_auditor" model="res.groups">
+            <field name="name">Auditor</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+            <field name="comment">Read access across the platform including the full audit trail.</field>
+        </record>
+    </data>
+</odoo>

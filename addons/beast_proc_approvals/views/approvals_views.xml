@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ZAPR01: the approval matrix (rule authority; views defined in core) -->
+    <record id="action_zapr01" model="ir.actions.act_window">
+        <field name="name">Approval Matrix (ZAPR01)</field>
+        <field name="res_model">beast.approval.matrix</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_beast_approval_matrix" name="Approval Matrix"
+              parent="beast_proc_core.menu_beast_configuration"
+              action="action_zapr01" sequence="8"/>
+
+    <!-- DoA seed migration wizard -->
+    <record id="view_beast_doa_seed_migration_form" model="ir.ui.view">
+        <field name="name">beast.doa.seed.migration.form</field>
+        <field name="model">beast.doa.seed.migration</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <group>
+                        <field name="target_stage_code"/>
+                        <field name="dry_run"/>
+                    </group>
+                    <group>
+                        <field name="migrated_count"/>
+                        <field name="skipped_count"/>
+                    </group>
+                </group>
+                <group>
+                    <field name="report" widget="text" readonly="1"/>
+                </group>
+                <footer>
+                    <button name="action_migrate" type="object" string="Run Migration"
+                            class="btn-primary"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_doa_seed_migration" model="ir.actions.act_window">
+        <field name="name">Migrate Legacy DoA (hr.department.approver)</field>
+        <field name="res_model">beast.doa.seed.migration</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_beast_doa_seed_migration" name="Migrate Legacy DoA Seed"
+              parent="beast_proc_core.menu_beast_configuration"
+              action="action_beast_doa_seed_migration" sequence="9"
+              groups="beast_proc_core.group_beast_admin"/>
+</odoo>

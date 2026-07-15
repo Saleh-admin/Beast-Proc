@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_role_assignment_tree" model="ir.ui.view">
+        <field name="name">beast.role.assignment.tree</field>
+        <field name="model">beast.role.assignment</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="user_id"/>
+                <field name="role_group_id"/>
+                <field name="context_applicability"/>
+                <field name="org_unit_ref"/>
+                <field name="category"/>
+                <field name="amount_band_min"/>
+                <field name="amount_band_max"/>
+                <field name="effective_from"/>
+                <field name="effective_to"/>
+                <field name="delegated_from_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_role_assignment_form" model="ir.ui.view">
+        <field name="name">beast.role.assignment.form</field>
+        <field name="model">beast.role.assignment</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group string="Assignment">
+                            <field name="user_id"/>
+                            <field name="role_group_id"/>
+                            <field name="effective_from"/>
+                            <field name="effective_to"/>
+                            <field name="active"/>
+                        </group>
+                        <group string="Scope">
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="context_applicability"/>
+                            <field name="org_unit_ref"/>
+                            <field name="category"/>
+                            <field name="method"/>
+                            <field name="stage_code"/>
+                            <field name="amount_band_min"/>
+                            <field name="amount_band_max"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <group string="Delegation" attrs="{'invisible': [('delegated_from_id', '=', False)]}">
+                        <field name="delegated_from_id"/>
+                        <field name="delegation_reason"/>
+                        <field name="approved_by_id"/>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_role_assignment_search" model="ir.ui.view">
+        <field name="name">beast.role.assignment.search</field>
+        <field name="model">beast.role.assignment</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="user_id"/>
+                <field name="role_group_id"/>
+                <group expand="0" string="Group By">
+                    <filter string="User" name="group_user" context="{'group_by': 'user_id'}"/>
+                    <filter string="Role" name="group_role" context="{'group_by': 'role_group_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_zusr01" model="ir.actions.act_window">
+        <field name="name">User Configuration (ZUSR01)</field>
+        <field name="res_model">beast.role.assignment</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_group_user': 1}</field>
+    </record>
+
+    <record id="action_zrol01" model="ir.actions.act_window">
+        <field name="name">Role Configuration (ZROL01)</field>
+        <field name="res_model">beast.role.assignment</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_group_role': 1}</field>
+    </record>
+
+    <menuitem id="menu_beast_role_assignments" name="Role Assignments"
+              parent="menu_beast_configuration" action="action_zusr01" sequence="6"/>
+</odoo>

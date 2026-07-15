@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Audit explorer (ZAUD01) — strictly read-only in the UI; the model
+         enforces immutability regardless. -->
+    <record id="view_beast_audit_event_tree" model="ir.ui.view">
+        <field name="name">beast.audit.event.tree</field>
+        <field name="model">beast.audit.event</field>
+        <field name="arch" type="xml">
+            <tree create="false" edit="false" delete="false"
+                  decoration-danger="guardian_flag" decoration-warning="fast_track">
+                <field name="event_at"/>
+                <field name="model_name"/>
+                <field name="res_id"/>
+                <field name="action_code"/>
+                <field name="family"/>
+                <field name="stage_code"/>
+                <field name="user_id"/>
+                <field name="fast_track"/>
+                <field name="guardian_flag"/>
+                <field name="chain_sequence"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_audit_event_form" model="ir.ui.view">
+        <field name="name">beast.audit.event.form</field>
+        <field name="model">beast.audit.event</field>
+        <field name="arch" type="xml">
+            <form create="false" edit="false" delete="false">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="event_at"/>
+                            <field name="model_name"/>
+                            <field name="res_id"/>
+                            <field name="action_code"/>
+                            <field name="stage_code"/>
+                            <field name="user_id"/>
+                            <field name="active_role"/>
+                            <field name="portal_identity"/>
+                        </group>
+                        <group>
+                            <field name="old_value"/>
+                            <field name="new_value"/>
+                            <field name="fast_track"/>
+                            <field name="guardian_flag"/>
+                            <field name="config_version_ref"/>
+                            <field name="evidence_ref"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="reason"/>
+                    </group>
+                    <group string="Hash Chain">
+                        <field name="chain_sequence"/>
+                        <field name="prev_hash"/>
+                        <field name="hash"/>
+                        <field name="payload"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_audit_event_search" model="ir.ui.view">
+        <field name="name">beast.audit.event.search</field>
+        <field name="model">beast.audit.event</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="model_name"/>
+                <field name="action_code"/>
+                <field name="user_id"/>
+                <filter string="Fast Track" name="ft" domain="[('fast_track', '=', True)]"/>
+                <filter string="Guardian Flags" name="gdn" domain="[('guardian_flag', '=', True)]"/>
+                <group expand="0" string="Group By">
+                    <filter string="Family" name="group_family" context="{'group_by': 'family'}"/>
+                    <filter string="Model" name="group_model" context="{'group_by': 'model_name'}"/>
+                    <filter string="User" name="group_user" context="{'group_by': 'user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_zaud01" model="ir.actions.act_window">
+        <field name="name">Audit Center (ZAUD01)</field>
+        <field name="res_model">beast.audit.event</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_beast_audit" name="Audit Center"
+              parent="menu_beast_root" action="action_zaud01" sequence="90"
+              groups="beast_proc_core.group_role_auditor,beast_proc_core.group_beast_admin"/>
+</odoo>

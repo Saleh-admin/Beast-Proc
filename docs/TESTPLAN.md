@@ -31,3 +31,9 @@ Filled in as each phase lands (module, test file, cases, status).
 - TestTcodeRegistry: 40-code canonical catalogue seeded · unknown code → error · unbuilt screen answers "not yet available" (directive 9) · group gate refuses/permits correctly · non-BEAST user refused
 - TestControlledDocuments: SHA-256 + sequence reference · version chain (prev/current flags) · stage-lock blocks content edits, allows metadata · access log append-only (write/unlink raise)
 - Status: authored, awaiting execution in Part C
+
+### Phase 2 — core/mof/approvals suites (tag `beast_proc`)
+- `beast_proc_core/tests/test_phase2_core.py`: TestAuditChain (T-AUD-1: link/verify, sudo immutability, DB-level tamper detection) · TestConfigLifecycle (maker-checker SOD-07, published immutability + supersession, snapshot_refs T-VER-1) · TestSodEngine (T-SOD-1 seeds, block raises, warn returns) · TestWorkflowEngine (lifecycle + timeline + YOU ARE HERE NOW, protected stage unskippable even with Fast Track, mandatory return reason, append-only timeline) · TestSlaCalendar (Sun–Thu, D10) · TestApprovalMatrix (band resolution, alternate windows, include_both)
+- `beast_proc_mof/tests/test_mof.py`: TestDimensionSubstrate (levels 9/10 on all mixed models — no parallel fields; T-DIM-1 propagation slice incl. 1–8 regression; registry 3-enabled seed; cost string) · TestRuleResolution (T-DIM-4 stricter-wins + mandatory+hidden config error + L3 flag OFF/ON; T-DIM-3 FD-001 helper; T-DIM-2 structural account.move non-extension check)
+- `beast_proc_approvals/tests/test_approvals_bridge.py`: TestDoaSeedMigration (T-APR-3 fidelity, idempotency, dry-run) · TestApprovalsBridge (R-004 namespacing, matrix→request resolution, engine callback advance, non-BEAST approval isolation, missing-band block)
+- Status: authored, awaiting execution in Part C

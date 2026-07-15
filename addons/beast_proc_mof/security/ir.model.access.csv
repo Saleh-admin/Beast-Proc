@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_beast_fd_dimension_user,beast.fd.dimension user,model_beast_fd_dimension,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_fd_dimension_admin,beast.fd.dimension admin,model_beast_fd_dimension,beast_proc_core.group_beast_admin,1,1,1,0
+access_beast_fd_rule_user,beast.fd.rule user,model_beast_fd_rule,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_fd_rule_admin,beast.fd.rule admin,model_beast_fd_rule,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_fd_simulate_admin,beast.fd.simulate admin,model_beast_fd_simulate,beast_proc_core.group_beast_admin,1,1,1,1

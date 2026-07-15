@@ -1,0 +1,260 @@
+# -*- coding: utf-8 -*-
+"""Phase 2 core-framework tests (TESTPLAN T-AUD-1, T-SOD-1, T-VER-1 + engine)."""
+from datetime import datetime
+
+from odoo.tests.common import TransactionCase, tagged
+
+from ..models.beast_error_code import BeastProcError
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestAuditChain(TransactionCase):
+
+    def test_chain_links_and_verifies(self):
+        Audit = self.env['beast.audit.event']
+        e1 = Audit.log('res.partner', 999901, 'PR-SUBMIT', reason='first')
+        e2 = Audit.log('res.partner', 999901, 'PR-APPROVE', reason='second')
+        self.assertEqual(e1.prev_hash, Audit.GENESIS)
+        self.assertEqual(e2.prev_hash, e1.hash)
+        self.assertEqual(e2.chain_sequence, 2)
+        self.assertTrue(Audit.verify_chain('res.partner', 999901))
+
+    def test_immutability_including_sudo(self):
+        """T-AUD-1: write/unlink always raise, sudo included (directive 6)."""
+        Audit = self.env['beast.audit.event']
+        ev = Audit.log('res.partner', 999902, 'PR-SUBMIT')
+        from odoo.exceptions import UserError
+        with self.assertRaises(UserError):
+            ev.write({'reason': 'tampered'})
+        with self.assertRaises(UserError):
+            ev.unlink()
+        with self.assertRaises(UserError):
+            ev.sudo().write({'reason': 'tampered'})
+        with self.assertRaises(UserError):
+            ev.sudo().unlink()
+
+    def test_tamper_detection(self):
+        """A payload manipulated at the SQL layer breaks verification."""
+        Audit = self.env['beast.audit.event']
+        ev = Audit.log('res.partner', 999903, 'PR-SUBMIT', reason='genuine')
+        self.assertTrue(Audit.verify_chain('res.partner', 999903))
+        # simulate hostile DB-level tampering (bypassing the ORM entirely)
+        self.env.cr.execute(
+            "UPDATE beast_audit_event SET payload = replace(payload, 'genuine', 'forged') "
+            "WHERE id = %s", (ev.id,))
+        Audit.invalidate_cache()
+        self.assertFalse(Audit.verify_chain('res.partner', 999903))
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestConfigLifecycle(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self.checker = self.env['res.users'].create({
+            'name': 'Checker', 'login': 'beast_checker',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('base.group_system').id,
+                                  self.env.ref('beast_proc_core.group_beast_admin').id])],
+        })
+        self.maker = self.env['res.users'].create({
+            'name': 'Maker', 'login': 'beast_maker',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('base.group_system').id,
+                                  self.env.ref('beast_proc_core.group_beast_admin').id])],
+        })
+
+    def _make_version(self):
+        return self.env['beast.config.version'].with_user(self.maker).create({
+            'code': 'TEST.POLICY', 'name': 'Test Policy', 'domain': 'policy',
+            'rule_ids': [(0, 0, {'name': 'band', 'outcome': '100000'})],
+        })
+
+    def test_maker_checker_blocks_self_approval(self):
+        """T-SOD-1 (SOD-07): the maker cannot approve/publish their own version."""
+        version = self._make_version()
+        version.with_user(self.maker).action_validate()
+        version.with_user(self.maker).action_simulate()
+        version.with_user(self.maker).action_submit_review()
+        with self.assertRaises(BeastProcError):
+            version.with_user(self.maker).action_approve()
+        version.with_user(self.checker).action_approve()
+        self.assertEqual(version.status, 'approved')
+        self.assertEqual(version.checker_id, self.checker)
+        version.with_user(self.checker).action_publish()
+        self.assertEqual(version.status, 'published')
+        self.assertTrue(version.checksum)
+
+    def test_published_version_immutable_and_superseded(self):
+        version = self._make_version()
+        version.with_user(self.maker).action_validate()
+        version.with_user(self.maker).action_simulate()
+        version.with_user(self.maker).action_submit_review()
+        version.with_user(self.checker).action_approve()
+        version.with_user(self.checker).action_publish()
+        with self.assertRaises(BeastProcError):
+            version.write({'name': 'sneaky edit'})
+        with self.assertRaises(BeastProcError):
+            version.rule_ids[0].write({'outcome': '999999'})
+        # new version supersedes on publish
+        action = version.with_user(self.maker).action_new_version()
+        v2 = self.env['beast.config.version'].browse(action['res_id'])
+        self.assertEqual(v2.version, 2)
+        v2.with_user(self.maker).action_validate()
+        v2.with_user(self.maker).action_simulate()
+        v2.with_user(self.maker).action_submit_review()
+        v2.with_user(self.checker).action_approve()
+        v2.with_user(self.checker).action_publish()
+        self.assertEqual(version.status, 'superseded')
+
+    def test_snapshot_refs(self):
+        """T-VER-1: transactions can capture the published set in force."""
+        version = self._make_version()
+        version.with_user(self.maker).action_validate()
+        version.with_user(self.maker).action_simulate()
+        version.with_user(self.maker).action_submit_review()
+        version.with_user(self.checker).action_approve()
+        version.with_user(self.checker).action_publish()
+        refs = self.env['beast.config.version'].snapshot_refs(['TEST.POLICY'])
+        self.assertIn('TEST.POLICY v1', refs)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestSodEngine(TransactionCase):
+
+    def test_seed_rules_present(self):
+        codes = set(self.env['beast.sod.rule'].search([]).mapped('code'))
+        self.assertTrue({'SOD-01', 'SOD-02', 'SOD-03', 'SOD-04',
+                         'SOD-05', 'SOD-06', 'SOD-07'} <= codes)
+
+    def test_block_and_warn(self):
+        """T-SOD-1: block rules raise; warn rules return warnings; both audit."""
+        user = self.env['res.users'].create({
+            'name': 'SoD User', 'login': 'beast_sod_user',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('beast_proc_core.group_beast_user').id])],
+        })
+        record = self.env['res.partner'].create({'name': 'SoD Target'})
+        Audit = self.env['beast.audit.event']
+        Sod = self.env['beast.sod.rule']
+        # user performed PR-SUBMIT → PR-APPROVE by same user must block (SOD-01)
+        Audit.log(record._name, record.id, 'PR-SUBMIT', user_id=user.id)
+        with self.assertRaises(BeastProcError):
+            Sod.check_action(record, 'PR-APPROVE', user=user)
+        # warn-level rule returns a warning without raising (SOD-06)
+        Audit.log(record._name, record.id, 'FT-ACTIVATE', user_id=user.id)
+        warnings = Sod.check_action(record, 'GDN-REVIEW', user=user)
+        self.assertTrue(any('SOD-06' in w for w in warnings))
+        # unrelated user passes clean
+        self.assertEqual(Sod.check_action(record, 'PR-APPROVE'), [])
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestWorkflowEngine(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self.workflow = self.env['beast.workflow.definition'].create({
+            'code': 'TEST.FLOW', 'name': 'Test Flow', 'model_name': 'res.partner',
+            'entry_state': 'draft', 'exit_state': 'closed',
+            'stage_ids': [
+                (0, 0, {'sequence': 1, 'code': 'submitted', 'name': 'Submitted'}),
+                (0, 0, {'sequence': 2, 'code': 'review', 'name': 'Review', 'sla_hours': 8}),
+                (0, 0, {'sequence': 3, 'code': 'sealed', 'name': 'Sealed Gate', 'protected': True}),
+                (0, 0, {'sequence': 4, 'code': 'done', 'name': 'Done'}),
+            ],
+        })
+        self.record = self.env['res.partner'].create({'name': 'WF Target'})
+
+    def test_lifecycle_timeline_and_audit(self):
+        Instance = self.env['beast.workflow.instance']
+        instance = Instance.start(self.record, 'TEST.FLOW')
+        self.assertEqual(instance.current_stage_id.code, 'submitted')
+        self.assertTrue(instance.config_snapshot is not False)
+        timeline = Instance.get_timeline('res.partner', self.record.id)
+        self.assertEqual([t['status'] for t in timeline],
+                         ['current', 'pending', 'pending', 'pending'])
+        self.assertTrue(timeline[0]['is_here'])  # YOU ARE HERE NOW
+        instance.advance(reason='ok')
+        timeline = Instance.get_timeline('res.partner', self.record.id)
+        self.assertEqual([t['status'] for t in timeline],
+                         ['completed', 'current', 'pending', 'pending'])
+        # audit trail written and chained
+        self.assertTrue(self.env['beast.audit.event'].verify_chain(
+            'res.partner', self.record.id))
+
+    def test_fast_track_cannot_skip_protected(self):
+        Instance = self.env['beast.workflow.instance']
+        instance = Instance.start(self.record, 'TEST.FLOW')
+        # skipping without fast track refused
+        with self.assertRaises(BeastProcError):
+            instance.skip_to('done', fast_track=None, reason='hurry')
+        # skipping across the protected stage refused even with fast track
+        with self.assertRaises(BeastProcError):
+            instance.skip_to('done', fast_track=object(), reason='emergency')
+        # skipping a non-protected stage works and is stamped on the timeline
+        instance.skip_to('sealed', fast_track=object(), reason='emergency')
+        timeline = Instance.get_timeline('res.partner', self.record.id)
+        by_code = {t['code']: t['status'] for t in timeline}
+        self.assertEqual(by_code['review'], 'skipped_fast_track')
+        self.assertEqual(by_code['sealed'], 'current')
+
+    def test_return_requires_reason(self):
+        Instance = self.env['beast.workflow.instance']
+        instance = Instance.start(self.record, 'TEST.FLOW')
+        instance.advance()
+        with self.assertRaises(BeastProcError):
+            instance.return_to('submitted', reason=None)
+        instance.return_to('submitted', reason='fix line 2')
+        self.assertEqual(instance.current_stage_id.code, 'submitted')
+
+    def test_timeline_append_only(self):
+        Instance = self.env['beast.workflow.instance']
+        instance = Instance.start(self.record, 'TEST.FLOW')
+        event = instance.timeline_ids[:1]
+        with self.assertRaises(BeastProcError):
+            event.write({'note': 'tampered'})
+        with self.assertRaises(BeastProcError):
+            event.unlink()
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestSlaCalendar(TransactionCase):
+
+    def test_sun_thu_calendar(self):
+        """D10: SLA hours consume Sun–Thu only (Fri/Sat never count)."""
+        Task = self.env['beast.task']
+        # Thursday 2026-07-16 10:00 + 8h → skips Fri 17 & Sat 18 → Sunday
+        start = datetime(2026, 7, 16, 10, 0, 0)   # Thursday
+        deadline = Task.add_working_hours(start, 8)
+        self.assertEqual(deadline.weekday(), 6)   # Sunday
+        self.assertEqual(deadline.day, 19)
+        # Friday start normalizes to Sunday
+        deadline = Task.add_working_hours(datetime(2026, 7, 17, 12, 0, 0), 1)
+        self.assertEqual(deadline.weekday(), 6)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestApprovalMatrix(TransactionCase):
+
+    def test_resolution_band_and_alternate(self):
+        approver = self.env['res.users'].create({'name': 'A1', 'login': 'beast_appr1'})
+        alt = self.env['res.users'].create({'name': 'A2', 'login': 'beast_appr2'})
+        row = self.env['beast.approval.matrix'].create({
+            'stage_code': 'business_review', 'business_case': 'normal',
+            'value_from': 0, 'value_to': 100000,
+            'approver_user_id': approver.id,
+            'alt_user_id': alt.id,
+        })
+        rows = self.env['beast.approval.matrix'].resolve('business_review', 50000)
+        self.assertIn(row, rows)
+        # out of band → not matched
+        self.assertFalse(self.env['beast.approval.matrix'].resolve('business_review', 500000))
+        # no alternate window → primary approver
+        self.assertEqual(row.get_approver_users(), approver)
+        # active alternate window → alternate substitutes
+        row.write({'alt_date_from': '2026-01-01 00:00:00', 'alt_date_to': '2099-01-01 00:00:00'})
+        self.assertEqual(row.get_approver_users(), alt)
+        # include_both → both
+        row.include_both = True
+        self.assertEqual(row.get_approver_users(), approver | alt)
