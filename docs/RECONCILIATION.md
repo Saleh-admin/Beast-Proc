@@ -1,0 +1,39 @@
+# BEAST PROC — Reconciliation Register (living copy)
+
+**Origin:** seeded from `docs/handoff/BEAST_PROC_Phase0_Reconciliation_Register.md` v1.1 (BINDING).
+This copy grows during the build: any newly discovered collision with the existing codebase is logged here and stubbed behind a flag — never silently resolved.
+
+## Binding resolutions (from Register v1.1 — see handoff doc for full text)
+
+| # | Area | Resolution |
+|---|---|---|
+| R-001 | `multilevel_analytic_accounting` | **ADOPT + EXTEND**: existing levels 1–8 ARE dimensions 1–8; add levels 9–10 on the mixin; `beast.fd.dimension` registry as governance layer; L2 = existing `account.analytic.default` unchanged; mandatory enforcement at PR level ONLY; non-PO bills keep today's behavior untouched |
+| R-002 | `custom_vendor_portal` | **INTEGRATE, DO NOT REBUILD**: BEAST pages inside the existing portal namespace; `beast.vendor.profile` links `portal.vendor`; sealing/hash/late-flag stays in BEAST models; see `PORTAL_CONTRACT.md` |
+| R-003 | `purchase_approvals_flow` & satellites | **CONSOLIDATE APPROVALS AT PR LEVEL — PO approval DECOMMISSIONED** via `beast_po.disable_legacy_approval` (default OFF); `hr.department.approver` migrates as matrix seed; `purchase_order_revision` remains the amendment mechanism with beyond-tolerance → PR re-approval |
+| R-004 | Juro pair | **EXTEND EXISTING INTEGRATION**: consume `juro.contract`; gate reads mapped `juro.contract.status`; webhook handler extended additively; simulator only where credentials absent |
+| R-005 | `wt_analytic_lock` | Respect locks in dimension selection domains; surface lock state in ZMOF01 |
+| R-006 | `psae_serial_assets` | Keep; BEAST Capex fields reference, not replace |
+| R-007 | SSO/2FA stack | Consume as-is (MS365); no auth work in BEAST scope |
+| R-008 | `mdl_vendor_merge_control` | BEAST vendor profile must survive partner merges — merge hook test required |
+| R-009 | `odoo_sharepoint` / `documents_auto_allocate` | `beast.document` must not break auto-allocation; optional SharePoint metadata columns |
+| R-010 | Invoice workflow + ZATCA | BEAST read-only on `account.move`; closure blockers read the *existing* invoice-approval states |
+| R-011 | `purchase_multi_currency` / `xe_currency_rate_fix` | SAR threshold evaluation uses the same rate source; reuse their conversion helpers |
+| R-012 | `custom_po_pdf_merge` / `custom_footer` | PO issuance uses the existing PDF report; no new PO PDF |
+| R-013 | `wt_export_logger` etc. | Register report exports as audit events via its hook |
+| R-014 | `dashboard_reminder_activity` | No double reminders — vendor-doc expiry stays on the existing reminder engine |
+| R-015 | `wt_crash_manager` etc. | BEAST standard errors remain catchable (no bare exceptions) |
+
+## Phase-0 verification notes (codebase scan, 15 Jul 2026)
+
+Confirmed against source during build preparation:
+- `analytic.account.mixin` fields are **Many2one** despite `_ids` plural naming: `analytic_account_ids_level_1..8` + `analytic_account_type_level_1..8` (Selection finance/procurement). Mixed into `account.move.line`, `purchase.order.line`, `account.analytic.default`, HR/payroll objects, `approval.request/product.line`, `res.company`, `res.partner`.
+- PO→JE propagation = `purchase.order.line._prepare_account_move_line()` (multilevel `models/purchase_order.py:31-35`), loops `range(1, 9)`.
+- Posting constraint `account.move._post → _analytical_tag_constrain()` (untouched — non-PO fallback).
+- `purchase.order.button_confirm` overridden by 3 modules (order matters): `purchase_approvals_flow:509` (requires approval request — the one being decommissioned), `wt_create_contracts_juro:94` (creates Juro contract after confirm), `purchase_order_revision:126` (revision approval enforcement). `state` selection extended by `purchase_order_revision` (`revised`) and `wt_approval_and_closed_po` (`close`).
+- `hr.department.approver`: sequence, department_id, user_id, alt_user_id (+ date_from/date_to window), business_case (`normal/soundstorm/artist_fees`), min/max_order_amount (company currency), add_self_and_alt; SQL constraints max>min and unique(department, user, business_case); `hr.department.get_approver_vals(business, amount)` builds sequential approver rows; absence checked via `employee_id.is_absent`; cron clears expired alternate windows.
+- `juro.contract`: `contract_id` (Char, required, indexed), `status` (Char, raw webhook value), `state` (Selection draft/published/unpublished), `fetch_and_save_pdf()`; inbound `POST /juro/webhook` (json, public, csrf=False, **no signature verification** — hardening note, not a fork).
+- Vendor identity chain: `res.users.is_vendor` → auto-created `portal.vendor` on user create → `res.partner.vendor_id` (computed first-of `vendor_ids`, stored).
+
+## New collisions found during build (append below)
+
+*(none yet)*

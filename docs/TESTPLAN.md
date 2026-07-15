@@ -1,0 +1,29 @@
+# BEAST PROC — Test Plan
+
+Coverage per Ticket §17 + Spec v3 §13. Tests are authored with each phase (`tests/` in each module, `TransactionCase`/`HttpCase`, tagged `post_install`) and executed in the local environment (Parts C/D). This file tracks the suites and the mandated cross-cutting assertions.
+
+## Cross-cutting mandatory assertions (Spec v3 §13)
+
+| ID | Assertion | Suite |
+|---|---|---|
+| T-DIM-1 | Dimension E2E: PR line → PO line → bill line → JE line values equal (levels 1–10, enabled set) | beast_proc_mof |
+| T-DIM-2 | Non-PO bill fallback: behavior identical to pre-BEAST (existing `account.analytic.default` + posting constraint untouched) | beast_proc_mof |
+| T-DIM-3 | PR submit blocks on missing mandatory dimension (FD-001/COST-001); PO and bill do NOT block | beast_proc_pr / mof |
+| T-DIM-4 | Rule layers: global vs GL conflict → stricter wins; mandatory+hidden → config validation error in Simulate; layer-3 flag OFF/ON matrix | beast_proc_mof |
+| T-APR-1 | Approval E2E: business need, budget, deviations, award all resolved pre-PO; PO confirm has no approval requirement | beast_proc_approvals / po |
+| T-APR-2 | Legacy flag matrix: `beast_po.disable_legacy_approval` OFF → legacy `approval_request_id` requirement intact for non-BEAST POs; ON → BEAST-originated POs confirm via merged guard only | beast_proc_po |
+| T-APR-3 | Matrix seed fidelity: every `hr.department.approver` row reproduced in `beast.approval.matrix` (department→context, bands, sequence, alternates/windows) | beast_proc_approvals |
+| T-AUD-1 | `beast.audit.event` write/unlink raise (incl. sudo); SHA-256 chain verifies; tamper simulation → Guardian alert | beast_proc_core |
+| T-SOD-1 | Seed SoD rules block/warn per Ticket §5.2 (self-approval, preparer-opens-own-bid, pre-lock price visibility, score overwrite, buyer-sole-award-approver, FT-user-sole-Guardian, config maker-checker) | beast_proc_core |
+| T-SEAL-1 | Envelope record rules hide commercial data from Technical Evaluators until technical lock; access attempt logged | beast_proc_evaluation |
+| T-VER-1 | Version preservation: config change after submission does not mutate in-flight transaction's resolved rules | beast_proc_core |
+| T-GATE-1 | Juro signature gate: unmapped/unsigned status blocks PO confirm; mapped signed status releases; webhook status transition pings gate | beast_proc_contract |
+| T-POR-1..6 | Portal contract tests per PORTAL_CONTRACT.md §4 | beast_proc_tender / po |
+| T-REG-1 | Regression smoke: touched existing modules (`multilevel_analytic_accounting`, `purchase_approvals_flow`, `custom_vendor_portal`, Juro pair, `purchase_order_revision`) install + happy paths pass with BEAST installed | all |
+| T-E2E-1..9 | Route journeys: framework call-off, direct-low, direct-lead(+deviation), RFQ(sealed, non-lowest justified), RFP(envelopes, COI, moderation, committee), Open Tender(late-bid exclusion, BAFO, split award, executive DoA), Fast Track+Guardian+post-use review, NCR cycle, closure blocked→released by invoice status | beast_proc_* (Phase 12 suite) |
+
+## Per-phase suites
+
+Filled in as each phase lands (module, test file, cases, status).
+
+*(Phase 1 onwards — pending)*

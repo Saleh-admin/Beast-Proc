@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Odoo runtime (cloned/downloaded locally, not part of this repo)
+/odoo/
+/enterprise/
+*.log
+odoo.conf.local
+filestore/
+
+# OS / editors
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
+
+# Archives
+files.zip
