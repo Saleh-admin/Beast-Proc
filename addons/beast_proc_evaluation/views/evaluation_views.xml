@@ -194,9 +194,10 @@
                             </div>
                         </page>
                         <page string="Committee &amp; Votes" name="committee_votes">
-                            <group>
-                                <field name="committee_id" readonly="1"/>
-                            </group>
+                            <!-- do NOT repeat committee_id here: a readonly
+                                 duplicate of an editable field silently
+                                 discards the user's edits (client fieldsInfo
+                                 is keyed by field name) -->
                             <field name="committee_vote_ids">
                                 <tree>
                                     <field name="member_id"/>

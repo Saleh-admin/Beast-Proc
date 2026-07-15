@@ -164,14 +164,16 @@
                                     <field name="catalogue_snapshot" readonly="1"/>
                                     <field name="sourcing_route" readonly="1"/>
                                 </group>
-                                <group string="Assignment">
-                                    <field name="context_type" readonly="1"/>
-                                    <field name="department_id" readonly="1"/>
+                                <!-- NEVER repeat a field that is editable
+                                     elsewhere on this form: the client's
+                                     fieldsInfo is keyed by field name, so a
+                                     readonly duplicate silently discards the
+                                     user's edits (no write is ever sent) -->
+                                <group string="Assignment (technical keys)">
                                     <field name="org_unit_ref" readonly="1"/>
                                     <field name="event_ref" readonly="1"/>
                                     <field name="business_case" readonly="1"
                                            groups="beast_proc_core.group_beast_admin"/>
-                                    <field name="need_date" readonly="1"/>
                                 </group>
                             </group>
                             <group string="Description">
