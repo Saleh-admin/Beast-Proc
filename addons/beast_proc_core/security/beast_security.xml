@@ -20,6 +20,10 @@
             <field name="name">System Administrator</field>
             <field name="category_id" ref="module_category_beast_proc"/>
             <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+            <!-- bootstrap: the Odoo administrator is the platform admin on a
+                 fresh install — every other user enters through ZROL01 role
+                 assignments -->
+            <field name="users" eval="[(4, ref('base.user_admin'))]"/>
             <field name="comment">BEAST PROC platform administration (configuration center, registries).
 Protected invariants remain hard-coded and are not disableable even for this group.</field>
         </record>

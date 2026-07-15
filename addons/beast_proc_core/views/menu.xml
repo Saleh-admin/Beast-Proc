@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
     <menuitem id="menu_beast_root" name="BEAST PROC" sequence="35"
+              web_icon="beast_proc_core,static/description/icon.png"
               groups="beast_proc_core.group_beast_user"/>
 
     <menuitem id="menu_beast_documents_root" name="Documents"
