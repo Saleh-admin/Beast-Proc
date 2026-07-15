@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_beast_sourcing_case_user,beast.sourcing.case user,model_beast_sourcing_case,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_sourcing_case_buyer,beast.sourcing.case buyer,model_beast_sourcing_case,beast_proc_core.group_role_buyer,1,1,1,0
+access_beast_sourcing_case_head,beast.sourcing.case head procurement,model_beast_sourcing_case,beast_proc_core.group_role_head_procurement,1,1,1,0
+access_beast_sourcing_case_admin,beast.sourcing.case admin,model_beast_sourcing_case,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_framework_coverage_user,beast.framework.coverage user,model_beast_framework_coverage,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_framework_coverage_buyer,beast.framework.coverage buyer,model_beast_framework_coverage,beast_proc_core.group_role_buyer,1,1,1,0
+access_beast_framework_coverage_head,beast.framework.coverage head procurement,model_beast_framework_coverage,beast_proc_core.group_role_head_procurement,1,1,1,1
+access_beast_framework_coverage_admin,beast.framework.coverage admin,model_beast_framework_coverage,beast_proc_core.group_beast_admin,1,1,1,1

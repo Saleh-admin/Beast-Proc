@@ -1,0 +1,309 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         Sourcing cases (ZSRC01 — Sourcing Workbench)
+         ============================================================ -->
+    <record id="view_beast_sourcing_case_tree" model="ir.ui.view">
+        <field name="name">beast.sourcing.case.tree</field>
+        <field name="model">beast.sourcing.case</field>
+        <field name="arch" type="xml">
+            <tree string="Sourcing Cases"
+                  decoration-warning="needs_market_validation or route_deviation"
+                  decoration-success="state == 'completed'"
+                  decoration-muted="state == 'cancelled'">
+                <field name="reference"/>
+                <field name="pr_id"/>
+                <field name="buyer_id"/>
+                <field name="amount_sar" sum="Total"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="need_date" optional="show"/>
+                <field name="recommended_route"/>
+                <field name="selected_route"/>
+                <field name="route_deviation" optional="show"/>
+                <field name="needs_market_validation" optional="show"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_sourcing_case_search" model="ir.ui.view">
+        <field name="name">beast.sourcing.case.search</field>
+        <field name="model">beast.sourcing.case</field>
+        <field name="arch" type="xml">
+            <search string="Sourcing Cases">
+                <field name="reference"/>
+                <field name="pr_id"/>
+                <field name="buyer_id"/>
+                <filter name="filter_my_cases" string="My Cases"
+                        domain="[('buyer_id', '=', uid)]"/>
+                <filter name="filter_open" string="Open"
+                        domain="[('state', 'not in', ('completed', 'cancelled'))]"/>
+                <filter name="filter_deviation" string="Route Deviations"
+                        domain="[('route_deviation', '=', True)]"/>
+                <filter name="filter_market_validation" string="Needs Market Validation"
+                        domain="[('needs_market_validation', '=', True)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_buyer" string="Buyer"
+                            context="{'group_by': 'buyer_id'}"/>
+                    <filter name="group_recommended" string="Recommended Route"
+                            context="{'group_by': 'recommended_route'}"/>
+                    <filter name="group_selected" string="Selected Route"
+                            context="{'group_by': 'selected_route'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_sourcing_case_form" model="ir.ui.view">
+        <field name="name">beast.sourcing.case.form</field>
+        <field name="model">beast.sourcing.case</field>
+        <field name="arch" type="xml">
+            <form string="Sourcing Case">
+                <header>
+                    <button name="action_assess_route" type="object"
+                            string="Assess Route" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_category_manager"
+                            attrs="{'invisible': [('state', '!=', 'intake')]}"/>
+                    <button name="action_assess_route" type="object"
+                            string="Re-assess Route"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_category_manager"
+                            attrs="{'invisible': [('state', '!=', 'route_assessment')]}"
+                            help="Category correction reloads route rules (Ticket 9.4 AC)."/>
+                    <button name="action_confirm_route" type="object"
+                            string="Confirm Route" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer"
+                            attrs="{'invisible': [('state', '!=', 'route_assessment')]}"/>
+                    <button name="action_complete_strategy" type="object"
+                            string="Approve Strategy" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer"
+                            attrs="{'invisible': [('state', '!=', 'strategy_approval')]}"/>
+                    <button name="action_cancel_case" type="object"
+                            string="Cancel Case"
+                            groups="beast_proc_core.group_role_head_procurement"
+                            attrs="{'invisible': [('state', 'in', ('completed', 'cancelled'))]}"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="intake,route_assessment,strategy_approval,completed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-file-text-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Purchase Request">
+                            <field name="pr_id" attrs="{'readonly': [('id', '!=', False)]}"/>
+                            <field name="id" invisible="1"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="context_type"/>
+                            <field name="business_case"/>
+                            <field name="need_date"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="amount_sar"/>
+                        </group>
+                        <group string="Assignment">
+                            <field name="buyer_id"/>
+                            <field name="category_manager_id"/>
+                        </group>
+                    </group>
+                    <group string="Route Recommendation (rule basis — no opaque automation)">
+                        <group>
+                            <field name="recommended_route"/>
+                            <field name="framework_coverage_id"
+                                   attrs="{'invisible': [('framework_coverage_id', '=', False)]}"/>
+                        </group>
+                        <group>
+                            <field name="qualified_vendor_count" string="Qualified Vendors"/>
+                            <field name="min_vendor_threshold" string="Configured Minimum"/>
+                            <field name="needs_market_validation"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="recommendation_basis" nolabel="1"
+                               placeholder="Run the route assessment to see the recommendation and its rule basis."/>
+                    </group>
+                    <div class="alert alert-warning" role="alert"
+                         attrs="{'invisible': [('anti_splitting_note', '=', False)]}">
+                        <field name="anti_splitting_note" readonly="1" nolabel="1"/>
+                    </div>
+                    <group string="Route Decision">
+                        <group>
+                            <field name="selected_route"
+                                   attrs="{'readonly': [('state', '!=', 'route_assessment')]}"/>
+                            <field name="route_deviation"/>
+                        </group>
+                        <group>
+                            <field name="deviation_reason"
+                                   attrs="{'invisible': [('route_deviation', '=', False), ('needs_market_validation', '=', False)],
+                                           'readonly': [('state', 'not in', ('intake', 'route_assessment'))]}"
+                                   placeholder="Documented reason for the route deviation / market validation (mandatory)"/>
+                            <field name="deviation_approved_by_id"
+                                   attrs="{'invisible': [('deviation_approved_by_id', '=', False)]}"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZSRC01) -->
+    <record id="action_zsrc01" model="ir.actions.act_window">
+        <field name="name">Sourcing Workbench</field>
+        <field name="res_model">beast.sourcing.case</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_sourcing_case_search"/>
+        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No sourcing cases yet</p>
+            <p>Cases open automatically when a purchase request reaches the
+               Sourcing stage. The engine recommends a route (framework
+               coverage first, then urgency, then value bands) and always
+               explains its rule basis — deviations need a documented reason
+               and Head of Procurement approval.</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Framework coverage
+         ============================================================ -->
+    <record id="view_beast_framework_coverage_tree" model="ir.ui.view">
+        <field name="name">beast.framework.coverage.tree</field>
+        <field name="model">beast.framework.coverage</field>
+        <field name="arch" type="xml">
+            <tree string="Framework Coverage"
+                  decoration-success="state == 'active'"
+                  decoration-muted="state in ('expired', 'exhausted')">
+                <field name="name"/>
+                <field name="vendor_profile_id"/>
+                <field name="categories"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="ceiling_amount"/>
+                <field name="consumed_amount"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_framework_coverage_search" model="ir.ui.view">
+        <field name="name">beast.framework.coverage.search</field>
+        <field name="model">beast.framework.coverage</field>
+        <field name="arch" type="xml">
+            <search string="Framework Coverage">
+                <field name="name"/>
+                <field name="vendor_profile_id"/>
+                <field name="categories"/>
+                <filter name="filter_active" string="Active"
+                        domain="[('state', '=', 'active')]"/>
+                <filter name="filter_expiring" string="Expired"
+                        domain="[('state', '=', 'expired')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_vendor" string="Vendor"
+                            context="{'group_by': 'vendor_profile_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_framework_coverage_form" model="ir.ui.view">
+        <field name="name">beast.framework.coverage.form</field>
+        <field name="model">beast.framework.coverage</field>
+        <field name="arch" type="xml">
+            <form string="Framework Coverage">
+                <header>
+                    <button name="action_activate" type="object"
+                            string="Activate" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,active"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"
+                                   placeholder="Framework agreement title / reference"/></h1>
+                    </div>
+                    <group>
+                        <group string="Scope">
+                            <field name="vendor_profile_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="categories"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="company_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                        </group>
+                        <group string="Validity &amp; Ceiling">
+                            <field name="date_from"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="date_to"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="currency_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="ceiling_amount"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="consumed_amount"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="notes" nolabel="1" placeholder="Notes"/>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_framework_coverage" model="ir.actions.act_window">
+        <field name="name">Framework Coverage</field>
+        <field name="res_model">beast.framework.coverage</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_framework_coverage_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Register a framework coverage</p>
+            <p>Active frameworks (scope, validity window, ceiling) take
+               priority in the route engine: covered requirements are
+               recommended as framework call-offs.</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Menus
+         ============================================================ -->
+    <menuitem id="menu_beast_sourcing" name="Sourcing"
+              parent="beast_proc_core.menu_beast_root" sequence="35"/>
+    <menuitem id="menu_beast_sourcing_workbench" name="Sourcing Workbench"
+              parent="menu_beast_sourcing" action="action_zsrc01" sequence="10"/>
+    <menuitem id="menu_beast_sourcing_frameworks" name="Framework Coverage"
+              parent="menu_beast_sourcing" action="action_beast_framework_coverage"
+              sequence="20"/>
+
+</odoo>

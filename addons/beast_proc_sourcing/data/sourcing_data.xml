@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Sourcing case numbering -->
+        <record id="seq_beast_sourcing_case" model="ir.sequence">
+            <field name="name">BEAST PROC Sourcing Case</field>
+            <field name="code">beast.sourcing.case</field>
+            <field name="prefix">SRC/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
+
+        <!-- Daily framework-coverage expiry sweep (flow 9.4 step 3:
+             framework validity is a blocking control) -->
+        <record id="cron_framework_coverage_expiry" model="ir.cron">
+            <field name="name">BEAST PROC: expire framework coverages</field>
+            <field name="model_id" ref="model_beast_framework_coverage"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_expire_frameworks()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="numbercall">-1</field>
+            <field name="active" eval="True"/>
+        </record>
+
+        <!-- ============================================================
+             SOURCING.ROUTES v1 — seed route policy (config-first: the
+             route engine NEVER hardcodes thresholds/routes in Python).
+
+             Loaded DIRECTLY in state 'published' with published_at set:
+             a data-loaded seed legitimately bypasses the runtime
+             lifecycle so the engine has a policy from day one. Any
+             RUNTIME change MUST go through "New Version" + the full
+             maker-checker lifecycle (Draft → Validated → Simulated →
+             Under Review → Approved → Published) — published versions
+             are immutable by the core guard.
+             ============================================================ -->
+        <record id="config_sourcing_routes_v1" model="beast.config.version">
+            <field name="code">SOURCING.ROUTES</field>
+            <field name="name">Sourcing Route Policy</field>
+            <field name="domain">policy</field>
+            <field name="version">1</field>
+            <field name="status">published</field>
+            <field name="published_at" eval="DateTime.now().strftime('%Y-%m-%d %H:%M:%S')"/>
+            <field name="effective_from" eval="DateTime.now().strftime('%Y-%m-%d %H:%M:%S')"/>
+            <field name="notes">Seed sourcing-route policy (flow 9.4 / Spec §7): urgency lead time, minimum qualified vendors for competitive routes, and SAR value bands. Change via New Version + maker-checker only.</field>
+        </record>
+
+        <!-- Parameters (action_type 'param': name / outcome value pairs) -->
+        <record id="rule_sourcing_param_lead_days" model="beast.config.rule">
+            <field name="version_id" ref="config_sourcing_routes_v1"/>
+            <field name="sequence">1</field>
+            <field name="name">lead_days</field>
+            <field name="action_type">param</field>
+            <field name="outcome">14</field>
+        </record>
+        <record id="rule_sourcing_param_min_vendors" model="beast.config.rule">
+            <field name="version_id" ref="config_sourcing_routes_v1"/>
+            <field name="sequence">2</field>
+            <field name="name">min_qualified_vendors</field>
+            <field name="action_type">param</field>
+            <field name="outcome">3</field>
+        </record>
+
+        <!-- Value bands in SAR (action_type 'route_band', outcome JSON,
+             evaluated in sequence order; max_sar 0 = unbounded top band) -->
+        <record id="rule_sourcing_band_direct_low" model="beast.config.rule">
+            <field name="version_id" ref="config_sourcing_routes_v1"/>
+            <field name="sequence">10</field>
+            <field name="name">Direct award — low value (up to SAR 100,000)</field>
+            <field name="action_type">route_band</field>
+            <field name="outcome">{"route": "direct_low", "max_sar": 100000}</field>
+        </record>
+        <record id="rule_sourcing_band_rfq" model="beast.config.rule">
+            <field name="version_id" ref="config_sourcing_routes_v1"/>
+            <field name="sequence">20</field>
+            <field name="name">RFQ (up to SAR 500,000)</field>
+            <field name="action_type">route_band</field>
+            <field name="outcome">{"route": "rfq", "max_sar": 500000}</field>
+        </record>
+        <record id="rule_sourcing_band_rfp" model="beast.config.rule">
+            <field name="version_id" ref="config_sourcing_routes_v1"/>
+            <field name="sequence">30</field>
+            <field name="name">RFP (up to SAR 2,000,000)</field>
+            <field name="action_type">route_band</field>
+            <field name="outcome">{"route": "rfp", "max_sar": 2000000}</field>
+        </record>
+        <record id="rule_sourcing_band_tender" model="beast.config.rule">
+            <field name="version_id" ref="config_sourcing_routes_v1"/>
+            <field name="sequence">40</field>
+            <field name="name">Tender (above SAR 2,000,000 — unbounded top band)</field>
+            <field name="action_type">route_band</field>
+            <field name="outcome">{"route": "tender", "max_sar": 0}</field>
+        </record>
+    </data>
+</odoo>
