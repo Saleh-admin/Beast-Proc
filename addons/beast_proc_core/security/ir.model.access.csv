@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_beast_error_code_user,beast.error.code user,model_beast_error_code,group_beast_user,1,0,0,0
+access_beast_error_code_admin,beast.error.code admin,model_beast_error_code,group_beast_admin,1,1,1,0
+access_beast_tcode_user,beast.tcode user,model_beast_tcode,group_beast_user,1,0,0,0
+access_beast_tcode_admin,beast.tcode admin,model_beast_tcode,group_beast_admin,1,1,1,0
+access_beast_document_user,beast.document user,model_beast_document,group_beast_user,1,1,1,0
+access_beast_document_admin,beast.document admin,model_beast_document,group_beast_admin,1,1,1,0
+access_beast_document_access_user,beast.document.access user,model_beast_document_access,group_beast_user,1,0,1,0
+access_beast_document_access_admin,beast.document.access admin,model_beast_document_access,group_beast_admin,1,0,1,0

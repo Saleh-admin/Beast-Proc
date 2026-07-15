@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_beast_root" name="BEAST PROC" sequence="35"
+              groups="beast_proc_core.group_beast_user"/>
+
+    <menuitem id="menu_beast_documents_root" name="Documents"
+              parent="menu_beast_root" sequence="80"/>
+
+    <menuitem id="menu_beast_configuration" name="Configuration"
+              parent="menu_beast_root" sequence="99"
+              groups="beast_proc_core.group_beast_admin"/>
+</odoo>

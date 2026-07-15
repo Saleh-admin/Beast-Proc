@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="beast_proc_theme.TCodePalette">
+        <li class="o_beast_tcode_palette">
+            <a class="o_beast_tcode_toggle" href="#" title="BEAST PROC T-Code (e.g. ZPR01)"
+               aria-label="BEAST PROC T-Code">
+                <i class="fa fa-terminal" role="img"/>
+            </a>
+            <span class="o_beast_tcode_box o_hidden">
+                <input type="text" class="o_beast_tcode_input" placeholder="T-Code…"
+                       maxlength="12" aria-label="T-Code"/>
+            </span>
+        </li>
+    </t>
+</templates>

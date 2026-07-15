@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Canonical T-code catalogue (Ticket §18.1). Actions resolve lazily:
+             codes for later-phase screens are seeded now and answer honestly
+             until their screen ships. Group gating is applied in Phase 2 when
+             the 22 role groups exist; until then codes are open to BEAST users. -->
+        <record id="tcode_zhome" model="beast.tcode">
+            <field name="code">ZHOME</field><field name="sequence">1</field>
+            <field name="name">Home and Command Center</field>
+            <field name="action_xmlid">beast_proc_reporting.action_zhome</field>
+        </record>
+        <record id="tcode_zmyw01" model="beast.tcode">
+            <field name="code">ZMYW01</field><field name="sequence">2</field>
+            <field name="name">My Role Workspace</field>
+            <field name="action_xmlid">beast_proc_core.action_zmyw01</field>
+        </record>
+        <record id="tcode_zpr01" model="beast.tcode">
+            <field name="code">ZPR01</field><field name="sequence">10</field>
+            <field name="name">Create Purchase Request</field>
+            <field name="action_xmlid">beast_proc_pr.action_zpr01</field>
+        </record>
+        <record id="tcode_zpr04" model="beast.tcode">
+            <field name="code">ZPR04</field><field name="sequence">11</field>
+            <field name="name">Purchase Request List</field>
+            <field name="action_xmlid">beast_proc_pr.action_zpr04</field>
+        </record>
+        <record id="tcode_zpr05" model="beast.tcode">
+            <field name="code">ZPR05</field><field name="sequence">12</field>
+            <field name="name">Purchase Request Monitoring</field>
+            <field name="action_xmlid">beast_proc_pr.action_zpr05</field>
+        </record>
+        <record id="tcode_zcat01" model="beast.tcode">
+            <field name="code">ZCAT01</field><field name="sequence">20</field>
+            <field name="name">Catalogue Workbench</field>
+            <field name="action_xmlid">beast_proc_catalogue.action_zcat01</field>
+        </record>
+        <record id="tcode_zcat02" model="beast.tcode">
+            <field name="code">ZCAT02</field><field name="sequence">21</field>
+            <field name="name">Catalogue Administration</field>
+            <field name="action_xmlid">beast_proc_catalogue.action_zcat02</field>
+        </record>
+        <record id="tcode_zcat03" model="beast.tcode">
+            <field name="code">ZCAT03</field><field name="sequence">22</field>
+            <field name="name">Catalogue Approval Queue</field>
+            <field name="action_xmlid">beast_proc_catalogue.action_zcat03</field>
+        </record>
+        <record id="tcode_zbud01" model="beast.tcode">
+            <field name="code">ZBUD01</field><field name="sequence">30</field>
+            <field name="name">Budget Control Center</field>
+            <field name="action_xmlid">beast_proc_budget.action_zbud01</field>
+        </record>
+        <record id="tcode_zfund01" model="beast.tcode">
+            <field name="code">ZFUND01</field><field name="sequence">31</field>
+            <field name="name">FP&amp;A Funding Clearance</field>
+            <field name="action_xmlid">beast_proc_budget.action_zfund01</field>
+        </record>
+        <record id="tcode_zsrc01" model="beast.tcode">
+            <field name="code">ZSRC01</field><field name="sequence">40</field>
+            <field name="name">Sourcing Workbench</field>
+            <field name="action_xmlid">beast_proc_sourcing.action_zsrc01</field>
+        </record>
+        <record id="tcode_zvnd01" model="beast.tcode">
+            <field name="code">ZVND01</field><field name="sequence">41</field>
+            <field name="name">Vendor Master and Qualification</field>
+            <field name="action_xmlid">beast_proc_vendor.action_zvnd01</field>
+        </record>
+        <record id="tcode_ztnd01" model="beast.tcode">
+            <field name="code">ZTND01</field><field name="sequence">50</field>
+            <field name="name">Tender Monitor</field>
+            <field name="action_xmlid">beast_proc_tender.action_ztnd01</field>
+        </record>
+        <record id="tcode_ztnd02" model="beast.tcode">
+            <field name="code">ZTND02</field><field name="sequence">51</field>
+            <field name="name">Template Builder</field>
+            <field name="action_xmlid">beast_proc_tender.action_ztnd02</field>
+        </record>
+        <record id="tcode_ztnd03" model="beast.tcode">
+            <field name="code">ZTND03</field><field name="sequence">52</field>
+            <field name="name">Field and Template Simulator</field>
+            <field name="action_xmlid">beast_proc_tender.action_ztnd03</field>
+        </record>
+        <record id="tcode_zbid01" model="beast.tcode">
+            <field name="code">ZBID01</field><field name="sequence">53</field>
+            <field name="name">Bid Management</field>
+            <field name="action_xmlid">beast_proc_tender.action_zbid01</field>
+        </record>
+        <record id="tcode_zeval01" model="beast.tcode">
+            <field name="code">ZEVAL01</field><field name="sequence">60</field>
+            <field name="name">Evaluation Center</field>
+            <field name="action_xmlid">beast_proc_evaluation.action_zeval01</field>
+        </record>
+        <record id="tcode_zawd01" model="beast.tcode">
+            <field name="code">ZAWD01</field><field name="sequence">61</field>
+            <field name="name">Award Center</field>
+            <field name="action_xmlid">beast_proc_award.action_zawd01</field>
+        </record>
+        <record id="tcode_zctr01" model="beast.tcode">
+            <field name="code">ZCTR01</field><field name="sequence">62</field>
+            <field name="name">Contract Register and Juro Index</field>
+            <field name="action_xmlid">beast_proc_contract.action_zctr01</field>
+        </record>
+        <record id="tcode_zpo01" model="beast.tcode">
+            <field name="code">ZPO01</field><field name="sequence">70</field>
+            <field name="name">Purchase Orders and PO Readiness</field>
+            <field name="action_xmlid">beast_proc_po.action_zpo01</field>
+        </record>
+        <record id="tcode_zdel01" model="beast.tcode">
+            <field name="code">ZDEL01</field><field name="sequence">71</field>
+            <field name="name">Delivery Tracking</field>
+            <field name="action_xmlid">beast_proc_delivery.action_zdel01</field>
+        </record>
+        <record id="tcode_zgrn01" model="beast.tcode">
+            <field name="code">ZGRN01</field><field name="sequence">72</field>
+            <field name="name">Goods Receipt</field>
+            <field name="action_xmlid">beast_proc_delivery.action_zgrn01</field>
+        </record>
+        <record id="tcode_zscc01" model="beast.tcode">
+            <field name="code">ZSCC01</field><field name="sequence">73</field>
+            <field name="name">Service Completion / COC</field>
+            <field name="action_xmlid">beast_proc_delivery.action_zscc01</field>
+        </record>
+        <record id="tcode_zsco01" model="beast.tcode">
+            <field name="code">ZSCO01</field><field name="sequence">74</field>
+            <field name="name">Vendor Scorecard</field>
+            <field name="action_xmlid">beast_proc_vendor.action_zsco01</field>
+        </record>
+        <record id="tcode_zfast01" model="beast.tcode">
+            <field name="code">ZFAST01</field><field name="sequence">80</field>
+            <field name="name">Emergency Fast Track</field>
+            <field name="action_xmlid">beast_proc_fasttrack.action_zfast01</field>
+        </record>
+        <record id="tcode_zgdn01" model="beast.tcode">
+            <field name="code">ZGDN01</field><field name="sequence">81</field>
+            <field name="name">Guardian Center</field>
+            <field name="action_xmlid">beast_proc_fasttrack.action_zgdn01</field>
+        </record>
+        <record id="tcode_zexc01" model="beast.tcode">
+            <field name="code">ZEXC01</field><field name="sequence">82</field>
+            <field name="name">Exception Register</field>
+            <field name="action_xmlid">beast_proc_fasttrack.action_zexc01</field>
+        </record>
+        <record id="tcode_zbre01" model="beast.tcode">
+            <field name="code">ZBRE01</field><field name="sequence">83</field>
+            <field name="name">Policy Breach Register</field>
+            <field name="action_xmlid">beast_proc_fasttrack.action_zbre01</field>
+        </record>
+        <record id="tcode_zaud01" model="beast.tcode">
+            <field name="code">ZAUD01</field><field name="sequence">90</field>
+            <field name="name">Audit Center</field>
+            <field name="action_xmlid">beast_proc_core.action_zaud01</field>
+        </record>
+        <record id="tcode_zrep01" model="beast.tcode">
+            <field name="code">ZREP01</field><field name="sequence">91</field>
+            <field name="name">Reporting Center</field>
+            <field name="action_xmlid">beast_proc_reporting.action_zrep01</field>
+        </record>
+        <record id="tcode_zrptb01" model="beast.tcode">
+            <field name="code">ZRPTB01</field><field name="sequence">92</field>
+            <field name="name">Report Builder</field>
+            <field name="action_xmlid">beast_proc_reporting.action_zrptb01</field>
+        </record>
+        <record id="tcode_zcfg01" model="beast.tcode">
+            <field name="code">ZCFG01</field><field name="sequence">100</field>
+            <field name="name">Configuration Center</field>
+            <field name="action_xmlid">beast_proc_core.action_zcfg01</field>
+        </record>
+        <record id="tcode_zusr01" model="beast.tcode">
+            <field name="code">ZUSR01</field><field name="sequence">101</field>
+            <field name="name">User Configuration</field>
+            <field name="action_xmlid">beast_proc_core.action_zusr01</field>
+        </record>
+        <record id="tcode_zrol01" model="beast.tcode">
+            <field name="code">ZROL01</field><field name="sequence">102</field>
+            <field name="name">Role Configuration</field>
+            <field name="action_xmlid">beast_proc_core.action_zrol01</field>
+        </record>
+        <record id="tcode_zwf01" model="beast.tcode">
+            <field name="code">ZWF01</field><field name="sequence">103</field>
+            <field name="name">Workflow Builder</field>
+            <field name="action_xmlid">beast_proc_core.action_zwf01</field>
+        </record>
+        <record id="tcode_zapr01" model="beast.tcode">
+            <field name="code">ZAPR01</field><field name="sequence">104</field>
+            <field name="name">Approval Matrix</field>
+            <field name="action_xmlid">beast_proc_approvals.action_zapr01</field>
+        </record>
+        <record id="tcode_zsod01" model="beast.tcode">
+            <field name="code">ZSOD01</field><field name="sequence">105</field>
+            <field name="name">Segregation of Duties Configuration</field>
+            <field name="action_xmlid">beast_proc_core.action_zsod01</field>
+        </record>
+        <record id="tcode_zsla01" model="beast.tcode">
+            <field name="code">ZSLA01</field><field name="sequence">106</field>
+            <field name="name">SLA and Escalation</field>
+            <field name="action_xmlid">beast_proc_core.action_zsla01</field>
+        </record>
+        <record id="tcode_zpol01" model="beast.tcode">
+            <field name="code">ZPOL01</field><field name="sequence">107</field>
+            <field name="name">Policy and Threshold Configuration</field>
+            <field name="action_xmlid">beast_proc_core.action_zpol01</field>
+        </record>
+        <record id="tcode_zmof01" model="beast.tcode">
+            <field name="code">ZMOF01</field><field name="sequence">108</field>
+            <field name="name">Financial / MoF Configuration</field>
+            <field name="action_xmlid">beast_proc_mof.action_zmof01</field>
+        </record>
+    </data>
+</odoo>

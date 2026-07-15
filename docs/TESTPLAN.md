@@ -26,4 +26,8 @@ Coverage per Ticket §17 + Spec v3 §13. Tests are authored with each phase (`te
 
 Filled in as each phase lands (module, test file, cases, status).
 
-*(Phase 1 onwards — pending)*
+### Phase 1 — `beast_proc_core/tests/test_phase1_foundation.py` (tag `beast_proc`)
+- TestErrorStandard: seeded codes present · standard message format (+format-context substitution) · BeastProcError is a UserError subclass (R-015)
+- TestTcodeRegistry: 40-code canonical catalogue seeded · unknown code → error · unbuilt screen answers "not yet available" (directive 9) · group gate refuses/permits correctly · non-BEAST user refused
+- TestControlledDocuments: SHA-256 + sequence reference · version chain (prev/current flags) · stage-lock blocks content edits, allows metadata · access log append-only (write/unlink raise)
+- Status: authored, awaiting execution in Part C

@@ -1,0 +1,84 @@
+# -*- coding: utf-8 -*-
+"""T-code registry (Ticket §18.1, Spec v3 D6/§3).
+
+Canonical transaction codes (ZHOME … ZMOF01) mapping to window actions with
+group-gated access. Surfaced by the command palette in ``beast_proc_theme``.
+Access is enforced at the route level: resolving a code the user's groups do
+not allow is refused (and, from Phase 2 on, audit-logged).
+
+Actions are referenced by XML id and resolved lazily: codes whose screens are
+built in later phases resolve to an honest "not yet available in this build"
+message (Build Prompt directive 9: every button real or labeled).
+"""
+from odoo import api, fields, models, _
+
+
+class BeastTcode(models.Model):
+    _name = 'beast.tcode'
+    _description = 'BEAST PROC Transaction Code'
+    _order = 'sequence, code'
+
+    code = fields.Char(required=True, index=True)
+    name = fields.Char(required=True, help="Screen / workbench name.")
+    description = fields.Text()
+    sequence = fields.Integer(default=10)
+    action_xmlid = fields.Char(
+        string='Action XML ID',
+        help="XML id of the ir.actions.* record this code opens. Resolved lazily so codes "
+             "for later-phase screens can be seeded up front.")
+    group_ids = fields.Many2many(
+        'res.groups', 'beast_tcode_group_rel', 'tcode_id', 'group_id',
+        string='Allowed Groups',
+        help="Groups allowed to execute this code. Empty = any BEAST PROC user.")
+    active = fields.Boolean(default=True)
+
+    _sql_constraints = [
+        ('code_uniq', 'unique(code)', 'T-code must be unique.'),
+    ]
+
+    @api.model
+    def create(self, vals):
+        if vals.get('code'):
+            vals['code'] = vals['code'].strip().upper()
+        return super().create(vals)
+
+    def write(self, vals):
+        if vals.get('code'):
+            vals['code'] = vals['code'].strip().upper()
+        return super().write(vals)
+
+    def _user_allowed(self, user=None):
+        self.ensure_one()
+        user = user or self.env.user
+        if not self.group_ids:
+            return user.has_group('beast_proc_core.group_beast_user')
+        return bool(self.group_ids & user.groups_id)
+
+    @api.model
+    def resolve_code(self, code):
+        """Resolve a typed T-code for the command palette.
+
+        Returns ``{'action': <action dict>}`` or ``{'error': <message>}``.
+        Never raises: the palette shows the message as a notification.
+        """
+        code = (code or '').strip().upper()
+        tcode = self.search([('code', '=', code)], limit=1)
+        if not tcode:
+            return {'error': _('Unknown T-code %s.') % code}
+        if not tcode._user_allowed():
+            # Phase 2 will also write a SEC audit event for refused attempts.
+            return {'error': _('You are not authorized to execute %s — %s.') % (tcode.code, tcode.name)}
+        action = tcode.action_xmlid and self.env.ref(tcode.action_xmlid, raise_if_not_found=False)
+        if not action:
+            return {'error': _('%s — %s is not yet available in this build.') % (tcode.code, tcode.name)}
+        return {'action': action.sudo().read()[0]}
+
+    @api.model
+    def search_codes(self, term, limit=8):
+        """Type-ahead search for the palette (code or name)."""
+        domain = ['|', ('code', 'ilike', term or ''), ('name', 'ilike', term or '')]
+        return [
+            {'code': t.code, 'name': t.name}
+            for t in self.search(domain, limit=limit)
+            if t._user_allowed()
+        ]

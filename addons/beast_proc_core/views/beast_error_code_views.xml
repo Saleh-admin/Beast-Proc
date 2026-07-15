@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_error_code_tree" model="ir.ui.view">
+        <field name="name">beast.error.code.tree</field>
+        <field name="model">beast.error.code</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="domain"/>
+                <field name="owner_role"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_error_code_form" model="ir.ui.view">
+        <field name="name">beast.error.code.form</field>
+        <field name="model">beast.error.code</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="domain"/>
+                        </group>
+                        <group>
+                            <field name="owner_role"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <group string="Standard Message Content">
+                        <field name="reason_template"/>
+                        <field name="required_action"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_error_code" model="ir.actions.act_window">
+        <field name="name">Error Codes</field>
+        <field name="res_model">beast.error.code</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_beast_error_code" name="Error Codes"
+              parent="menu_beast_configuration" action="action_beast_error_code" sequence="20"/>
+</odoo>

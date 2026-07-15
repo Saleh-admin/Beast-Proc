@@ -1,0 +1,30 @@
+/* BEAST PROC theme — D6-reduced custom UI */
+
+.o_beast_tcode_palette {
+    display: flex;
+    align-items: center;
+}
+
+.o_beast_tcode_palette .o_beast_tcode_toggle {
+    padding: 0 8px;
+}
+
+.o_beast_tcode_palette .o_beast_tcode_box {
+    display: inline-flex;
+    align-items: center;
+}
+
+.o_beast_tcode_palette .o_beast_tcode_box.o_hidden {
+    display: none;
+}
+
+.o_beast_tcode_palette .o_beast_tcode_input {
+    width: 110px;
+    height: 24px;
+    margin-right: 6px;
+    padding: 2px 6px;
+    font-family: monospace;
+    text-transform: uppercase;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+}

@@ -1,0 +1,42 @@
+# -*- coding: utf-8 -*-
+{
+    'name': 'BEAST PROC Core',
+    'version': '14.0.1.0.0',
+    'category': 'BEAST PROC',
+    'summary': 'Core framework: configuration engine, workflow engine, immutable audit & timeline, '
+               'tasks/SLA, document controls, notifications, T-code registry, error standard',
+    'description': """
+BEAST PROC — Core Framework
+===========================
+
+Foundation of the BEAST PROC procurement control platform for MDLBEAST
+(Master Ticket V-2608 / Technical Specification v3 FINAL).
+
+Phase 1 delivers: T-code registry, error-message standard with seeded domain
+codes, controlled document wrapper, standard transaction mixin, sequences and
+base security groups. Phase 2 adds the configuration engine, workflow engine,
+immutable hash-chained audit, timeline projection, roles/SoD and the
+notification/SLA services.
+
+Extends the existing MDLBEAST Odoo 14 Enterprise customization landscape
+additively — never forks it (Phase 0 Reconciliation Register v1.1).
+""",
+    'author': 'MDLBEAST',
+    'website': 'https://mdlbeast.com',
+    'license': 'Other proprietary',
+    'depends': ['base', 'mail', 'web'],
+    'data': [
+        'security/beast_security.xml',
+        'security/ir.model.access.csv',
+        'data/ir_sequence_data.xml',
+        'data/beast_error_code_data.xml',
+        'data/beast_tcode_data.xml',
+        'views/menu.xml',
+        'views/beast_tcode_views.xml',
+        'views/beast_error_code_views.xml',
+        'views/beast_document_views.xml',
+    ],
+    'application': True,
+    'installable': True,
+    'auto_install': False,
+}

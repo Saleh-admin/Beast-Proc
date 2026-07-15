@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="error_bud_001" model="beast.error.code">
+            <field name="code">BUD-001</field>
+            <field name="name">Budget not cleared for the full request amount</field>
+            <field name="reason_template">The purchase request amount is not fully covered by a confirmed budget clearance. Partial clearance is not permitted (all-or-nothing).</field>
+            <field name="required_action">Obtain full budget clearance (internal reservation or external confirmation) before proceeding, or revise the request amount and resubmit.</field>
+            <field name="owner_role">FP&amp;A Reviewer / Budget Approver</field>
+        </record>
+        <record id="error_cost_001" model="beast.error.code">
+            <field name="code">COST-001</field>
+            <field name="name">Cost string incomplete</field>
+            <field name="reason_template">One or more dimensions required for the cost string are missing on the line, so the cost string cannot be composed.</field>
+            <field name="required_action">Complete the highlighted financial dimensions on each line and re-validate.</field>
+            <field name="owner_role">Requester</field>
+        </record>
+        <record id="error_aa_001" model="beast.error.code">
+            <field name="code">AA-001</field>
+            <field name="name">Invalid dimension value</field>
+            <field name="reason_template">The selected value is not an active member of the dimension's value group (it may be locked, archived, or outside the allowed subset for this line).</field>
+            <field name="required_action">Pick a value from the offered list. If the required value is missing, contact Finance to activate it in the dimension's group.</field>
+            <field name="owner_role">Finance (Dimension Owner)</field>
+        </record>
+        <record id="error_fd_001" model="beast.error.code">
+            <field name="code">FD-001</field>
+            <field name="name">Mandatory financial dimension missing</field>
+            <field name="reason_template">Dimension "{dimension}" is mandatory for this line under the rule set in force at submission, and no value has been provided.</field>
+            <field name="required_action">Fill the mandatory dimension on the highlighted line(s), then submit again.</field>
+            <field name="owner_role">Requester</field>
+        </record>
+        <record id="error_dept_001" model="beast.error.code">
+            <field name="code">DEPT-001</field>
+            <field name="name">Department / organizational assignment missing</field>
+            <field name="reason_template">The transaction has no valid department or business-unit assignment, so approvals and visibility cannot be resolved.</field>
+            <field name="required_action">Set the department / BU-Event context before proceeding.</field>
+            <field name="owner_role">Requester</field>
+        </record>
+        <record id="error_ctr_001" model="beast.error.code">
+            <field name="code">CTR-001</field>
+            <field name="name">Signed contract required before PO</field>
+            <field name="reason_template">Policy requires a formal signed contract for this engagement and no linked Juro contract has reached a signed status.</field>
+            <field name="required_action">Complete the contract workflow in Juro. The PO gate opens automatically when the signed status syncs back.</field>
+            <field name="owner_role">Legal / Contract Manager</field>
+        </record>
+        <record id="error_att_001" model="beast.error.code">
+            <field name="code">ATT-001</field>
+            <field name="name">Mandatory document missing or document control violated</field>
+            <field name="reason_template">A document required at this stage is missing, expired, or a controlled document operation is not permitted.</field>
+            <field name="required_action">Attach the required document (or issue a formal new version/addendum where the current one is stage-locked).</field>
+            <field name="owner_role">Document Owner</field>
+        </record>
+        <record id="error_apr_001" model="beast.error.code">
+            <field name="code">APR-001</field>
+            <field name="name">Approval missing or approver not authorized</field>
+            <field name="reason_template">The action requires an approval that has not been completed, or the acting user is not the resolved approver for this stage (delegation of authority / SoD).</field>
+            <field name="required_action">Route the transaction to the approver resolved by the approval matrix; do not attempt to bypass the approval stage.</field>
+            <field name="owner_role">Business / Award Approver per DoA</field>
+        </record>
+        <record id="error_tnd_001" model="beast.error.code">
+            <field name="code">TND-001</field>
+            <field name="name">Tender action not permitted</field>
+            <field name="reason_template">The attempted tender/bid action violates the tender's state, deadline, envelope separation, or the acting user's role (e.g. preparer opening own bid).</field>
+            <field name="required_action">Perform the action through the designated role at the permitted stage (e.g. the Bid Opener after submission close).</field>
+            <field name="owner_role">Tender Administrator</field>
+        </record>
+        <record id="error_quo_001" model="beast.error.code">
+            <field name="code">QUO-001</field>
+            <field name="name">Qualified-vendor requirement not met</field>
+            <field name="reason_template">The vendor is not qualified/approved for participation, or the minimum number of qualified vendors ({minimum}) is not met for this sourcing route.</field>
+            <field name="required_action">Qualify additional vendors, or request a documented threshold exception approved by the Head of Procurement.</field>
+            <field name="owner_role">Vendor Qualification Officer / Head of Procurement</field>
+        </record>
+        <record id="error_thr_001" model="beast.error.code">
+            <field name="code">THR-001</field>
+            <field name="name">Policy threshold rule violation</field>
+            <field name="reason_template">The transaction violates a configured policy threshold (sourcing band, tolerance, ceiling, or limit) evaluated in SAR at the submission-date rate.</field>
+            <field name="required_action">Follow the route/authority the thresholds require, or request a documented deviation with the configured approval.</field>
+            <field name="owner_role">Procurement Buyer / Head of Procurement</field>
+        </record>
+    </data>
+</odoo>
