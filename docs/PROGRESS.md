@@ -13,12 +13,12 @@ Per build decision BD-004, phases stay at **Under Review** (code + tests authore
 | 2 | Config engine, workflow, audit chain, timeline, roles/SoD, MoF, approvals bridge | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
 | 3 | PR & catalogue (9.1) | **Under Review — YOU ARE HERE NOW** | 100 | Claude build session | tests execute in Part C (BD-004) |
 | 4 | Business approval & budget (9.2–9.3) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 5 | Sourcing & vendors (9.4–9.5) | **In Development — YOU ARE HERE NOW** | 60 | Claude build session | vendor module done; sourcing route engine building |
-| 6 | Tender & bid (9.6–9.7, portal pages) | Not Started | 0 | | |
-| 7 | Evaluation & committee (9.8–9.10) | Not Started | 0 | | |
-| 8 | Award & contract (9.11–9.12, Juro gate) | Not Started | 0 | | |
+| 5 | Sourcing & vendors (9.4–9.5) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
+| 6 | Tender & bid (9.6–9.7, portal pages) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
+| 7 | Evaluation & committee (9.8–9.10) | **In Development — YOU ARE HERE NOW** | 40 | Claude build session | build agent running |
+| 8 | Award & contract (9.11–9.12, Juro gate) | In Development | 40 | Claude build session | build agent running |
 | 9 | PO & execution (9.13, merged guard) | Not Started | 0 | | |
-| 10 | Receipt, performance, Fast Track (9.14–9.17, §10) | Not Started | 0 | | |
+| 10 | Receipt, performance, Fast Track (9.14–9.17, §10) | In Development | 45 | Claude build session | Fast Track/Guardian half done; delivery/receipt/NCR pending |
 | 11 | Reporting | Not Started | 0 | | |
 | 12 | Hardening, cutover runbook, E2E | Not Started | 0 | | |
 | C | Local Odoo 14 environment | Not Started | 0 | | **Enterprise addons needed from MDLBEAST** |
@@ -55,3 +55,7 @@ Per build decision BD-004, phases stay at **Under Review** (code + tests authore
   - `beast_proc_approvals/models/workflow_ext.py`: entering an `is_approval` stage auto-opens a matrix-resolved Approvals-app request (idempotent — one live request per instance+stage); the record supplies context via protocol fields (amount_total/amount_sar, business_case, context_type, org_unit_ref). Decision callback (Phase 2) advances/returns the transaction after re-validating SoD + matrix authority.
   - `beast_proc_budget/models/workflow_ext.py`: `advance()` from the `budget_check` stage blocks (BUD-001) unless a **cleared** reservation exists for the record — full amount, all-or-nothing; released reservations do not satisfy the gate; both operating modes (internal official / external provisional+confirmation) satisfy the same gate.
   - Tests: approval stage auto-open + approve→advance + refuse→return-to-first + idempotency; budget gate blocked/unblocked/released matrix.
+- **Phase 5 completed — Under Review**: `beast_proc_sourcing` — route engine on published `SOURCING.ROUTES` config (bands 100k/500k/2M SAR + 14-day lead rule + min-3-vendors as config rows, nothing hardcoded), framework-coverage priority, deviation path (reason THR-001 + Head-of-Procurement APR-001 + SRC-ROUTE-DEVIATION audit), needs_market_validation flag, non-blocking anti-splitting check (guardian-flagged audit), buyer round-robin auto-intake on the PR's `sourcing` stage, strategy completion advances the PR. 14 tests.
+- **Phase 6 completed — Under Review**: `beast_proc_tender` — response templates with envelope separation (price-token guard on technical envelopes), tender lifecycle per Ticket §18.2 with release freeze + SHA-256 content hash (addendum = only sanctioned change path), invitations through the vendor qualification gate (QUO-001), equal-visibility clarifications, addenda with mandatory acknowledgement before submission, sealed submissions (hash, versioning/supersession, BEAST-clock late flags, never-sealed late bids), envelope record rules + SEC-ENVELOPE-ATTEMPT logging; vendor portal pages under `/vendor/beast/*` per PORTAL_CONTRACT.md (no route collisions — verified) with /my counter. 17 backend tests + portal HttpCase smoke.
+- **Fast Track & Guardian (Phase 10 first half) completed — Under Review**: `beast_proc_fasttrack` — FT lifecycle (declaration + evidence + guardian-rule gates), engine-delegated stage skipping (protected stages remain unskippable — test-proven), ≤3-guardian rules (constrained), alert fan-out with ack SLA + escalation cron, post-use review (residuals gate THR-001, SOD-06 semantics), exception & breach registers with `log_exception`/`log_breach` APIs, audit-chain-failure → breach + guardian alert wiring. ZFAST01/ZGDN01/ZEXC01/ZBRE01.
+- **Part C progress**: Python 3.10.11 installed; Odoo 14.0 source cloned; venv with adjusted requirements (BD-005) — **`odoo-bin --version` → Odoo Server 14.0**; odoo.conf prepared. Awaiting: PostgreSQL odoo14 role (user to run psql interactively), Enterprise addons from MDLBEAST.
