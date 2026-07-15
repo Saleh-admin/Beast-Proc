@@ -1,0 +1,584 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         Delivery / execution plans (ZDEL01)
+         ============================================================ -->
+    <record id="view_beast_delivery_plan_tree" model="ir.ui.view">
+        <field name="name">beast.delivery.plan.tree</field>
+        <field name="model">beast.delivery.plan</field>
+        <field name="arch" type="xml">
+            <tree string="Delivery Plans"
+                  decoration-success="state == 'completed'"
+                  decoration-info="state == 'active'">
+                <field name="po_control_id"/>
+                <field name="pr_id"/>
+                <field name="vendor_profile_id"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_delivery_plan_search" model="ir.ui.view">
+        <field name="name">beast.delivery.plan.search</field>
+        <field name="model">beast.delivery.plan</field>
+        <field name="arch" type="xml">
+            <search string="Delivery Plans">
+                <field name="po_control_id"/>
+                <field name="pr_id"/>
+                <field name="vendor_profile_id"/>
+                <filter name="filter_active" string="Active"
+                        domain="[('state', '=', 'active')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_vendor" string="Vendor"
+                            context="{'group_by': 'vendor_profile_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_delivery_plan_form" model="ir.ui.view">
+        <field name="name">beast.delivery.plan.form</field>
+        <field name="model">beast.delivery.plan</field>
+        <field name="arch" type="xml">
+            <form string="Delivery Plan">
+                <header>
+                    <button name="action_activate" type="object"
+                            string="Activate Plan" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"
+                            help="Creates one worklist task per milestone for the receiver role. Audited EXEC-PLAN."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,active,completed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-files-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="po_control_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="pr_id"/>
+                            <field name="vendor_profile_id"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Milestones" name="milestones">
+                            <field name="line_ids" nolabel="1">
+                                <tree editable="bottom"
+                                      decoration-success="state == 'accepted'"
+                                      decoration-danger="state == 'rejected'"
+                                      decoration-warning="state in ('partial', 'conditional')">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="kind"/>
+                                    <field name="due_date"/>
+                                    <field name="location"/>
+                                    <field name="receiver_group" optional="hide"/>
+                                    <field name="inspection_required"/>
+                                    <field name="critical"/>
+                                    <field name="evidence_ref" optional="hide"/>
+                                    <field name="state" readonly="1" widget="badge"
+                                           decoration-success="state == 'accepted'"
+                                           decoration-danger="state == 'rejected'"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes" nolabel="1"/>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZDEL01) -->
+    <record id="action_zdel01" model="ir.actions.act_window">
+        <field name="name">Delivery Tracking</field>
+        <field name="res_model">beast.delivery.plan</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_delivery_plan_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a delivery plan</p>
+            <p>Delivery/service dates, milestones, locations, receiver role,
+               evidence and inspection mandates — activation creates the
+               milestone worklist tasks (flow 9.14 step 1).</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Goods receipts / service entries (ZGRN01 / ZSCC01)
+         ============================================================ -->
+    <record id="view_beast_receipt_tree" model="ir.ui.view">
+        <field name="name">beast.receipt.tree</field>
+        <field name="model">beast.receipt</field>
+        <field name="arch" type="xml">
+            <tree string="Receipts"
+                  decoration-success="state == 'accepted'"
+                  decoration-danger="state == 'rejected'"
+                  decoration-warning="state in ('partial', 'conditional')">
+                <field name="reference"/>
+                <field name="po_control_id"/>
+                <field name="receipt_type"/>
+                <field name="milestone_id" optional="show"/>
+                <field name="received_by_id"/>
+                <field name="certified_by_id" optional="show"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_receipt_search" model="ir.ui.view">
+        <field name="name">beast.receipt.search</field>
+        <field name="model">beast.receipt</field>
+        <field name="arch" type="xml">
+            <search string="Receipts">
+                <field name="reference"/>
+                <field name="po_control_id"/>
+                <field name="vendor_profile_id"/>
+                <filter name="filter_goods" string="Goods"
+                        domain="[('receipt_type', '=', 'goods')]"/>
+                <filter name="filter_service" string="Service"
+                        domain="[('receipt_type', '=', 'service')]"/>
+                <filter name="filter_uncertified" string="Awaiting Certification"
+                        domain="[('state', '!=', 'pending'), ('certified_by_id', '=', False)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_control" string="PO Control"
+                            context="{'group_by': 'po_control_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_receipt_form" model="ir.ui.view">
+        <field name="name">beast.receipt.form</field>
+        <field name="model">beast.receipt</field>
+        <field name="arch" type="xml">
+            <form string="Goods Receipt / Service Entry">
+                <header>
+                    <button name="action_submit_receipt" type="object"
+                            string="Submit Receipt" class="btn-primary"
+                            groups="beast_proc_core.group_role_goods_receiver,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'pending')]}"
+                            help="Receiver authorization, quantity-vs-permitted and rejection-reason controls run here. Audited REC-SUBMIT."/>
+                    <button name="action_certify" type="object"
+                            string="Certify" class="btn-primary"
+                            groups="beast_proc_core.group_role_goods_receiver,beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('state', '=', 'pending'), ('certified_by_id', '!=', False)]}"
+                            help="SoD: the receiver can never certify their own receipt. Evidence is mandatory when inspection is required; service entries generate the completion certificate. Audited REC-CERTIFY."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="pending,partial,accepted"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-files-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="po_control_id"
+                                   attrs="{'readonly': [('state', '!=', 'pending')]}"/>
+                            <field name="pr_id"/>
+                            <field name="vendor_profile_id"/>
+                            <field name="milestone_id"
+                                   attrs="{'readonly': [('state', '!=', 'pending')]}"/>
+                        </group>
+                        <group>
+                            <field name="receipt_type"
+                                   attrs="{'readonly': [('state', '!=', 'pending')]}"/>
+                            <field name="received_by_id"/>
+                            <field name="certified_by_id"/>
+                            <field name="with_reservation"
+                                   attrs="{'readonly': [('state', '!=', 'pending')]}"/>
+                            <field name="inspection_required"
+                                   attrs="{'readonly': [('state', '!=', 'pending')]}"/>
+                            <field name="evidence_document_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Lines" name="lines">
+                            <field name="line_ids" nolabel="1"
+                                   attrs="{'readonly': [('state', '!=', 'pending')]}">
+                                <tree editable="bottom">
+                                    <field name="po_line_ref"/>
+                                    <field name="qty_ordered"/>
+                                    <field name="qty_received"/>
+                                    <field name="qty_accepted"/>
+                                    <field name="qty_rejected"/>
+                                    <field name="rejection_reason"/>
+                                    <field name="asset_ref" optional="show"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Inspection &amp; Service" name="inspection">
+                            <group>
+                                <field name="inspection_note"/>
+                                <field name="service_completion_note"
+                                       attrs="{'invisible': [('receipt_type', '!=', 'service')]}"/>
+                            </group>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZGRN01) -->
+    <record id="action_zgrn01" model="ir.actions.act_window">
+        <field name="name">Goods Receipt</field>
+        <field name="res_model">beast.receipt</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_receipt_search"/>
+        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Record a goods receipt</p>
+            <p>Full, partial, rejected or accepted-with-reservation — line
+               level, quantity-controlled, receiver-authorized and certified
+               by a different user (SoD). No stock moves: the GRN is a pure
+               control record (D10).</p>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZSCC01) -->
+    <record id="action_zscc01" model="ir.actions.act_window">
+        <field name="name">Service Completion / COC</field>
+        <field name="res_model">beast.receipt</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_receipt_search"/>
+        <field name="domain">[('receipt_type', '=', 'service')]</field>
+        <field name="context">{'default_receipt_type': 'service', 'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Record a service entry</p>
+            <p>Service acceptance with completion note — certification
+               generates the Service Completion Certificate as a controlled
+               document (flow 9.14).</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Non-conformance (flow 9.15 — own xmlid, no T-code collision)
+         ============================================================ -->
+    <record id="view_beast_ncr_tree" model="ir.ui.view">
+        <field name="name">beast.nonconformance.tree</field>
+        <field name="model">beast.nonconformance</field>
+        <field name="arch" type="xml">
+            <tree string="Non-Conformances"
+                  decoration-danger="severity == 'critical'"
+                  decoration-warning="severity == 'major'"
+                  decoration-muted="state == 'closed'">
+                <field name="reference"/>
+                <field name="po_control_id"/>
+                <field name="receipt_id" optional="show"/>
+                <field name="severity"/>
+                <field name="deadline" optional="show"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_ncr_search" model="ir.ui.view">
+        <field name="name">beast.nonconformance.search</field>
+        <field name="model">beast.nonconformance</field>
+        <field name="arch" type="xml">
+            <search string="Non-Conformances">
+                <field name="reference"/>
+                <field name="po_control_id"/>
+                <field name="vendor_profile_id"/>
+                <filter name="filter_open" string="Not Closed"
+                        domain="[('state', '!=', 'closed')]"/>
+                <filter name="filter_critical" string="Critical"
+                        domain="[('severity', '=', 'critical')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_severity" string="Severity"
+                            context="{'group_by': 'severity'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_ncr_form" model="ir.ui.view">
+        <field name="name">beast.nonconformance.form</field>
+        <field name="model">beast.nonconformance</field>
+        <field name="arch" type="xml">
+            <form string="Non-Conformance">
+                <header>
+                    <button name="action_vendor_respond" type="object"
+                            string="Record Vendor Response"
+                            attrs="{'invisible': [('state', 'not in', ('open', 'escalated'))]}"
+                            help="Record the vendor's answer in the Vendor Response field first. Audited NCR-RESPOND."/>
+                    <button name="action_start_correction" type="object"
+                            string="Start Correction"
+                            attrs="{'invisible': [('state', 'not in', ('open', 'vendor_responded', 'escalated'))]}"/>
+                    <button name="action_ready_reinspection" type="object"
+                            string="Ready for Reinspection"
+                            attrs="{'invisible': [('state', '!=', 'correction_in_progress')]}"/>
+                    <button name="action_accept" type="object"
+                            string="Accept" class="btn-primary"
+                            attrs="{'invisible': [('state', 'not in', ('ready_reinspection', 'escalated'))]}"/>
+                    <button name="action_reject" type="object"
+                            string="Reject"
+                            attrs="{'invisible': [('state', 'not in', ('ready_reinspection', 'escalated'))]}"/>
+                    <button name="action_escalate" type="object"
+                            string="Escalate"
+                            attrs="{'invisible': [('state', 'in', ('closed', 'escalated'))]}"
+                            confirm="Escalate this NCR? Record the escalation reason first — the escalation is Guardian-flagged."/>
+                    <button name="action_close" type="object"
+                            string="Close" class="btn-primary"
+                            attrs="{'invisible': [('state', 'not in', ('accepted', 'rejected'))]}"
+                            help="Closure evidence is mandatory (ATT-001). A serious NCR (major/critical) spawns the vendor scorecard. Audited NCR-CLOSE."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="open,vendor_responded,correction_in_progress,ready_reinspection,closed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-files-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="po_control_id"
+                                   attrs="{'readonly': [('state', '!=', 'open')]}"/>
+                            <field name="pr_id"/>
+                            <field name="vendor_profile_id"/>
+                            <field name="receipt_id"/>
+                            <field name="severity"
+                                   attrs="{'readonly': [('state', 'in', ('accepted', 'rejected', 'closed'))]}"/>
+                        </group>
+                        <group>
+                            <field name="affected_ref"/>
+                            <field name="qty_affected"/>
+                            <field name="deadline"/>
+                            <field name="reinspection_receipt_id"/>
+                            <field name="closure_evidence_document_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Description &amp; Correction" name="description">
+                            <group>
+                                <field name="description"/>
+                                <field name="vendor_response"/>
+                                <field name="correction_note"/>
+                                <field name="escalation_reason"
+                                       attrs="{'readonly': [('state', 'in', ('closed',))]}"/>
+                            </group>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_ncr" model="ir.actions.act_window">
+        <field name="name">Non-Conformance &amp; Corrective Action</field>
+        <field name="res_model">beast.nonconformance</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_ncr_search"/>
+        <field name="context">{'search_default_filter_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Raise a non-conformance</p>
+            <p>Severity, evidence and deadline; vendor response, correction,
+               reinspection, closure with mandatory evidence. Critical
+               severity drives the Guardian alert (flow 9.15).</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Invoice-status panel on the PO control (flow 9.17, READ-ONLY)
+         ============================================================ -->
+    <record id="view_beast_po_control_form_invoice_status" model="ir.ui.view">
+        <field name="name">beast.po.control.form.invoice.status</field>
+        <field name="model">beast.po.control</field>
+        <field name="inherit_id" ref="beast_proc_po.view_beast_po_control_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="Invoice Status (Odoo)" name="invoice_status">
+                    <group>
+                        <button name="action_refresh_invoice_status" type="object"
+                                string="Refresh Status" icon="fa-refresh"
+                                help="Reads account.move state/payment_state — read-only, timestamped, audited ODOO-STATUS-READ. BEAST never processes invoices (D3)."/>
+                        <field name="last_status_refresh"/>
+                        <field name="invoice_block_note"/>
+                        <field name="invoice_status_summary" nolabel="1" readonly="1"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Procurement closure (flow 9.17)
+         ============================================================ -->
+    <record id="view_beast_closure_tree" model="ir.ui.view">
+        <field name="name">beast.procurement.closure.tree</field>
+        <field name="model">beast.procurement.closure</field>
+        <field name="arch" type="xml">
+            <tree string="Procurement Closures"
+                  decoration-success="state == 'ready'"
+                  decoration-danger="state == 'blocked'"
+                  decoration-muted="state == 'closed'">
+                <field name="po_control_id"/>
+                <field name="pr_id"/>
+                <field name="vendor_profile_id"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_closure_form" model="ir.ui.view">
+        <field name="name">beast.procurement.closure.form</field>
+        <field name="model">beast.procurement.closure</field>
+        <field name="arch" type="xml">
+            <form string="Procurement Closure">
+                <header>
+                    <button name="action_evaluate" type="object"
+                            string="Evaluate" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '=', 'closed')]}"
+                            help="Checks deliveries, NCRs, performance, invoice rule and contract obligations. Audited CLOSE-EVALUATE."/>
+                    <button name="action_close" type="object"
+                            string="Close Procurement File" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'ready')]}"
+                            confirm="Close this procurement file? The closure pack is frozen, the PO control is closed and budget reservations are released."/>
+                    <button name="action_open_aging_view" type="object"
+                            string="Open PO Aging"
+                            help="Quarterly open-PO aging view: controls not closed past the configured horizon."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,blocked,ready,closed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-files-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="po_control_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="pr_id"/>
+                            <field name="vendor_profile_id"/>
+                        </group>
+                        <group string="Closure Checklist">
+                            <field name="deliveries_complete"/>
+                            <field name="no_open_ncr"/>
+                            <field name="performance_done"/>
+                            <field name="invoice_ok"/>
+                            <field name="contract_obligations_done"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="blocker_note"/>
+                    </group>
+                    <notebook>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_closure" model="ir.actions.act_window">
+        <field name="name">Procurement Closure</field>
+        <field name="res_model">beast.procurement.closure</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Start a closure review</p>
+            <p>Checklist-gated closure: deliveries, NCRs, performance,
+               read-only Odoo invoice status and contract obligations —
+               then the frozen closure pack, reservation release and
+               archive (flow 9.17).</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Menu — Delivery &amp; Closure
+         ============================================================ -->
+    <menuitem id="menu_beast_delivery_root" name="Delivery &amp; Closure"
+              parent="beast_proc_core.menu_beast_root" sequence="68"/>
+    <menuitem id="menu_beast_delivery_plans" name="Delivery Tracking (ZDEL01)"
+              parent="menu_beast_delivery_root" action="action_zdel01" sequence="10"/>
+    <menuitem id="menu_beast_receipts" name="Goods Receipt (ZGRN01)"
+              parent="menu_beast_delivery_root" action="action_zgrn01" sequence="20"/>
+    <menuitem id="menu_beast_service_completion" name="Service Completion (ZSCC01)"
+              parent="menu_beast_delivery_root" action="action_zscc01" sequence="30"/>
+    <menuitem id="menu_beast_ncr" name="Non-Conformance"
+              parent="menu_beast_delivery_root" action="action_beast_ncr" sequence="40"/>
+    <menuitem id="menu_beast_closure" name="Procurement Closure"
+              parent="menu_beast_delivery_root" action="action_beast_closure" sequence="50"/>
+
+</odoo>

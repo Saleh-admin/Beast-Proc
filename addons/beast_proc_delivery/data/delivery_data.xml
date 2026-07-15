@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- GRN numbering -->
+        <record id="seq_beast_receipt" model="ir.sequence">
+            <field name="name">BEAST PROC Goods Receipt</field>
+            <field name="code">beast.receipt</field>
+            <field name="prefix">GRN/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
+
+        <!-- NCR numbering -->
+        <record id="seq_beast_nonconformance" model="ir.sequence">
+            <field name="name">BEAST PROC Non-Conformance</field>
+            <field name="code">beast.nonconformance</field>
+            <field name="prefix">NCR/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
+
+        <!-- ============================================================
+             Flow 9.17 closure configuration — rules, never code.
+             closure_invoice_rule: any | fully_invoiced_or_none | paid_only
+             (READ-ONLY evaluation of Odoo invoice statuses, D3).
+             ============================================================ -->
+        <record id="param_closure_invoice_rule" model="ir.config_parameter">
+            <field name="key">beast_delivery.closure_invoice_rule</field>
+            <field name="value">fully_invoiced_or_none</field>
+        </record>
+
+        <!-- Soft performance prerequisite: require an approved po_closure/
+             manual scorecard before closure (True/False). -->
+        <record id="param_require_closure_scorecard" model="ir.config_parameter">
+            <field name="key">beast_delivery.require_closure_scorecard</field>
+            <field name="value">True</field>
+        </record>
+
+        <!-- Open-PO aging horizon (days) for the quarterly review. -->
+        <record id="param_aging_days" model="ir.config_parameter">
+            <field name="key">beast_delivery.aging_days</field>
+            <field name="value">90</field>
+        </record>
+
+        <!-- Quarterly open-PO aging reminder (flow 9.17 AC) -->
+        <record id="cron_quarterly_po_aging" model="ir.cron">
+            <field name="name">BEAST PROC: quarterly open-PO aging review</field>
+            <field name="model_id" ref="model_beast_procurement_closure"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_quarterly_aging()</field>
+            <field name="interval_number">3</field>
+            <field name="interval_type">months</field>
+            <field name="numbercall">-1</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>
