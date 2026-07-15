@@ -1,0 +1,192 @@
+# -*- coding: utf-8 -*-
+"""Vendor invitations (flow 9.5 hand-off → 9.6 release → 9.7 acknowledge).
+
+Every creation (and every vendor swap) passes THE protected qualification
+gate ``beast.vendor.profile.assert_invitable()`` — only qualified AND
+unrestricted vendors may ever be invited (QUO-001; protected invariant, no
+configuration or Fast Track bypass). Invitations become portal-visible at
+release (``_send_invite``); vendors acknowledge or decline (with a
+mandatory reason) from the portal, and every portal action is audited with
+the ``portal.vendor`` identity (PORTAL_CONTRACT §1).
+"""
+import uuid
+
+from odoo import api, fields, models, _
+
+INVITATION_STATES = [
+    ('draft', 'Draft'),
+    ('invited', 'Invited'),
+    ('acknowledged', 'Acknowledged'),
+    ('declined', 'Declined'),
+]
+
+
+class BeastVendorInvitation(models.Model):
+    _name = 'beast.vendor.invitation'
+    _description = 'BEAST PROC Vendor Invitation'
+    _inherit = ['beast.transaction.mixin', 'mail.thread']
+    _order = 'id desc'
+
+    tender_id = fields.Many2one(
+        'beast.tender.event', required=True, ondelete='cascade', index=True)
+    vendor_profile_id = fields.Many2one(
+        'beast.vendor.profile', string='Vendor', required=True,
+        ondelete='restrict', index=True, tracking=True)
+    state = fields.Selection(
+        INVITATION_STATES, default='draft', required=True, index=True,
+        tracking=True, copy=False)
+    acknowledged_at = fields.Datetime(readonly=True, copy=False)
+    declined_reason = fields.Text(readonly=True, copy=False)
+    token = fields.Char(
+        readonly=True, copy=False, index=True,
+        default=lambda self: uuid.uuid4().hex,
+        help="Portal deep-link token for invitation e-mails.")
+    portal_user_id = fields.Many2one(
+        'res.users', string='Portal User', compute='_compute_portal_user',
+        store=True,
+        help="Resolved from the identity chain profile → portal.vendor → "
+             "vendor_user_id (falling back to the partner's user). Stored: "
+             "the vendor-scoped record rules key on it.")
+    company_id = fields.Many2one(
+        related='tender_id.company_id', store=True, readonly=True)
+
+    _sql_constraints = [
+        ('tender_vendor_uniq', 'unique(tender_id, vendor_profile_id)',
+         'This vendor is already invited to this tender.'),
+    ]
+
+    def name_get(self):
+        return [(rec.id, '%s — %s' % (
+            rec.tender_id.reference,
+            rec.vendor_profile_id.partner_id.display_name)) for rec in self]
+
+    @api.depends('vendor_profile_id',
+                 'vendor_profile_id.portal_vendor_id',
+                 'vendor_profile_id.portal_vendor_id.vendor_user_id',
+                 'vendor_profile_id.partner_id.user_ids')
+    def _compute_portal_user(self):
+        for rec in self:
+            profile = rec.vendor_profile_id
+            rec.portal_user_id = (
+                profile.portal_vendor_id.vendor_user_id
+                or profile.partner_id.user_ids[:1])
+
+    def _portal_identity(self):
+        """Audit attribution per PORTAL_CONTRACT §1: the portal.vendor
+        reference when it exists, else the partner display name."""
+        self.ensure_one()
+        portal_vendor = self.vendor_profile_id.portal_vendor_id
+        if portal_vendor:
+            return 'portal.vendor,%s' % portal_vendor.id
+        return self.vendor_profile_id.partner_id.display_name or ''
+
+    # ------------------------------------------------------------------
+    # ORM — the protected qualification gate applies at create AND on
+    # every vendor swap (QUO-001).
+    # ------------------------------------------------------------------
+    @api.model_create_multi
+    def create(self, vals_list):
+        Profile = self.env['beast.vendor.profile']
+        Tender = self.env['beast.tender.event']
+        for vals in vals_list:
+            profile = Profile.browse(vals.get('vendor_profile_id'))
+            tender = Tender.browse(vals.get('tender_id'))
+            profile.assert_invitable(reference=tender.reference)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if vals.get('vendor_profile_id'):
+            profile = self.env['beast.vendor.profile'].browse(
+                vals['vendor_profile_id'])
+            for rec in self:
+                profile.assert_invitable(reference=rec.tender_id.reference)
+        return super().write(vals)
+
+    # ------------------------------------------------------------------
+    # Release notification (equal + logged, flow 9.6 AC)
+    # ------------------------------------------------------------------
+    def _send_invite(self):
+        for rec in self:
+            rec.write({'state': 'invited'})
+            rec.beast_audit(
+                'VND-INVITE',
+                new_value=rec.vendor_profile_id.partner_id.display_name,
+                reason=_('Invitation released for tender %s — submission '
+                         'deadline %s. All vendor notifications are equal '
+                         'and logged.')
+                       % (rec.tender_id.reference,
+                          rec.tender_id.submission_deadline))
+            rec.message_post(
+                body=_('You are invited to tender %s (%s). Submission '
+                       'deadline: %s. Respond via the vendor portal.')
+                     % (rec.tender_id.reference, rec.tender_id.name,
+                        rec.tender_id.submission_deadline),
+                partner_ids=rec.vendor_profile_id.partner_id.ids)
+        return True
+
+    def action_send_invite(self):
+        """Backend action for invitations added to an already released
+        tender (late additions still pass the QUO-001 gate at create)."""
+        for rec in self:
+            if rec.tender_id.state not in ('released', 'clarification'):
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('invitations are sent at release; tender %s is '
+                             '%s.') % (rec.tender_id.reference,
+                                       rec.tender_id.state),
+                    required_action=_('Release the tender — invitations are '
+                                      'notified automatically.'),
+                    reference=rec.tender_id.reference)
+            if rec.state == 'draft':
+                rec._send_invite()
+        return True
+
+    # ------------------------------------------------------------------
+    # Vendor actions (portal controller entry points)
+    # ------------------------------------------------------------------
+    def action_acknowledge(self):
+        for rec in self:
+            if rec.state not in ('invited', 'acknowledged'):
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('this invitation cannot be acknowledged '
+                             '(state: %s).') % rec.state,
+                    required_action=_('Only released (invited) invitations '
+                                      'can be acknowledged.'),
+                    reference=rec.tender_id.reference)
+            if rec.state == 'acknowledged':
+                continue  # idempotent
+            rec.write({
+                'state': 'acknowledged',
+                'acknowledged_at': fields.Datetime.now(),
+            })
+            rec.beast_audit(
+                'VND-ACK', new_value='acknowledged',
+                portal_identity=rec._portal_identity(),
+                reason=_('Vendor acknowledged participation in tender %s.')
+                       % rec.tender_id.reference)
+        return True
+
+    def action_decline(self, reason=None):
+        text = (reason or '').strip()
+        if not text:
+            self.env['beast.error.code'].raise_error(
+                'TND-001',
+                reason=_('a reason is mandatory when declining an '
+                         'invitation (flow 9.7 step 1).'),
+                required_action=_('Provide the decline reason.'),
+                owner=_('Vendor'))
+        for rec in self:
+            if rec.state not in ('invited', 'acknowledged'):
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('this invitation cannot be declined '
+                             '(state: %s).') % rec.state,
+                    required_action=_('Only released invitations can be '
+                                      'declined.'),
+                    reference=rec.tender_id.reference)
+            rec.write({'state': 'declined', 'declined_reason': text})
+            rec.beast_audit(
+                'VND-DECLINE', new_value='declined', reason=text,
+                portal_identity=rec._portal_identity())
+        return True

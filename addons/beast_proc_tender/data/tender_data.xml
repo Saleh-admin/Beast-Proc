@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Tender event numbering -->
+        <record id="seq_beast_tender_event" model="ir.sequence">
+            <field name="name">BEAST PROC Tender Event</field>
+            <field name="code">beast.tender.event</field>
+            <field name="prefix">TND/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
+
+        <!-- Deadline close on the BEAST server clock (flow 9.7 step 6).
+             Each tender closes in its own savepoint: one failure never
+             blocks the others. -->
+        <record id="cron_close_expired_tenders" model="ir.cron">
+            <field name="name">BEAST PROC: close tenders past the submission deadline</field>
+            <field name="model_id" ref="model_beast_tender_event"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_close_expired_tenders()</field>
+            <field name="interval_number">15</field>
+            <field name="interval_type">minutes</field>
+            <field name="numbercall">-1</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>

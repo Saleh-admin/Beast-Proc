@@ -18,8 +18,17 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'author': 'MDLBEAST',
     'website': 'https://mdlbeast.com',
     'license': 'Other proprietary',
-    'depends': ['beast_proc_core', 'beast_proc_sourcing', 'beast_proc_vendor', 'survey', 'custom_vendor_portal'],
-    'data': [],
+    # 'portal' is transitive via custom_vendor_portal but listed explicitly:
+    # this module inherits portal.CustomerPortal and portal QWeb templates.
+    'depends': ['beast_proc_core', 'beast_proc_sourcing', 'beast_proc_vendor',
+                'survey', 'portal', 'custom_vendor_portal'],
+    'data': [
+        'security/ir.model.access.csv',
+        'security/tender_security.xml',
+        'data/tender_data.xml',
+        'views/tender_views.xml',
+        'views/portal_templates.xml',
+    ],
     'application': False,
     'installable': True,
     'auto_install': False,

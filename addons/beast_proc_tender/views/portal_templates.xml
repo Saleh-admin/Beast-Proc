@@ -1,0 +1,441 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- /my home counter (additive, like the wt_vendor_* satellites) -->
+    <template id="portal_my_home_beast_tender" name="BEAST Tender Portal Home Entry"
+              inherit_id="portal.portal_my_home" priority="60">
+        <xpath expr="//div[hasclass('o_portal_docs')]" position="inside">
+            <t t-call="portal.portal_docs_entry">
+                <t t-set="title">Tender Invitations</t>
+                <t t-set="url" t-value="'/vendor/beast/invitations'"/>
+                <t t-set="placeholder_count" t-value="'beast_invitation_count'"/>
+            </t>
+        </xpath>
+    </template>
+
+    <!-- Shared error alert -->
+    <template id="portal_beast_error" name="BEAST Portal Error">
+        <div t-if="error" class="alert alert-danger mt8" role="alert">
+            <pre class="mb-0" style="white-space: pre-wrap;"><t t-esc="error"/></pre>
+        </div>
+    </template>
+
+    <!-- ============================================================
+         Invitations list
+         ============================================================ -->
+    <template id="portal_beast_invitations" name="BEAST Tender Invitations">
+        <t t-call="portal.portal_layout">
+            <t t-set="breadcrumbs_searchbar" t-value="True"/>
+            <div class="container">
+                <h3 class="mt16">Tender Invitations</h3>
+                <p t-if="not invitations">You have no tender invitations yet.</p>
+                <t t-if="invitations" t-call="portal.portal_table">
+                    <thead>
+                        <tr class="active">
+                            <th>Tender Reference</th>
+                            <th>Title</th>
+                            <th>Method</th>
+                            <th>Submission Deadline</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="invitations" t-as="inv">
+                            <td>
+                                <a t-attf-href="/vendor/beast/invitations/#{inv.id}">
+                                    <t t-esc="inv.tender_id.reference"/>
+                                </a>
+                            </td>
+                            <td><t t-esc="inv.tender_id.name"/></td>
+                            <td><t t-esc="method_labels.get(inv.tender_id.method, inv.tender_id.method)"/></td>
+                            <td><t t-esc="inv.tender_id.submission_deadline"/></td>
+                            <td><span class="badge badge-pill badge-info"
+                                      t-esc="invitation_state_labels.get(inv.state)"/></td>
+                        </tr>
+                    </tbody>
+                </t>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         Invitation detail: acknowledge / decline + navigation
+         ============================================================ -->
+    <template id="portal_beast_invitation_detail" name="BEAST Tender Invitation">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">
+                    Tender <t t-esc="tender.reference"/> — <t t-esc="tender.name"/>
+                </h3>
+                <t t-call="beast_proc_tender.portal_beast_error"/>
+                <div class="row mt8">
+                    <div class="col-lg-7">
+                        <table class="table table-sm">
+                            <tr><th>Reference</th><td><t t-esc="tender.reference"/></td></tr>
+                            <tr><th>Method</th>
+                                <td><t t-esc="method_labels.get(tender.method, tender.method)"/></td></tr>
+                            <tr><th>Status</th>
+                                <td><t t-esc="tender_state_labels.get(tender.state)"/></td></tr>
+                            <tr><th>Clarification Deadline</th>
+                                <td><t t-esc="tender.clarification_deadline"/></td></tr>
+                            <tr><th>Submission Deadline</th>
+                                <td><t t-esc="tender.submission_deadline"/> (BEAST server clock)</td></tr>
+                            <tr><th>Your Participation</th>
+                                <td><t t-esc="invitation_state_labels.get(invitation.state)"/></td></tr>
+                        </table>
+                    </div>
+                    <div class="col-lg-5">
+                        <t t-if="invitation.state == 'invited'">
+                            <form method="post"
+                                  t-attf-action="/vendor/beast/invitation/#{invitation.id}/acknowledge">
+                                <input type="hidden" name="csrf_token"
+                                       t-att-value="request.csrf_token()"/>
+                                <button type="submit" class="btn btn-primary mb8">
+                                    Acknowledge Participation
+                                </button>
+                            </form>
+                            <form method="post"
+                                  t-attf-action="/vendor/beast/invitation/#{invitation.id}/decline">
+                                <input type="hidden" name="csrf_token"
+                                       t-att-value="request.csrf_token()"/>
+                                <div class="form-group">
+                                    <label for="reason">Decline reason (mandatory)</label>
+                                    <textarea name="reason" class="form-control" rows="2"/>
+                                </div>
+                                <button type="submit" class="btn btn-secondary">Decline</button>
+                            </form>
+                        </t>
+                        <t t-if="invitation.state == 'declined'">
+                            <div class="alert alert-warning">
+                                You declined this invitation.
+                                <div t-if="invitation.declined_reason">
+                                    Reason: <t t-esc="invitation.declined_reason"/>
+                                </div>
+                            </div>
+                        </t>
+                    </div>
+                </div>
+                <div class="mt16" t-if="invitation.state == 'acknowledged'">
+                    <a t-attf-href="/vendor/beast/tender/#{tender.id}/clarifications"
+                       class="btn btn-outline-primary">Clarifications (Q&amp;A)</a>
+                    <a t-attf-href="/vendor/beast/tender/#{tender.id}/addenda"
+                       class="btn btn-outline-primary">Addenda</a>
+                    <a t-attf-href="/vendor/beast/tender/#{tender.id}/submit"
+                       class="btn btn-primary">Submit Bid</a>
+                    <a href="/vendor/beast/submissions"
+                       class="btn btn-outline-secondary">My Submission Receipts</a>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         Clarifications: published Q&A (equal, anonymous) + own questions
+         ============================================================ -->
+    <template id="portal_beast_clarifications" name="BEAST Tender Clarifications">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">
+                    Clarifications — Tender <t t-esc="tender.reference"/>
+                </h3>
+                <t t-call="beast_proc_tender.portal_beast_error"/>
+                <h5 class="mt16">Published Questions &amp; Answers</h5>
+                <p class="text-muted">
+                    Answers are published to all bidders equally; the asking
+                    vendor is never disclosed.
+                </p>
+                <p t-if="not published_qa">No answers published yet.</p>
+                <t t-if="published_qa" t-call="portal.portal_table">
+                    <thead>
+                        <tr class="active"><th>Question</th><th>Answer</th><th>Published</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="published_qa" t-as="qa">
+                            <td><t t-esc="qa.question"/></td>
+                            <td><t t-esc="qa.answer"/></td>
+                            <td><t t-esc="qa.answered_at"/></td>
+                        </tr>
+                    </tbody>
+                </t>
+                <h5 class="mt16">Your Questions</h5>
+                <p t-if="not own_questions">You have not asked a question yet.</p>
+                <t t-if="own_questions" t-call="portal.portal_table">
+                    <thead>
+                        <tr class="active"><th>Asked</th><th>Question</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="own_questions" t-as="q">
+                            <td><t t-esc="q.asked_at"/></td>
+                            <td><t t-esc="q.question"/></td>
+                            <td>
+                                <span t-if="q.published" class="badge badge-success">Answered</span>
+                                <span t-if="not q.published" class="badge badge-secondary">Pending</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </t>
+                <h5 class="mt16">Ask a Question</h5>
+                <p class="text-muted" t-if="tender.clarification_deadline">
+                    Clarification window closes
+                    <t t-esc="tender.clarification_deadline"/> (BEAST server clock).
+                </p>
+                <form method="post"
+                      t-attf-action="/vendor/beast/tender/#{tender.id}/clarifications">
+                    <input type="hidden" name="csrf_token"
+                           t-att-value="request.csrf_token()"/>
+                    <div class="form-group">
+                        <textarea name="question" class="form-control" rows="3"
+                                  placeholder="Your question to the tender administrator"/>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Submit Question</button>
+                </form>
+                <div class="mt16">
+                    <a t-attf-href="/vendor/beast/invitations/#{invitation.id}">Back to invitation</a>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         Addenda: list + mandatory acknowledgement
+         ============================================================ -->
+    <template id="portal_beast_addenda" name="BEAST Tender Addenda">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">Addenda — Tender <t t-esc="tender.reference"/></h3>
+                <t t-call="beast_proc_tender.portal_beast_error"/>
+                <p class="text-muted">
+                    Every issued addendum must be acknowledged before you can
+                    submit your bid.
+                </p>
+                <p t-if="not addenda">No addenda have been issued.</p>
+                <t t-if="addenda" t-call="portal.portal_table">
+                    <thead>
+                        <tr class="active">
+                            <th>Addendum</th>
+                            <th>Description</th>
+                            <th>Issued</th>
+                            <th>New Deadline</th>
+                            <th>Acknowledgement</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="addenda" t-as="add">
+                            <td><t t-esc="add.name"/></td>
+                            <td><t t-esc="add.description"/></td>
+                            <td><t t-esc="add.issued_at"/></td>
+                            <td><t t-esc="add.new_submission_deadline or ''"/></td>
+                            <td>
+                                <span t-if="add.id in acked_ids"
+                                      class="badge badge-success">Acknowledged</span>
+                                <form t-if="add.id not in acked_ids" method="post"
+                                      t-attf-action="/vendor/beast/tender/#{tender.id}/addendum/#{add.id}/acknowledge">
+                                    <input type="hidden" name="csrf_token"
+                                           t-att-value="request.csrf_token()"/>
+                                    <button type="submit" class="btn btn-sm btn-primary">
+                                        Acknowledge
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    </tbody>
+                </t>
+                <div class="mt16">
+                    <a t-attf-href="/vendor/beast/invitations/#{invitation.id}">Back to invitation</a>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         Sealed submission form (multi-envelope, frozen template)
+         ============================================================ -->
+    <template id="portal_beast_submit" name="BEAST Bid Submission">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">Submit Bid — Tender <t t-esc="tender.reference"/></h3>
+                <t t-call="beast_proc_tender.portal_beast_error"/>
+                <p class="text-muted">
+                    Responses are validated against the frozen template
+                    version, hashed (SHA-256), timestamped on the BEAST
+                    server clock and sealed at close. Submission deadline:
+                    <strong t-esc="tender.submission_deadline"/>.
+                </p>
+                <form method="post" enctype="multipart/form-data"
+                      t-attf-action="/vendor/beast/tender/#{tender.id}/submit">
+                    <input type="hidden" name="csrf_token"
+                           t-att-value="request.csrf_token()"/>
+                    <t t-foreach="envelopes" t-as="env">
+                        <div class="card mb16">
+                            <div class="card-header">
+                                <strong t-esc="env['label']"/>
+                            </div>
+                            <div class="card-body">
+                                <t t-foreach="env['fields']" t-as="f">
+                                    <div class="form-group" t-if="f.field_type != 'file'">
+                                        <label t-attf-for="field_#{f.id}">
+                                            <t t-esc="f.name"/>
+                                            <span t-if="f.mandatory" class="text-danger">*</span>
+                                            <span t-if="f.is_locked_value"
+                                                  class="badge badge-secondary">buyer-set value</span>
+                                        </label>
+                                        <t t-if="f.is_locked_value">
+                                            <input type="text" class="form-control"
+                                                   t-attf-name="field_#{f.id}"
+                                                   t-att-value="f.locked_value"
+                                                   readonly="readonly"/>
+                                        </t>
+                                        <t t-if="not f.is_locked_value">
+                                            <t t-if="f.field_type == 'selection'">
+                                                <select class="form-control"
+                                                        t-attf-name="field_#{f.id}">
+                                                    <option value=""> </option>
+                                                    <option t-foreach="f.get_selection_options()"
+                                                            t-as="opt" t-att-value="opt">
+                                                        <t t-esc="opt"/>
+                                                    </option>
+                                                </select>
+                                            </t>
+                                            <t t-if="f.field_type == 'boolean'">
+                                                <select class="form-control"
+                                                        t-attf-name="field_#{f.id}">
+                                                    <option value=""> </option>
+                                                    <option value="yes">Yes</option>
+                                                    <option value="no">No</option>
+                                                </select>
+                                            </t>
+                                            <t t-if="f.field_type == 'number'">
+                                                <input type="number" step="any"
+                                                       class="form-control"
+                                                       t-attf-name="field_#{f.id}"/>
+                                            </t>
+                                            <t t-if="f.field_type == 'date'">
+                                                <input type="date" class="form-control"
+                                                       t-attf-name="field_#{f.id}"/>
+                                            </t>
+                                            <t t-if="f.field_type == 'text'">
+                                                <input type="text" class="form-control"
+                                                       t-attf-name="field_#{f.id}"/>
+                                            </t>
+                                        </t>
+                                        <small t-if="f.help_text" class="form-text text-muted"
+                                               t-esc="f.help_text"/>
+                                    </div>
+                                    <div class="form-group" t-if="f.field_type == 'file'">
+                                        <label>
+                                            <t t-esc="f.name"/>
+                                            <span t-if="f.mandatory" class="text-danger">*</span>
+                                            (upload below with the envelope file)
+                                        </label>
+                                        <small t-if="f.help_text" class="form-text text-muted"
+                                               t-esc="f.help_text"/>
+                                    </div>
+                                </t>
+                                <div class="form-group">
+                                    <label t-attf-for="file_#{env['code']}">
+                                        Envelope file upload
+                                    </label>
+                                    <input type="file" class="form-control-file"
+                                           t-attf-name="file_#{env['code']}"/>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                    <button type="submit" class="btn btn-primary">
+                        Validate &amp; Submit (seals on close)
+                    </button>
+                </form>
+                <div class="mt16">
+                    <a t-attf-href="/vendor/beast/invitations/#{invitation.id}">Back to invitation</a>
+                </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         Submission receipt
+         ============================================================ -->
+    <template id="portal_beast_receipt" name="BEAST Submission Receipt">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">
+                    Submission Receipt — Tender <t t-esc="tender.reference"/>
+                </h3>
+                <div class="alert alert-success">
+                    Your submission was received and recorded on the BEAST
+                    server clock. Keep this receipt: the hash below is
+                    reconciled at the bid-opening ceremony.
+                </div>
+                <t t-call="portal.portal_table">
+                    <thead>
+                        <tr class="active">
+                            <th>Envelope</th>
+                            <th>Version</th>
+                            <th>Received (BEAST clock)</th>
+                            <th>SHA-256 Hash</th>
+                            <th>Late</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="submissions" t-as="sub">
+                            <td><t t-esc="envelope_labels.get(sub.envelope)"/></td>
+                            <td>v<t t-esc="sub.version"/></td>
+                            <td><t t-esc="sub.submitted_at"/></td>
+                            <td><code t-esc="sub.payload_hash"/></td>
+                            <td>
+                                <span t-if="sub.is_late" class="badge badge-danger">
+                                    LATE — recorded, excluded at opening per policy
+                                </span>
+                                <span t-if="not sub.is_late" class="badge badge-success">On time</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </t>
+                <a href="/vendor/beast/submissions" class="btn btn-outline-primary mt8">
+                    All my submission receipts
+                </a>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         Own submission receipts (read-only, no unseal)
+         ============================================================ -->
+    <template id="portal_beast_submissions" name="BEAST My Submissions">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">My Bid Submissions</h3>
+                <p class="text-muted">
+                    Read-only receipts — sealed submissions are immutable and
+                    are only opened at the authorized bid-opening ceremony.
+                </p>
+                <p t-if="not submissions">No submissions yet.</p>
+                <t t-if="submissions" t-call="portal.portal_table">
+                    <thead>
+                        <tr class="active">
+                            <th>Tender Reference</th>
+                            <th>Envelope</th>
+                            <th>Version</th>
+                            <th>Received</th>
+                            <th>SHA-256 Hash</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="submissions" t-as="sub">
+                            <td><t t-esc="sub.tender_id.reference"/></td>
+                            <td><t t-esc="envelope_labels.get(sub.envelope)"/></td>
+                            <td>v<t t-esc="sub.version"/>
+                                <span t-if="sub.superseded"
+                                      class="badge badge-secondary">superseded</span></td>
+                            <td><t t-esc="sub.submitted_at"/></td>
+                            <td><code t-esc="sub.payload_hash"/></td>
+                            <td><t t-esc="submission_state_labels.get(sub.state)"/></td>
+                        </tr>
+                    </tbody>
+                </t>
+            </div>
+        </t>
+    </template>
+
+</odoo>
