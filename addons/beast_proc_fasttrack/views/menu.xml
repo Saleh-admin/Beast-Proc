@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_beast_fasttrack_root" name="Fast Track &amp; Oversight"
+              parent="beast_proc_core.menu_beast_root" sequence="70"/>
+
+    <menuitem id="menu_beast_fasttrack" name="Emergency Fast Track"
+              parent="menu_beast_fasttrack_root" action="action_zfast01" sequence="10"/>
+
+    <menuitem id="menu_beast_guardian_center" name="Guardian Center"
+              parent="menu_beast_fasttrack_root" action="action_zgdn01" sequence="20"
+              groups="beast_proc_core.group_role_guardian,beast_proc_core.group_beast_admin"/>
+
+    <menuitem id="menu_beast_guardian_rules" name="Guardian Rules"
+              parent="menu_beast_fasttrack_root" action="action_beast_guardian_rule"
+              sequence="30"
+              groups="beast_proc_core.group_role_guardian,beast_proc_core.group_beast_admin"/>
+
+    <menuitem id="menu_beast_exception_register" name="Exception Register"
+              parent="menu_beast_fasttrack_root" action="action_zexc01" sequence="40"/>
+
+    <menuitem id="menu_beast_breach_register" name="Breach Register"
+              parent="menu_beast_fasttrack_root" action="action_zbre01" sequence="50"/>
+</odoo>

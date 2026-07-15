@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_fasttrack_tree" model="ir.ui.view">
+        <field name="name">beast.fasttrack.tree</field>
+        <field name="model">beast.fasttrack</field>
+        <field name="arch" type="xml">
+            <tree decoration-danger="state == 'expired'"
+                  decoration-info="state in ('approved', 'active')"
+                  decoration-muted="state in ('closed', 'rejected')">
+                <field name="reference"/>
+                <field name="model_name"/>
+                <field name="res_id"/>
+                <field name="requested_by_id"/>
+                <field name="approved_by_id"/>
+                <field name="target_stage_code"/>
+                <field name="guardian_rule_id"/>
+                <field name="expiry_datetime"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_fasttrack_form" model="ir.ui.view">
+        <field name="name">beast.fasttrack.form</field>
+        <field name="model">beast.fasttrack</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_submit" type="object" string="Submit"
+                            states="draft" class="btn-primary"/>
+                    <button name="action_approve" type="object" string="Approve &amp; Activate"
+                            states="pending_approval" class="btn-primary"
+                            groups="beast_proc_core.group_role_head_procurement"
+                            confirm="Approving activates the Fast Track immediately and alerts all assigned Guardians. Continue?"/>
+                    <button name="action_reject" type="object" string="Reject"
+                            states="pending_approval"
+                            groups="beast_proc_core.group_role_head_procurement"
+                            confirm="Reject this Fast Track? A mandatory reason must be recorded in the Rejection Reason field."/>
+                    <button name="action_execute_skip" type="object" string="Execute Redirect"
+                            states="active" class="btn-primary"
+                            confirm="The workflow engine will skip to the target stage. Protected stages are never crossed. Continue?"/>
+                    <button name="action_start_post_use_review" type="object"
+                            string="Start Post-Use Review" states="active,expired"/>
+                    <button name="action_close_review" type="object" string="Close Review"
+                            states="post_use_review"
+                            groups="beast_proc_core.group_role_guardian"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,pending_approval,active,post_use_review,closed"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-file-text-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="reference"/></h1>
+                    </div>
+                    <group>
+                        <group string="Accelerated Transaction">
+                            <field name="model_name" attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="res_id" attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="target_stage_code"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'pending_approval'))]}"/>
+                            <field name="expiry_datetime"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'pending_approval'))]}"/>
+                        </group>
+                        <group string="Authority">
+                            <field name="requested_by_id"/>
+                            <field name="approved_by_id"/>
+                            <field name="approved_at"/>
+                            <field name="guardian_rule_id"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'pending_approval'))]}"/>
+                            <field name="evidence_document_id"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'pending_approval'))]}"/>
+                            <field name="declaration"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'pending_approval'))]}"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Justification &amp; Plan" name="justification">
+                            <group>
+                                <field name="justification"
+                                       attrs="{'readonly': [('state', 'not in', ('draft', 'pending_approval'))]}"/>
+                                <field name="action_plan"
+                                       attrs="{'readonly': [('state', 'not in', ('draft', 'pending_approval'))]}"/>
+                                <field name="reject_reason"
+                                       attrs="{'invisible': [('state', 'not in', ('pending_approval', 'rejected'))]}"/>
+                                <field name="review_outcome"
+                                       attrs="{'invisible': [('state', 'not in', ('post_use_review', 'closed'))]}"/>
+                            </group>
+                        </page>
+                        <page string="Residual Actions" name="residuals">
+                            <field name="residual_action_ids">
+                                <tree editable="bottom">
+                                    <field name="name"/>
+                                    <field name="deadline"/>
+                                    <field name="done"/>
+                                    <field name="evidence_ref"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Guardian Alerts" name="guardian_alerts">
+                            <field name="guardian_alert_ids" readonly="1">
+                                <tree>
+                                    <field name="guardian_user_id"/>
+                                    <field name="sent_at"/>
+                                    <field name="ack_deadline"/>
+                                    <field name="acknowledged_at"/>
+                                    <field name="state"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_fasttrack_search" model="ir.ui.view">
+        <field name="name">beast.fasttrack.search</field>
+        <field name="model">beast.fasttrack</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="reference"/>
+                <field name="requested_by_id"/>
+                <field name="guardian_rule_id"/>
+                <filter string="My Requests" name="my"
+                        domain="[('requested_by_id', '=', uid)]"/>
+                <filter string="Pending Approval" name="pending"
+                        domain="[('state', '=', 'pending_approval')]"/>
+                <filter string="Active" name="active_ft" domain="[('state', '=', 'active')]"/>
+                <filter string="Expired" name="expired" domain="[('state', '=', 'expired')]"/>
+                <group expand="0" string="Group By">
+                    <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                    <filter string="Requester" name="group_requester"
+                            context="{'group_by': 'requested_by_id'}"/>
+                    <filter string="Guardian Rule" name="group_rule"
+                            context="{'group_by': 'guardian_rule_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_zfast01" model="ir.actions.act_window">
+        <field name="name">Emergency Fast Track (ZFAST01)</field>
+        <field name="res_model">beast.fasttrack</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No Fast Track records.</p>
+            <p>An Emergency Fast Track is never silent: justification, evidence,
+               expiry, residual actions and 1&#8211;3 named Guardians are mandatory,
+               and protected stages can never be skipped.</p>
+        </field>
+    </record>
+</odoo>

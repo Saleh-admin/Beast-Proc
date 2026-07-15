@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Guardian acknowledgement SLA (working hours, Sun-Thu calendar) -->
+        <record id="param_guardian_ack_sla_hours" model="ir.config_parameter">
+            <field name="key">beast_fasttrack.guardian_ack_sla_hours</field>
+            <field name="value">4</field>
+        </record>
+        <!-- Fast Track approval task SLA (working hours) -->
+        <record id="param_fasttrack_approval_sla_hours" model="ir.config_parameter">
+            <field name="key">beast_fasttrack.approval_sla_hours</field>
+            <field name="value">8</field>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Guardian alerts -->
+    <record id="view_beast_guardian_alert_tree" model="ir.ui.view">
+        <field name="name">beast.guardian.alert.tree</field>
+        <field name="model">beast.guardian.alert</field>
+        <field name="arch" type="xml">
+            <tree decoration-danger="state == 'escalated'"
+                  decoration-success="state == 'acknowledged'">
+                <field name="state"/>
+                <field name="fasttrack_reference"/>
+                <field name="guardian_user_id"/>
+                <field name="sent_at"/>
+                <field name="ack_deadline"/>
+                <field name="acknowledged_at"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_guardian_alert_form" model="ir.ui.view">
+        <field name="name">beast.guardian.alert.form</field>
+        <field name="model">beast.guardian.alert</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_acknowledge" type="object" string="Acknowledge"
+                            states="sent,escalated" class="btn-primary"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="fasttrack_id"/>
+                            <field name="guardian_user_id"/>
+                            <field name="task_id"/>
+                        </group>
+                        <group>
+                            <field name="sent_at"/>
+                            <field name="ack_deadline"/>
+                            <field name="acknowledged_at"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group string="Guardian Comment / Concern">
+                        <field name="comment" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_guardian_alert_search" model="ir.ui.view">
+        <field name="name">beast.guardian.alert.search</field>
+        <field name="model">beast.guardian.alert</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="fasttrack_reference"/>
+                <field name="guardian_user_id"/>
+                <filter string="My Alerts" name="my"
+                        domain="[('guardian_user_id', '=', uid)]"/>
+                <filter string="Awaiting Acknowledgement" name="sent"
+                        domain="[('state', '=', 'sent')]"/>
+                <filter string="Escalated" name="escalated"
+                        domain="[('state', '=', 'escalated')]"/>
+                <group expand="0" string="Group By">
+                    <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                    <filter string="Guardian" name="group_guardian"
+                            context="{'group_by': 'guardian_user_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_zgdn01" model="ir.actions.act_window">
+        <field name="name">Guardian Center (ZGDN01)</field>
+        <field name="res_model">beast.guardian.alert</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_my': 1, 'search_default_sent': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No Guardian alerts.</p>
+            <p>Every Fast Track activation alerts all assigned Guardians simultaneously;
+               each acknowledgement, task and escalation is tracked individually.</p>
+        </field>
+    </record>
+
+    <!-- Guardian rules -->
+    <record id="view_beast_guardian_rule_tree" model="ir.ui.view">
+        <field name="name">beast.guardian.rule.tree</field>
+        <field name="model">beast.guardian.rule</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="name"/>
+                <field name="guardian_user_ids" widget="many2many_tags"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_guardian_rule_form" model="ir.ui.view">
+        <field name="name">beast.guardian.rule.form</field>
+        <field name="model">beast.guardian.rule</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <field name="guardian_user_ids" widget="many2many_tags"/>
+                        <field name="active"/>
+                    </group>
+                    <group string="Scope">
+                        <field name="scope_note" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_guardian_rule" model="ir.actions.act_window">
+        <field name="name">Guardian Rules</field>
+        <field name="res_model">beast.guardian.rule</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No Guardian rules.</p>
+            <p>Each rule names 1 to 3 independent users of the BEAST PROC Guardian role.</p>
+        </field>
+    </record>
+</odoo>
