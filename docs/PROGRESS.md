@@ -12,8 +12,8 @@ Per build decision BD-004, phases stay at **Under Review** (code + tests authore
 | 1 | Foundation: skeletons, tcode, errors, document, tabs mixin | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
 | 2 | Config engine, workflow, audit chain, timeline, roles/SoD, MoF, approvals bridge | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
 | 3 | PR & catalogue (9.1) | **Under Review — YOU ARE HERE NOW** | 100 | Claude build session | tests execute in Part C (BD-004) |
-| 4 | Business approval & budget (9.2–9.3) | In Development | 60 | Claude build session | budget module done; 9.2 approval wiring pending |
-| 5 | Sourcing & vendors (9.4–9.5) | In Development | 50 | Claude build session | vendor module done; sourcing route engine pending |
+| 4 | Business approval & budget (9.2–9.3) | Under Review | 100 | Claude build session | tests execute in Part C (BD-004) |
+| 5 | Sourcing & vendors (9.4–9.5) | **In Development — YOU ARE HERE NOW** | 60 | Claude build session | vendor module done; sourcing route engine building |
 | 6 | Tender & bid (9.6–9.7, portal pages) | Not Started | 0 | | |
 | 7 | Evaluation & committee (9.8–9.10) | Not Started | 0 | | |
 | 8 | Award & contract (9.11–9.12, Juro gate) | Not Started | 0 | | |
@@ -51,3 +51,7 @@ Per build decision BD-004, phases stay at **Under Review** (code + tests authore
   - `beast_proc_budget` (flow 9.3 core): versions/lines (key-level subset configurable), reservations (official/provisional, before/after balances, version preservation), external confirmations, `clear_for()` all-or-nothing API (BUD-001, duplicate guard, both modes → same cleared outcome), reconcile_provisional, ZBUD01/ZFUND01 + clearance wizard. Mode default external (D10). 11 tests.
   - `beast_proc_vendor` (9.5/9.16 foundations): `beast.vendor.profile` linked additively to `portal.vendor` (KYC via related fields, R-002), qualification lifecycle + expiry cron, restriction with Head-of-Procurement authority + guardian-flagged suspension, `assert_invitable()` QUO-001 gate for Phase 6, classification, merge-survival helpers (R-008); `beast.vendor.scorecard` (weights=100, reason-mandatory, SoD approve≠create, rolling score, low-score soft flag per D10). ZVND01/ZSCO01. 14 tests.
   - Note: Phase 3 build agent hit a session limit at the very end of its run; work was verified complete on inspection (all files present, 0 static errors, all T-code actions defined).
+- **Phase 4 completed — Under Review** (flows 9.2–9.3 wiring):
+  - `beast_proc_approvals/models/workflow_ext.py`: entering an `is_approval` stage auto-opens a matrix-resolved Approvals-app request (idempotent — one live request per instance+stage); the record supplies context via protocol fields (amount_total/amount_sar, business_case, context_type, org_unit_ref). Decision callback (Phase 2) advances/returns the transaction after re-validating SoD + matrix authority.
+  - `beast_proc_budget/models/workflow_ext.py`: `advance()` from the `budget_check` stage blocks (BUD-001) unless a **cleared** reservation exists for the record — full amount, all-or-nothing; released reservations do not satisfy the gate; both operating modes (internal official / external provisional+confirmation) satisfy the same gate.
+  - Tests: approval stage auto-open + approve→advance + refuse→return-to-first + idempotency; budget gate blocked/unblocked/released matrix.
