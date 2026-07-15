@@ -1,0 +1,576 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         Evaluation Center (ZEVAL01)
+         ============================================================ -->
+    <record id="view_beast_evaluation_tree" model="ir.ui.view">
+        <field name="name">beast.evaluation.tree</field>
+        <field name="model">beast.evaluation</field>
+        <field name="arch" type="xml">
+            <tree string="Evaluations"
+                  decoration-info="state == 'in_progress'"
+                  decoration-warning="state == 'moderation'"
+                  decoration-success="state in ('completed', 'locked')">
+                <field name="tender_id"/>
+                <field name="committee_id" optional="show"/>
+                <field name="technical_locked"/>
+                <field name="commercial_opened"/>
+                <field name="technical_pass_threshold" optional="hide"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_evaluation_search" model="ir.ui.view">
+        <field name="name">beast.evaluation.search</field>
+        <field name="model">beast.evaluation</field>
+        <field name="arch" type="xml">
+            <search string="Evaluations">
+                <field name="tender_id"/>
+                <field name="committee_id"/>
+                <filter name="filter_open" string="Open"
+                        domain="[('state', 'in', ('not_started', 'in_progress', 'moderation'))]"/>
+                <filter name="filter_moderation" string="In Moderation"
+                        domain="[('state', '=', 'moderation')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_evaluation_form" model="ir.ui.view">
+        <field name="name">beast.evaluation.form</field>
+        <field name="model">beast.evaluation</field>
+        <field name="arch" type="xml">
+            <form string="Evaluation">
+                <header>
+                    <button name="action_start" type="object"
+                            string="Start Evaluation" class="btn-primary"
+                            groups="beast_proc_core.group_role_bid_opener"
+                            attrs="{'invisible': [('state', '!=', 'not_started')]}"
+                            help="Requires closed submissions and a CONSTITUTED committee (quorum + COI before access)."/>
+                    <button name="action_lock_technical" type="object"
+                            string="Lock Technical" class="btn-primary"
+                            groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_role_tender_admin"
+                            attrs="{'invisible': ['|', ('state', '!=', 'in_progress'), ('technical_locked', '=', True)]}"
+                            help="Validates that every technical assignment is fully scored; freezes the technical stage."/>
+                    <button name="action_open_commercial" type="object"
+                            string="Open Commercial Envelopes"
+                            groups="beast_proc_core.group_role_bid_opener"
+                            attrs="{'invisible': ['|', ('technical_locked', '=', False), ('commercial_opened', '=', True)]}"
+                            help="Bid Opener ceremony (never the tender preparer — SoD-02). Opens ONLY technically qualified vendors; the rest stay sealed forever."/>
+                    <button name="action_compute_ranking" type="object"
+                            string="Compute Ranking"
+                            groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_role_tender_admin,beast_proc_core.group_role_commercial_evaluator"
+                            attrs="{'invisible': [('commercial_opened', '=', False)]}"
+                            help="Combined ranking with a full calculation basis per line — no black-box scoring."/>
+                    <button name="action_complete" type="object"
+                            string="Complete"
+                            groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_role_tender_admin"
+                            attrs="{'invisible': [('state', '!=', 'in_progress')]}"/>
+                    <button name="action_lock" type="object"
+                            string="Lock (Final)"
+                            groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_role_tender_admin"
+                            attrs="{'invisible': [('state', '!=', 'completed')]}"
+                            help="Final — feeds the award flow."/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_committee" type="object"
+                                class="oe_stat_button" icon="fa-users"
+                                attrs="{'invisible': [('committee_id', '=', False)]}"
+                                string="Committee"/>
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-file-text-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="display_name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Scope">
+                            <field name="tender_id"
+                                   attrs="{'readonly': [('state', '!=', 'not_started')]}"/>
+                            <field name="committee_id"
+                                   attrs="{'readonly': [('state', '!=', 'not_started')]}"/>
+                            <field name="technical_pass_threshold"
+                                   attrs="{'readonly': [('technical_locked', '=', True)]}"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Envelope Gates (protected invariants)">
+                            <field name="technical_locked"/>
+                            <field name="technical_locked_at"/>
+                            <field name="commercial_opened"/>
+                            <field name="commercial_opened_at"/>
+                            <field name="commercial_opened_by_id"/>
+                            <field name="qualified_invitation_ids" widget="many2many_tags"
+                                   attrs="{'invisible': [('technical_locked', '=', False)]}"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Assignments" name="assignments">
+                            <field name="assignment_ids">
+                                <tree editable="bottom">
+                                    <field name="evaluator_id"/>
+                                    <field name="criterion_id"/>
+                                    <field name="criterion_kind"/>
+                                    <field name="invitation_id"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">
+                                Scores exist only through assignments; each evaluator scores exactly their assigned criteria/vendors. Assignments freeze with the technical lock.
+                            </div>
+                        </page>
+                        <page string="Technical Scores" name="technical_scores">
+                            <field name="technical_score_ids">
+                                <tree decoration-muted="is_revision"
+                                      decoration-danger="is_disqualifying">
+                                    <field name="invitation_id"/>
+                                    <field name="criterion_id"/>
+                                    <field name="evaluator_id"/>
+                                    <field name="score"/>
+                                    <field name="reason"/>
+                                    <field name="evidence_ref" optional="show"/>
+                                    <field name="is_disqualifying"/>
+                                    <field name="is_revision"/>
+                                    <field name="original_score_id" optional="hide"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">
+                                Scores are immutable — revisions come only through moderation; originals are retained. The effective score is the latest revision.
+                            </div>
+                        </page>
+                        <page string="Commercial &amp; Ranking" name="commercial_ranking"
+                              attrs="{'invisible': [('commercial_opened', '=', False)]}">
+                            <group>
+                                <field name="commercial_score_ids" nolabel="1">
+                                    <tree decoration-muted="is_revision">
+                                        <field name="invitation_id"/>
+                                        <field name="criterion_id"/>
+                                        <field name="evaluator_id"/>
+                                        <field name="score"/>
+                                        <field name="reason"/>
+                                        <field name="is_revision"/>
+                                    </tree>
+                                </field>
+                            </group>
+                            <separator string="Combined Ranking (calculation basis on every line)"/>
+                            <field name="ranking_line_ids">
+                                <tree decoration-muted="not qualified"
+                                      decoration-success="rank == 1">
+                                    <field name="rank"/>
+                                    <field name="vendor_name"/>
+                                    <field name="qualified"/>
+                                    <field name="technical_score"/>
+                                    <field name="normalized_price"/>
+                                    <field name="price_override" optional="show"/>
+                                    <field name="commercial_score"/>
+                                    <field name="combined_score"/>
+                                    <field name="currency_id" invisible="1"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Moderation" name="moderation">
+                            <field name="moderation_ids">
+                                <tree decoration-warning="state == 'open'">
+                                    <field name="score_id"/>
+                                    <field name="requested_by_id"/>
+                                    <field name="reason"/>
+                                    <field name="state"/>
+                                    <field name="resolved_score_id"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">
+                                The chair requests moderation; ONLY the original evaluator resolves it (SOD-04 — no one overwrites another member's score). Originals are always retained.
+                            </div>
+                        </page>
+                        <page string="Committee &amp; Votes" name="committee_votes">
+                            <group>
+                                <field name="committee_id" readonly="1"/>
+                            </group>
+                            <field name="committee_vote_ids">
+                                <tree>
+                                    <field name="member_id"/>
+                                    <field name="decision"/>
+                                    <field name="reason"/>
+                                    <field name="condition_note" optional="show"/>
+                                    <field name="cast_at"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Closure Pack" name="closure_pack">
+                            <group>
+                                <field name="closure_pack_id" readonly="1"/>
+                                <button name="action_view_closure_pack" type="object"
+                                        string="Open Closure Pack"
+                                        attrs="{'invisible': [('committee_id', '=', False)]}"/>
+                            </group>
+                            <field name="closure_pack_summary" readonly="1" nolabel="1"/>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZEVAL01) -->
+    <record id="action_zeval01" model="ir.actions.act_window">
+        <field name="name">Evaluation Center</field>
+        <field name="res_model">beast.evaluation</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_evaluation_search"/>
+        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No evaluations yet</p>
+            <p>Create the evaluation control record for a closed tender:
+               constitute the committee (quorum + COI before access),
+               assign evaluators, score independently with reasons, lock
+               the technical stage, open ONLY qualified commercial
+               envelopes (Bid Opener, never the preparer) and compute the
+               transparent combined ranking.</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Score form (drill-down)
+         ============================================================ -->
+    <record id="view_beast_evaluation_score_form" model="ir.ui.view">
+        <field name="name">beast.evaluation.score.form</field>
+        <field name="model">beast.evaluation.score</field>
+        <field name="arch" type="xml">
+            <form string="Evaluation Score">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="evaluation_id"/>
+                            <field name="assignment_id"/>
+                            <field name="invitation_id"/>
+                            <field name="criterion_id"/>
+                            <field name="evaluator_id"/>
+                        </group>
+                        <group>
+                            <field name="score"/>
+                            <field name="is_disqualifying"/>
+                            <field name="evidence_ref"/>
+                            <field name="is_revision"/>
+                            <field name="original_score_id"/>
+                            <field name="moderation_id"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="reason" placeholder="Mandatory reason supporting the score"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Moderation form (chair requests / evaluator resolves)
+         ============================================================ -->
+    <record id="view_beast_moderation_record_form" model="ir.ui.view">
+        <field name="name">beast.moderation.record.form</field>
+        <field name="model">beast.moderation.record</field>
+        <field name="arch" type="xml">
+            <form string="Moderation">
+                <header>
+                    <button name="action_resolve" type="object"
+                            string="Resolve (append revision)" class="btn-primary"
+                            attrs="{'invisible': [('state', '!=', 'open')]}"
+                            help="Only the ORIGINAL evaluator resolves — the chair never writes the score (SOD-04). Fill the staged revised score and reason first."/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="Request (chair)">
+                            <field name="evaluation_id"/>
+                            <field name="score_id"/>
+                            <field name="requested_by_id"/>
+                            <field name="reason"
+                                   help="Append-only after creation — the model guard blocks any later change."/>
+                        </group>
+                        <group string="Resolution (original evaluator)">
+                            <field name="proposed_score"
+                                   attrs="{'readonly': [('state', '=', 'resolved')]}"/>
+                            <field name="resolution_reason"
+                                   attrs="{'readonly': [('state', '=', 'resolved')]}"/>
+                            <field name="resolution_evidence_ref"
+                                   attrs="{'readonly': [('state', '=', 'resolved')]}"/>
+                            <field name="resolved_score_id"/>
+                            <field name="resolved_by_id"/>
+                            <field name="resolved_at"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Ranking line form (basis drill-down + normalization override)
+         ============================================================ -->
+    <record id="view_beast_ranking_line_form" model="ir.ui.view">
+        <field name="name">beast.ranking.line.form</field>
+        <field name="model">beast.ranking.line</field>
+        <field name="arch" type="xml">
+            <form string="Ranking Line">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="evaluation_id"/>
+                            <field name="invitation_id"/>
+                            <field name="vendor_name"/>
+                            <field name="qualified"/>
+                            <field name="rank"/>
+                        </group>
+                        <group>
+                            <field name="technical_score"/>
+                            <field name="normalized_price"/>
+                            <field name="price_override"/>
+                            <field name="commercial_score"/>
+                            <field name="combined_score"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="price_notes"
+                               placeholder="Normalization assumptions — mandatory when the normalized price is manually overridden"/>
+                        <field name="calculation_basis" readonly="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Committee (reachable from the evaluation)
+         ============================================================ -->
+    <record id="view_beast_committee_tree" model="ir.ui.view">
+        <field name="name">beast.committee.tree</field>
+        <field name="model">beast.committee</field>
+        <field name="arch" type="xml">
+            <tree string="Committees"
+                  decoration-success="state == 'constituted'"
+                  decoration-muted="state == 'closed'">
+                <field name="tender_id"/>
+                <field name="quorum_count"/>
+                <field name="voting_closed"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_committee_form" model="ir.ui.view">
+        <field name="name">beast.committee.form</field>
+        <field name="model">beast.committee</field>
+        <field name="arch" type="xml">
+            <form string="Evaluation Committee">
+                <header>
+                    <button name="action_constitute" type="object"
+                            string="Constitute" class="btn-primary"
+                            groups="beast_proc_core.group_role_tender_admin,beast_proc_core.group_role_committee_chair"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"
+                            help="Validates: single chair, single non-voting secretary, quorum met, COI declared by EVERY member, conflicted members replaced by declared alternates."/>
+                    <button name="action_close_voting" type="object"
+                            string="Close Voting"
+                            groups="beast_proc_core.group_role_committee_chair"
+                            attrs="{'invisible': ['|', ('state', '!=', 'constituted'), ('voting_closed', '=', True)]}"
+                            help="All voting members voted (or abstained for conflict) and the non-abstain quorum is met."/>
+                    <button name="action_endorse" type="object"
+                            string="Endorse &amp; Close" class="btn-primary"
+                            groups="beast_proc_core.group_role_committee_chair"
+                            attrs="{'invisible': ['|', ('state', '!=', 'constituted'), ('voting_closed', '=', False)]}"
+                            help="Chair only. The endorsement statement below is mandatory; individual votes are never replaced."/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="display_name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="tender_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="quorum_count"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="quorum_note" attrs="{'invisible': [('quorum_note', '=', False)]}"/>
+                        </group>
+                        <group>
+                            <field name="voting_closed"/>
+                            <field name="endorsed_by_id"/>
+                            <field name="endorsed_at"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="endorsement"
+                               attrs="{'readonly': [('state', '=', 'closed')]}"
+                               placeholder="Chair endorsement statement — mandatory to close the committee"/>
+                    </group>
+                    <notebook>
+                        <page string="Members &amp; COI" name="members">
+                            <field name="member_ids"
+                                   context="{'active_test': False}">
+                                <tree editable="bottom"
+                                      decoration-muted="not active"
+                                      decoration-danger="coi_conflict">
+                                    <field name="user_id"/>
+                                    <field name="role"/>
+                                    <field name="coi_declared"/>
+                                    <field name="coi_conflict"/>
+                                    <field name="coi_note" optional="show"/>
+                                    <field name="replaced_by_id"/>
+                                    <field name="active"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">
+                                Every member must declare COI before constitution; conflicted members are replaced by declared alternates and deactivated (rows retained).
+                            </div>
+                        </page>
+                        <page string="Votes" name="votes">
+                            <field name="vote_ids">
+                                <tree editable="bottom">
+                                    <field name="member_id"
+                                           domain="[('committee_id', '=', parent.id), ('role', 'in', ('chair', 'voting'))]"/>
+                                    <field name="decision"/>
+                                    <field name="reason"/>
+                                    <field name="condition_note" optional="show"/>
+                                    <field name="cast_at"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">
+                                Every vote carries a mandatory reason and is immutable once cast; abstain-for-conflict does not count toward the quorum.
+                            </div>
+                        </page>
+                        <page string="Closure Pack" name="closure_pack">
+                            <field name="closure_pack_ids">
+                                <tree>
+                                    <field name="generated_at"/>
+                                    <field name="generated_by_id"/>
+                                    <field name="document_id"/>
+                                    <field name="state"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_committee" model="ir.actions.act_window">
+        <field name="name">Committees</field>
+        <field name="res_model">beast.committee</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No committees yet</p>
+            <p>Constitute the evaluation committee: a single chair, a
+               single non-voting secretary and at least the configured
+               quorum of voting members — every member declares COI
+               first.</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Closure pack views
+         ============================================================ -->
+    <record id="view_beast_closure_pack_form" model="ir.ui.view">
+        <field name="name">beast.closure.pack.form</field>
+        <field name="model">beast.closure.pack</field>
+        <field name="arch" type="xml">
+            <form string="Closure Pack">
+                <header>
+                    <button name="action_generate" type="object"
+                            string="Generate" class="btn-primary"
+                            groups="beast_proc_core.group_role_committee_secretary,beast_proc_core.group_role_committee_chair"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"
+                            help="Secretary or chair. Builds the pack content and wraps it as a confidential controlled document (versioned on regeneration)."/>
+                    <button name="action_freeze" type="object"
+                            string="Freeze"
+                            groups="beast_proc_core.group_role_committee_secretary,beast_proc_core.group_role_committee_chair"
+                            attrs="{'invisible': ['|', ('state', '!=', 'draft'), ('document_id', '=', False)]}"
+                            help="Stage-locks the pack document — its content is final; distribution stays logged."/>
+                    <button name="action_open_document" type="object"
+                            string="Open Pack Document"
+                            attrs="{'invisible': [('document_id', '=', False)]}"
+                            help="Every open is a logged distribution event (document access log)."/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="committee_id"/>
+                            <field name="document_id"/>
+                        </group>
+                        <group>
+                            <field name="generated_at"/>
+                            <field name="generated_by_id"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="content_summary" readonly="1" nolabel="1"/>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_closure_pack_tree" model="ir.ui.view">
+        <field name="name">beast.closure.pack.tree</field>
+        <field name="model">beast.closure.pack</field>
+        <field name="arch" type="xml">
+            <tree string="Closure Packs"
+                  decoration-success="state == 'frozen'">
+                <field name="committee_id"/>
+                <field name="generated_at"/>
+                <field name="document_id"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Menus
+         ============================================================ -->
+    <menuitem id="menu_beast_evaluation" name="Evaluation"
+              parent="beast_proc_core.menu_beast_root" sequence="50"/>
+    <menuitem id="menu_beast_evaluation_center" name="Evaluation Center"
+              parent="menu_beast_evaluation" action="action_zeval01"
+              sequence="10"/>
+    <menuitem id="menu_beast_committees" name="Committees"
+              parent="menu_beast_evaluation" action="action_beast_committee"
+              sequence="20"/>
+
+</odoo>

@@ -1,0 +1,774 @@
+# -*- coding: utf-8 -*-
+"""Evaluation control record (flows 9.8/9.9, ZEVAL01).
+
+CONTROL RECORD NESTED IN THE TENDER LIFECYCLE
+---------------------------------------------
+``beast.evaluation`` is a control record nested in the tender lifecycle:
+the governing PR sits at its ``evaluation`` stage (workflow engine) and
+the tender at state ``evaluation`` for the whole of it. The evaluation's
+own ``state`` is therefore a plain selection carrying EXACTLY the Ticket
+§18.2 evaluation status set (Not Started / In Progress / Moderation /
+Completed / Locked), managed by the explicit, audited actions of THIS
+model — the same sanctioned pattern as ``beast.tender.event``. The
+workflow ENGINE remains the sole state mutator of the PR itself.
+
+PROTECTED INVARIANTS (hard-coded — no configuration or Fast Track bypass)
+-------------------------------------------------------------------------
+* Sealed technical/commercial envelope separation: commercial data stays
+  sealed until ``technical_locked`` (TND-001 on early opening attempts);
+  record rules + ``check_envelope_access`` hide it from technical
+  evaluators, attempts are guardian-logged (SoD-03).
+* The Bid Opener — never the tender preparer — opens envelopes
+  (``beast.sod.rule`` SoD-02 keyed on the TND-RELEASE audit event).
+* Commercial envelopes of technically NON-qualified vendors are never
+  opened — they stay sealed forever.
+* Quorum + COI before access: evaluation starts only on a CONSTITUTED
+  committee.
+"""
+import json
+
+from odoo import api, fields, models, _
+
+from .common import assert_group
+
+EVALUATION_STATES = [
+    ('not_started', 'Not Started'),
+    ('in_progress', 'In Progress'),
+    ('moderation', 'Moderation'),
+    ('completed', 'Completed'),
+    ('locked', 'Locked'),
+]
+
+PARAM_TECH_THRESHOLD = 'beast_evaluation.tech_pass_threshold'
+PARAM_PRICE_FIELD = 'beast_evaluation.price_field'
+PARAM_COMBINED_WEIGHTS = 'beast_evaluation.combined_weights'
+
+
+class BeastEvaluation(models.Model):
+    _name = 'beast.evaluation'
+    _description = 'BEAST PROC Evaluation'
+    _inherit = ['beast.transaction.mixin', 'mail.thread']
+    _order = 'id desc'
+
+    def _default_tech_threshold(self):
+        raw = self.env['ir.config_parameter'].sudo().get_param(
+            PARAM_TECH_THRESHOLD, '70')
+        try:
+            return float(raw)
+        except (TypeError, ValueError):
+            return 70.0
+
+    tender_id = fields.Many2one(
+        'beast.tender.event', string='Tender', required=True,
+        ondelete='restrict', index=True)
+    committee_id = fields.Many2one(
+        'beast.committee', string='Committee', ondelete='restrict',
+        tracking=True)
+    state = fields.Selection(
+        EVALUATION_STATES, default='not_started', required=True, index=True,
+        tracking=True, copy=False,
+        help="Ticket §18.2 evaluation status set — managed by this model's "
+             "explicit audited actions (control record nested in the tender "
+             "lifecycle; see class docstring).")
+    technical_locked = fields.Boolean(
+        readonly=True, copy=False, tracking=True,
+        help="Technical scoring is complete and frozen — the precondition "
+             "for any commercial opening (protected invariant).")
+    technical_locked_at = fields.Datetime(readonly=True, copy=False)
+    commercial_opened = fields.Boolean(readonly=True, copy=False,
+                                       tracking=True)
+    commercial_opened_at = fields.Datetime(readonly=True, copy=False)
+    commercial_opened_by_id = fields.Many2one(
+        'res.users', string='Commercial Opened By (Bid Opener)',
+        readonly=True, copy=False,
+        help="The Bid Opener — must differ from the tender preparer "
+             "(released_by_id): SoD-02.")
+    technical_pass_threshold = fields.Float(
+        default=_default_tech_threshold,
+        help="Weighted technical score required to qualify for commercial "
+             "opening. Seeded from ir.config_parameter "
+             "beast_evaluation.tech_pass_threshold (configuration, never "
+             "hardcoded).")
+    qualified_invitation_ids = fields.Many2many(
+        'beast.vendor.invitation', string='Technically Qualified',
+        compute='_compute_qualified_invitations',
+        help="Invitations whose weighted technical score meets the "
+             "threshold with no effective disqualifying score. "
+             "Authoritative once technical_locked.")
+    assignment_ids = fields.One2many(
+        'beast.evaluation.assignment', 'evaluation_id', string='Assignments')
+    score_ids = fields.One2many(
+        'beast.evaluation.score', 'evaluation_id', string='Scores')
+    technical_score_ids = fields.One2many(
+        'beast.evaluation.score', 'evaluation_id',
+        string='Technical Scores',
+        domain=[('criterion_kind', '=', 'technical')])
+    commercial_score_ids = fields.One2many(
+        'beast.evaluation.score', 'evaluation_id',
+        string='Commercial Scores',
+        domain=[('criterion_kind', '=', 'commercial')])
+    moderation_ids = fields.One2many(
+        'beast.moderation.record', 'evaluation_id', string='Moderations')
+    ranking_line_ids = fields.One2many(
+        'beast.ranking.line', 'evaluation_id', string='Ranking')
+    committee_vote_ids = fields.One2many(
+        related='committee_id.vote_ids', string='Committee Votes',
+        readonly=True)
+    closure_pack_id = fields.Many2one(
+        'beast.closure.pack', compute='_compute_closure_pack',
+        string='Closure Pack')
+    closure_pack_summary = fields.Text(
+        related='closure_pack_id.content_summary', readonly=True,
+        string='Closure Pack Summary')
+    company_id = fields.Many2one(
+        related='tender_id.company_id', store=True, readonly=True)
+
+    _sql_constraints = [
+        ('tender_uniq', 'unique(tender_id)',
+         'A tender has exactly one evaluation control record.'),
+    ]
+
+    def name_get(self):
+        return [(rec.id, _('Evaluation %s')
+                 % (rec.tender_id.reference or rec.id)) for rec in self]
+
+    def _compute_closure_pack(self):
+        Pack = self.env['beast.closure.pack']
+        for rec in self:
+            rec.closure_pack_id = rec.committee_id and Pack.search(
+                [('committee_id', '=', rec.committee_id.id)], limit=1)
+
+    def _raise(self, code, reason, required_action, owner):
+        self.env['beast.error.code'].raise_error(
+            code, reason=reason, required_action=required_action,
+            owner=owner, reference=self.tender_id.reference)
+
+    # ------------------------------------------------------------------
+    # Scoring aggregation (effective score = latest revision wins)
+    # ------------------------------------------------------------------
+    def _eligible_invitations(self):
+        """Invitations holding a sealed, current technical submission —
+        the population under technical evaluation."""
+        self.ensure_one()
+        return self.tender_id.submission_ids.filtered(
+            lambda s: s.envelope == 'technical' and not s.superseded
+            and s.state == 'sealed').mapped('invitation_id')
+
+    def _original_scores(self, invitation=None, criterion=None):
+        self.ensure_one()
+        scores = self.score_ids.filtered(lambda s: not s.is_revision)
+        if invitation is not None:
+            scores = scores.filtered(
+                lambda s: s.invitation_id == invitation)
+        if criterion is not None:
+            scores = scores.filtered(lambda s: s.criterion_id == criterion)
+        return scores
+
+    def _is_disqualified(self, invitation):
+        """True when ANY effective score of the invitation carries the
+        disqualifying flag (a moderation revision can clear it — the
+        original is retained either way)."""
+        self.ensure_one()
+        return any(o.effective().is_disqualifying
+                   for o in self._original_scores(invitation=invitation))
+
+    def _technical_score(self, invitation, trace=None):
+        """Weighted technical score = Σ(avg effective score ×
+        criterion.weight / 100) over the tender's technical criteria.
+        When several evaluators scored the same criterion the effective
+        scores are averaged (documented in the calculation basis)."""
+        self.ensure_one()
+        total = 0.0
+        for criterion in self.tender_id.criteria_ids.filtered(
+                lambda c: c.kind == 'technical'):
+            originals = self._original_scores(invitation, criterion)
+            if originals:
+                effs = [o.effective().score for o in originals]
+                avg = sum(effs) / len(effs)
+            else:
+                avg = 0.0
+            contribution = avg * (criterion.weight or 0.0) / 100.0
+            total += contribution
+            if trace is not None:
+                trace.append(
+                    "'%s': avg effective %.2f (over %s evaluator score(s)) "
+                    "x %.1f%% = %.2f"
+                    % (criterion.name, avg, len(originals) or 0,
+                       criterion.weight or 0.0, contribution))
+        return total
+
+    def _get_qualified_invitations(self):
+        self.ensure_one()
+        qualified = self.env['beast.vendor.invitation']
+        for invitation in self._eligible_invitations():
+            if self._is_disqualified(invitation):
+                continue
+            if (self._technical_score(invitation)
+                    >= self.technical_pass_threshold - 1e-9):
+                qualified |= invitation
+        return qualified
+
+    @api.depends('score_ids.score', 'score_ids.is_disqualifying',
+                 'technical_pass_threshold', 'technical_locked')
+    def _compute_qualified_invitations(self):
+        for rec in self:
+            rec.qualified_invitation_ids = [
+                (6, 0, rec._get_qualified_invitations().ids)]
+
+    # ------------------------------------------------------------------
+    # Lifecycle actions (explicit, audited — see class docstring)
+    # ------------------------------------------------------------------
+    def action_start(self):
+        """Start the evaluation: submissions closed, committee CONSTITUTED
+        (quorum + COI before access — protected invariant). Advances the
+        tender through its sanctioned ``action_start_evaluation()`` hook
+        (which asserts the Bid Opener role). Audits EVA-START plus one
+        EVA-TECH-ASSIGN per technical assignment on the tender, attributed
+        to the assigned evaluator — SoD-03 keys on those events."""
+        Audit = self.env['beast.audit.event']
+        for rec in self:
+            if rec.state != 'not_started':
+                rec._raise(
+                    'TND-001',
+                    _('the evaluation already started (state: %s).')
+                    % rec.state,
+                    _('No action needed.'), _('Bid Opener'))
+            if rec.tender_id.state != 'submission_closed':
+                rec._raise(
+                    'TND-001',
+                    _('evaluation starts after the submission window '
+                      'closes (tender %s is %s).')
+                    % (rec.tender_id.reference, rec.tender_id.state),
+                    _('Close the submission window first.'),
+                    _('Tender Administrator'))
+            if not rec.committee_id or rec.committee_id.state != 'constituted':
+                rec._raise(
+                    'TND-001',
+                    _('quorum + COI before access: the evaluation committee '
+                      'must be CONSTITUTED before any evaluation access '
+                      '(committee state: %s).')
+                    % (rec.committee_id.state if rec.committee_id
+                       else _('missing')),
+                    _('Constitute the committee (single chair, single '
+                      'secretary, quorum met, every COI declared).'),
+                    _('Committee Chairperson'))
+            rec.tender_id.action_start_evaluation()
+            rec.write({'state': 'in_progress'})
+            rec.beast_audit(
+                'EVA-START',
+                new_value='in_progress',
+                reason=_('Evaluation started: committee %s, %s '
+                         'assignment(s), technical pass threshold %s.')
+                       % (rec.committee_id.display_name,
+                          len(rec.assignment_ids),
+                          rec.technical_pass_threshold))
+            # SoD-03 keys on EVA-TECH-ASSIGN, attributed to the evaluator,
+            # on the tender record.
+            for assignment in rec.assignment_ids.filtered(
+                    lambda a: a.criterion_kind == 'technical'):
+                Audit.log(
+                    rec.tender_id._name, rec.tender_id.id,
+                    'EVA-TECH-ASSIGN',
+                    user_id=assignment.evaluator_id.id,
+                    new_value='%s -> %s' % (assignment.evaluator_id.login,
+                                            assignment.criterion_id.name),
+                    reason=_('Technical evaluation assignment: %s scores '
+                             '"%s" for %s (SoD-03: no commercial data '
+                             'before technical lock).')
+                           % (assignment.evaluator_id.name,
+                              assignment.criterion_id.name,
+                              assignment.invitation_id.display_name
+                              if assignment.invitation_id
+                              else _('all bidders')))
+        return True
+
+    def action_lock_technical(self):
+        """Freeze the technical stage: every technical assignment must be
+        fully scored (ATT-001 listing what is missing). The state stays
+        ``in_progress`` — the lock is the gate the commercial opening
+        keys on."""
+        for rec in self:
+            if rec.state != 'in_progress':
+                rec._raise(
+                    'TND-001',
+                    _('the technical lock applies to an in-progress '
+                      'evaluation (state: %s) — resolve any open '
+                      'moderation first.') % rec.state,
+                    _('Complete/resolve the current stage first.'),
+                    _('Committee Chairperson'))
+            if rec.technical_locked:
+                rec._raise(
+                    'TND-001',
+                    _('the technical stage is already locked.'),
+                    _('No action needed.'), _('Committee Chairperson'))
+            eligible = rec._eligible_invitations()
+            missing = []
+            for assignment in rec.assignment_ids.filtered(
+                    lambda a: a.criterion_kind == 'technical'):
+                scope = (assignment.invitation_id
+                         if assignment.invitation_id else eligible)
+                for invitation in scope:
+                    scored = rec.score_ids.filtered(
+                        lambda s: not s.is_revision
+                        and s.assignment_id == assignment
+                        and s.invitation_id == invitation)
+                    if not scored:
+                        missing.append('%s / "%s" / %s' % (
+                            assignment.evaluator_id.name,
+                            assignment.criterion_id.name,
+                            invitation.vendor_profile_id.partner_id.name))
+            if missing:
+                rec._raise(
+                    'ATT-001',
+                    _('technical scoring is incomplete — missing '
+                      '(evaluator / criterion / vendor): %s.')
+                    % '; '.join(missing),
+                    _('Every assigned evaluator submits every missing '
+                      'score (with its mandatory reason) before the lock.'),
+                    _('Committee Chairperson'))
+            qualified = rec._get_qualified_invitations()
+            rec.write({
+                'technical_locked': True,
+                'technical_locked_at': fields.Datetime.now(),
+            })
+            rec.beast_audit(
+                'EVA-TECH-LOCK',
+                new_value='technical_locked',
+                reason=_('Technical stage locked. Threshold %s; qualified: '
+                         '%s; not qualified (commercial stays sealed '
+                         'forever): %s.')
+                       % (rec.technical_pass_threshold,
+                          ', '.join(qualified.mapped(
+                              'vendor_profile_id.partner_id.name'))
+                          or _('none'),
+                          ', '.join((rec._eligible_invitations() - qualified)
+                                    .mapped('vendor_profile_id.partner_id'
+                                            '.name')) or _('none')))
+        return True
+
+    def action_open_commercial(self):
+        """The Bid Opener ceremony (flow 9.9 step 1) — protected invariants:
+
+        * requires ``technical_locked`` (TND-001: no commercial opening
+          before technical lock);
+        * acting user must be a Bid Opener (APR-001);
+        * SoD-02: never the tender preparer —
+          ``beast.sod.rule.check_action(tender, 'OPEN-BID')`` blocks the
+          user who wrote the TND-RELEASE audit event;
+        * ONLY technically qualified invitations are opened; every other
+          commercial envelope stays sealed forever;
+        * each opening writes an immutable OPEN-BID audit event carrying
+          the sealed payload hash.
+        """
+        Audit = self.env['beast.audit.event']
+        now = fields.Datetime.now()
+        for rec in self:
+            if not rec.technical_locked:
+                rec._raise(
+                    'TND-001',
+                    _('commercial opening before technical lock is '
+                      'forbidden — the technical stage of %s is not '
+                      'locked.') % rec.tender_id.reference,
+                    _('Complete and lock the technical evaluation first.'),
+                    _('Bid Opener'))
+            if rec.commercial_opened:
+                rec._raise(
+                    'TND-001',
+                    _('the commercial envelopes were already opened — the '
+                      'opening event is immutable.'),
+                    _('No action needed.'), _('Bid Opener'))
+            assert_group(
+                self.env, 'beast_proc_core.group_role_bid_opener',
+                _('Opening commercial envelopes'), _('Bid Opener'),
+                reference=rec.tender_id.reference)
+            # SoD-02: the preparer (TND-RELEASE author) never opens bids.
+            self.env['beast.sod.rule'].check_action(
+                rec.tender_id, 'OPEN-BID')
+            self.env['beast.sod.rule'].assert_different_user(
+                rec.tender_id, rec.tender_id.released_by_id, 'SOD-02',
+                _('Opening the sealed commercial envelopes'))
+            qualified = rec._get_qualified_invitations()
+            opened_subs = self.env['beast.bid.submission']
+            for invitation in qualified:
+                submissions = rec.tender_id.submission_ids.filtered(
+                    lambda s: s.invitation_id == invitation
+                    and s.envelope == 'commercial' and not s.superseded
+                    and s.state == 'sealed')
+                for submission in submissions:
+                    # The ONLY sanctioned path through the sealed-write
+                    # guard: the bid-opening context hook.
+                    submission.with_context(beast_bid_opening=True).write({
+                        'opened': True,
+                        'opened_at': now,
+                        'opened_by_id': self.env.uid,
+                    })
+                    # Immutable opening record (hash reconciliation).
+                    Audit.log(
+                        submission._name, submission.id, 'OPEN-BID',
+                        new_value=submission.payload_hash,
+                        reason=_('Commercial envelope opened by %s '
+                                 '(technically qualified vendor %s). '
+                                 'Sealed payload hash recorded for '
+                                 'reconciliation.')
+                               % (self.env.user.name,
+                                  invitation.vendor_profile_id
+                                  .partner_id.name))
+                    opened_subs |= submission
+            sealed_forever = rec._eligible_invitations() - qualified
+            rec.write({
+                'commercial_opened': True,
+                'commercial_opened_at': now,
+                'commercial_opened_by_id': self.env.uid,
+            })
+            rec.beast_audit(
+                'EVA-COMM-OPEN',
+                new_value='%s submission(s) opened' % len(opened_subs),
+                reason=_('Commercial opening ceremony by %s (Bid Opener, '
+                         'SoD-02 verified against the preparer). Opened: '
+                         '%s. NOT opened — commercial envelopes stay '
+                         'sealed forever: %s.')
+                       % (self.env.user.name,
+                          ', '.join(qualified.mapped(
+                              'vendor_profile_id.partner_id.name'))
+                          or _('none'),
+                          ', '.join(sealed_forever.mapped(
+                              'vendor_profile_id.partner_id.name'))
+                          or _('none')))
+        return True
+
+    # ------------------------------------------------------------------
+    # Combined ranking (flow 9.9 — no black-box scoring)
+    # ------------------------------------------------------------------
+    def _combined_weights(self):
+        raw = self.env['ir.config_parameter'].sudo().get_param(
+            PARAM_COMBINED_WEIGHTS, '70,30')
+        try:
+            parts = [float(p) for p in raw.split(',')[:2]]
+            if len(parts) != 2:
+                raise ValueError(raw)
+            return parts[0], parts[1]
+        except (TypeError, ValueError):
+            return 70.0, 30.0
+
+    def _commercial_price(self, invitation, price_field):
+        """Extract the bid price from the OPENED commercial submission's
+        structured response (field name is configuration)."""
+        self.ensure_one()
+        submission = self.tender_id.submission_ids.filtered(
+            lambda s: s.invitation_id == invitation
+            and s.envelope == 'commercial' and not s.superseded
+            and s.opened)[:1]
+        if not submission:
+            self._raise(
+                'ATT-001',
+                _('no opened commercial submission exists for %s — the '
+                  'commercial opening ceremony must precede ranking.')
+                % invitation.vendor_profile_id.partner_id.name,
+                _('Run the commercial opening first.'), _('Bid Opener'))
+        try:
+            raw = json.loads(submission.response_json or '{}').get(
+                price_field)
+            price = float(raw)
+        except (TypeError, ValueError):
+            price = None
+        if price is None or price <= 0:
+            self._raise(
+                'ATT-001',
+                _('the commercial response of %s carries no usable price '
+                  'in field "%s" (configuration '
+                  'beast_evaluation.price_field).')
+                % (invitation.vendor_profile_id.partner_id.name,
+                   price_field),
+                _('Record a manual normalized price on the ranking line '
+                  '(price notes mandatory), or fix the configured price '
+                  'field.'), _('Commercial Evaluator'))
+        return price, submission
+
+    def action_compute_ranking(self):
+        """Compute the technical / commercial / combined ranking with a
+        full human-readable calculation basis per line (AC: no black-box
+        scoring; arithmetic reconciles). Only technically qualified
+        invitations receive commercial + combined scores; the others get
+        a technical-only line whose basis documents the disqualification.
+        """
+        Line = self.env['beast.ranking.line']
+        for rec in self:
+            if not rec.technical_locked or not rec.commercial_opened:
+                rec._raise(
+                    'TND-001',
+                    _('the combined ranking requires the technical lock '
+                      'AND the commercial opening (locked: %s, opened: '
+                      '%s).') % (rec.technical_locked,
+                                 rec.commercial_opened),
+                    _('Lock the technical stage, open the commercial '
+                      'envelopes, then rank.'), _('Committee Chairperson'))
+            if rec.state not in ('in_progress',):
+                rec._raise(
+                    'TND-001',
+                    _('the ranking is recalculated only while the '
+                      'evaluation is in progress (state: %s) — after '
+                      'completion it changes only through an approved '
+                      'correction.') % rec.state,
+                    _('No action needed.'), _('Committee Chairperson'))
+            price_field = self.env['ir.config_parameter'].sudo().get_param(
+                PARAM_PRICE_FIELD, 'total_price')
+            tech_w, comm_w = rec._combined_weights()
+            qualified = rec._get_qualified_invitations()
+            eligible = rec._eligible_invitations()
+            existing = {l.invitation_id: l for l in rec.ranking_line_ids}
+
+            def upsert(invitation, vals):
+                line = existing.get(invitation)
+                if line:
+                    line.with_context(beast_ranking_engine=True).write(vals)
+                else:
+                    line = Line.with_context(
+                        beast_ranking_engine=True).create(dict(
+                            vals, evaluation_id=rec.id,
+                            invitation_id=invitation.id))
+                    existing[invitation] = line
+                return line
+
+            # Prices (respecting documented manual normalization overrides)
+            prices = {}
+            for invitation in qualified:
+                line = existing.get(invitation)
+                if line and line.price_override:
+                    prices[invitation] = (line.normalized_price, None)
+                else:
+                    prices[invitation] = rec._commercial_price(
+                        invitation, price_field)
+            lowest = min(p[0] for p in prices.values()) if prices else 0.0
+
+            ranked = []
+            for invitation in eligible:
+                trace = []
+                tech_score = rec._technical_score(invitation, trace=trace)
+                basis = [
+                    _('Technical score = sum(avg effective score x '
+                      'criterion weight / 100) over technical criteria '
+                      '(effective score = latest moderation revision, '
+                      'original retained):'),
+                    '; '.join(trace),
+                    _('=> technical %.2f (pass threshold %.2f from '
+                      'configuration %s).')
+                    % (tech_score, rec.technical_pass_threshold,
+                       PARAM_TECH_THRESHOLD),
+                ]
+                if invitation not in qualified:
+                    why = (_('effective disqualifying score present')
+                           if rec._is_disqualified(invitation)
+                           else _('weighted technical score %.2f is below '
+                                  'the pass threshold %.2f')
+                           % (tech_score, rec.technical_pass_threshold))
+                    basis.append(
+                        _('NOT TECHNICALLY QUALIFIED — %s. The commercial '
+                          'envelope remains sealed forever; no commercial '
+                          'or combined score is computed.') % why)
+                    upsert(invitation, {
+                        'technical_score': tech_score,
+                        'commercial_score': 0.0,
+                        'combined_score': 0.0,
+                        'rank': 0,
+                        'qualified': False,
+                        'calculation_basis': '\n'.join(basis),
+                    })
+                    continue
+                price, submission = prices[invitation]
+                if submission is None:
+                    line = existing.get(invitation)
+                    basis.append(
+                        _('Commercial: MANUAL NORMALIZED PRICE %.2f '
+                          '(override — assumptions documented in the '
+                          'price notes: %s).')
+                        % (price, line.price_notes or ''))
+                else:
+                    basis.append(
+                        _('Commercial: normalized price %.2f taken from '
+                          'the opened commercial response field "%s" '
+                          '(configuration %s).')
+                        % (price, price_field, PARAM_PRICE_FIELD))
+                comm_score = (lowest / price * 100.0) if price else 0.0
+                basis.append(
+                    _('Commercial score: lowest qualified normalized '
+                      'price %.2f gets 100; this line = %.2f / %.2f x 100 '
+                      '= %.2f.') % (lowest, lowest, price, comm_score))
+                combined = (tech_score * tech_w / 100.0
+                            + comm_score * comm_w / 100.0)
+                basis.append(
+                    _('Combined = technical %.2f x %.1f%% + commercial '
+                      '%.2f x %.1f%% = %.2f (weights "%s,%s" from '
+                      'configuration %s — never hardcoded).')
+                    % (tech_score, tech_w, comm_score, comm_w, combined,
+                       ('%g' % tech_w), ('%g' % comm_w),
+                       PARAM_COMBINED_WEIGHTS))
+                line = upsert(invitation, {
+                    'technical_score': tech_score,
+                    'normalized_price': price,
+                    'commercial_score': comm_score,
+                    'combined_score': combined,
+                    'qualified': True,
+                    'calculation_basis': '\n'.join(basis),
+                })
+                ranked.append(line)
+            # Rank the qualified lines by combined score (descending).
+            ranked.sort(key=lambda l: (-l.combined_score,
+                                       -l.technical_score, l.id))
+            for position, line in enumerate(ranked, start=1):
+                line.with_context(beast_ranking_engine=True).write(
+                    {'rank': position})
+            rec.beast_audit(
+                'EVA-RANKING',
+                new_value='; '.join(
+                    '%s: combined %.2f (rank %s)'
+                    % (l.vendor_name, l.combined_score, l.rank)
+                    for l in ranked) or _('no qualified line'),
+                reason=_('Combined ranking computed: weights %s/%s '
+                         '(configuration), price field "%s", threshold '
+                         '%s. Full calculation basis recorded on every '
+                         'line — no black-box scoring.')
+                       % (('%g' % tech_w), ('%g' % comm_w), price_field,
+                          rec.technical_pass_threshold))
+        return True
+
+    def action_complete(self):
+        for rec in self:
+            if rec.state != 'in_progress':
+                rec._raise(
+                    'TND-001',
+                    _('completion applies to an in-progress evaluation '
+                      '(state: %s) — open moderations must be resolved '
+                      'first.') % rec.state,
+                    _('Resolve the current stage first.'),
+                    _('Committee Chairperson'))
+            if not rec.ranking_line_ids:
+                rec._raise(
+                    'TND-001',
+                    _('the combined ranking has not been computed.'),
+                    _('Compute the ranking, then complete.'),
+                    _('Committee Chairperson'))
+            rec.write({'state': 'completed'})
+            rec.beast_audit('EVA-COMPLETE', new_value='completed')
+        return True
+
+    def action_lock(self):
+        """Final lock — the record the award module (Phase 8) builds on."""
+        for rec in self:
+            if rec.state != 'completed':
+                rec._raise(
+                    'TND-001',
+                    _('only a completed evaluation can be locked '
+                      '(state: %s).') % rec.state,
+                    _('Complete the evaluation first.'),
+                    _('Committee Chairperson'))
+            rec.write({'state': 'locked'})
+            rec.beast_audit(
+                'EVA-LOCK', new_value='locked',
+                reason=_('Evaluation locked — final; feeds the award '
+                         'flow.'))
+        return True
+
+    def action_view_committee(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Committee'),
+            'res_model': 'beast.committee',
+            'view_mode': 'form',
+            'res_id': self.committee_id.id,
+        }
+
+    def action_view_closure_pack(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Closure Pack'),
+            'res_model': 'beast.closure.pack',
+            'view_mode': 'tree,form',
+            'domain': [('committee_id', '=', self.committee_id.id)],
+            'context': {'default_committee_id': self.committee_id.id},
+        }
+
+
+class BeastEvaluationAssignment(models.Model):
+    """Scoring assignment — scores exist ONLY through assignments: an
+    evaluator may score exactly the criteria (and optionally the single
+    bidder) assigned here (APR-001 elsewhere)."""
+    _name = 'beast.evaluation.assignment'
+    _description = 'BEAST PROC Evaluation Assignment'
+    _order = 'evaluation_id, id'
+
+    evaluation_id = fields.Many2one(
+        'beast.evaluation', required=True, ondelete='cascade', index=True)
+    evaluator_id = fields.Many2one(
+        'res.users', string='Evaluator', required=True, ondelete='restrict')
+    criterion_id = fields.Many2one(
+        'beast.tender.criterion', string='Criterion', required=True,
+        ondelete='restrict')
+    criterion_kind = fields.Selection(
+        related='criterion_id.kind', store=True, readonly=True,
+        string='Kind')
+    invitation_id = fields.Many2one(
+        'beast.vendor.invitation', string='Bidder (empty = all)',
+        ondelete='restrict',
+        help="Restrict the assignment to a single bidder; empty means the "
+             "evaluator scores this criterion for every bidder.")
+
+    def name_get(self):
+        return [(rec.id, '%s / %s%s' % (
+            rec.evaluator_id.name, rec.criterion_id.name,
+            ' / %s' % rec.invitation_id.vendor_profile_id.partner_id.name
+            if rec.invitation_id else '')) for rec in self]
+
+    @api.constrains('evaluation_id', 'criterion_id', 'invitation_id')
+    def _check_tender_consistency(self):
+        for rec in self:
+            tender = rec.evaluation_id.tender_id
+            if rec.criterion_id.tender_id != tender:
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('criterion "%s" belongs to another tender — '
+                             'assignments only reference the evaluated '
+                             'tender\'s frozen criteria.')
+                           % rec.criterion_id.name,
+                    required_action=_('Pick a criterion of tender %s.')
+                                    % tender.reference,
+                    owner=_('Tender Administrator'),
+                    reference=tender.reference)
+            if rec.invitation_id and rec.invitation_id.tender_id != tender:
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('the assigned bidder is not invited to tender '
+                             '%s.') % tender.reference,
+                    required_action=_('Pick an invitation of this tender.'),
+                    owner=_('Tender Administrator'),
+                    reference=tender.reference)
+
+    def _assert_not_locked(self, evaluations):
+        for evaluation in evaluations:
+            if evaluation.technical_locked:
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('the technical stage of %s is locked — '
+                             'assignments are frozen with it.')
+                           % evaluation.tender_id.reference,
+                    required_action=_('Assignments change only before the '
+                                      'technical lock.'),
+                    owner=_('Committee Chairperson'),
+                    reference=evaluation.tender_id.reference)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        evaluations = self.env['beast.evaluation'].browse(
+            [v['evaluation_id'] for v in vals_list
+             if v.get('evaluation_id')])
+        self._assert_not_locked(evaluations)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self._assert_not_locked(self.mapped('evaluation_id'))
+        return super().write(vals)
+
+    def unlink(self):
+        self._assert_not_locked(self.mapped('evaluation_id'))
+        return super().unlink()
