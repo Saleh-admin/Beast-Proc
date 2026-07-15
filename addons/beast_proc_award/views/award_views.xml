@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         Award Center (ZAWD01)
+         ============================================================ -->
+    <record id="view_beast_award_tree" model="ir.ui.view">
+        <field name="name">beast.award.tree</field>
+        <field name="model">beast.award</field>
+        <field name="arch" type="xml">
+            <tree string="Awards"
+                  decoration-success="state == 'approved'"
+                  decoration-info="state in ('recommended', 'endorsed')"
+                  decoration-muted="state == 'cancelled'">
+                <field name="reference"/>
+                <field name="tender_id"/>
+                <field name="pr_id"/>
+                <field name="basis_type"/>
+                <field name="amount_total" sum="Total"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="approved_at" optional="hide"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_award_search" model="ir.ui.view">
+        <field name="name">beast.award.search</field>
+        <field name="model">beast.award</field>
+        <field name="arch" type="xml">
+            <search string="Awards">
+                <field name="reference"/>
+                <field name="tender_id"/>
+                <field name="pr_id"/>
+                <filter name="filter_draft" string="Draft"
+                        domain="[('state', '=', 'draft')]"/>
+                <filter name="filter_recommended" string="Recommended"
+                        domain="[('state', '=', 'recommended')]"/>
+                <filter name="filter_endorsed" string="Endorsed"
+                        domain="[('state', '=', 'endorsed')]"/>
+                <filter name="filter_approved" string="Approved"
+                        domain="[('state', '=', 'approved')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_basis" string="Basis"
+                            context="{'group_by': 'basis_type'}"/>
+                    <filter name="group_pr" string="Purchase Request"
+                            context="{'group_by': 'pr_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_award_form" model="ir.ui.view">
+        <field name="name">beast.award.form</field>
+        <field name="model">beast.award</field>
+        <field name="arch" type="xml">
+            <form string="Award">
+                <header>
+                    <button name="action_propose" type="object"
+                            string="Propose Basis" class="btn-secondary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"
+                            help="The SYSTEM PROPOSES (rank 1 by combined score, basis shown) — it NEVER auto-awards; you confirm via Recommend."/>
+                    <button name="action_recommend" type="object"
+                            string="Recommend" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"
+                            help="Blocking validations: qualified vendors only, allocations total 100%, budget still cleared, non-lowest justification where applicable."/>
+                    <button name="action_open_bafo" type="object"
+                            string="Open BAFO Round"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('draft', 'recommended'))]}"
+                            help="Original offers preserved (sealed); the resubmission is a new sealed tender submission."/>
+                    <button name="action_endorse" type="object"
+                            string="Endorse" class="btn-primary"
+                            groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'recommended')]}"
+                            help="Committee Chair endorsement (flow 9.11 step 6)."/>
+                    <button name="action_submit_for_approval" type="object"
+                            string="Submit for DoA Approval" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'endorsed')]}"
+                            help="Moves the PR into its Awarded approval stage — the approval matrix resolves the authority (THE final approval authority step, D9)."/>
+                    <button name="action_cancel" type="object"
+                            string="Cancel (Admin, reason mandatory)"
+                            groups="beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '=', 'cancelled')]}"
+                            confirm="Cancelling an award is audited with a Guardian flag. A documented reason is mandatory (record it in the Cancellation Reason field first)."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,recommended,endorsed,approved"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-files-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="tender_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="evaluation_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="pr_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="basis_type"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'recommended'))]}"/>
+                            <field name="amount_total"/>
+                            <field name="currency_id" groups="base.group_multi_currency"/>
+                            <field name="approved_at"
+                                   attrs="{'invisible': [('approved_at', '=', False)]}"/>
+                            <field name="approved_by_ref"
+                                   attrs="{'invisible': [('approved_by_ref', '=', False)]}"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Award Lines" name="lines">
+                            <field name="line_ids"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'recommended'))]}">
+                                <tree editable="bottom">
+                                    <field name="invitation_id"/>
+                                    <field name="vendor_profile_id"/>
+                                    <field name="ranking_line_id"/>
+                                    <field name="rank" readonly="1"/>
+                                    <field name="technical_score" readonly="1"/>
+                                    <field name="commercial_score" readonly="1"/>
+                                    <field name="combined_score" readonly="1"/>
+                                    <field name="allocation_pct" sum="Total %"/>
+                                    <field name="amount" sum="Total"/>
+                                    <field name="currency_id" invisible="1"/>
+                                    <field name="scope_note"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Recommendation" name="recommendation">
+                            <group>
+                                <field name="recommendation_note"
+                                       placeholder="Rule basis and calculation of the recommendation (shown, never opaque)…"/>
+                                <field name="non_lowest_applicable" invisible="1"/>
+                                <field name="non_lowest_justification"
+                                       attrs="{'invisible': [('non_lowest_applicable', '=', False), ('non_lowest_justification', '=', False)],
+                                               'required': [('non_lowest_applicable', '=', True)]}"
+                                       placeholder="MANDATORY (THR-001): why the recommendation is not the lowest normalized price among qualified vendors — side-by-side basis and evidence…"/>
+                            </group>
+                            <group string="Cancellation"
+                                   attrs="{'invisible': [('state', 'not in', ('approved', 'cancelled')), ('cancel_reason', '=', False)]}"
+                                   groups="beast_proc_core.group_beast_admin">
+                                <field name="cancel_reason" readonly="0"
+                                       attrs="{'readonly': [('state', '=', 'cancelled')]}"/>
+                            </group>
+                        </page>
+                        <page string="BAFO Rounds" name="bafo">
+                            <field name="bafo_round_ids">
+                                <tree>
+                                    <field name="invitation_ids" widget="many2many_tags"/>
+                                    <field name="deadline"/>
+                                    <field name="state"/>
+                                    <field name="note"/>
+                                    <button name="action_close_bafo" type="object"
+                                            string="Close Round" icon="fa-check"
+                                            attrs="{'invisible': [('state', '!=', 'open')]}"/>
+                                </tree>
+                                <form string="BAFO Round">
+                                    <group>
+                                        <field name="invitation_ids" widget="many2many_tags"/>
+                                        <field name="deadline"/>
+                                        <field name="state"/>
+                                        <field name="note"/>
+                                    </group>
+                                </form>
+                            </field>
+                            <div class="text-muted">
+                                Original offers stay sealed and preserved. The best-and-final
+                                resubmission itself is a NEW sealed submission on the tender
+                                (flow 9.7 sealing machinery) — this page tracks the round and
+                                its documented outcome only.
+                            </div>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZAWD01) -->
+    <record id="action_zawd01" model="ir.actions.act_window">
+        <field name="name">Award Center</field>
+        <field name="res_model">beast.award</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_award_search"/>
+        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create an award recommendation</p>
+            <p>The system proposes the basis (highest combined, lowest
+               compliant, best value, BAFO, split or multi-vendor) and NEVER
+               auto-awards: the buyer recommends, the committee chair
+               endorses, and the DoA approver decides through the approval
+               matrix — the final approval authority step. Approved awards
+               are immutable.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_award_root" name="Award"
+              parent="beast_proc_core.menu_beast_root" sequence="55"/>
+    <menuitem id="menu_beast_award_center" name="Award Center (ZAWD01)"
+              parent="menu_beast_award_root" action="action_zawd01"
+              sequence="10"/>
+
+</odoo>

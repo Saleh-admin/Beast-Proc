@@ -1,0 +1,713 @@
+# -*- coding: utf-8 -*-
+"""Award Recommendation & Approval — flow 9.11 (ZAWD01).
+
+THE FINAL APPROVAL AUTHORITY STEP (client decision D9): the award-per-DoA
+approval happens on the governing PR's ``awarded`` stage through
+``beast.approval.matrix`` (the stage is ``is_approval=True`` + protected, so
+entering it AUTO-OPENS the fronting Approvals-app request — Phase 4 wiring in
+``beast_proc_approvals``). THIS record tracks the award CONTENT: the proposed
+basis, the recommended vendor line set, BAFO rounds, the endorsement and —
+after the DoA decision — the frozen, immutable award record.
+
+SUB-TRANSACTION NESTED IN THE PR ENGINE WORKFLOW
+------------------------------------------------
+Like ``beast.tender.event`` / ``beast.sourcing.case``, the award is a
+sub-transaction of the governing PR: its own lifecycle
+(draft → recommended → endorsed → approved / cancelled) is a plain selection
+managed by the explicit, AUDITED actions of this model; the workflow ENGINE
+remains the sole state mutator of the PR itself —
+``action_submit_for_approval()`` moves the PR into its ``awarded``
+is_approval stage via ``beast_advance()`` and the approval decision advances
+the PR (callback in ``approval_request_ext.py``).
+
+NO AUTO-AWARD (Ticket §2 / flow 9.11 acceptance criteria)
+---------------------------------------------------------
+``action_propose()`` only PROPOSES: it fills the recommendation fields from
+the locked ranking and shows the rule basis. A human buyer confirms
+(``action_recommend``), the committee Chair endorses, the DoA approver
+decides. The system never advances anything on its own.
+
+IMMUTABILITY
+------------
+Once ``state == 'approved'`` the award record is frozen: ``write()`` blocks
+every field change (TND-001 style: 'the award record is immutable'); the only
+sanctioned exception is an administrator cancellation WITH a mandatory
+reason. ``unlink()`` is blocked for every non-draft award.
+"""
+import logging
+
+from odoo import api, fields, models, _
+
+_logger = logging.getLogger(__name__)
+
+AWARD_STATES = [
+    ('draft', 'Draft'),
+    ('recommended', 'Recommended'),
+    ('endorsed', 'Endorsed'),
+    ('approved', 'Approved'),
+    ('cancelled', 'Cancelled'),
+]
+
+BASIS_TYPES = [
+    ('highest_combined', 'Highest Combined Score'),
+    ('lowest_compliant', 'Lowest Compliant'),
+    ('best_value', 'Best Value'),
+    ('bafo', 'BAFO (Best and Final Offer)'),
+    ('split', 'Split Award'),
+    ('multi_vendor', 'Multi-Vendor'),
+]
+
+#: Chatter-technical fields the immutability guard tolerates (posting a
+#: message may write the main attachment pointer — never business content).
+CHATTER_FIELDS = {
+    'message_main_attachment_id', 'message_follower_ids', 'message_ids',
+    'activity_ids',
+}
+
+
+class BeastAward(models.Model):
+    _name = 'beast.award'
+    _description = 'BEAST PROC Award Recommendation'
+    _inherit = ['beast.transaction.mixin', 'mail.thread', 'mail.activity.mixin']
+    _order = 'id desc'
+    _rec_name = 'reference'
+
+    reference = fields.Char(readonly=True, copy=False, index=True,
+                            help="Assigned from the AWD/ sequence at creation.")
+    tender_id = fields.Many2one(
+        'beast.tender.event', string='Tender Event', required=True,
+        ondelete='restrict', index=True, tracking=True)
+    evaluation_id = fields.Many2one(
+        'beast.evaluation', string='Evaluation', required=True,
+        ondelete='restrict', index=True,
+        help="The locked evaluation whose ranking this award consumes "
+             "(Phase 7 interface contract).")
+    pr_id = fields.Many2one(
+        related='tender_id.pr_id', store=True, readonly=True,
+        string='Purchase Request')
+    company_id = fields.Many2one(
+        related='pr_id.company_id', store=True, readonly=True)
+    state = fields.Selection(
+        AWARD_STATES, default='draft', required=True, index=True,
+        tracking=True, copy=False,
+        help="Award content lifecycle — managed by this model's explicit "
+             "audited actions (sub-transaction; see class docstring). The "
+             "AUTHORITY approval itself runs on the PR's 'awarded' stage "
+             "through the approval matrix (D9).")
+    basis_type = fields.Selection(
+        BASIS_TYPES, tracking=True,
+        help="The SYSTEM PROPOSES the basis via Propose (rule basis shown, "
+             "never auto-awarded); the buyer confirms or changes it.")
+    recommendation_note = fields.Text(
+        help="Rule basis / calculation shown for the recommendation — no "
+             "opaque automation (Ticket §2).")
+    non_lowest_justification = fields.Text(
+        string='Non-Lowest Justification',
+        help="MANDATORY (THR-001) whenever a recommended line's vendor is "
+             "not the lowest normalized price among the qualified vendors "
+             "(checked against the evaluation ranking's commercial scores).")
+    non_lowest_applicable = fields.Boolean(
+        compute='_compute_non_lowest_applicable',
+        string='Non-Lowest Recommendation',
+        help="True when the recommended line set does not include the best "
+             "commercial (lowest normalized price) qualified vendor.")
+    currency_id = fields.Many2one(
+        'res.currency', required=True,
+        default=lambda self: self.env.ref('base.SAR', raise_if_not_found=False)
+        or self.env.company.currency_id)
+    amount_total = fields.Monetary(
+        compute='_compute_amount_total', store=True,
+        currency_field='currency_id', string='Awarded Amount',
+        help="Sum of the awarded line amounts.")
+    line_ids = fields.One2many('beast.award.line', 'award_id', string='Award Lines')
+    bafo_round_ids = fields.One2many(
+        'beast.bafo.round', 'award_id', string='BAFO Rounds')
+    approved_at = fields.Datetime(readonly=True, copy=False)
+    approved_by_ref = fields.Char(
+        readonly=True, copy=False, string='Approved By (DoA)',
+        help="Logins of the matrix-resolved approver(s) — filled from the "
+             "PR 'awarded'-stage approval request at decision time.")
+    cancel_reason = fields.Text(readonly=True, copy=False)
+
+    _sql_constraints = [
+        ('tender_uniq', 'unique(tender_id)',
+         'One award record per tender event: amend the existing award '
+         'instead of creating a second one.'),
+    ]
+
+    # ------------------------------------------------------------------
+    # ORM
+    # ------------------------------------------------------------------
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get('reference'):
+                vals['reference'] = self.env['ir.sequence'].next_by_code(
+                    'beast.award') or '/'
+        return super().create(vals_list)
+
+    def write(self, vals):
+        """Immutability guard (flow 9.11 AC: 'Award record is immutable').
+
+        Once approved, EVERY field change is blocked. The ONLY exception:
+        an administrator cancellation with a mandatory reason (state →
+        cancelled), performed through ``action_cancel`` (context-flagged).
+        Chatter-technical fields are tolerated (never business content).
+        """
+        if self.env.context.get('beast_award_lock'):
+            # internal sanctioned path (_lock_approved / action_cancel)
+            return super().write(vals)
+        if 'state' in vals:
+            # The DoA authority runs on the PR's 'awarded' stage; the award
+            # status only ever moves through the audited award actions.
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('the award status is controlled by the audited '
+                         'award actions and the DoA approval — it can '
+                         'never be written directly.'),
+                required_action=_('Use Propose / Recommend / Endorse / '
+                                  'Submit for DoA Approval / Cancel.'))
+        for rec in self:
+            if rec.state != 'approved':
+                continue
+            if not (set(vals) - CHATTER_FIELDS):
+                continue
+            self.env['beast.error.code'].raise_error(
+                'TND-001',
+                reason=_('the award record is immutable — award %s is '
+                         'approved and frozen (vendors, basis, scores, '
+                         'values, reasons and approvals are preserved).')
+                       % rec.reference,
+                required_action=_('An administrator may cancel the award '
+                                  'with a mandatory reason; any new award '
+                                  'requires a new recommendation cycle.'),
+                owner=_('System Administrator'),
+                reference=rec.reference)
+        return super().write(vals)
+
+    def unlink(self):
+        for rec in self:
+            if rec.state != 'draft':
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('the award record is immutable — award %s is '
+                             '%s and can never be deleted.')
+                           % (rec.reference, rec.state),
+                    required_action=_('Cancel the award (administrator, '
+                                      'mandatory reason) — the record and '
+                                      'its audit trail are preserved.'),
+                    owner=_('System Administrator'),
+                    reference=rec.reference)
+        return super().unlink()
+
+    # ------------------------------------------------------------------
+    # Computes
+    # ------------------------------------------------------------------
+    @api.depends('line_ids.amount')
+    def _compute_amount_total(self):
+        for rec in self:
+            rec.amount_total = sum(rec.line_ids.mapped('amount'))
+
+    @api.depends('line_ids.invitation_id', 'evaluation_id',
+                 'non_lowest_justification')
+    def _compute_non_lowest_applicable(self):
+        for rec in self:
+            try:
+                rec.non_lowest_applicable = bool(rec._non_lowest_lines())
+            except Exception:  # ranking not built yet — nothing to flag
+                rec.non_lowest_applicable = False
+
+    def _non_lowest_lines(self):
+        """The award lines whose invitation is NOT among the lowest
+        normalized price (= best commercial score) qualified vendors —
+        precisely the THR-001 justification trigger."""
+        self.ensure_one()
+        qualified = self.evaluation_id.qualified_invitation_ids
+        ranking = self.evaluation_id.ranking_line_ids.filtered(
+            lambda r: r.invitation_id in qualified)
+        if not ranking:
+            return self.env['beast.award.line']
+        best = max(ranking.mapped(lambda r: r.commercial_score or 0.0))
+        top_invitations = ranking.filtered(
+            lambda r: (r.commercial_score or 0.0) >= best - 1e-6
+        ).mapped('invitation_id')
+        return self.line_ids.filtered(
+            lambda l: l.invitation_id not in top_invitations)
+
+    # ------------------------------------------------------------------
+    # Guards
+    # ------------------------------------------------------------------
+    def _assert_group(self, group_xmlid, what, owner):
+        if not (self.env.user.has_group(group_xmlid)
+                or self.env.user.has_group('beast_proc_core.group_beast_admin')):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('%s requires the %s role.') % (what, owner),
+                required_action=_('Route the action to the %s.') % owner,
+                owner=owner,
+                reference=self.reference if len(self) == 1 else None)
+
+    def _assert_state(self, expected, what):
+        for rec in self:
+            if rec.state not in expected:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('%s requires state %s (current state: %s).')
+                           % (what, ' / '.join(expected), rec.state),
+                    required_action=_('Follow the award lifecycle: propose '
+                                      '→ recommend → endorse → submit for '
+                                      'DoA approval.'),
+                    reference=rec.reference)
+
+    def _assert_evaluation_ready(self):
+        """APR-001 unless the evaluation is LOCKED and its committee is
+        CLOSED (flow 9.11 entry criteria: evaluation & committee closure)."""
+        for rec in self:
+            evaluation = rec.evaluation_id
+            committee = evaluation.committee_id
+            blockers = []
+            if evaluation.state != 'locked':
+                blockers.append(
+                    _('evaluation %s is "%s" (must be Locked)')
+                    % (evaluation.display_name, evaluation.state))
+            if not committee:
+                blockers.append(_('the evaluation has no committee'))
+            elif committee.state != 'closed':
+                blockers.append(
+                    _('committee %s is "%s" (must be Closed — Chair '
+                      'endorsement of the closure pack)')
+                    % (committee.display_name, committee.state))
+            if blockers:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Award readiness incomplete: %s.')
+                           % '; '.join(blockers),
+                    required_action=_('Complete and lock the evaluation and '
+                                      'close the committee (flow 9.10) '
+                                      'before the award step.'),
+                    owner=_('Committee Chairperson'),
+                    reference=rec.reference)
+
+    # ------------------------------------------------------------------
+    # Step 2 — the system PROPOSES the basis. It NEVER auto-awards.
+    # ------------------------------------------------------------------
+    def action_propose(self):
+        """Fill the recommendation fields from the locked ranking (rank 1 by
+        combined score, 100%%, basis shown). Creates DRAFT content only —
+        never advances anything; the buyer confirms via Recommend."""
+        self._assert_group('beast_proc_core.group_role_buyer',
+                           _('Proposing an award basis'),
+                           _('Procurement Buyer'))
+        for rec in self:
+            rec._assert_state(('draft',), _('Proposing'))
+            rec._assert_evaluation_ready()
+            ranking = rec.evaluation_id.ranking_line_ids.sorted(
+                key=lambda r: (r.rank or 999999, -(r.combined_score or 0.0)))
+            if not ranking:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('the locked evaluation has no ranking lines — '
+                             'there is nothing to propose from.'),
+                    required_action=_('Complete the combined ranking '
+                                      '(flow 9.9) before the award step.'),
+                    owner=_('Commercial Evaluator'),
+                    reference=rec.reference)
+            top = ranking[:1]
+            ties = ranking.filtered(
+                lambda r: r.rank == top.rank and r.id != top.id)
+            rec.line_ids.unlink()
+            rec.write({
+                'basis_type': 'highest_combined',
+                'line_ids': [(0, 0, {
+                    'invitation_id': top.invitation_id.id,
+                    'ranking_line_id': top.id,
+                    'allocation_pct': 100.0,
+                })],
+                'recommendation_note': _(
+                    'SYSTEM PROPOSAL (never auto-awarded — a human confirms): '
+                    'rank %s by combined score. Vendor: %s. Combined %.2f '
+                    '(technical %.2f / commercial %.2f). Calculation basis: '
+                    '%s.%s')
+                % (top.rank,
+                   top.invitation_id.vendor_profile_id.partner_id.display_name,
+                   top.combined_score or 0.0, top.technical_score or 0.0,
+                   top.commercial_score or 0.0,
+                   top.calculation_basis or _('see evaluation record'),
+                   ties and _(' TIE DETECTED with %s other vendor(s) at the '
+                              'same rank — consider a BAFO round.')
+                        % len(ties) or ''),
+            })
+            rec.beast_audit(
+                'AWD-PROPOSE',
+                new_value='highest_combined',
+                reason=_('System proposed rank-1 basis from locked '
+                         'evaluation %s (proposal only — no award).')
+                       % rec.evaluation_id.display_name)
+        return True
+
+    # ------------------------------------------------------------------
+    # Step 3/4/5 — buyer confirms the recommendation (blocking validations)
+    # ------------------------------------------------------------------
+    def action_recommend(self):
+        self._assert_group('beast_proc_core.group_role_buyer',
+                           _('Recommending an award'), _('Procurement Buyer'))
+        Error = self.env['beast.error.code']
+        for rec in self:
+            rec._assert_state(('draft',), _('Recommending'))
+            rec._assert_evaluation_ready()
+            # lines non-empty
+            if not rec.line_ids:
+                Error.raise_error(
+                    'THR-001',
+                    reason=_('the award has no lines — at least one awarded '
+                             'vendor line is required.'),
+                    required_action=_('Use Propose (or add lines manually), '
+                                      'then recommend.'),
+                    reference=rec.reference)
+            # split allocations must total 100% (flow 9.11 blocking control)
+            total_pct = sum(rec.line_ids.mapped('allocation_pct'))
+            if abs(total_pct - 100.0) > 0.001:
+                Error.raise_error(
+                    'THR-001',
+                    reason=_('split allocations must total 100%% — the '
+                             'award lines total %s%%.') % total_pct,
+                    required_action=_('Adjust the line allocation '
+                                      'percentages to total exactly 100.'),
+                    reference=rec.reference)
+            qualified = rec.evaluation_id.qualified_invitation_ids
+            for line in rec.line_ids:
+                vendor = line.vendor_profile_id.partner_id.display_name
+                # every awarded line must be a QUALIFIED invitation
+                if line.invitation_id not in qualified:
+                    Error.raise_error(
+                        'QUO-001',
+                        reason=_('vendor %s is not in the evaluation\'s '
+                                 'qualified vendor set — only qualified '
+                                 'bids can be awarded.') % vendor,
+                        required_action=_('Remove the line or complete the '
+                                          'vendor\'s qualification through '
+                                          'the evaluation flow.'),
+                        reference=rec.reference)
+                # the vendor must STILL pass the invitation gate
+                # (restriction may have changed since the tender)
+                line.vendor_profile_id.assert_invitable(
+                    reference=rec.reference)
+            # budget must still be cleared for the PR (BUD-001)
+            reservation = self.env['beast.budget.reservation'].search([
+                ('model_name', '=', 'beast.proc.request'),
+                ('res_id', '=', rec.pr_id.id),
+                ('state', '=', 'cleared'),
+            ], limit=1)
+            if not reservation:
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('no cleared budget reservation exists for PR '
+                             '%s — budget must be FULLY cleared before an '
+                             'award recommendation.') % rec.pr_id.reference,
+                    required_action=_('Complete the budget clearance '
+                                      '(flow 9.3) — all-or-nothing, no '
+                                      'partial clearance.'),
+                    owner=_('FP&A Reviewer / Budget Approver'),
+                    reference=rec.reference)
+            # non-lowest recommendation requires a mandatory justification
+            non_lowest = rec._non_lowest_lines()
+            if non_lowest and not (rec.non_lowest_justification or '').strip():
+                Error.raise_error(
+                    'THR-001',
+                    reason=_('the recommendation is not the lowest '
+                             'normalized price among qualified vendors '
+                             '(%s) — a non-lowest justification is '
+                             'MANDATORY.')
+                           % ', '.join(non_lowest.mapped(
+                               'vendor_profile_id.partner_id.display_name')),
+                    required_action=_('Record the exceptional-award '
+                                      'justification (side-by-side basis) '
+                                      'on the award, then recommend again.'),
+                    reference=rec.reference)
+            rec.with_context(beast_award_lock=True).write(
+                {'state': 'recommended'})
+            rec.beast_audit(
+                'AWD-RECOMMEND', new_value='recommended',
+                reason=_('Buyer recommendation confirmed: %s line(s), basis '
+                         '%s, allocations total 100%%, budget reservation '
+                         '%s.%s')
+                       % (len(rec.line_ids), rec.basis_type or '-',
+                          reservation.reference,
+                          non_lowest and _(' Non-lowest justification '
+                                           'recorded.') or ''))
+        return True
+
+    # ------------------------------------------------------------------
+    # Step 6 — Chair endorsement
+    # ------------------------------------------------------------------
+    def action_endorse(self):
+        """Committee Chair only — the chair of ``evaluation.committee_id``.
+
+        The Chair role group is always required; when the committee record
+        exposes a chair identity (``chair_user_id`` / ``chair_id``,
+        Phase 7), the acting user must BE that chair.
+        """
+        self._assert_group('beast_proc_core.group_role_committee_chair',
+                           _('Endorsing an award recommendation'),
+                           _('Committee Chairperson'))
+        for rec in self:
+            rec._assert_state(('recommended',), _('Endorsing'))
+            committee = rec.evaluation_id.committee_id
+            chair_user = None
+            for field in ('chair_user_id', 'chair_id'):
+                if committee and field in committee._fields:
+                    value = committee[field]
+                    chair_user = getattr(value, 'user_id', value) or None
+                    break
+            if (chair_user and chair_user._name == 'res.users'
+                    and self.env.user != chair_user
+                    and not self.env.user.has_group(
+                        'beast_proc_core.group_beast_admin')):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('only the chair of committee %s (%s) may '
+                             'endorse this award recommendation.')
+                           % (committee.display_name, chair_user.name),
+                    required_action=_('Route the endorsement to the '
+                                      'committee chairperson.'),
+                    owner=_('Committee Chairperson'),
+                    reference=rec.reference)
+            rec.with_context(beast_award_lock=True).write(
+                {'state': 'endorsed'})
+            rec.beast_audit(
+                'AWD-ENDORSE', new_value='endorsed',
+                reason=_('Endorsed by the Committee Chair (%s).')
+                       % self.env.user.name)
+        return True
+
+    # ------------------------------------------------------------------
+    # Step 7 — DoA approval: THE final authority step (D9). The PR enters
+    # its 'awarded' is_approval stage, which AUTO-OPENS the matrix request.
+    # ------------------------------------------------------------------
+    def action_submit_for_approval(self):
+        for rec in self:
+            rec._assert_state(('endorsed',), _('Submitting for DoA approval'))
+            pr = rec.pr_id
+            instance = pr.beast_instance_id
+            if not instance or instance.status != 'running' \
+                    or instance.current_stage_id.code != 'evaluation':
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('PR %s is not at its Evaluation stage (current: '
+                             '%s) — the award submission moves the PR into '
+                             'the Awarded approval stage.')
+                           % (pr.reference,
+                              instance and instance.current_stage_id.code
+                              or _('no running workflow')),
+                    required_action=_('Bring the PR to the Evaluation stage '
+                                      'before submitting the award.'),
+                    reference=rec.reference)
+            # Entering 'awarded' (is_approval=True, protected) auto-opens
+            # the matrix-resolved Approvals request — nothing else to do:
+            # the approval decision advances the PR and locks this award.
+            pr.beast_advance(
+                reason=_('Award recommendation endorsed — DoA approval '
+                         '(award %s)') % rec.reference)
+            rec.beast_audit(
+                'AWD-SUBMIT',
+                reason=_('Submitted for DoA approval: PR %s entered the '
+                         'Awarded approval stage; the approval matrix '
+                         'resolved the authority (final authority step, '
+                         'D9).') % pr.reference)
+        return True
+
+    def _lock_approved(self, request):
+        """Called by the PR 'awarded'-stage approval callback
+        (``approval_request_ext``): freeze the award record — vendors,
+        basis, scores, values, reasons and approvals (flow 9.11 step 8)."""
+        self.ensure_one()
+        approvers = request.approver_ids.filtered(
+            lambda a: a.status == 'approved').mapped('user_id.login')
+        self.with_context(beast_award_lock=True).write({
+            'state': 'approved',
+            'approved_at': fields.Datetime.now(),
+            'approved_by_ref': ', '.join(approvers),
+        })
+        # Sanctioned Phase-8 hook on the tender (system action driven by the
+        # DoA decision — sudo: the approver need not hold the tender role).
+        self.tender_id.sudo().action_mark_awarded()
+        self.beast_audit(
+            'AWD-APPROVED', new_value='approved', guardian_flag=False,
+            reason=_('Award approved per DoA through approval request %s '
+                     '(approvers: %s). The award record is now immutable.')
+                   % (request.display_name, ', '.join(approvers)),
+            evidence_ref=request.display_name)
+        return True
+
+    # ------------------------------------------------------------------
+    # BAFO (step 5) — original offers preserved; the round is tracked here,
+    # the RESUBMISSION itself is a new sealed submission on the tender.
+    # ------------------------------------------------------------------
+    def action_open_bafo(self):
+        """Open a BAFO round for the currently recommended (tied) vendors.
+        Original bids stay sealed and preserved — the vendors' best-and-final
+        resubmission happens as a NEW sealed submission on the tender
+        (flow 9.7 machinery); this record tracks the round and its outcome."""
+        self._assert_group('beast_proc_core.group_role_buyer',
+                           _('Opening a BAFO round'), _('Procurement Buyer'))
+        rounds = self.env['beast.bafo.round']
+        for rec in self:
+            rec._assert_state(('draft', 'recommended'),
+                              _('Opening a BAFO round'))
+            bafo = rounds.create({
+                'award_id': rec.id,
+                'invitation_ids': [(6, 0, rec.line_ids.mapped(
+                    'invitation_id').ids)],
+                'state': 'open',
+            })
+            rounds |= bafo
+            rec.beast_audit(
+                'AWD-BAFO',
+                reason=_('BAFO round %s opened for %s vendor(s). Original '
+                         'offers preserved (sealed); resubmissions arrive '
+                         'as new sealed tender submissions.')
+                       % (bafo.id, len(bafo.invitation_ids)))
+        if len(rounds) == 1:
+            return {
+                'type': 'ir.actions.act_window',
+                'res_model': 'beast.bafo.round',
+                'res_id': rounds.id,
+                'view_mode': 'form',
+                'target': 'new',
+            }
+        return True
+
+    # ------------------------------------------------------------------
+    # Administrator cancellation — the ONLY post-approval exception
+    # ------------------------------------------------------------------
+    def action_cancel(self, reason=None):
+        if not self.env.user.has_group('beast_proc_core.group_beast_admin'):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('cancelling an award requires the System '
+                         'Administrator role.'),
+                required_action=_('Route the cancellation to an '
+                                  'administrator.'),
+                owner=_('System Administrator'))
+        for rec in self:
+            text = (reason or rec.cancel_reason or '').strip()
+            if not text:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('a documented reason is mandatory for every '
+                             'award cancellation.'),
+                    required_action=_('Record the cancellation reason, '
+                                      'then cancel.'),
+                    reference=rec.reference)
+            was_approved = rec.state == 'approved'
+            rec.with_context(beast_award_lock=True).write({
+                'state': 'cancelled', 'cancel_reason': text})
+            rec.beast_audit(
+                'AWD-CANCEL', old_value='approved' if was_approved else False,
+                new_value='cancelled', reason=text, guardian_flag=True)
+        return True
+
+
+class BeastAwardLine(models.Model):
+    _name = 'beast.award.line'
+    _description = 'BEAST PROC Award Line'
+    _order = 'award_id, id'
+
+    award_id = fields.Many2one(
+        'beast.award', required=True, ondelete='cascade', index=True)
+    invitation_id = fields.Many2one(
+        'beast.vendor.invitation', string='Vendor Invitation', required=True,
+        ondelete='restrict',
+        help="Must be one of the evaluation's QUALIFIED invitations "
+             "(QUO-001 at recommendation).")
+    vendor_profile_id = fields.Many2one(
+        related='invitation_id.vendor_profile_id', store=True, readonly=True,
+        string='Vendor')
+    ranking_line_id = fields.Many2one(
+        'beast.ranking.line', string='Ranking Line',
+        help="The combined-ranking line backing this award line (basis "
+             "visibility — no opaque automation).")
+    rank = fields.Integer(related='ranking_line_id.rank', readonly=True)
+    technical_score = fields.Float(
+        related='ranking_line_id.technical_score', readonly=True)
+    commercial_score = fields.Float(
+        related='ranking_line_id.commercial_score', readonly=True)
+    combined_score = fields.Float(
+        related='ranking_line_id.combined_score', readonly=True)
+    allocation_pct = fields.Float(
+        string='Allocation %', default=100.0,
+        help="Split award: the allocations of all lines must total exactly "
+             "100%% (THR-001).")
+    amount = fields.Monetary(
+        currency_field='currency_id',
+        help="Awarded value of this line (SAR).")
+    currency_id = fields.Many2one(
+        related='award_id.currency_id', store=True, readonly=True)
+    scope_note = fields.Char(
+        help="Which lots / items this vendor is awarded (split awards).")
+
+    def _check_award_editable(self):
+        for line in self:
+            if line.award_id.state == 'approved' and not \
+                    self.env.context.get('beast_award_lock'):
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('the award record is immutable — the lines of '
+                             'approved award %s are frozen.')
+                           % line.award_id.reference,
+                    required_action=_('An administrator may cancel the '
+                                      'award; a new award requires a new '
+                                      'recommendation cycle.'),
+                    reference=line.award_id.reference)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        lines = super().create(vals_list)
+        lines._check_award_editable()
+        return lines
+
+    def write(self, vals):
+        self._check_award_editable()
+        return super().write(vals)
+
+    def unlink(self):
+        self._check_award_editable()
+        return super().unlink()
+
+
+class BeastBafoRound(models.Model):
+    _name = 'beast.bafo.round'
+    _description = 'BEAST PROC BAFO Round'
+    _order = 'id desc'
+
+    award_id = fields.Many2one(
+        'beast.award', required=True, ondelete='cascade', index=True)
+    invitation_ids = fields.Many2many(
+        'beast.vendor.invitation', string='Invited Vendors (tied)',
+        help="The tied vendors invited to submit their best and final "
+             "offer. Their ORIGINAL offers stay sealed and preserved; the "
+             "BAFO resubmission itself is a NEW sealed submission on the "
+             "tender (flow 9.7 sealing machinery) — this record tracks the "
+             "round and its outcome only.")
+    deadline = fields.Datetime(
+        help="BAFO resubmission deadline (BEAST server clock).")
+    state = fields.Selection([
+        ('open', 'Open'),
+        ('closed', 'Closed'),
+    ], default='open', required=True)
+    note = fields.Text(
+        string='Outcome Note',
+        help="Documented outcome of the round (who improved, the resulting "
+             "sealed submission references, the basis for the final "
+             "recommendation).")
+
+    def action_close_bafo(self):
+        for rec in self:
+            if rec.state != 'open':
+                continue
+            rec.write({'state': 'closed'})
+            rec.award_id.beast_audit(
+                'AWD-BAFO', new_value='closed',
+                reason=_('BAFO round %s closed. Outcome: %s')
+                       % (rec.id, rec.note or _('(no outcome note)')))
+        return True

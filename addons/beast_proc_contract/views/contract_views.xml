@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         Contract Register & Juro Index (ZCTR01)
+         ============================================================ -->
+    <record id="view_beast_contract_index_tree" model="ir.ui.view">
+        <field name="name">beast.contract.index.tree</field>
+        <field name="model">beast.contract.index</field>
+        <field name="arch" type="xml">
+            <tree string="Contracts"
+                  decoration-success="state in ('signed', 'active')"
+                  decoration-danger="state in ('expired', 'terminated')"
+                  decoration-info="state in ('drafting', 'negotiation', 'internal_approval', 'signature')">
+                <field name="reference"/>
+                <field name="award_id"/>
+                <field name="pr_id"/>
+                <field name="vendor_profile_id"/>
+                <field name="kind"/>
+                <field name="requires_formal_contract"/>
+                <field name="juro_contract_id" optional="show"/>
+                <field name="coverage_valid"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_contract_index_search" model="ir.ui.view">
+        <field name="name">beast.contract.index.search</field>
+        <field name="model">beast.contract.index</field>
+        <field name="arch" type="xml">
+            <search string="Contracts">
+                <field name="reference"/>
+                <field name="award_id"/>
+                <field name="pr_id"/>
+                <field name="vendor_profile_id"/>
+                <field name="juro_external_ref"/>
+                <filter name="filter_required" string="Formal Contract Required"
+                        domain="[('requires_formal_contract', '=', True)]"/>
+                <filter name="filter_signed" string="Signed / Active"
+                        domain="[('state', 'in', ('signed', 'active'))]"/>
+                <filter name="filter_amendments" string="Amendments"
+                        domain="[('kind', '=', 'amendment')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_state" string="Status"
+                            context="{'group_by': 'state'}"/>
+                    <filter name="group_vendor" string="Vendor"
+                            context="{'group_by': 'vendor_profile_id'}"/>
+                    <filter name="group_kind" string="Kind"
+                            context="{'group_by': 'kind'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="view_beast_contract_index_form" model="ir.ui.view">
+        <field name="name">beast.contract.index.form</field>
+        <field name="model">beast.contract.index</field>
+        <field name="arch" type="xml">
+            <form string="Contract">
+                <header>
+                    <button name="assess_requirement" type="object"
+                            string="Assess Requirement" class="btn-primary"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'assessment')]}"
+                            help="Config-driven triggers (&gt; SAR 5m, &gt; 12 months by default) + the flag triggers — ANY trigger requires a formal contract. Audited CTR-ASSESS."/>
+                    <button name="validate_coverage" type="object"
+                            string="Validate Coverage"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            help="Legal-name / dates / ceiling checks — exact coverage, not keyword-only. Failures block the PO gate (CTR-001)."/>
+                    <button name="action_mark_drafting" type="object" string="Start Drafting"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'assessment')]}"/>
+                    <button name="action_mark_negotiation" type="object" string="Start Negotiation"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'drafting')]}"/>
+                    <button name="action_mark_internal_approval" type="object" string="Internal Approval"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'negotiation')]}"/>
+                    <button name="action_mark_signature" type="object" string="Send for Signature"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('drafting', 'negotiation', 'internal_approval'))]}"/>
+                    <button name="action_create_amendment" type="object" string="Create Amendment"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('signed', 'active'))]}"
+                            help="Amendments are NEW index rows linked to this parent — the history is preserved."/>
+                    <!-- SIMULATED mode (directive 9): visible ONLY while
+                         beast_contract.juro_simulation is 'True' -->
+                    <button name="action_simulate_juro_signature" type="object"
+                            string="Simulate Juro Signature (SIMULATED)"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('juro_simulation_enabled', '=', False), ('state', 'in', ('signed', 'active', 'expired', 'terminated'))]}"
+                            confirm="SIMULATED action (non-production aid): a juro.contract row with status SIGNED will be created/updated and synced — no external Juro call is made. Audited INT-SIMULATED."/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_beast_documents" type="object"
+                                class="oe_stat_button" icon="fa-files-o">
+                            <field name="beast_document_count" widget="statinfo" string="Documents"/>
+                        </button>
+                        <button name="action_view_beast_audit" type="object"
+                                class="oe_stat_button" icon="fa-shield">
+                            <field name="beast_audit_count" widget="statinfo" string="Audit"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="award_id"/>
+                            <field name="pr_id"/>
+                            <field name="vendor_profile_id"/>
+                            <field name="kind"/>
+                            <field name="parent_contract_id"
+                                   attrs="{'invisible': [('kind', '=', 'original'), ('parent_contract_id', '=', False)]}"/>
+                        </group>
+                        <group>
+                            <field name="award_amount"/>
+                            <field name="currency_id" groups="base.group_multi_currency"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="juro_simulation_enabled" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Assessment" name="assessment">
+                            <group string="Formal-Contract Triggers">
+                                <group>
+                                    <field name="multi_event"/>
+                                    <field name="recurring"/>
+                                    <field name="framework"/>
+                                </group>
+                                <group>
+                                    <field name="vendor_request"/>
+                                    <field name="legal_determination"/>
+                                </group>
+                            </group>
+                            <group string="Assessment Outcome">
+                                <field name="assessment_done"/>
+                                <field name="requires_formal_contract"/>
+                                <field name="trigger_note"/>
+                            </group>
+                        </page>
+                        <page string="Juro" name="juro">
+                            <group string="Juro Link (existing integration — D8/R-004)">
+                                <group>
+                                    <field name="juro_contract_id"/>
+                                    <field name="juro_external_ref"
+                                           placeholder="Juro contract id — the webhook auto-links by it"/>
+                                </group>
+                                <group>
+                                    <field name="juro_status_raw"/>
+                                    <field name="juro_internal_url" widget="url"/>
+                                </group>
+                            </group>
+                            <group string="Coverage Validation">
+                                <group>
+                                    <field name="date_from"/>
+                                    <field name="date_to"/>
+                                    <field name="ceiling_amount"/>
+                                </group>
+                                <group>
+                                    <field name="coverage_valid"/>
+                                    <field name="coverage_note"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page string="Work Items" name="work_items">
+                            <field name="work_item_ids">
+                                <tree editable="bottom">
+                                    <field name="name"/>
+                                    <field name="kind"/>
+                                    <field name="assignee_group"/>
+                                    <field name="deadline"/>
+                                    <field name="evidence_ref"/>
+                                    <field name="state"/>
+                                    <button name="action_mark_done" type="object"
+                                            string="Done" icon="fa-check"
+                                            attrs="{'invisible': [('state', '=', 'done')]}"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Amendments" name="amendments">
+                            <field name="amendment_ids">
+                                <tree>
+                                    <field name="reference"/>
+                                    <field name="juro_contract_id"/>
+                                    <field name="coverage_valid"/>
+                                    <field name="state"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- EXACT xmlid expected by the core T-code seed (ZCTR01) -->
+    <record id="action_zctr01" model="ir.actions.act_window">
+        <field name="name">Contract Register &amp; Juro Index</field>
+        <field name="res_model">beast.contract.index</field>
+        <field name="view_mode">tree,form</field>
+        <field name="search_view_id" ref="view_beast_contract_index_search"/>
+        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a contract index entry</p>
+            <p>Formal-contract triggers, Juro coverage search and validation,
+               work items and the signature gate: the PO stays blocked until
+               the required contract is signed with valid coverage
+               (protected invariant — CTR-001).</p>
+        </field>
+    </record>
+
+    <!-- ============================================================
+         Juro status map (admin configuration, ZCTR01 block)
+         ============================================================ -->
+    <record id="view_beast_juro_status_map_tree" model="ir.ui.view">
+        <field name="name">beast.juro.status.map.tree</field>
+        <field name="model">beast.juro.status.map</field>
+        <field name="arch" type="xml">
+            <tree string="Juro Status Map" editable="bottom">
+                <field name="juro_status"/>
+                <field name="beast_state"/>
+                <field name="is_signed"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_juro_status_map" model="ir.actions.act_window">
+        <field name="name">Juro Status Map</field>
+        <field name="res_model">beast.juro.status.map</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Map a Juro status</p>
+            <p>Raw juro.contract webhook statuses mapped onto the Ticket
+               contract status set; is_signed rows satisfy the
+               signed-contract-before-PO gate.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_contract_root" name="Contracts"
+              parent="beast_proc_core.menu_beast_root" sequence="60"/>
+    <menuitem id="menu_beast_contract_register" name="Contract Register (ZCTR01)"
+              parent="menu_beast_contract_root" action="action_zctr01"
+              sequence="10"/>
+    <menuitem id="menu_beast_juro_status_map" name="Juro Status Map"
+              parent="menu_beast_contract_root"
+              action="action_beast_juro_status_map" sequence="90"
+              groups="beast_proc_core.group_beast_admin"/>
+
+</odoo>

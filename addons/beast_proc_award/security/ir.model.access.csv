@@ -1,0 +1,18 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_beast_award_buyer,beast.award buyer,model_beast_award,beast_proc_core.group_role_buyer,1,1,1,0
+access_beast_award_chair,beast.award committee chair,model_beast_award,beast_proc_core.group_role_committee_chair,1,1,0,0
+access_beast_award_approver,beast.award award approver,model_beast_award,beast_proc_core.group_role_award_approver,1,1,0,0
+access_beast_award_head,beast.award head procurement,model_beast_award,beast_proc_core.group_role_head_procurement,1,1,0,0
+access_beast_award_user,beast.award user,model_beast_award,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_award_admin,beast.award admin,model_beast_award,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_award_line_buyer,beast.award.line buyer,model_beast_award_line,beast_proc_core.group_role_buyer,1,1,1,1
+access_beast_award_line_chair,beast.award.line committee chair,model_beast_award_line,beast_proc_core.group_role_committee_chair,1,0,0,0
+access_beast_award_line_approver,beast.award.line award approver,model_beast_award_line,beast_proc_core.group_role_award_approver,1,0,0,0
+access_beast_award_line_head,beast.award.line head procurement,model_beast_award_line,beast_proc_core.group_role_head_procurement,1,0,0,0
+access_beast_award_line_user,beast.award.line user,model_beast_award_line,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_award_line_admin,beast.award.line admin,model_beast_award_line,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_bafo_round_buyer,beast.bafo.round buyer,model_beast_bafo_round,beast_proc_core.group_role_buyer,1,1,1,1
+access_beast_bafo_round_chair,beast.bafo.round committee chair,model_beast_bafo_round,beast_proc_core.group_role_committee_chair,1,0,0,0
+access_beast_bafo_round_approver,beast.bafo.round award approver,model_beast_bafo_round,beast_proc_core.group_role_award_approver,1,0,0,0
+access_beast_bafo_round_user,beast.bafo.round user,model_beast_bafo_round,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_bafo_round_admin,beast.bafo.round admin,model_beast_bafo_round,beast_proc_core.group_beast_admin,1,1,1,1

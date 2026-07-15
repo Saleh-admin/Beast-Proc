@@ -1,0 +1,14 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_beast_contract_index_legal,beast.contract.index legal contract manager,model_beast_contract_index,beast_proc_core.group_role_legal_contract_manager,1,1,1,0
+access_beast_contract_index_buyer,beast.contract.index buyer,model_beast_contract_index,beast_proc_core.group_role_buyer,1,0,0,0
+access_beast_contract_index_head,beast.contract.index head procurement,model_beast_contract_index,beast_proc_core.group_role_head_procurement,1,0,0,0
+access_beast_contract_index_po_issuer,beast.contract.index po issuer,model_beast_contract_index,beast_proc_core.group_role_po_issuer,1,0,0,0
+access_beast_contract_index_user,beast.contract.index user,model_beast_contract_index,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_contract_index_admin,beast.contract.index admin,model_beast_contract_index,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_contract_work_item_legal,beast.contract.work.item legal contract manager,model_beast_contract_work_item,beast_proc_core.group_role_legal_contract_manager,1,1,1,0
+access_beast_contract_work_item_buyer,beast.contract.work.item buyer,model_beast_contract_work_item,beast_proc_core.group_role_buyer,1,0,0,0
+access_beast_contract_work_item_user,beast.contract.work.item user,model_beast_contract_work_item,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_contract_work_item_admin,beast.contract.work.item admin,model_beast_contract_work_item,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_juro_status_map_legal,beast.juro.status.map legal contract manager,model_beast_juro_status_map,beast_proc_core.group_role_legal_contract_manager,1,0,0,0
+access_beast_juro_status_map_user,beast.juro.status.map user,model_beast_juro_status_map,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_juro_status_map_admin,beast.juro.status.map admin,model_beast_juro_status_map,beast_proc_core.group_beast_admin,1,1,1,1

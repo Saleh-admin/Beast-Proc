@@ -19,7 +19,11 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'website': 'https://mdlbeast.com',
     'license': 'Other proprietary',
     'depends': ['beast_proc_core', 'beast_proc_award', 'wt_juro_contract_webhook'],
-    'data': [],
+    'data': [
+        'security/ir.model.access.csv',
+        'data/contract_data.xml',
+        'views/contract_views.xml',
+    ],
     'application': False,
     'installable': True,
     'auto_install': False,
