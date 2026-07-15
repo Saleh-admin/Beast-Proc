@@ -304,3 +304,35 @@ class TestVendorScorecard(TestVendorCommon):
             profile.classification, 'preferred',
             "Soft flag applies only when classification is currently 'approved'")
         self.assertTrue(self._audit_events(profile, 'PERF-LOW-SCORE'))
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestPortalQualificationSync(TestVendorCommon):
+    """portal.vendor is the qualification system of record: its approval
+    qualifies the BEAST profile (creating it when missing); its expiry
+    expires the qualification."""
+
+    def _portal_vendor(self):
+        partner = self._partner('Portal Sync Vendor Co')
+        return self.env['portal.vendor'].create({'partner_id': partner.id})
+
+    def test_portal_approval_creates_and_qualifies_profile(self):
+        portal = self._portal_vendor()
+        self.assertFalse(self.Profile.search(
+            [('partner_id', '=', portal.partner_id.id)]))
+        portal.write({'state': 'approved'})
+        profile = self.Profile.search(
+            [('partner_id', '=', portal.partner_id.id)])
+        self.assertEqual(len(profile), 1)
+        self.assertEqual(profile.qualification_status, 'qualified')
+        self.assertEqual(portal.beast_qualification_status, 'qualified')
+
+    def test_portal_expiry_expires_qualification(self):
+        portal = self._portal_vendor()
+        portal.write({'state': 'approved'})
+        profile = self.Profile.search(
+            [('partner_id', '=', portal.partner_id.id)])
+        portal.write({'state': 'expired'})
+        self.assertEqual(profile.qualification_status, 'expired')
+        with self.assertRaises(BeastProcError):
+            profile.assert_invitable()

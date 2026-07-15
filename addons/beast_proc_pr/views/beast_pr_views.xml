@@ -39,10 +39,6 @@
                                    attrs="{'invisible': [('context_type', '=', 'event')],
                                            'required': [('context_type', '=', 'corporate')],
                                            'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
-                            <field name="event_id"
-                                   attrs="{'invisible': [('context_type', '!=', 'event')],
-                                           'required': [('context_type', '=', 'event')],
-                                           'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Request">
@@ -87,6 +83,32 @@
                             <field name="analytic_account_ids_level_10"
                                    context="{'hide_locked_analytic': True}"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                        </group>
+                    </group>
+                    <group string="Required Documents">
+                        <group>
+                            <field name="scope_of_work_filename" invisible="1"/>
+                            <field name="scope_of_work_file" widget="binary"
+                                   filename="scope_of_work_filename"
+                                   attrs="{'required': [('context_type', '=', 'event')],
+                                           'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="specification_filename" invisible="1"/>
+                            <field name="specification_file" widget="binary"
+                                   filename="specification_filename"
+                                   attrs="{'required': [('context_type', '=', 'event')],
+                                           'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                        </group>
+                        <group>
+                            <field name="schedule_filename" invisible="1"/>
+                            <field name="schedule_file" widget="binary"
+                                   filename="schedule_filename"
+                                   attrs="{'required': [('context_type', '=', 'event')],
+                                           'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="cost_estimate_filename" invisible="1"/>
+                            <field name="cost_estimate_file" widget="binary"
+                                   filename="cost_estimate_filename"
+                                   attrs="{'required': [('context_type', '=', 'event')],
+                                           'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                         </group>
                     </group>
                     <notebook>
@@ -145,7 +167,6 @@
                                 <group string="Assignment">
                                     <field name="context_type" readonly="1"/>
                                     <field name="department_id" readonly="1"/>
-                                    <field name="event_id" readonly="1"/>
                                     <field name="org_unit_ref" readonly="1"/>
                                     <field name="event_ref" readonly="1"/>
                                     <field name="business_case" readonly="1"
@@ -180,7 +201,6 @@
                 <field name="requester_id"/>
                 <field name="context_type"/>
                 <field name="department_id" optional="show"/>
-                <field name="event_id" optional="show"/>
                 <field name="org_unit_ref" optional="hide"/>
                 <field name="event_ref" optional="hide"/>
                 <field name="business_case" optional="hide"
@@ -202,7 +222,6 @@
                 <field name="reference"/>
                 <field name="requester_id"/>
                 <field name="department_id"/>
-                <field name="event_id"/>
                 <field name="org_unit_ref"/>
                 <field name="event_ref"/>
                 <filter name="filter_my" string="My Requests"

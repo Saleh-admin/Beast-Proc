@@ -29,33 +29,39 @@
             <field name="cost_string_include" eval="True"/>
             <field name="cost_string_seq">3</field>
         </record>
+        <!-- OUT-OF-PACK business labels (freely renamable — configuration).
+             Level 9 ships ENABLED as the Event dimension: the event IS a
+             financial-dimension value, scoped to the Event context. -->
         <record id="fd_dimension_4" model="beast.fd.dimension">
             <field name="level_index">4</field><field name="sequence">4</field>
-            <field name="name">Dimension 4 (reserved)</field>
+            <field name="name">Category / Product Line</field>
         </record>
         <record id="fd_dimension_5" model="beast.fd.dimension">
             <field name="level_index">5</field><field name="sequence">5</field>
-            <field name="name">Dimension 5 (reserved)</field>
+            <field name="name">Location / Venue</field>
         </record>
         <record id="fd_dimension_6" model="beast.fd.dimension">
             <field name="level_index">6</field><field name="sequence">6</field>
-            <field name="name">Dimension 6 (reserved)</field>
+            <field name="name">Funding Source</field>
         </record>
         <record id="fd_dimension_7" model="beast.fd.dimension">
             <field name="level_index">7</field><field name="sequence">7</field>
-            <field name="name">Dimension 7 (reserved)</field>
+            <field name="name">Strategic Initiative</field>
         </record>
         <record id="fd_dimension_8" model="beast.fd.dimension">
             <field name="level_index">8</field><field name="sequence">8</field>
-            <field name="name">Dimension 8 (reserved)</field>
+            <field name="name">Intercompany</field>
         </record>
         <record id="fd_dimension_9" model="beast.fd.dimension">
             <field name="level_index">9</field><field name="sequence">9</field>
-            <field name="name">Dimension 9 (reserved)</field>
+            <field name="name">Event</field>
+            <field name="enabled" eval="True"/>
+            <field name="context_applicability">event</field>
         </record>
         <record id="fd_dimension_10" model="beast.fd.dimension">
             <field name="level_index">10</field><field name="sequence">10</field>
-            <field name="name">Dimension 10 (reserved)</field>
+            <field name="name">Sub-Event / Activation</field>
+            <field name="context_applicability">event</field>
         </record>
 
         <!-- Layer-3 feature flag, default OFF (D4) -->

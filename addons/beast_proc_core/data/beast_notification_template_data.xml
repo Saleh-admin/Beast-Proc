@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- OUT-OF-PACK notification rule TEMPLATES (NTF catalogue shape).
+             In-app channel — non-blocking, no mail server needed; switch a
+             rule to email/both and attach a mail.template when ready. -->
+        <record id="ntf_tpl_pr_submitted" model="beast.notification.rule">
+            <field name="code">NTF-101</field>
+            <field name="name">PR submitted — confirm receipt to requester</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">PR-SUBMIT</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">requester</field>
+        </record>
+        <record id="ntf_tpl_approval_opened" model="beast.notification.rule">
+            <field name="code">NTF-102</field>
+            <field name="name">Approval request opened — notify approvers</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">APR-REQUESTED</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">stage_owner</field>
+        </record>
+        <record id="ntf_tpl_approved" model="beast.notification.rule">
+            <field name="code">NTF-103</field>
+            <field name="name">Stage approved — notify requester</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">APR-APPROVED</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">requester</field>
+        </record>
+        <record id="ntf_tpl_refused" model="beast.notification.rule">
+            <field name="code">NTF-104</field>
+            <field name="name">Approval refused — notify requester with return instruction</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">APR-REFUSED</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">requester</field>
+        </record>
+        <record id="ntf_tpl_returned" model="beast.notification.rule">
+            <field name="code">NTF-105</field>
+            <field name="name">Targeted return — correction required</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">WF-RETURN</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">requester</field>
+        </record>
+        <record id="ntf_tpl_sourcing_intake" model="beast.notification.rule">
+            <field name="code">NTF-106</field>
+            <field name="name">PR reached Sourcing — buyer worklist intake</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">WF-ENTER:sourcing</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">role</field>
+            <field name="role_group_id" ref="group_role_buyer"/>
+        </record>
+        <record id="ntf_tpl_awarded" model="beast.notification.rule">
+            <field name="code">NTF-107</field>
+            <field name="name">Award approved — notify requester and buyer</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">AWD-APPROVED</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">followers</field>
+        </record>
+        <record id="ntf_tpl_guardian_alert" model="beast.notification.rule">
+            <field name="code">NTF-108</field>
+            <field name="name">Guardian alert raised — notify Guardians</field>
+            <field name="model_name">beast.guardian.alert</field>
+            <field name="trigger_code">FT-GUARDIAN-ALERT</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">role</field>
+            <field name="role_group_id" ref="group_role_guardian"/>
+        </record>
+    </data>
+</odoo>

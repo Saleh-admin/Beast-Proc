@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- OUT-OF-PACK approval matrix TEMPLATES (ZAPR01).
+             Role-based rows covering the three PR approval stages in three
+             SAR bands. Shipped INACTIVE on purpose: activating the DoA is a
+             deliberate configuration decision — review the bands, assign
+             users to the roles (ZROL01), then archive/unarchive here. -->
+
+        <!-- Business Review -->
+        <record id="matrix_tpl_br_low" model="beast.approval.matrix">
+            <field name="stage_code">business_review</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">0</field>
+            <field name="value_to">100000</field>
+            <field name="approver_group_id" ref="group_role_business_approver"/>
+            <field name="mode">single</field>
+            <field name="active" eval="False"/>
+        </record>
+        <record id="matrix_tpl_br_mid" model="beast.approval.matrix">
+            <field name="stage_code">business_review</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">100000</field>
+            <field name="value_to">500000</field>
+            <field name="approver_group_id" ref="group_role_business_approver"/>
+            <field name="mode">sequential</field>
+            <field name="active" eval="False"/>
+        </record>
+        <record id="matrix_tpl_br_high" model="beast.approval.matrix">
+            <field name="stage_code">business_review</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">500000</field>
+            <field name="value_to">0</field>
+            <field name="approver_group_id" ref="group_role_head_procurement"/>
+            <field name="mode">sequential</field>
+            <field name="active" eval="False"/>
+        </record>
+
+        <!-- Budget Check -->
+        <record id="matrix_tpl_bc_low" model="beast.approval.matrix">
+            <field name="stage_code">budget_check</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">0</field>
+            <field name="value_to">100000</field>
+            <field name="approver_group_id" ref="group_role_budget_approver"/>
+            <field name="mode">single</field>
+            <field name="active" eval="False"/>
+        </record>
+        <record id="matrix_tpl_bc_mid" model="beast.approval.matrix">
+            <field name="stage_code">budget_check</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">100000</field>
+            <field name="value_to">500000</field>
+            <field name="approver_group_id" ref="group_role_budget_approver"/>
+            <field name="mode">sequential</field>
+            <field name="active" eval="False"/>
+        </record>
+        <record id="matrix_tpl_bc_high" model="beast.approval.matrix">
+            <field name="stage_code">budget_check</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">500000</field>
+            <field name="value_to">0</field>
+            <field name="sequence">10</field>
+            <field name="approver_group_id" ref="group_role_budget_approver"/>
+            <field name="mode">sequential</field>
+            <field name="active" eval="False"/>
+        </record>
+        <record id="matrix_tpl_bc_high_head" model="beast.approval.matrix">
+            <field name="stage_code">budget_check</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">500000</field>
+            <field name="value_to">0</field>
+            <field name="sequence">20</field>
+            <field name="approver_group_id" ref="group_role_head_procurement"/>
+            <field name="mode">sequential</field>
+            <field name="active" eval="False"/>
+        </record>
+
+        <!-- Award (THE final DoA authority, D9) -->
+        <record id="matrix_tpl_aw_low" model="beast.approval.matrix">
+            <field name="stage_code">awarded</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">0</field>
+            <field name="value_to">500000</field>
+            <field name="approver_group_id" ref="group_role_award_approver"/>
+            <field name="mode">single</field>
+            <field name="active" eval="False"/>
+        </record>
+        <record id="matrix_tpl_aw_high" model="beast.approval.matrix">
+            <field name="stage_code">awarded</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">500000</field>
+            <field name="value_to">0</field>
+            <field name="sequence">10</field>
+            <field name="approver_group_id" ref="group_role_award_approver"/>
+            <field name="mode">sequential</field>
+            <field name="active" eval="False"/>
+        </record>
+        <record id="matrix_tpl_aw_high_head" model="beast.approval.matrix">
+            <field name="stage_code">awarded</field>
+            <field name="business_case">normal</field>
+            <field name="value_from">500000</field>
+            <field name="value_to">0</field>
+            <field name="sequence">20</field>
+            <field name="approver_group_id" ref="group_role_head_procurement"/>
+            <field name="mode">sequential</field>
+            <field name="active" eval="False"/>
+        </record>
+    </data>
+</odoo>

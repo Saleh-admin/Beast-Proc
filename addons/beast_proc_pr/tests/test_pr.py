@@ -2,6 +2,7 @@
 """Flow 9.1 acceptance tests: context XOR, blocking submit validations with
 the right error codes, submission snapshot freeze, post-submit immutability,
 dimension defaults."""
+import base64
 import json
 from datetime import timedelta
 
@@ -58,16 +59,47 @@ class TestPrSubmission(TransactionCase):
         self.assertEqual(cm.exception.beast_code, code)
         return cm.exception
 
+    DOC_B64 = base64.b64encode(b'demo document content').decode()
+
+    def _doc_vals(self):
+        """The four sourcing-pack slots (mandatory for Event requests)."""
+        return {
+            'scope_of_work_file': self.DOC_B64,
+            'scope_of_work_filename': 'sow.pdf',
+            'specification_file': self.DOC_B64,
+            'specification_filename': 'spec.pdf',
+            'schedule_file': self.DOC_B64,
+            'schedule_filename': 'schedule.pdf',
+            'cost_estimate_file': self.DOC_B64,
+            'cost_estimate_filename': 'cost.pdf',
+        }
+
+    def _enable_event_dimension(self):
+        """Level 9 becomes THE event dimension (registry-scoped to the
+        Event context)."""
+        dim = self.env.ref('beast_proc_mof.fd_dimension_9')
+        dim.write({'enabled': True, 'name': 'Event',
+                   'context_applicability': 'event'})
+        account = self.env['account.analytic.account'].create(
+            {'name': 'Soundstorm 2027', 'code': 'SS27'})
+        return dim, account
+
     # ------------------------------------------------------------------
     # Context switch (acceptance: Corporate/Event changes the mandate)
     # ------------------------------------------------------------------
-    def test_event_context_requires_event_ref(self):
+    def test_event_context_requires_event_dimension(self):
         line = self._line_vals(item=self.generator)
-        pr = self._pr(lines=[line], context_type='event', event_ref=False)
+        pr = self._pr(lines=[line], context_type='event', event_ref=False,
+                      org_unit_ref=False, **self._doc_vals())
         self._assert_blocks(pr, 'DEPT-001')
-        pr.event_ref = 'SOUNDSTORM-2027'
+        # the event IS a dimension value — filling it satisfies DEPT-001 and
+        # auto-fills the technical refs at submission
+        dim, account = self._enable_event_dimension()
+        pr.write({dim.field_name: account.id})
         pr.action_submit()
         self.assertEqual(pr.state, 'submitted')
+        self.assertEqual(pr.event_ref, 'SS27')
+        self.assertEqual(pr.org_unit_ref, 'SS27')
 
     def test_corporate_context_does_not_require_event_ref(self):
         pr = self._pr()  # corporate, no event_ref
@@ -249,22 +281,52 @@ class TestPrSubmission(TransactionCase):
         pr = self._pr(org_unit_ref=False)
         self._assert_blocks(pr, 'DEPT-001')
 
-    def test_event_record_selection_fills_refs_and_submits(self):
-        event = self.env['beast.event'].create(
-            {'name': 'Soundstorm 2027', 'code': 'SS27'})
-        line = self._line_vals(item=self.generator)
-        pr = self._pr(lines=[line], context_type='event',
-                      org_unit_ref=False, event_id=event.id)
-        self.assertEqual(pr.event_ref, event.display_name)
-        pr.action_submit()
-        self.assertEqual(pr.state, 'submitted')
-        self.assertEqual(pr.org_unit_ref, event.display_name)
-
     def test_event_context_without_event_blocks_dept_001(self):
         line = self._line_vals(item=self.generator)
         pr = self._pr(lines=[line], context_type='event',
                       org_unit_ref='EVT-BU', event_ref=False)
         self._assert_blocks(pr, 'DEPT-001')
+
+    def test_event_docs_mandatory_att_001(self):
+        dim, account = self._enable_event_dimension()
+        line = self._line_vals(item=self.generator)
+        pr = self._pr(lines=[line], context_type='event',
+                      **{dim.field_name: account.id})
+        exc = self._assert_blocks(pr, 'ATT-001')
+        self.assertIn('Scope of Work', exc.args[0])
+        pr.write(self._doc_vals())
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+        # uploads registered as controlled documents on the PR
+        docs = self.env['beast.document'].search([
+            ('res_model', '=', pr._name), ('res_id', '=', pr.id)])
+        self.assertEqual(len(docs), 4)
+
+    def test_corporate_docs_optional(self):
+        pr = self._pr()  # corporate, no documents attached
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+
+    def test_dimension_labels_and_visibility_in_form_view(self):
+        """§8.2 — requesters see business labels, never 'Analytic account';
+        disabled dimensions are hidden."""
+        import json as _json
+        from lxml import etree as _etree
+        dim1 = self.env.ref('beast_proc_mof.fd_dimension_1')
+        res = self.env['beast.proc.request'].fields_view_get(view_type='form')
+        arch = _etree.fromstring(res['arch'])
+        headers = arch.xpath(
+            "//group//field[@name='analytic_account_ids_level_1']")
+        self.assertTrue(headers)
+        self.assertEqual(headers[0].get('string'), dim1.name)
+        # a disabled level (5 in the seed) is invisible everywhere
+        disabled = arch.xpath(
+            "//field[@name='analytic_account_ids_level_5']")
+        self.assertTrue(disabled)
+        for node in disabled:
+            modifiers = _json.loads(node.get('modifiers') or '{}')
+            self.assertTrue(modifiers.get('invisible')
+                            or modifiers.get('column_invisible'))
 
     # ------------------------------------------------------------------
     # Non-catalogue lines: allowed with a description, flagged for later

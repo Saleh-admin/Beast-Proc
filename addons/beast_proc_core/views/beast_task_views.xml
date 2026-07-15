@@ -22,12 +22,16 @@
         <field name="arch" type="xml">
             <form>
                 <header>
+                    <!-- states= would key on a 'state' field — this model's
+                         lifecycle field is 'status' (JS crash otherwise) -->
                     <button name="action_claim" type="object" string="Claim"
-                            states="open" class="btn-primary"/>
+                            class="btn-primary"
+                            attrs="{'invisible': [('status', '!=', 'open')]}"/>
                     <button name="action_complete" type="object" string="Complete"
-                            states="open,in_progress,overdue" class="btn-primary"/>
+                            class="btn-primary"
+                            attrs="{'invisible': [('status', 'not in', ('open', 'in_progress', 'overdue'))]}"/>
                     <button name="action_cancel" type="object" string="Cancel"
-                            states="open,in_progress"
+                            attrs="{'invisible': [('status', 'not in', ('open', 'in_progress'))]}"
                             groups="beast_proc_core.group_beast_admin"/>
                     <field name="status" widget="statusbar"/>
                 </header>

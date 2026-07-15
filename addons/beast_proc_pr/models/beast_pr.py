@@ -13,6 +13,8 @@ only a targeted return (state ``returned``) reopens it for correction.
 """
 import json
 
+from lxml import etree
+
 from odoo import api, fields, models, _
 
 # Canonical PR statuses (Ticket §18.2) — stage codes of BEAST.PR plus the
@@ -44,11 +46,22 @@ BUSINESS_CASES = [
 
 # Content frozen after submission (version preservation). Editable again only
 # in state 'returned' (targeted return reopens the flagged content).
+#: Sourcing-pack document slots: (binary field, label, beast.document type).
+#: All four are MANDATORY at submission for the Event context; the same
+#: slots exist — optional — for Corporate requests.
+SUBMISSION_DOC_SLOTS = [
+    ('scope_of_work_file', 'Scope of Work', 'specification'),
+    ('specification_file', 'Specifications / BoQ', 'specification'),
+    ('schedule_file', 'Delivery / Event Schedule', 'general'),
+    ('cost_estimate_file', 'Cost Estimate / Budget Evidence', 'evidence'),
+]
+
 PROTECTED_HEADER_FIELDS = {
     'requester_id', 'company_id', 'context_type', 'org_unit_ref', 'event_ref',
-    'department_id', 'event_id',
+    'department_id',
     'business_case', 'need_date', 'description', 'currency_id', 'line_ids',
-} | {'analytic_account_ids_level_%d' % i for i in range(1, 11)}
+} | {'analytic_account_ids_level_%d' % i for i in range(1, 11)} \
+  | {slot[0] for slot in SUBMISSION_DOC_SLOTS}
 PROTECTED_LINE_FIELDS = {
     'request_id', 'sequence', 'catalogue_item_id', 'pending_catalogue_request_id',
     'name', 'description', 'quantity', 'uom_id', 'price_estimate',
@@ -85,16 +98,28 @@ class BeastProcRequest(models.Model):
         'hr.department', string='Business Org', tracking=True,
         help="The requesting department. Mandatory at submission for the "
              "Corporate context (DEPT-001).")
-    event_id = fields.Many2one(
-        'beast.event', string='Event', tracking=True,
-        help="Mandatory when the context is Event (DEPT-001).")
     org_unit_ref = fields.Char(
         string='Org Unit Ref',
         help="Technical organizational key (approval-matrix scoping, "
              "reporting). Auto-filled from the Business Org / Event.")
     event_ref = fields.Char(
         string='Event Ref',
-        help="Technical event key — auto-filled from the Event record.")
+        help="Technical event key — auto-filled from the Event financial "
+             "dimension at submission (the event IS a dimension value; "
+             "there is no separate event field).")
+    # sourcing-pack document slots (see SUBMISSION_DOC_SLOTS)
+    scope_of_work_file = fields.Binary(string='Scope of Work', copy=False,
+                                       attachment=True)
+    scope_of_work_filename = fields.Char(copy=False)
+    specification_file = fields.Binary(string='Specifications / BoQ',
+                                       copy=False, attachment=True)
+    specification_filename = fields.Char(copy=False)
+    schedule_file = fields.Binary(string='Delivery / Event Schedule',
+                                  copy=False, attachment=True)
+    schedule_filename = fields.Char(copy=False)
+    cost_estimate_file = fields.Binary(string='Cost Estimate / Budget Evidence',
+                                       copy=False, attachment=True)
+    cost_estimate_filename = fields.Char(copy=False)
     business_case = fields.Selection(BUSINESS_CASES, required=True, default='normal')
     need_date = fields.Date(help="Required at submission; must not be in the past.")
     description = fields.Text()
@@ -130,13 +155,6 @@ class BeastProcRequest(models.Model):
         if vals.get('department_id') and not vals.get('org_unit_ref'):
             dept = self.env['hr.department'].browse(vals['department_id'])
             vals['org_unit_ref'] = dept.complete_name or dept.name
-        if vals.get('event_id'):
-            event = self.env['beast.event'].browse(vals['event_id'])
-            if not vals.get('event_ref'):
-                vals['event_ref'] = event.display_name
-            if not vals.get('org_unit_ref') and not (
-                    current and current.org_unit_ref):
-                vals['org_unit_ref'] = event.display_name
         return vals
 
     @api.onchange('department_id')
@@ -146,13 +164,12 @@ class BeastProcRequest(models.Model):
                 rec.org_unit_ref = (rec.department_id.complete_name
                                     or rec.department_id.name)
 
-    @api.onchange('event_id')
-    def _onchange_event_id(self):
-        for rec in self:
-            if rec.event_id:
-                rec.event_ref = rec.event_id.display_name
-                if not rec.org_unit_ref:
-                    rec.org_unit_ref = rec.event_id.display_name
+    def _event_dimension(self):
+        """The financial dimension that IS the event identity: the enabled
+        registry row applicable to the Event context only."""
+        return self.env['beast.fd.dimension'].get_enabled(
+            self.company_id, 'event').filtered(
+            lambda d: d.context_applicability == 'event')[:1]
 
     # ------------------------------------------------------------------
     # Header → line dimension inheritance (levels 1-10). An explicit line
@@ -181,6 +198,48 @@ class BeastProcRequest(models.Model):
                         line[f] = rec[f]
 
     # ------------------------------------------------------------------
+    # Dynamic dimension presentation (Ticket §8.2: requesters never see the
+    # term "Analytic Account") — every level field is relabeled with the
+    # registry's business label, domained to the dimension's value groups,
+    # hidden when the dimension is disabled, and shown only in its
+    # applicable context when the registry scopes it to one.
+    # ------------------------------------------------------------------
+    @api.model
+    def fields_view_get(self, view_id=None, view_type='form', toolbar=False,
+                        submenu=False):
+        res = super().fields_view_get(view_id=view_id, view_type=view_type,
+                                      toolbar=toolbar, submenu=submenu)
+        if view_type != 'form':
+            return res
+        dims = {d.level_index: d
+                for d in self.env['beast.fd.dimension'].sudo().search([])}
+        arch = etree.fromstring(res['arch'])
+        for node in arch.xpath(
+                "//field[starts-with(@name, 'analytic_account_ids_level_')]"):
+            level = int(node.get('name').rsplit('_', 1)[1])
+            dim = dims.get(level)
+            in_tree = node.getparent() is not None and any(
+                a.tag == 'tree' for a in node.iterancestors())
+            modifiers = json.loads(node.get('modifiers') or '{}')
+            if not (dim and dim.enabled and dim._is_effective()):
+                modifiers['column_invisible' if in_tree
+                          else 'invisible'] = True
+                node.set('optional', 'hide')
+            else:
+                node.set('string', dim.name)
+                domain = dim.value_domain()
+                if domain:
+                    node.set('domain', str(domain))
+                if not in_tree and dim.context_applicability != 'both':
+                    modifiers['invisible'] = [
+                        ('context_type',
+                         '!=' if dim.context_applicability == 'event'
+                         else '=', 'event')]
+            node.set('modifiers', json.dumps(modifiers))
+        res['arch'] = etree.tostring(arch, encoding='unicode')
+        return res
+
+    # ------------------------------------------------------------------
     # ORM
     # ------------------------------------------------------------------
     @api.model_create_multi
@@ -198,9 +257,8 @@ class BeastProcRequest(models.Model):
             rec.amount_total = sum(rec.line_ids.mapped('subtotal'))
 
     def write(self, vals):
-        if {'department_id', 'event_id'} & set(vals):
-            vals = self._sync_org_refs(dict(vals),
-                                       current=self[:1] if self else None)
+        if 'department_id' in vals:
+            vals = self._sync_org_refs(dict(vals))
         # State is the engine's alone (directive 6).
         if 'state' in vals and not self.env.context.get('beast_workflow_engine'):
             self.env['beast.error.code'].raise_error(
@@ -256,13 +314,23 @@ class BeastProcRequest(models.Model):
                          'context is mandatory.'),
                 required_action=_('Choose Corporate or Event before submitting.'),
                 reference=ref)
-        if self.context_type == 'event' and not (self.event_id or self.event_ref):
-            Err.raise_error(
-                'DEPT-001',
-                reason=_('The Event context requires the event (mandatory, '
-                         'searchable field).'),
-                required_action=_('Select the event this request belongs to.'),
-                reference=ref)
+        if self.context_type == 'event':
+            # the event IS a financial dimension value (registry row scoped
+            # to the Event context) — no separate event field
+            event_dim = self._event_dimension()
+            event_value = (event_dim and self[event_dim.field_name]) or False
+            if not (event_value or self.event_ref):
+                Err.raise_error(
+                    'DEPT-001',
+                    reason=_('The Event context requires the %s dimension — '
+                             'the event is identified by its value.')
+                    % (event_dim.name if event_dim else _('Event')),
+                    required_action=_('Select the event under Financial '
+                                      'Dimensions, then submit.'),
+                    reference=ref)
+            if event_value and not self.event_ref:
+                account = event_value.sudo()
+                self.write({'event_ref': account.code or account.name})
 
         # 2. Organizational assignment — the requesting department for the
         #    Corporate context (a technical org_unit_ref alone also
@@ -278,8 +346,7 @@ class BeastProcRequest(models.Model):
                 reference=ref)
         if not self.org_unit_ref:
             # event-context requests carry the event as their org key
-            self.write({'org_unit_ref': self.event_id.display_name
-                        or self.event_ref})
+            self.write({'org_unit_ref': self.event_ref})
 
         # 3. Lines, quantities, UoM, need date
         if not self.line_ids:
@@ -317,6 +384,20 @@ class BeastProcRequest(models.Model):
                     reason=_('Line "%s" has no unit of measure.') % line.display_name,
                     required_action=_('Set the unit of measure on the line.'),
                     reference=lref)
+
+        # 3b. Sourcing-pack documents: MANDATORY for the Event context
+        #     (scope, specifications, schedule, cost evidence); the same
+        #     slots exist for Corporate requests but are optional.
+        if self.context_type == 'event':
+            for field_name, label, _doc_type in SUBMISSION_DOC_SLOTS:
+                if not self[field_name]:
+                    Err.raise_error(
+                        'ATT-001',
+                        reason=_('The %s document is mandatory for an Event '
+                                 'request.') % label,
+                        required_action=_('Upload the %s under Required '
+                                          'Documents, then submit.') % label,
+                        reference=ref)
 
         # 4. Catalogue lines must be published & available with no unresolved
         #    new-item request; NON-catalogue lines are allowed through with a
@@ -401,6 +482,27 @@ class BeastProcRequest(models.Model):
             if not complete:
                 Err.raise_error('COST-001', reference=lref)
             header_cost.append(short)
+
+        # 6b. Register the uploaded sourcing-pack files as controlled
+        #     documents (document log; idempotent per name on resubmission)
+        Document = self.env['beast.document'].sudo()
+        for field_name, label, doc_type in SUBMISSION_DOC_SLOTS:
+            content = self[field_name]
+            if not content:
+                continue
+            doc_name = '%s — %s' % (ref, label)
+            if Document.search_count([
+                    ('res_model', '=', self._name), ('res_id', '=', self.id),
+                    ('name', '=', doc_name), ('is_current', '=', True)]):
+                continue
+            attachment = self.env['ir.attachment'].create({
+                'name': self[field_name.replace('_file', '_filename')] or label,
+                'datas': content,
+                'res_model': self._name,
+                'res_id': self.id,
+            })
+            self.beast_attach_document(attachment, name=doc_name,
+                                       doc_type=doc_type)
 
         # 7. Immutable submission snapshot (version preservation)
         self.write({

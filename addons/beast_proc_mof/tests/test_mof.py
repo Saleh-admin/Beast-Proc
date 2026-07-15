@@ -60,12 +60,17 @@ class TestDimensionSubstrate(TransactionCase):
         Dimension = self.env['beast.fd.dimension']
         rows = Dimension.search([])
         self.assertEqual(len(rows), 10)
+        # live levels 1-3 + the out-of-pack Event dimension (level 9,
+        # scoped to the Event context)
         enabled = Dimension.get_enabled()
-        self.assertEqual(sorted(enabled.mapped('level_index')), [1, 2, 3])
-        # enabling a 4th dimension is pure configuration
+        self.assertEqual(sorted(enabled.mapped('level_index')), [1, 2, 3, 9])
+        self.assertEqual(sorted(Dimension.get_enabled(
+            context_applicability='corporate').mapped('level_index')),
+            [1, 2, 3])
+        # enabling a further dimension is pure configuration
         four = rows.filtered(lambda d: d.level_index == 4)
         four.enabled = True
-        self.assertEqual(len(Dimension.get_enabled()), 4)
+        self.assertEqual(len(Dimension.get_enabled()), 5)
         four.enabled = False
 
     def test_cost_string(self):

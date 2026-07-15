@@ -6,7 +6,6 @@ from . import beast_workflow
 from . import beast_role
 from . import beast_approval_matrix
 from . import beast_task
-from . import beast_event
 from . import beast_tcode
 from . import beast_document
 from . import beast_mixins

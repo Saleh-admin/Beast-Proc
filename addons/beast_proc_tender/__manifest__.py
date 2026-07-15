@@ -26,6 +26,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'security/ir.model.access.csv',
         'security/tender_security.xml',
         'data/tender_data.xml',
+        'data/beast_response_template_data.xml',
         'views/tender_views.xml',
         'views/portal_templates.xml',
     ],

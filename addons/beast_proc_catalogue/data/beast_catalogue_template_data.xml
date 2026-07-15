@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- OUT-OF-PACK catalogue TEMPLATES — published, ready for the team
+             to request against (ZCAT01); Category Managers refine/extend
+             through ZCAT02. Together with the three SAMPLE items this ships
+             ten usable entries across corporate + event contexts. -->
+        <record id="catalogue_item_tpl_av_production" model="beast.catalogue.item">
+            <field name="name">AV Production Package</field>
+            <field name="item_type">service</field>
+            <field name="description">Sound, lighting and video production package for staged events (day rate).</field>
+            <field name="uom_id" ref="uom.product_uom_day"/>
+            <field name="category">EV-AV</field>
+            <field name="context_applicability">event</field>
+            <field name="state">published</field>
+        </record>
+        <record id="catalogue_item_tpl_staging" model="beast.catalogue.item">
+            <field name="name">Stage &amp; Rigging Package</field>
+            <field name="item_type">rental</field>
+            <field name="description">Modular stage, truss and rigging rental incl. certified crew.</field>
+            <field name="uom_id" ref="uom.product_uom_day"/>
+            <field name="category">EV-STAGE</field>
+            <field name="context_applicability">event</field>
+            <field name="state">published</field>
+        </record>
+        <record id="catalogue_item_tpl_security" model="beast.catalogue.item">
+            <field name="name">Security &amp; Crowd Management Services</field>
+            <field name="item_type">service</field>
+            <field name="description">Licensed security guarding and crowd management (per guard-shift).</field>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="category">EV-SEC</field>
+            <field name="context_applicability">both</field>
+            <field name="state">published</field>
+        </record>
+        <record id="catalogue_item_tpl_catering" model="beast.catalogue.item">
+            <field name="name">Catering &amp; Hospitality Services</field>
+            <field name="item_type">service</field>
+            <field name="description">Crew and VIP catering packages (per head per day).</field>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="category">EV-FNB</field>
+            <field name="context_applicability">event</field>
+            <field name="state">published</field>
+        </record>
+        <record id="catalogue_item_tpl_transport" model="beast.catalogue.item">
+            <field name="name">Ground Transportation Services</field>
+            <field name="item_type">service</field>
+            <field name="description">Shuttle, artist and crew ground transport (per vehicle-day).</field>
+            <field name="uom_id" ref="uom.product_uom_day"/>
+            <field name="category">LOG-TRN</field>
+            <field name="context_applicability">both</field>
+            <field name="state">published</field>
+        </record>
+        <record id="catalogue_item_tpl_it_consulting" model="beast.catalogue.item">
+            <field name="name">IT Consulting Services</field>
+            <field name="item_type">service</field>
+            <field name="description">Professional services — systems consulting and implementation (per day).</field>
+            <field name="uom_id" ref="uom.product_uom_day"/>
+            <field name="category">IT-SVC</field>
+            <field name="context_applicability">corporate</field>
+            <field name="state">published</field>
+        </record>
+        <record id="catalogue_item_tpl_marketing_print" model="beast.catalogue.item">
+            <field name="name">Print &amp; Signage Package</field>
+            <field name="item_type">goods</field>
+            <field name="description">Branded print, wayfinding and large-format signage production.</field>
+            <field name="uom_id" ref="uom.product_uom_unit"/>
+            <field name="category">MKT-PRT</field>
+            <field name="context_applicability">both</field>
+            <field name="state">published</field>
+        </record>
+    </data>
+</odoo>
