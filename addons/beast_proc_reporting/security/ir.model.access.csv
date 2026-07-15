@@ -1,0 +1,13 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_beast_report_dataset_user,beast.report.dataset user,model_beast_report_dataset,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_report_dataset_admin,beast.report.dataset admin,model_beast_report_dataset,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_report_dataset_field_user,beast.report.dataset.field user,model_beast_report_dataset_field,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_report_dataset_field_admin,beast.report.dataset.field admin,model_beast_report_dataset_field,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_report_definition_user,beast.report.definition user,model_beast_report_definition,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_report_definition_buyer,beast.report.definition buyer,model_beast_report_definition,beast_proc_core.group_role_buyer,1,1,1,0
+access_beast_report_definition_admin,beast.report.definition admin,model_beast_report_definition,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_report_variant_user,beast.report.variant user,model_beast_report_variant,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_report_variant_admin,beast.report.variant admin,model_beast_report_variant,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_dim_recon_wizard_user,beast.dimension.reconciliation.wizard user,model_beast_dimension_reconciliation_wizard,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_dim_recon_line_user,beast.dimension.reconciliation.line user,model_beast_dimension_reconciliation_line,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_home_dashboard_user,beast.home.dashboard user,model_beast_home_dashboard,beast_proc_core.group_beast_user,1,1,1,1

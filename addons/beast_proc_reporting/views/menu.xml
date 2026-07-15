@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Reporting menu (Ticket §12 / §15). ZAUD01 lives in core — not
+         redefined here. -->
+    <menuitem id="menu_beast_reporting_root" name="Reporting"
+              parent="beast_proc_core.menu_beast_root" sequence="80"/>
+
+    <menuitem id="menu_beast_zhome" name="Command Center (ZHOME)"
+              parent="menu_beast_reporting_root" action="action_zhome"
+              sequence="5"/>
+
+    <menuitem id="menu_beast_reporting_center" name="Reporting Center (ZREP01)"
+              parent="menu_beast_reporting_root" action="action_zrep01"
+              sequence="10"/>
+
+    <menuitem id="menu_beast_report_builder" name="Report Builder (ZRPTB01)"
+              parent="menu_beast_reporting_root" action="action_zrptb01"
+              sequence="20"
+              groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"/>
+
+    <!-- Finance control: PO vs JE dimension reconciliation (Spec §5.5) -->
+    <menuitem id="menu_beast_dim_reconciliation"
+              name="Dimension Reconciliation (Finance)"
+              parent="menu_beast_reporting_root"
+              action="action_beast_dim_reconciliation" sequence="30"
+              groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_role_auditor,beast_proc_core.group_beast_admin"/>
+
+    <menuitem id="menu_beast_report_datasets" name="Semantic Datasets"
+              parent="menu_beast_reporting_root"
+              action="action_beast_report_dataset" sequence="90"
+              groups="beast_proc_core.group_beast_admin"/>
+</odoo>

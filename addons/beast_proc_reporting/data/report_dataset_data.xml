@@ -1,0 +1,621 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Governed semantic datasets (Ticket §12.4). NOT noupdate: the
+         approved field catalogue is governance data that evolves with the
+         platform and must follow module upgrades.
+         The 11 ticket domains + 2 build additions:
+         'submissions' (late-bid grain for ZREP-BID-001) and
+         'audit' (ZREP-AUD-001, dataset-level restricted to Auditor/Admin). -->
+
+    <!-- 1. prs -->
+    <record id="dataset_prs" model="beast.report.dataset">
+        <field name="code">prs</field>
+        <field name="name">Purchase Requests</field>
+        <field name="model_name">beast.proc.request</field>
+        <field name="description">PR, context, requester, amounts, current stage and sourcing route.</field>
+    </record>
+    <record id="dsf_prs_reference" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">reference</field>
+        <field name="label">PR Reference</field>
+    </record>
+    <record id="dsf_prs_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_prs_amount_total" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">amount_total</field>
+        <field name="label">Total Amount</field>
+    </record>
+    <record id="dsf_prs_context_type" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">context_type</field>
+        <field name="label">Context (Corporate/Event)</field>
+    </record>
+    <record id="dsf_prs_business_case" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">business_case</field>
+        <field name="label">Business Case</field>
+    </record>
+    <record id="dsf_prs_org_unit_ref" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">org_unit_ref</field>
+        <field name="label">Org Unit</field>
+    </record>
+    <record id="dsf_prs_sourcing_route" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">sourcing_route</field>
+        <field name="label">Sourcing Route</field>
+    </record>
+    <record id="dsf_prs_requester_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">requester_id</field>
+        <field name="label">Requester</field>
+    </record>
+    <record id="dsf_prs_create_date" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">create_date</field>
+        <field name="label">Created On</field>
+    </record>
+    <record id="dsf_prs_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_prs"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 2. budgets -->
+    <record id="dataset_budgets" model="beast.report.dataset">
+        <field name="code">budgets</field>
+        <field name="name">Budgets</field>
+        <field name="model_name">beast.budget.version</field>
+        <field name="description">Budget versions, fiscal year and clearance state.</field>
+    </record>
+    <record id="dsf_budgets_code" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_budgets"/>
+        <field name="field_name">code</field>
+        <field name="label">Version Code</field>
+    </record>
+    <record id="dsf_budgets_name" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_budgets"/>
+        <field name="field_name">name</field>
+        <field name="label">Budget Name</field>
+    </record>
+    <record id="dsf_budgets_fiscal_year" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_budgets"/>
+        <field name="field_name">fiscal_year</field>
+        <field name="label">Fiscal Year</field>
+    </record>
+    <record id="dsf_budgets_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_budgets"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_budgets_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_budgets"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 3. sourcing -->
+    <record id="dataset_sourcing" model="beast.report.dataset">
+        <field name="code">sourcing</field>
+        <field name="name">Sourcing Cases</field>
+        <field name="model_name">beast.sourcing.case</field>
+        <field name="description">Sourcing case, recommended vs selected route, deviations and buyer.</field>
+    </record>
+    <record id="dsf_sourcing_reference" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_sourcing"/>
+        <field name="field_name">reference</field>
+        <field name="label">Case Reference</field>
+    </record>
+    <record id="dsf_sourcing_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_sourcing"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_sourcing_recommended_route" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_sourcing"/>
+        <field name="field_name">recommended_route</field>
+        <field name="label">Recommended Route</field>
+    </record>
+    <record id="dsf_sourcing_selected_route" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_sourcing"/>
+        <field name="field_name">selected_route</field>
+        <field name="label">Selected Route</field>
+    </record>
+    <record id="dsf_sourcing_route_deviation" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_sourcing"/>
+        <field name="field_name">route_deviation</field>
+        <field name="label">Route Deviation</field>
+    </record>
+    <record id="dsf_sourcing_buyer_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_sourcing"/>
+        <field name="field_name">buyer_id</field>
+        <field name="label">Buyer</field>
+    </record>
+    <record id="dsf_sourcing_amount_sar" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_sourcing"/>
+        <field name="field_name">amount_sar</field>
+        <field name="label">Amount (SAR)</field>
+    </record>
+    <record id="dsf_sourcing_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_sourcing"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 4. tenders -->
+    <record id="dataset_tenders" model="beast.report.dataset">
+        <field name="code">tenders</field>
+        <field name="name">Tenders</field>
+        <field name="model_name">beast.tender.event</field>
+        <field name="description">Tender events, method, deadlines and pipeline state.</field>
+    </record>
+    <record id="dsf_tenders_reference" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_tenders"/>
+        <field name="field_name">reference</field>
+        <field name="label">Tender Reference</field>
+    </record>
+    <record id="dsf_tenders_name" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_tenders"/>
+        <field name="field_name">name</field>
+        <field name="label">Tender Title</field>
+    </record>
+    <record id="dsf_tenders_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_tenders"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_tenders_method" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_tenders"/>
+        <field name="field_name">method</field>
+        <field name="label">Method</field>
+    </record>
+    <record id="dsf_tenders_submission_deadline" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_tenders"/>
+        <field name="field_name">submission_deadline</field>
+        <field name="label">Submission Deadline</field>
+    </record>
+    <record id="dsf_tenders_release_datetime" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_tenders"/>
+        <field name="field_name">release_datetime</field>
+        <field name="label">Released On</field>
+    </record>
+    <record id="dsf_tenders_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_tenders"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 5. submissions (build addition — late-bid grain) -->
+    <record id="dataset_submissions" model="beast.report.dataset">
+        <field name="code">submissions</field>
+        <field name="name">Bid Submissions</field>
+        <field name="model_name">beast.bid.submission</field>
+        <field name="description">Sealed bid submissions per envelope, versioning and late flags.</field>
+    </record>
+    <record id="dsf_submissions_tender_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_submissions"/>
+        <field name="field_name">tender_id</field>
+        <field name="label">Tender</field>
+    </record>
+    <record id="dsf_submissions_vendor_profile_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_submissions"/>
+        <field name="field_name">vendor_profile_id</field>
+        <field name="label">Vendor</field>
+    </record>
+    <record id="dsf_submissions_envelope" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_submissions"/>
+        <field name="field_name">envelope</field>
+        <field name="label">Envelope</field>
+    </record>
+    <record id="dsf_submissions_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_submissions"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_submissions_is_late" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_submissions"/>
+        <field name="field_name">is_late</field>
+        <field name="label">Late Bid</field>
+    </record>
+    <record id="dsf_submissions_submitted_at" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_submissions"/>
+        <field name="field_name">submitted_at</field>
+        <field name="label">Submitted At</field>
+    </record>
+    <record id="dsf_submissions_version" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_submissions"/>
+        <field name="field_name">version</field>
+        <field name="label">Version</field>
+    </record>
+    <record id="dsf_submissions_latest" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_submissions"/>
+        <field name="field_name">latest</field>
+        <field name="label">Latest Version</field>
+    </record>
+    <record id="dsf_submissions_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_submissions"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 6. evaluations -->
+    <record id="dataset_evaluations" model="beast.report.dataset">
+        <field name="code">evaluations</field>
+        <field name="name">Evaluations</field>
+        <field name="model_name">beast.evaluation</field>
+        <field name="description">Evaluation control records: committee, technical lock and commercial opening.</field>
+    </record>
+    <record id="dsf_evaluations_tender_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_evaluations"/>
+        <field name="field_name">tender_id</field>
+        <field name="label">Tender</field>
+    </record>
+    <record id="dsf_evaluations_committee_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_evaluations"/>
+        <field name="field_name">committee_id</field>
+        <field name="label">Committee</field>
+    </record>
+    <record id="dsf_evaluations_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_evaluations"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_evaluations_technical_locked" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_evaluations"/>
+        <field name="field_name">technical_locked</field>
+        <field name="label">Technical Locked</field>
+    </record>
+    <record id="dsf_evaluations_commercial_opened" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_evaluations"/>
+        <field name="field_name">commercial_opened</field>
+        <field name="label">Commercial Opened</field>
+    </record>
+    <record id="dsf_evaluations_create_date" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_evaluations"/>
+        <field name="field_name">create_date</field>
+        <field name="label">Created On</field>
+    </record>
+
+    <!-- 7. awards -->
+    <record id="dataset_awards" model="beast.report.dataset">
+        <field name="code">awards</field>
+        <field name="name">Awards</field>
+        <field name="model_name">beast.award</field>
+        <field name="description">Award basis, value, non-lowest justification and approval state.</field>
+    </record>
+    <record id="dsf_awards_reference" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_awards"/>
+        <field name="field_name">reference</field>
+        <field name="label">Award Reference</field>
+    </record>
+    <record id="dsf_awards_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_awards"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_awards_basis_type" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_awards"/>
+        <field name="field_name">basis_type</field>
+        <field name="label">Award Basis</field>
+    </record>
+    <record id="dsf_awards_amount_total" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_awards"/>
+        <field name="field_name">amount_total</field>
+        <field name="label">Award Value</field>
+    </record>
+    <record id="dsf_awards_non_lowest" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_awards"/>
+        <field name="field_name">non_lowest_applicable</field>
+        <field name="label">Non-Lowest Award</field>
+    </record>
+    <record id="dsf_awards_pr_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_awards"/>
+        <field name="field_name">pr_id</field>
+        <field name="label">PR</field>
+    </record>
+    <record id="dsf_awards_tender_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_awards"/>
+        <field name="field_name">tender_id</field>
+        <field name="label">Tender</field>
+    </record>
+    <record id="dsf_awards_approved_at" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_awards"/>
+        <field name="field_name">approved_at</field>
+        <field name="label">Approved At</field>
+    </record>
+    <record id="dsf_awards_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_awards"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 8. contracts -->
+    <record id="dataset_contracts" model="beast.report.dataset">
+        <field name="code">contracts</field>
+        <field name="name">Contracts</field>
+        <field name="model_name">beast.contract.index</field>
+        <field name="description">Juro-indexed contracts: gate status, coverage, ceiling and dates.</field>
+    </record>
+    <record id="dsf_contracts_reference" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_contracts"/>
+        <field name="field_name">reference</field>
+        <field name="label">Contract Reference</field>
+    </record>
+    <record id="dsf_contracts_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_contracts"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_contracts_requires_formal" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_contracts"/>
+        <field name="field_name">requires_formal_contract</field>
+        <field name="label">Formal Contract Required (Gate)</field>
+    </record>
+    <record id="dsf_contracts_kind" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_contracts"/>
+        <field name="field_name">kind</field>
+        <field name="label">Kind</field>
+    </record>
+    <record id="dsf_contracts_ceiling_amount" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_contracts"/>
+        <field name="field_name">ceiling_amount</field>
+        <field name="label">Ceiling</field>
+    </record>
+    <record id="dsf_contracts_date_from" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_contracts"/>
+        <field name="field_name">date_from</field>
+        <field name="label">Valid From</field>
+    </record>
+    <record id="dsf_contracts_date_to" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_contracts"/>
+        <field name="field_name">date_to</field>
+        <field name="label">Valid To</field>
+    </record>
+    <record id="dsf_contracts_vendor_profile_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_contracts"/>
+        <field name="field_name">vendor_profile_id</field>
+        <field name="label">Vendor</field>
+    </record>
+    <record id="dsf_contracts_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_contracts"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 9. purchase_orders -->
+    <record id="dataset_purchase_orders" model="beast.report.dataset">
+        <field name="code">purchase_orders</field>
+        <field name="name">Purchase Orders (Controls)</field>
+        <field name="model_name">beast.po.control</field>
+        <field name="description">PO control records: issue, acknowledgement and closure status.</field>
+    </record>
+    <record id="dsf_po_reference" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_purchase_orders"/>
+        <field name="field_name">reference</field>
+        <field name="label">Control Reference</field>
+    </record>
+    <record id="dsf_po_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_purchase_orders"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_po_amount_total" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_purchase_orders"/>
+        <field name="field_name">po_amount_total</field>
+        <field name="label">PO Amount</field>
+    </record>
+    <record id="dsf_po_vendor_profile_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_purchase_orders"/>
+        <field name="field_name">vendor_profile_id</field>
+        <field name="label">Vendor</field>
+    </record>
+    <record id="dsf_po_pr_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_purchase_orders"/>
+        <field name="field_name">pr_id</field>
+        <field name="label">PR</field>
+    </record>
+    <record id="dsf_po_purchase_order_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_purchase_orders"/>
+        <field name="field_name">purchase_order_id</field>
+        <field name="label">Odoo PO</field>
+    </record>
+    <record id="dsf_po_acknowledged_at" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_purchase_orders"/>
+        <field name="field_name">acknowledged_at</field>
+        <field name="label">Acknowledged At</field>
+    </record>
+    <record id="dsf_po_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_purchase_orders"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 10. vendors -->
+    <record id="dataset_vendors" model="beast.report.dataset">
+        <field name="code">vendors</field>
+        <field name="name">Vendors</field>
+        <field name="model_name">beast.vendor.profile</field>
+        <field name="description">Vendor qualification, classification, restrictions and performance.</field>
+    </record>
+    <record id="dsf_vendors_partner_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_vendors"/>
+        <field name="field_name">partner_id</field>
+        <field name="label">Vendor</field>
+    </record>
+    <record id="dsf_vendors_qualification_status" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_vendors"/>
+        <field name="field_name">qualification_status</field>
+        <field name="label">Qualification Status</field>
+    </record>
+    <record id="dsf_vendors_classification" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_vendors"/>
+        <field name="field_name">classification</field>
+        <field name="label">Classification</field>
+    </record>
+    <record id="dsf_vendors_restriction" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_vendors"/>
+        <field name="field_name">restriction</field>
+        <field name="label">Restriction</field>
+    </record>
+    <record id="dsf_vendors_qualification_expiry" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_vendors"/>
+        <field name="field_name">qualification_expiry</field>
+        <field name="label">Qualification Expiry</field>
+    </record>
+    <!-- Field-level security example: performance score is sensitive -->
+    <record id="dsf_vendors_rolling_score" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_vendors"/>
+        <field name="field_name">rolling_score</field>
+        <field name="label">Rolling Performance Score</field>
+        <field name="restricted_group_xmlid">beast_proc_core.group_role_vendor_performance_owner</field>
+    </record>
+    <record id="dsf_vendors_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_vendors"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 11. controls -->
+    <record id="dataset_controls" model="beast.report.dataset">
+        <field name="code">controls</field>
+        <field name="name">Controls (Fast Track)</field>
+        <field name="model_name">beast.fasttrack</field>
+        <field name="description">Fast Track activations, Guardian oversight and expiries.</field>
+    </record>
+    <record id="dsf_controls_reference" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_controls"/>
+        <field name="field_name">reference</field>
+        <field name="label">Fast Track Reference</field>
+    </record>
+    <record id="dsf_controls_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_controls"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_controls_model_name" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_controls"/>
+        <field name="field_name">model_name</field>
+        <field name="label">Transaction Model</field>
+    </record>
+    <record id="dsf_controls_res_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_controls"/>
+        <field name="field_name">res_id</field>
+        <field name="label">Transaction Record</field>
+    </record>
+    <record id="dsf_controls_requested_by_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_controls"/>
+        <field name="field_name">requested_by_id</field>
+        <field name="label">Requested By</field>
+    </record>
+    <record id="dsf_controls_expiry_datetime" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_controls"/>
+        <field name="field_name">expiry_datetime</field>
+        <field name="label">Expiry</field>
+    </record>
+    <record id="dsf_controls_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_controls"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 12. odoo_status (read-only invoice/payment status — R-010) -->
+    <record id="dataset_odoo_status" model="beast.report.dataset">
+        <field name="code">odoo_status</field>
+        <field name="name">Odoo Invoice/Payment Status</field>
+        <field name="model_name">account.move</field>
+        <field name="description">Approved READ-ONLY invoice/payment status fields (Reconciliation R-010 — BEAST never writes account.move).</field>
+    </record>
+    <record id="dsf_odoo_name" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_odoo_status"/>
+        <field name="field_name">name</field>
+        <field name="label">Document Number</field>
+    </record>
+    <record id="dsf_odoo_ref" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_odoo_status"/>
+        <field name="field_name">ref</field>
+        <field name="label">Vendor Reference</field>
+    </record>
+    <record id="dsf_odoo_partner_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_odoo_status"/>
+        <field name="field_name">partner_id</field>
+        <field name="label">Partner</field>
+    </record>
+    <record id="dsf_odoo_invoice_date" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_odoo_status"/>
+        <field name="field_name">invoice_date</field>
+        <field name="label">Invoice Date</field>
+    </record>
+    <record id="dsf_odoo_amount_total" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_odoo_status"/>
+        <field name="field_name">amount_total</field>
+        <field name="label">Amount Total</field>
+    </record>
+    <record id="dsf_odoo_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_odoo_status"/>
+        <field name="field_name">state</field>
+        <field name="label">Status</field>
+    </record>
+    <record id="dsf_odoo_payment_state" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_odoo_status"/>
+        <field name="field_name">payment_state</field>
+        <field name="label">Payment Status</field>
+    </record>
+    <record id="dsf_odoo_company_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_odoo_status"/>
+        <field name="field_name">company_id</field>
+        <field name="label">Company</field>
+    </record>
+
+    <!-- 13. audit (build addition — restricted to Auditor/Admin) -->
+    <record id="dataset_audit" model="beast.report.dataset">
+        <field name="code">audit</field>
+        <field name="name">Audit Events</field>
+        <field name="model_name">beast.audit.event</field>
+        <field name="description">Immutable audit trail — dataset restricted to Auditor and Administrator.</field>
+        <field name="restricted_group_xmlid">beast_proc_core.group_role_auditor</field>
+    </record>
+    <record id="dsf_audit_model_name" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_audit"/>
+        <field name="field_name">model_name</field>
+        <field name="label">Model</field>
+    </record>
+    <record id="dsf_audit_res_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_audit"/>
+        <field name="field_name">res_id</field>
+        <field name="label">Record</field>
+    </record>
+    <record id="dsf_audit_action_code" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_audit"/>
+        <field name="field_name">action_code</field>
+        <field name="label">Action Code</field>
+    </record>
+    <record id="dsf_audit_family" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_audit"/>
+        <field name="field_name">family</field>
+        <field name="label">Family</field>
+    </record>
+    <record id="dsf_audit_stage_code" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_audit"/>
+        <field name="field_name">stage_code</field>
+        <field name="label">Stage</field>
+    </record>
+    <record id="dsf_audit_user_id" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_audit"/>
+        <field name="field_name">user_id</field>
+        <field name="label">User</field>
+    </record>
+    <record id="dsf_audit_event_at" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_audit"/>
+        <field name="field_name">event_at</field>
+        <field name="label">Event Time</field>
+    </record>
+    <record id="dsf_audit_reason" model="beast.report.dataset.field">
+        <field name="dataset_id" ref="dataset_audit"/>
+        <field name="field_name">reason</field>
+        <field name="label">Reason</field>
+    </record>
+</odoo>

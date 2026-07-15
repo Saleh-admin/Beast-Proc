@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_home_dashboard_form" model="ir.ui.view">
+        <field name="name">beast.home.dashboard.form</field>
+        <field name="model">beast.home.dashboard</field>
+        <field name="arch" type="xml">
+            <form string="Command Center">
+                <sheet>
+                    <h1>BEAST PROC Command Center (ZHOME)</h1>
+                    <p class="text-muted">Live counts — every tile drills to
+                        the underlying records.</p>
+                    <separator string="My Work"/>
+                    <div class="oe_button_box" name="kpi_box_my">
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_my_prs" icon="fa-file-text-o">
+                            <field name="my_pr_count" widget="statinfo"
+                                   string="My Open PRs"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_pending_approvals" icon="fa-check-square-o">
+                            <field name="approval_pending_count" widget="statinfo"
+                                   string="Pending My Approval"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_open_tasks" icon="fa-tasks">
+                            <field name="task_open_count" widget="statinfo"
+                                   string="My Open Tasks"/>
+                        </button>
+                    </div>
+                    <separator string="Procurement Pipeline"/>
+                    <div class="oe_button_box" name="kpi_box_pipeline">
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_all_prs" icon="fa-files-o">
+                            <field name="all_pr_count" widget="statinfo"
+                                   string="All Open PRs"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_active_tenders" icon="fa-gavel">
+                            <field name="tender_active_count" widget="statinfo"
+                                   string="Active Tenders"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_blocked_contracts" icon="fa-lock">
+                            <field name="contract_blocked_count" widget="statinfo"
+                                   string="Gate-Blocked Contracts"/>
+                        </button>
+                    </div>
+                    <separator string="Controls &amp; Exceptions"/>
+                    <div class="oe_button_box" name="kpi_box_controls">
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_open_ncrs" icon="fa-exclamation-triangle">
+                            <field name="ncr_open_count" widget="statinfo"
+                                   string="Open NCRs"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_late_bids" icon="fa-clock-o">
+                            <field name="late_bid_count" widget="statinfo"
+                                   string="Late Bids"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_active_fasttracks" icon="fa-bolt">
+                            <field name="ft_active_count" widget="statinfo"
+                                   string="Active Fast Tracks"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_audit_today" icon="fa-shield">
+                            <field name="audit_today_count" widget="statinfo"
+                                   string="Audit Events Today"/>
+                        </button>
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- ZHOME — exact xmlid expected by the core T-code palette -->
+    <record id="action_zhome" model="ir.actions.act_window">
+        <field name="name">Command Center (ZHOME)</field>
+        <field name="res_model">beast.home.dashboard</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+    </record>
+</odoo>

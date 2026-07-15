@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================= Report definitions ================= -->
+    <record id="view_beast_report_definition_tree" model="ir.ui.view">
+        <field name="name">beast.report.definition.tree</field>
+        <field name="model">beast.report.definition</field>
+        <field name="arch" type="xml">
+            <tree decoration-muted="state == 'archived'"
+                  decoration-info="state == 'draft'">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="dataset_id"/>
+                <field name="groupby_default"/>
+                <field name="measure_fields"/>
+                <field name="published_by_id"/>
+                <field name="state" widget="badge"/>
+                <button name="action_execute" type="object" string="Execute"
+                        icon="fa-play" attrs="{'invisible': [('state', '=', 'archived')]}"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_report_definition_form" model="ir.ui.view">
+        <field name="name">beast.report.definition.form</field>
+        <field name="model">beast.report.definition</field>
+        <field name="arch" type="xml">
+            <form string="Report Definition">
+                <header>
+                    <button name="action_execute" type="object" string="Execute (F8)"
+                            class="btn-primary"
+                            attrs="{'invisible': [('state', '=', 'archived')]}"/>
+                    <button name="action_execute_async" type="object"
+                            string="Execute (Background)"
+                            attrs="{'invisible': [('state', '=', 'archived')]}"/>
+                    <button name="action_publish" type="object" string="Publish"
+                            class="btn-primary" states="draft"
+                            groups="beast_proc_core.group_beast_admin"
+                            help="Maker-checker: the publisher must differ from the creator."/>
+                    <button name="action_log_export_csv" type="object"
+                            string="Register Export (CSV)"
+                            attrs="{'invisible': [('state', '=', 'archived')]}"/>
+                    <button name="action_log_export_xlsx" type="object"
+                            string="Register Export (XLSX)"
+                            attrs="{'invisible': [('state', '=', 'archived')]}"/>
+                    <button name="action_archive_definition" type="object"
+                            string="Archive" states="published"
+                            groups="beast_proc_core.group_beast_admin"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,published"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="dataset_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="default_domain"/>
+                            <field name="groupby_default"/>
+                            <field name="measure_fields"/>
+                            <field name="published_by_id"/>
+                            <field name="published_at"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Description">
+                            <field name="description"/>
+                        </page>
+                        <page string="Selection Screen">
+                            <field name="selection_fields"
+                                   placeholder='[{"field": "state", "label": "Status", "type": "selection"}]'/>
+                        </page>
+                        <page string="Variants">
+                            <field name="variant_ids">
+                                <tree editable="bottom">
+                                    <field name="name"/>
+                                    <field name="user_id"/>
+                                    <field name="domain_json"/>
+                                    <field name="groupby"/>
+                                    <field name="is_shared"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_report_definition_kanban" model="ir.ui.view">
+        <field name="name">beast.report.definition.kanban</field>
+        <field name="model">beast.report.definition</field>
+        <field name="arch" type="xml">
+            <kanban class="o_kanban_mobile">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="dataset_id"/>
+                <field name="description"/>
+                <field name="state"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_global_click">
+                            <div class="o_kanban_record_top">
+                                <strong class="o_kanban_record_title">
+                                    <field name="code"/> — <field name="name"/>
+                                </strong>
+                            </div>
+                            <div class="o_kanban_record_body">
+                                <field name="dataset_id"/>
+                            </div>
+                            <div class="o_kanban_record_bottom mt-2">
+                                <div class="oe_kanban_bottom_left">
+                                    <field name="state" widget="label_selection"
+                                           options="{'classes': {'draft': 'info', 'published': 'success', 'archived': 'default'}}"/>
+                                </div>
+                                <div class="oe_kanban_bottom_right">
+                                    <button name="action_execute" type="object"
+                                            class="btn btn-primary btn-sm">Execute</button>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_beast_report_definition_search" model="ir.ui.view">
+        <field name="name">beast.report.definition.search</field>
+        <field name="model">beast.report.definition</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="dataset_id"/>
+                <filter string="Published" name="published"
+                        domain="[('state', '=', 'published')]"/>
+                <filter string="Drafts" name="draft"
+                        domain="[('state', '=', 'draft')]"/>
+                <group expand="0" string="Group By">
+                    <filter string="Dataset" name="group_dataset"
+                            context="{'group_by': 'dataset_id'}"/>
+                    <filter string="Status" name="group_state"
+                            context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- ZREP01 — Reporting Center: the published governed catalogue -->
+    <record id="action_zrep01" model="ir.actions.act_window">
+        <field name="name">Reporting Center (ZREP01)</field>
+        <field name="res_model">beast.report.definition</field>
+        <field name="view_mode">kanban,tree,form</field>
+        <field name="domain">[('state', '=', 'published')]</field>
+        <field name="context">{'search_default_group_dataset': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No published reports yet.</p>
+            <p>Governed ready reports appear here once published through the
+               maker-checker workflow (ZRPTB01).</p>
+        </field>
+    </record>
+
+    <!-- ZRPTB01 — Report Builder: all definitions including drafts -->
+    <record id="action_zrptb01" model="ir.actions.act_window">
+        <field name="name">Report Builder (ZRPTB01)</field>
+        <field name="res_model">beast.report.definition</field>
+        <field name="view_mode">tree,kanban,form</field>
+        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Build your first governed report.</p>
+            <p>Pick a semantic dataset, define filters/grouping/measures and
+               save as draft. A BEAST administrator (other than you) publishes it.</p>
+        </field>
+    </record>
+
+    <!-- ================= Semantic datasets (admin) ================= -->
+    <record id="view_beast_report_dataset_tree" model="ir.ui.view">
+        <field name="name">beast.report.dataset.tree</field>
+        <field name="model">beast.report.dataset</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="model_name"/>
+                <field name="restricted_group_xmlid"/>
+                <field name="active" widget="boolean_toggle"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_report_dataset_form" model="ir.ui.view">
+        <field name="name">beast.report.dataset.form</field>
+        <field name="model">beast.report.dataset</field>
+        <field name="arch" type="xml">
+            <form string="Semantic Dataset">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="model_name"/>
+                        </group>
+                        <group>
+                            <field name="active"/>
+                            <field name="restricted_group_xmlid"/>
+                        </group>
+                    </group>
+                    <field name="description"/>
+                    <notebook>
+                        <page string="Approved Fields">
+                            <field name="field_ids">
+                                <tree editable="bottom">
+                                    <field name="field_name"/>
+                                    <field name="label"/>
+                                    <field name="exposed"/>
+                                    <field name="restricted_group_xmlid"/>
+                                </tree>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_report_dataset" model="ir.actions.act_window">
+        <field name="name">Semantic Datasets</field>
+        <field name="res_model">beast.report.dataset</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+</odoo>
