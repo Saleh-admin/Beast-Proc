@@ -73,3 +73,44 @@ navigation over the existing controls.
 ## Suggested order if approved
 A (1–3) → B (4–6) → C (7–9) → D (10–12). Each phase ends with the full suite
 green + beast_dev upgrade, one commit per phase.
+
+## Bucket list — UI/UX comparison & remediation project (user request 2026-07-16, NOT STARTED)
+
+Full visual remediation of every BEAST PROC screen against the approved
+reference UI in the handoff blueprint (Ticket §3 UX/ECC Standards, PART 1A
+screen build script F.1–F.34, PART 1B Complete Screen Atlas / SA.1–SA.105
+coverage matrix). Backend logic and workflows are DONE and must not be
+rebuilt — this is presentation only.
+
+Approach (agreed):
+1. Drive the app with Playwright; screenshot every implemented screen at a
+   consistent desktop resolution (harness already exists from the tour
+   recording: tools-side login/warm-boot pattern).
+2. Screen-by-screen gap analysis BEFORE code: shell, header/command bar,
+   navigation, object-page structure, tabs, form grouping, field alignment
+   and density, tables/worklists, status indicators, timeline/"YOU ARE HERE
+   NOW", search/filter/report layouts, button hierarchy, empty/loading/
+   validation/error states.
+3. Build a reusable BEAST design system in beast_proc_theme (design tokens:
+   typography, spacing, colors, borders; shared components: form controls,
+   buttons, status badges, tabs, tables, toolbars, search-help dialogs,
+   timelines, messages/alerts) — never style screens independently; native
+   Odoo components first, extended consistently.
+4. No business logic in XML/CSS/JS; no breakage of models, permissions,
+   actions, workflows or the automated suite (273 green).
+5. Verify each updated screen in the browser; add Playwright
+   screenshot-based regression tests for the critical screens.
+6. Document unavoidable Odoo-platform differences.
+7. Deliverable: browser screenshots of the updated implementation + a final
+   visual comparison report (screen · original issue · reference behavior ·
+   implemented correction · remaining limitation · evidence).
+
+UI rules to honor: dense-but-readable enterprise layout; consistent field
+widths/alignment; clear separation header/actions/workflow/content/audit;
+primary vs secondary vs destructive button hierarchy; no oversized cards or
+whitespace deserts; key transaction info visible without scrolling; tables
+with filtering/grouping/sorting/column selection/drill-down; timeline,
+status and current responsibility immediately understandable; validation
+messages state problem + required action; desktop enterprise is the primary
+target. Retain the approved SAP ECC-style visual language while behaving
+like a coherent modern Odoo application.
