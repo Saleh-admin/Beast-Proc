@@ -28,3 +28,4 @@ enterprise.zip
 
 # UI sweep chromium profile (evidence screenshots ARE committed)
 docs/uiux/.chrome_profile/
+docs/uiux/.flow_profiles/
