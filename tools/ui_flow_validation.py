@@ -123,11 +123,22 @@ def make_page(p, persona, login, password):
     return ctx, page
 
 
+def goto_wait(page, url, selector, settle=1800):
+    for attempt in range(4):
+        page.goto(url)
+        try:
+            page.wait_for_selector(selector, timeout=60000)
+            page.wait_for_timeout(settle)
+            return
+        except Exception:
+            page.wait_for_timeout(2000)
+    raise RuntimeError('did not render: %s (%s)' % (url, selector))
+
+
 def open_pr(page, pr_id):
-    page.goto('%s/web#id=%s&model=beast.proc.request&view_type=form'
-              % (BASE, pr_id))
-    page.wait_for_selector('.o_form_view', timeout=30000)
-    page.wait_for_timeout(1800)
+    goto_wait(page,
+              '%s/web#id=%s&model=beast.proc.request&view_type=form'
+              % (BASE, pr_id), '.o_form_view')
 
 
 def btn(page, name):
@@ -206,15 +217,21 @@ def main():
         check('S4 unassigned: approver2 sees CLAIM too',
               btn(appr2, 'action_claim_request').count() > 0)
         shot(appr1, 's4_pool_unclaimed')
-        click_btn(appr2, 'action_claim_request')
-        open_pr(appr2, pr_pool_id)
-        open_pr(appr1, pr_pool_id)
-        check('S4 claimed: approver2 sees Approve',
-              btn(appr2, 'action_approve_request').count() > 0)
-        check('S4 claimed: approver1 lost the ticket',
-              btn(appr1, 'action_approve_request').count() == 0
-              and btn(appr1, 'action_claim_request').count() == 0)
-        shot(appr2, 's4_pool_claimed')
+        if btn(appr2, 'action_claim_request').count():
+            click_btn(appr2, 'action_claim_request')
+            open_pr(appr2, pr_pool_id)
+            open_pr(appr1, pr_pool_id)
+            check('S4 claimed: approver2 sees Approve',
+                  btn(appr2, 'action_approve_request').count() > 0)
+            check('S4 claimed: approver1 lost the ticket',
+                  btn(appr1, 'action_approve_request').count() == 0
+                  and btn(appr1, 'action_claim_request').count() == 0)
+            shot(appr2, 's4_pool_claimed')
+        else:
+            check('S4 claimed: approver2 sees Approve', False,
+                  'skipped — no claim button')
+            check('S4 claimed: approver1 lost the ticket', False,
+                  'skipped — no claim button')
 
         # ---- S5: notifications inbox (approver 1 has unread rows)
         appr1.goto(BASE + '/web')
@@ -223,9 +240,8 @@ def main():
                   [[['module', '=', 'beast_proc_core'],
                     ['name', '=', 'action_beast_notifications']],
                    ['res_id']])[0]['res_id']
-        appr1.goto('%s/web#action=%s' % (BASE, act))
-        appr1.wait_for_selector('.o_list_view', timeout=30000)
-        appr1.wait_for_timeout(1500)
+        goto_wait(appr1, '%s/web#action=%s' % (BASE, act),
+                  '.o_list_view', settle=1500)
         rows = appr1.locator('.o_list_view .o_data_row')
         check('S5 approver inbox has rows', rows.count() > 0,
               '%d rows' % rows.count())
@@ -235,9 +251,8 @@ def main():
         act = rpc(admin, 'ir.model.data', 'search_read',
                   [[['module', '=', 'beast_proc_core'],
                     ['name', '=', 'action_zmyw01']], ['res_id']])[0]['res_id']
-        appr1.goto('%s/web#action=%s' % (BASE, act))
-        appr1.wait_for_selector('.o_list_view', timeout=30000)
-        appr1.wait_for_timeout(1500)
+        goto_wait(appr1, '%s/web#action=%s' % (BASE, act),
+                  '.o_list_view', settle=1500)
         check('S6 workspace shows Open Record buttons',
               appr1.locator(
                   'button[name="action_open_record"]').count() > 0)

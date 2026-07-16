@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from odoo import fields
 
-SEED_VERSION = '3'  # v3: approver semantics demo (claim pool / assigned / chain)
+SEED_VERSION = '4'  # v4: named demo rows normalized to mode=single (pre-default-change rows were sequential)
 
 ICP = env['ir.config_parameter'].sudo()
 if ICP.get_param('beast_demo.seed_version') == SEED_VERSION:
@@ -95,14 +95,20 @@ else:
                     env.ref('beast_proc_core.group_role_award_approver').id,
                 ])]})
 
-    # approval matrix rows (the demo approver decides every stage)
+    # approval matrix rows (the demo approver decides every stage).
+    # v4: rows created before the mode-default change carry 'sequential' —
+    # normalize the named demo rows to 'single' (assigned semantics).
     for stage in ('business_review', 'budget_check', 'doa_approval',
                   'awarded'):
-        get_or_create('beast.approval.matrix',
-                      [('stage_code', '=', stage)],
-                      {'stage_code': stage,
-                       'value_from': 0, 'value_to': 0,
-                       'approver_user_id': approver.id})
+        row = get_or_create('beast.approval.matrix',
+                            [('stage_code', '=', stage),
+                             ('approver_user_id', '=', approver.id)],
+                            {'stage_code': stage,
+                             'value_from': 0, 'value_to': 0,
+                             'mode': 'single',
+                             'approver_user_id': approver.id})
+        if row.mode != 'single':
+            row.write({'mode': 'single'})
 
     # seed v3 — the three approver semantics, testable live:
     # small PRs (<100k): single named approver (assigned, as before);
@@ -258,7 +264,9 @@ else:
     made.append((pr.reference, pr.state))
 
     pr = make_pr('in Sourcing (direct-low route assessed)', 90000.0,
-                 free_line=True)
+                 free_line=False)  # catalogue-only policy: submitted PRs
+                                    # carry approved items (the DRAFT PR
+                                    # above keeps the free-line demo)
     pr.action_submit()
     pr.beast_instance_id.advance(reason='Demo: intake complete')
     approve_open(pr)
