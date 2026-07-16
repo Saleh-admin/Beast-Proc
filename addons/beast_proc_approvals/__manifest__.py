@@ -23,6 +23,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'security/ir.model.access.csv',
         'security/approval_rules.xml',
         'views/approvals_views.xml',
+        'views/refuse_wizard_views.xml',
     ],
     'application': False,
     'installable': True,

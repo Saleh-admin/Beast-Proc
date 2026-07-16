@@ -102,8 +102,14 @@
             <xpath expr="//header/button[@name='action_approve']" position="attributes">
                 <attribute name="attrs">{'invisible': ['|', ('user_status', '!=', 'pending'), ('beast_requires_claim', '=', True)]}</attribute>
             </xpath>
+            <!-- BEAST requests refuse through the TARGETED wizard
+                 (correction instruction + return stage, Ticket 9.2) -->
             <xpath expr="//header/button[@name='action_refuse']" position="attributes">
-                <attribute name="attrs">{'invisible': ['|', ('user_status', '!=', 'pending'), ('beast_requires_claim', '=', True)]}</attribute>
+                <attribute name="attrs">{'invisible': ['|', '|', ('user_status', '!=', 'pending'), ('beast_requires_claim', '=', True), ('beast_instance_id', '!=', False)]}</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_refuse']" position="after">
+                <button name="action_open_refuse_wizard" type="object" string="Refuse"
+                        attrs="{'invisible': ['|', '|', ('user_status', '!=', 'pending'), ('beast_requires_claim', '=', True), ('beast_instance_id', '=', False)]}"/>
             </xpath>
             <xpath expr="//sheet" position="inside">
                 <group attrs="{'invisible': [('beast_instance_id', '=', False)]}"

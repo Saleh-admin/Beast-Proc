@@ -46,6 +46,48 @@ class TestApprovalStageWiring(TransactionCase):
         request.with_user(self.approver).action_approve()
         self.assertEqual(instance.current_stage_id.code, 'approved')
 
+    def _approval_activities(self, user):
+        model_id = self.env['ir.model']._get_id('res.partner')
+        return self.env['mail.activity'].sudo().search([
+            ('res_model_id', '=', model_id),
+            ('res_id', '=', self.record.id),
+            ('user_id', '=', user.id),
+            ('summary', 'like', 'Decide approval%')])
+
+    def test_approver_activity_points_at_the_record(self):
+        """One-page flow item 5: the approver's to-do lands on the governed
+        record and closes itself on decision."""
+        instance = self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.WIRE')
+        instance.advance(reason='to review')
+        self.assertTrue(self._approval_activities(self.approver))
+        request = instance.approval_request_ids
+        request.with_user(self.approver).action_approve()
+        self.assertFalse(self._approval_activities(self.approver))
+
+    def test_claim_narrows_approver_activities(self):
+        member2 = self._second_approver()
+        role = self.env['res.groups'].create({
+            'name': 'Wire Activity Role',
+            'category_id': self.env.ref(
+                'beast_proc_core.module_category_beast_proc').id,
+            'users': [(6, 0, (self.approver | member2).ids)],
+        })
+        self.env['beast.approval.matrix'].search(
+            [('stage_code', '=', 'business_review')]).write(
+            {'mode': 'single', 'approver_user_id': False,
+             'approver_group_id': role.id})
+        instance = self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.WIRE')
+        instance.advance()
+        # unassigned: every eligible member is told
+        self.assertTrue(self._approval_activities(self.approver))
+        self.assertTrue(self._approval_activities(member2))
+        # claimed: only the claimer keeps the to-do
+        instance.sudo().approval_request_ids.with_user(member2).action_claim()
+        self.assertFalse(self._approval_activities(self.approver))
+        self.assertTrue(self._approval_activities(member2))
+
     def test_idempotent_no_duplicate_requests(self):
         instance = self.env['beast.workflow.instance'].start(self.record, 'TEST.WIRE')
         instance.advance()
@@ -58,6 +100,29 @@ class TestApprovalStageWiring(TransactionCase):
         request = instance.approval_request_ids
         request.with_user(self.approver).action_refuse()
         self.assertEqual(instance.current_stage_id.code, 'submitted')
+
+    def test_targeted_refusal_returns_to_chosen_stage(self):
+        """One-page flow item 8: the refusal wizard carries the correction
+        instruction and the chosen return stage into the engine."""
+        instance = self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.WIRE')
+        instance.advance(reason='to review')
+        request = instance.sudo().approval_request_ids
+        submitted = instance.workflow_id.get_stage('submitted')
+        wizard = self.env['beast.approval.refuse.wizard'].with_user(
+            self.approver).create({
+                'request_id': request.id,
+                'return_stage_id': submitted.id,
+                'instruction': 'Fix the specification on line 2'})
+        self.assertIn(submitted, wizard.allowed_stage_ids)
+        wizard.action_refuse()
+        self.assertEqual(instance.current_stage_id.code, 'submitted')
+        note = self.env['beast.timeline.event'].sudo().search([
+            ('instance_id', '=', instance.id),
+            ('stage_code', '=', 'submitted'),
+            ('status', '=', 'current')], order='id desc', limit=1).note
+        self.assertIn('CORRECTION REQUIRED', note or '')
+        self.assertIn('line 2', note or '')
 
     def test_non_approver_decision_raises_clearly(self):
         """The legacy app silently no-ops when a non-approver clicks

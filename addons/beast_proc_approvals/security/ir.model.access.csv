@@ -1,2 +1,3 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_beast_doa_seed_migration_admin,beast.doa.seed.migration admin,model_beast_doa_seed_migration,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_approval_refuse_wizard_user,beast.approval.refuse.wizard user,model_beast_approval_refuse_wizard,beast_proc_core.group_beast_user,1,1,1,1

@@ -98,6 +98,7 @@ class ApprovalRequest(models.Model):
             request.message_post(body=_('Ticket claimed by %s — other role '
                                         'members released.')
                                  % self.env.user.name)
+            request._beast_sync_approver_activities()
         return True
 
     def action_unclaim(self):
@@ -111,6 +112,7 @@ class ApprovalRequest(models.Model):
                                         'is open to the role again.')
                                  % self.env.user.name)
             request.sudo().write({'claimed_by_id': False})
+            request._beast_sync_approver_activities()
         return True
 
     def _beast_requires_claim(self):
@@ -183,10 +185,67 @@ class ApprovalRequest(models.Model):
         if not isinstance(approver, models.BaseModel):
             self._beast_assert_can_decide()
         res = super().action_approve(approver=approver)
+        self._beast_sync_approver_activities()
         for request in self:
             request._beast_wake_next_approver()
             request._beast_callback()
         return res
+
+    # ------------------------------------------------------------------
+    # One-page flow item 5: the approver's to-do points at the PR
+    # ------------------------------------------------------------------
+    def _beast_sync_approver_activities(self):
+        """Mirror the PENDING approver lines as to-do activities on the
+        GOVERNED RECORD (not the fronting request): the notification an
+        approver clicks lands on the PR, where the decision buttons are.
+        Re-synced on open/claim/release/wake/decision — closed lines lose
+        their activity, newly pending lines gain one."""
+        todo = self.env.ref('mail.mail_activity_data_todo',
+                            raise_if_not_found=False)
+        for request in self:
+            instance = request.beast_instance_id
+            if not (instance and todo):
+                continue
+            record = self.env[instance.model_name].browse(instance.res_id)
+            if not record.exists():
+                continue
+            summary = _('Decide approval — %s') % (
+                request.beast_stage_code or request.name)
+            open_request = request.request_status in (
+                'new', 'pending', 'under_approval')
+            pending_uids = request.approver_ids.filtered(
+                lambda a: a.status == 'pending').mapped('user_id').ids \
+                if open_request and not request._beast_requires_claim() \
+                else []
+            if open_request and request._beast_requires_claim():
+                # unassigned role ticket: every eligible member is told —
+                # the activity asks them to CLAIM, deciding comes after
+                pending_uids = request.approver_ids.filtered(
+                    lambda a: a.status in ('new', 'pending')
+                ).mapped('user_id').ids
+            model_id = self.env['ir.model']._get_id(record._name)
+            Activity = self.env['mail.activity'].sudo()
+            existing = Activity.search([
+                ('res_model_id', '=', model_id),
+                ('res_id', '=', record.id),
+                ('summary', '=', summary),
+            ])
+            stale = existing.filtered(
+                lambda a: a.user_id.id not in pending_uids)
+            kept = existing - stale
+            stale.unlink()
+            for uid in set(pending_uids) - set(kept.mapped('user_id').ids):
+                Activity.create({
+                    'res_model_id': model_id,
+                    'res_id': record.id,
+                    'activity_type_id': todo.id,
+                    'user_id': uid,
+                    'summary': summary,
+                    'note': _('Approval request "%s" awaits you — the '
+                              'Approve/Refuse (or Claim) buttons are on '
+                              'this record and on the request.')
+                    % request.name,
+                })
 
     def _beast_wake_next_approver(self):
         """Sequential chains: after an approval that leaves the request
@@ -204,11 +263,13 @@ class ApprovalRequest(models.Model):
         if nxt:
             nxt.sudo().write({'status': 'pending'})
             nxt.sudo()._create_activity()
+            self._beast_sync_approver_activities()
 
     def action_refuse(self, approver=None):
         if not isinstance(approver, models.BaseModel):
             self._beast_assert_can_decide()
         res = super().action_refuse(approver=approver)
+        self._beast_sync_approver_activities()
         for request in self:
             request._beast_callback()
         return res
@@ -233,9 +294,32 @@ class ApprovalRequest(models.Model):
                 instance.model_name, instance.res_id, 'APR-REFUSED',
                 stage_code=self.beast_stage_code,
                 reason=_('Refused via Approvals app request %s') % self.display_name)
+            # targeted refusal (Ticket 9.2): the wizard passes the stage to
+            # return to + the correction instruction; a plain refuse keeps
+            # the historical bounce to the first stage
             stages = instance.workflow_id.stage_ids.sorted('sequence')
-            first = stages[:1]
-            instance.return_to(first.code, _('Approval refused: %s') % self.name)
+            target_code = self.env.context.get('beast_return_stage_code')
+            target = target_code and instance.workflow_id.get_stage(
+                target_code) or stages[:1]
+            reason = _('Approval refused: %s') % self.name
+            instruction = self.env.context.get('beast_refusal_instruction')
+            if instruction:
+                reason = _('Approval refused: %s — CORRECTION REQUIRED: '
+                           '%s') % (self.name, instruction)
+            instance.return_to(target.code, reason)
+
+    def action_open_refuse_wizard(self):
+        """Targeted refusal (Ticket 9.2): correction instruction + return
+        stage instead of the generic bounce to the start."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Refuse — return for correction'),
+            'res_model': 'beast.approval.refuse.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'default_request_id': self.id},
+        }
 
     def action_open_beast_record(self):
         """Redirect the approver to the governed transaction (the PR is the
@@ -380,6 +464,8 @@ class BeastApprovalMatrixBridge(models.Model):
             'beast_matrix_row_ids': [(6, 0, rows.ids)],
         })
         request.action_confirm()
+        # one-page flow: the approvers' to-dos land on the governed record
+        request._beast_sync_approver_activities()
         self.env['beast.audit.event'].log(
             instance.model_name, instance.res_id, 'APR-REQUESTED',
             stage_code=stage_code,
