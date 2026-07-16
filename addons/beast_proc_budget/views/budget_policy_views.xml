@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_budget_policy_tree" model="ir.ui.view">
+        <field name="name">beast.budget.policy.tree</field>
+        <field name="model">beast.budget.policy</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom"
+                  decoration-danger="severity == 'fail'"
+                  decoration-warning="severity in ('warning', 'rebudget')">
+                <field name="sequence" widget="handle"/>
+                <field name="check_code"/>
+                <field name="name"/>
+                <field name="severity"/>
+                <field name="tolerance_pct"/>
+                <field name="applies_pr"/>
+                <field name="applies_award"/>
+                <field name="applies_po"/>
+                <field name="auto_reserve_internal"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_budget_policy" model="ir.actions.act_window">
+        <field name="name">Budget Validation Policy (ZBUD02)</field>
+        <field name="res_model">beast.budget.policy</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Configure the Budget Validation Engine</p>
+            <p>Each row is one check: its blocking severity, tolerance and the
+               checkpoints (PR / Award / PO) it applies to.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_budget_policy" name="Budget Validation Policy"
+              parent="beast_proc_core.menu_beast_configuration"
+              action="action_beast_budget_policy" sequence="12"
+              groups="beast_proc_core.group_beast_admin"/>
+</odoo>

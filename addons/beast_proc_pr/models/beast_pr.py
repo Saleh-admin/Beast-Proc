@@ -155,6 +155,14 @@ class BeastProcRequest(models.Model):
              "user's decision — approve/refuse without leaving the page.")
     budget_reservation_count = fields.Integer(
         compute='_compute_budget_reservation_count')
+    # Budget Validation Engine — last structured verdict (platform service
+    # in beast_proc_budget; reused at PR / Award / PO checkpoints)
+    budget_validation_status = fields.Selection([
+        ('pass', 'Pass'), ('info', 'Info'), ('warning', 'Warning'),
+        ('rebudget', 'Rebudget Required'), ('fail', 'Fail')],
+        readonly=True, copy=False, string='Budget Validation')
+    budget_validation_summary = fields.Text(readonly=True, copy=False)
+    budget_validation_json = fields.Text(readonly=True, copy=False)
     cost_string = fields.Char(readonly=True, copy=False,
                               help="Header roll-up of the first line's cost string.")
 
@@ -354,6 +362,15 @@ class BeastProcRequest(models.Model):
             'view_mode': 'tree,form',
             'domain': [('id', 'in', self.approval_request_ids.ids)],
         }
+
+    def action_validate_budget(self):
+        """On-demand run of the Budget Validation Engine (checkpoint 'pr')
+        — the result lands in the Budget Validation tab, explaining every
+        check in procurement terms."""
+        for rec in self:
+            self.env['beast.budget.validation'].validate(rec,
+                                                         checkpoint='pr')
+        return True
 
     def _compute_budget_reservation_count(self):
         # beast_proc_budget is not a dependency — count only when installed

@@ -22,7 +22,9 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'data': [
         'security/ir.model.access.csv',
         'data/beast_budget_data.xml',
+        'data/budget_policy_data.xml',
         'views/budget_views.xml',
+        'views/budget_policy_views.xml',
     ],
     'application': False,
     'installable': True,

@@ -24,6 +24,9 @@
                             string="Refuse"
                             attrs="{'invisible': [('my_pending_approval_id', '=', False)]}"
                             confirm="Refuse? The request returns to its first stage with your refusal recorded."/>
+                    <button name="action_validate_budget" type="object"
+                            string="Validate Budget"
+                            attrs="{'invisible': [('state', 'in', ('closed', 'rejected', 'cancelled'))]}"/>
                     <button name="action_cancel" type="object" string="Cancel"
                             states="draft"
                             confirm="Cancel this purchase request? The record and its audit trail are preserved."/>
@@ -178,6 +181,16 @@
                         </page>
                         <page string="Timeline" name="page_timeline">
                             <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                        <page string="Budget Validation" name="page_budget_validation">
+                            <group>
+                                <field name="budget_validation_status" readonly="1"
+                                       decoration-danger="budget_validation_status == 'fail'"
+                                       decoration-warning="budget_validation_status in ('warning', 'rebudget')"
+                                       decoration-success="budget_validation_status == 'pass'"/>
+                            </group>
+                            <field name="budget_validation_summary" readonly="1" nolabel="1"
+                                   placeholder="Run Validate Budget to see the engine's full verdict — every check, its status and the procurement-friendly reason."/>
                         </page>
                         <page string="Approvals" name="page_approvals">
                             <field name="approval_request_ids" readonly="1">

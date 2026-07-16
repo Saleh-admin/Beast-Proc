@@ -398,23 +398,17 @@ class BeastAward(models.Model):
                 # (restriction may have changed since the tender)
                 line.vendor_profile_id.assert_invitable(
                     reference=rec.reference)
-            # budget must still be cleared for the PR (BUD-001)
+            # budget must still validate for the PR (BUD-001) — the SAME
+            # Budget Validation Engine used at the budget stage and before
+            # PO confirmation, at its 'award' checkpoint
+            if 'beast.budget.validation' in self.env:
+                self.env['beast.budget.validation'].assert_valid(
+                    rec.pr_id, checkpoint='award')
             reservation = self.env['beast.budget.reservation'].search([
                 ('model_name', '=', 'beast.proc.request'),
                 ('res_id', '=', rec.pr_id.id),
-                ('state', '=', 'cleared'),
+                ('state', 'in', ('cleared', 'consumed')),
             ], limit=1)
-            if not reservation:
-                Error.raise_error(
-                    'BUD-001',
-                    reason=_('no cleared budget reservation exists for PR '
-                             '%s — budget must be FULLY cleared before an '
-                             'award recommendation.') % rec.pr_id.reference,
-                    required_action=_('Complete the budget clearance '
-                                      '(flow 9.3) — all-or-nothing, no '
-                                      'partial clearance.'),
-                    owner=_('FP&A Reviewer / Budget Approver'),
-                    reference=rec.reference)
             # non-lowest recommendation requires a mandatory justification
             non_lowest = rec._non_lowest_lines()
             if non_lowest and not (rec.non_lowest_justification or '').strip():
@@ -537,6 +531,10 @@ class BeastAward(models.Model):
         # Sanctioned Phase-8 hook on the tender (system action driven by the
         # DoA decision — sudo: the approver need not hold the tender role).
         self.tender_id.sudo().action_mark_awarded()
+        # engine-managed reservation lifecycle: re-size to the awarded amount
+        if 'beast.budget.validation' in self.env:
+            self.env['beast.budget.validation'].adjust_after_award(
+                self.pr_id, self.amount_total)
         self.beast_audit(
             'AWD-APPROVED', new_value='approved', guardian_flag=False,
             reason=_('Award approved per DoA through approval request %s '

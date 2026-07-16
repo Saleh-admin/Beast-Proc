@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Budget Validation Engine policy — every check/severity/tolerance
+             is configuration (ZBUD02). The seeded defaults REPRODUCE the
+             historical behavior: the reservation + duplicate rules block
+             (BUD-001), the wider financial-context checks surface as
+             warnings/info until the organisation hardens them. -->
+        <record id="policy_context_complete" model="beast.budget.policy">
+            <field name="sequence">10</field>
+            <field name="check_code">context_complete</field>
+            <field name="name">Financial context complete</field>
+            <field name="severity">warning</field>
+        </record>
+        <record id="policy_mapping_legal" model="beast.budget.policy">
+            <field name="sequence">20</field>
+            <field name="check_code">mapping_legal</field>
+            <field name="name">Dimension mappings legal</field>
+            <field name="severity">warning</field>
+        </record>
+        <record id="policy_odoo_budget_line" model="beast.budget.policy">
+            <field name="sequence">30</field>
+            <field name="check_code">odoo_budget_line</field>
+            <field name="name">Odoo budget &amp; budget line located</field>
+            <field name="severity">warning</field>
+        </record>
+        <record id="policy_availability" model="beast.budget.policy">
+            <field name="sequence">40</field>
+            <field name="check_code">availability</field>
+            <field name="name">Available budget covers the amount</field>
+            <field name="severity">warning</field>
+            <field name="tolerance_pct">10.0</field>
+        </record>
+        <record id="policy_period_fiscal" model="beast.budget.policy">
+            <field name="sequence">50</field>
+            <field name="check_code">period_fiscal</field>
+            <field name="name">Budget period &amp; fiscal year</field>
+            <field name="severity">warning</field>
+        </record>
+        <record id="policy_funding_source" model="beast.budget.policy">
+            <field name="sequence">60</field>
+            <field name="check_code">funding_source</field>
+            <field name="name">Funding source identified</field>
+            <field name="severity">info</field>
+        </record>
+        <record id="policy_capex_opex" model="beast.budget.policy">
+            <field name="sequence">70</field>
+            <field name="check_code">capex_opex</field>
+            <field name="name">CAPEX/OPEX classification</field>
+            <field name="severity">info</field>
+        </record>
+        <record id="policy_duplicate_reservation" model="beast.budget.policy">
+            <field name="sequence">80</field>
+            <field name="check_code">duplicate_reservation</field>
+            <field name="name">No duplicate/conflicting reservations</field>
+            <field name="severity">fail</field>
+        </record>
+        <record id="policy_reservation_status" model="beast.budget.policy">
+            <field name="sequence">90</field>
+            <field name="check_code">reservation_status</field>
+            <field name="name">Reservation cleared for the full amount</field>
+            <field name="severity">fail</field>
+            <field name="auto_reserve_internal" eval="False"/>
+        </record>
+    </data>
+</odoo>

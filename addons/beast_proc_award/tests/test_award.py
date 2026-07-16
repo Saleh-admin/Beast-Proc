@@ -115,10 +115,12 @@ class TestAward(TransactionCase):
             'calculation_basis': '70/30 weighted, price-normalized'})
         self._lock_evaluation()
 
-        # budget fully cleared for the PR (BUD-001 backdrop)
-        self.reservation = env['beast.budget.reservation'].create({
-            'model_name': 'beast.proc.request', 'res_id': self.pr.id,
-            'amount': 1000.0, 'state': 'cleared'})
+        # budget already cleared by the PR walk (clear_for at budget_check)
+        # — a second direct-create would trip the engine's duplicate check
+        self.reservation = env['beast.budget.reservation'].search([
+            ('model_name', '=', 'beast.proc.request'),
+            ('res_id', '=', self.pr.id), ('state', '=', 'cleared')], limit=1)
+        self.assertTrue(self.reservation)
 
         self.award = env['beast.award'].create({
             'tender_id': self.tender.id,

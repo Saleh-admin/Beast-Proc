@@ -173,6 +173,13 @@ class PurchaseOrder(models.Model):
                                       'confirm again.'),
                     owner=_('Legal / Contract Manager'),
                     reference=control.reference)
+            # (2b) the Budget Validation Engine re-runs immediately before
+            #      confirmation — the SAME platform service as the budget
+            #      stage and the award (checkpoint 'po'); it also commits
+            #      the reservation once the confirm goes through
+            if 'beast.budget.validation' in self.env:
+                self.env['beast.budget.validation'].assert_valid(
+                    control.pr_id, checkpoint='po')
             # (3) the control must have generated this PO (>= po_created)
             if control.state not in ('po_created', 'issued',
                                      'acknowledged', 'closed'):
@@ -197,7 +204,15 @@ class PurchaseOrder(models.Model):
         # Exactly ONE super() call: the legacy chain
         # (purchase_approvals_flow → juro → revision → base) runs
         # unchanged for every order, BEAST or not.
-        return super(PurchaseOrder, self).button_confirm()
+        res = super(PurchaseOrder, self).button_confirm()
+        # commit (consume) the still-cleared reservation once the confirm
+        # went through — engine-managed lifecycle (no-op when the control
+        # already consumed it at PO creation)
+        if 'beast.budget.validation' in self.env:
+            for order in beast_orders:
+                self.env['beast.budget.validation'].commit_for_po(
+                    order.beast_po_control_id.pr_id, po=order)
+        return res
 
     # ------------------------------------------------------------------
     # D8/D9 (R-018): PO-level Juro hooks are neutralized for BEAST POs.
