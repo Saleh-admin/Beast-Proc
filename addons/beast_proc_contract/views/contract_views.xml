@@ -148,10 +148,13 @@
                                     <field name="juro_contract_id"/>
                                     <field name="juro_external_ref"
                                            placeholder="Juro contract id — the webhook auto-links by it"/>
+                                    <field name="agreement_type" widget="radio"/>
                                 </group>
                                 <group>
                                     <field name="juro_status_raw"/>
                                     <field name="juro_internal_url" widget="url"/>
+                                    <field name="framework_coverage_id"
+                                           attrs="{'invisible': [('agreement_type', '!=', 'framework')]}"/>
                                 </group>
                             </group>
                             <group string="Coverage Validation">

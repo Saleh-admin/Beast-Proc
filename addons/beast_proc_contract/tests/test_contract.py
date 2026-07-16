@@ -84,6 +84,47 @@ class TestContract(TransactionCase):
             ('action_code', '=', action_code)])
 
     # ------------------------------------------------------------------
+    # Juro ↔ framework coverage bridge (third-batch item 3)
+    # ------------------------------------------------------------------
+    def test_signed_framework_agreement_derives_coverage(self):
+        Coverage = self.env['beast.framework.coverage'].sudo()
+        self._set_valid_coverage_window()
+        self.index.write({'agreement_type': 'framework'})
+        self.index.action_simulate_juro_signature()
+        coverage = Coverage.search(
+            [('contract_index_id', '=', self.index.id)])
+        self.assertEqual(len(coverage), 1)
+        self.assertEqual(coverage.state, 'active')
+        self.assertEqual(coverage.vendor_profile_id, self.profile)
+        self.assertEqual(coverage.ceiling_amount, 7000000.0)
+        self.assertEqual(coverage.date_from, self.index.date_from)
+        self.assertEqual(coverage.date_to, self.index.date_to)
+        self.assertEqual(self.index.framework_coverage_id, coverage)
+        self.assertTrue(self._audits(self.index, 'INT-JURO-COVERAGE'))
+        # idempotent: a re-sync refreshes the SAME row
+        self.index.write({'ceiling_amount': 8000000.0})
+        self.index._sync_from_juro()
+        coverage2 = Coverage.search(
+            [('contract_index_id', '=', self.index.id)])
+        self.assertEqual(coverage, coverage2)
+        self.assertEqual(coverage2.ceiling_amount, 8000000.0)
+
+    def test_incomplete_framework_agreement_skips_coverage(self):
+        # no dates/ceiling: the sync succeeds, coverage is NOT derived,
+        # the gap is explained on the chatter
+        self.index.write({'agreement_type': 'framework'})
+        self.index.action_simulate_juro_signature()
+        self.assertFalse(self.env['beast.framework.coverage'].sudo().search(
+            [('contract_index_id', '=', self.index.id)]))
+        self.assertEqual(self.index.state, 'signed')
+
+    def test_one_off_contract_never_derives_coverage(self):
+        self._set_valid_coverage_window()
+        self.index.action_simulate_juro_signature()
+        self.assertFalse(self.env['beast.framework.coverage'].sudo().search(
+            [('contract_index_id', '=', self.index.id)]))
+
+    # ------------------------------------------------------------------
     # Status map seed
     # ------------------------------------------------------------------
     def test_status_map_seed_rows(self):
