@@ -101,6 +101,35 @@ class TestApprovalStageWiring(TransactionCase):
         request.with_user(self.approver).action_refuse()
         self.assertEqual(instance.current_stage_id.code, 'submitted')
 
+    def test_matrix_mode_defaults_single_and_role_xor_user(self):
+        """Third-batch item 1: hand-made rows default to the claimable
+        'single' semantic, and a row cannot carry BOTH a role and a named
+        approver."""
+        from odoo.addons.beast_proc_core.models.beast_error_code import (
+            BeastProcError)
+        Matrix = self.env['beast.approval.matrix']
+        row = Matrix.search(
+            [('stage_code', '=', 'business_review')], limit=1)
+        self.assertEqual(row.mode, 'single')   # setUp row set no mode
+        with self.assertRaises(BeastProcError):
+            Matrix.create({
+                'stage_code': 'business_review',
+                'value_from': 0, 'value_to': 0,
+                'approver_user_id': self.approver.id,
+                'approver_group_id': self.env.ref(
+                    'beast_proc_core.group_role_buyer').id})
+
+    def test_single_named_approver_is_stamped_assigned(self):
+        """A request resolving to exactly one approver is ASSIGNED — the
+        claimed-by stamp is written without a claim step."""
+        instance = self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.WIRE')
+        instance.advance(reason='to review')
+        request = instance.sudo().approval_request_ids
+        self.assertEqual(request.claimed_by_id, self.approver)
+        request.with_user(self.approver).action_approve()
+        self.assertEqual(instance.current_stage_id.code, 'approved')
+
     def test_targeted_refusal_returns_to_chosen_stage(self):
         """One-page flow item 8: the refusal wizard carries the correction
         instruction and the chosen return stage into the engine."""

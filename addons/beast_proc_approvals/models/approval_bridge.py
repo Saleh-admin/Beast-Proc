@@ -464,6 +464,11 @@ class BeastApprovalMatrixBridge(models.Model):
             'beast_matrix_row_ids': [(6, 0, rows.ids)],
         })
         request.action_confirm()
+        if len(approvers) == 1:
+            # a single resolved approver IS the assignment — stamp it so
+            # ownership is visible without a claim step
+            request.sudo().write(
+                {'claimed_by_id': approvers[0][2]['user_id']})
         # one-page flow: the approvers' to-dos land on the governed record
         request._beast_sync_approver_activities()
         self.env['beast.audit.event'].log(

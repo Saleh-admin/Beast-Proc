@@ -247,9 +247,13 @@
                         </group>
                     </group>
                     <group>
-                        <group string="Approver Resolution">
-                            <field name="approver_group_id"/>
-                            <field name="approver_user_id"/>
+                        <group string="Approver Resolution — role OR named user, never both">
+                            <field name="approver_group_id"
+                                   attrs="{'readonly': [('approver_user_id', '!=', False)]}"
+                                   help="Role authority: every member sees the ticket and one CLAIMS it (mode Single). Clear the named approver to use a role."/>
+                            <field name="approver_user_id"
+                                   attrs="{'readonly': [('approver_group_id', '!=', False)]}"
+                                   help="Named authority: the approval is ASSIGNED to this user directly. Clear the role to name a user."/>
                         </group>
                         <group string="Alternate (legacy mechanics preserved)">
                             <field name="alt_user_id"/>

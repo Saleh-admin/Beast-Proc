@@ -202,3 +202,28 @@ coordinates, driven by budgetary positions:
   panel (POs/invoice status/receipt progress), vendor snapshot chips
   (invitations + award lines), cycle-time chips on the journey rail.
 - Claim/assign-to-me mechanic on role-based approvals (see item 3). **DONE** (Claim / Release Claim on BEAST requests, single-mode role tickets; claimed-by tracked; released members blocked with a clear message). **EXTENDED 2026-07-16**: claiming is now MANDATORY for unassigned multi-member role tickets — decision buttons hidden and server-refused until claimed (assigned-approver-only decisions).
+
+## Bucket list — items added 2026-07-16 (third batch)
+
+1. **Approval-matrix config surface + claim semantics** — make ZAPR01 clearly
+   express EITHER a role OR a named approver (constraint), change
+   `beast.approval.matrix.mode` default from `sequential` to `single` (two
+   approvers on one stage were silently becoming a required chain instead of
+   a claimable pool), auto-stamp `claimed_by_id` on single-approver requests
+   (named user → visibly assigned), and seed ACTIVE demo rows exercising all
+   three semantics (claim pool / assigned user / sequential chain) with the
+   role assignments to back them.
+
+2. **Sourcing workbench optimization (procurement)** — NOT STARTED:
+   per-category assessment instead of first-line-only; rank covering
+   frameworks by remaining ceiling/expiry/vendor score instead of
+   first-match; resolve SAR from PR currency (R-011); route deviation
+   approval through the approval matrix rather than the hardcoded
+   Head-of-Procurement group; category-aware buyer assignment; configurable
+   block-vs-warn anti-splitting.
+
+3. **Framework coverage ↔ Juro link** — NOT STARTED, DECISION PENDING:
+   framework coverage is a native BEAST register (beast.framework.coverage),
+   not sourced from Juro. Decide whether coverage rows should be derived
+   from / linked to signed Juro framework contracts and wire
+   consumed_amount to call-offs (currently manual).

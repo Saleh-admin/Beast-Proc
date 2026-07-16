@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from odoo import fields
 
-SEED_VERSION = '2'  # v2: doa_approval matrix row (DoA staging after budget)
+SEED_VERSION = '3'  # v3: approver semantics demo (claim pool / assigned / chain)
 
 ICP = env['ir.config_parameter'].sudo()
 if ICP.get_param('beast_demo.seed_version') == SEED_VERSION:
@@ -103,6 +103,48 @@ else:
                       {'stage_code': stage,
                        'value_from': 0, 'value_to': 0,
                        'approver_user_id': approver.id})
+
+    # seed v3 — the three approver semantics, testable live:
+    # small PRs (<100k): single named approver (assigned, as before);
+    # 100k-500k business review: ROLE CLAIM POOL (either demo approver
+    # claims, the other stops seeing it);
+    # 500k+ business review: genuine SEQUENTIAL CHAIN (approver then
+    # approver 2, in order). Login: beast_demo_approver2 / Demo!2026
+    approver2 = env['res.users'].search(
+        [('login', '=', 'beast_demo_approver2')], limit=1)
+    if not approver2:
+        approver2 = env['res.users'].with_context(
+            no_reset_password=True).create({
+                'name': 'Demo Approver 2', 'login': 'beast_demo_approver2',
+                'email': 'demo.approver2@beast.test', 'password': 'Demo!2026',
+                'notification_type': 'inbox',
+                'groups_id': [(6, 0, [
+                    env.ref('base.group_user').id,
+                    env.ref('approvals.group_approval_user').id,
+                    env.ref('purchase.group_purchase_user').id,
+                    env.ref('beast_proc_core.group_role_business_approver').id,
+                ])]})
+    pool_role = env.ref('beast_proc_core.group_role_business_approver')
+    for user in (approver, approver2):
+        get_or_create('beast.role.assignment',
+                      [('user_id', '=', user.id),
+                       ('role_group_id', '=', pool_role.id)],
+                      {'user_id': user.id, 'role_group_id': pool_role.id})
+    get_or_create('beast.approval.matrix',
+                  [('stage_code', '=', 'business_review'),
+                   ('approver_group_id', '=', pool_role.id)],
+                  {'stage_code': 'business_review',
+                   'value_from': 100000, 'value_to': 500000,
+                   'mode': 'single', 'approver_group_id': pool_role.id})
+    for seq, user in ((10, approver), (20, approver2)):
+        get_or_create('beast.approval.matrix',
+                      [('stage_code', '=', 'business_review'),
+                       ('approver_user_id', '=', user.id),
+                       ('value_from', '=', 500000)],
+                      {'stage_code': 'business_review',
+                       'value_from': 500000, 'value_to': 0,
+                       'sequence': seq, 'mode': 'sequential',
+                       'approver_user_id': user.id})
 
     # role assignments: admin wears the demo hats (ZROL01 sanctioned path)
     for role_xmlid in ('group_role_requester', 'group_role_buyer',

@@ -50,11 +50,17 @@ class BeastApprovalMatrix(models.Model):
     risk = fields.Selection([('low', 'Low'), ('medium', 'Medium'), ('high', 'High')])
     sequence = fields.Integer(default=10, help="Order within a sequential approval chain.")
     mode = fields.Selection([
-        ('single', 'Single'),
-        ('sequential', 'Sequential'),
-        ('parallel', 'Parallel'),
+        ('single', 'Single — any listed approver decides (role pools are '
+                   'claimable tickets)'),
+        ('sequential', 'Sequential — every approver, in order'),
+        ('parallel', 'Parallel — every approver, any order'),
         ('quorum', 'Quorum'),
-    ], default='sequential', required=True)
+    ], default='single', required=True,
+        help="Single + a role = an OPEN ticket every role member sees and "
+             "may CLAIM; single + a named user = an assigned approval. "
+             "Sequential/parallel chains require every listed approver. "
+             "When several rows match one stage, the STRICTEST mode wins "
+             "(any sequential row makes the whole request a chain).")
     quorum_count = fields.Integer(default=0)
     # Resolution: role first, explicit user as migrated-seed fallback
     approver_group_id = fields.Many2one(
@@ -111,6 +117,22 @@ class BeastApprovalMatrix(models.Model):
         for rec in self:
             if rec.stage_id:
                 rec.stage_code = rec.stage_id.code
+
+    @api.constrains('approver_group_id', 'approver_user_id')
+    def _check_role_xor_user(self):
+        """A row names EITHER a role OR an approver — never both (the two
+        used to merge silently, hiding who actually holds the authority)."""
+        for row in self:
+            if row.approver_group_id and row.approver_user_id:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Matrix row "%s" sets BOTH an approver role '
+                             'and a named approver — the authority must be '
+                             'one or the other.') % (row.name or row.id),
+                    required_action=_('Keep the role (members claim the '
+                                      'ticket) OR the named user (assigned '
+                                      'directly); clear the other field.'),
+                    reference=row.name or str(row.id))
 
     # ------------------------------------------------------------------
     # Resolution
