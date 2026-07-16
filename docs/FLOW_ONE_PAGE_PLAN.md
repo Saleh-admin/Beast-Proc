@@ -23,8 +23,11 @@ by).
 1. **Next-Action banner**: computed strip at the top of the PR — who acts
    next and what blocks ("Waiting on Budget Approver — no cleared
    reservation: 0 / 80,000 SAR"). Reads stage + gate states; pure UX.
-2. **Timeline to the top**: the YOU ARE HERE NOW widget moves above the
-   notebook — status always visible without a tab click.
+2. **Journey sidebar** (user request 2026-07-16): the YOU ARE HERE NOW
+   timeline becomes a persistent right-hand-side journey panel on the PR —
+   a vertical stage rail pinned to the right edge of the screen (stages,
+   who owns each, elapsed time), always visible while scrolling — instead
+   of a widget buried in a tab.
 3. **Clear Budget from the PR**: at `budget_check`, a button opens the
    existing clearance wizard pre-filled with the PR and amount. BUD-001
    all-or-nothing gate untouched.

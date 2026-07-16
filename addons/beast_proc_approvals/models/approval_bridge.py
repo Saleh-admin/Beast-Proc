@@ -40,7 +40,44 @@ class ApprovalRequest(models.Model):
     # ------------------------------------------------------------------
     # Decision callbacks — the app is UX; the engine re-validates and moves
     # ------------------------------------------------------------------
+    def _beast_assert_can_decide(self):
+        """The legacy Approvals code silently no-ops when the clicking user
+        holds no approver line (it filters for THEIR line and writes
+        nothing) — on a BEAST request that reads as 'the button is broken'.
+        Fail loudly and say whose decision it is."""
+        for request in self:
+            if not request.beast_instance_id:
+                continue
+            line = request.approver_ids.filtered(
+                lambda a: a.user_id == self.env.user)
+            if not line:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('this decision belongs to %s — you hold no '
+                             'approver line on request "%s".')
+                    % (', '.join(request.approver_ids.mapped('user_id.name'))
+                       or _('the matrix-resolved approvers'),
+                       request.display_name),
+                    required_action=_('Route the decision to the resolved '
+                                      'approver(s); the approval matrix '
+                                      '(ZAPR01) defines the authority.'),
+                    reference=request.display_name)
+            if line[:1].status == 'waiting':
+                ahead = request.approver_ids.filtered(
+                    lambda a: a.status == 'pending').mapped('user_id.name')
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('sequential chain — it is not your turn yet: '
+                             '%s must decide first.')
+                    % (', '.join(ahead) or _('the preceding approver')),
+                    required_action=_('Wait for the preceding decision; '
+                                      'you will be notified when the '
+                                      'request reaches you.'),
+                    reference=request.display_name)
+
     def action_approve(self, approver=None):
+        if not isinstance(approver, models.BaseModel):
+            self._beast_assert_can_decide()
         res = super().action_approve(approver=approver)
         for request in self:
             request._beast_wake_next_approver()
@@ -65,6 +102,8 @@ class ApprovalRequest(models.Model):
             nxt.sudo()._create_activity()
 
     def action_refuse(self, approver=None):
+        if not isinstance(approver, models.BaseModel):
+            self._beast_assert_can_decide()
         res = super().action_refuse(approver=approver)
         for request in self:
             request._beast_callback()

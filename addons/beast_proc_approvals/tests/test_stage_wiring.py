@@ -59,6 +59,29 @@ class TestApprovalStageWiring(TransactionCase):
         request.with_user(self.approver).action_refuse()
         self.assertEqual(instance.current_stage_id.code, 'submitted')
 
+    def test_non_approver_decision_raises_clearly(self):
+        """The legacy app silently no-ops when a non-approver clicks
+        Approve — on BEAST requests that must be a loud, named refusal."""
+        from odoo.addons.beast_proc_core.models.beast_error_code import (
+            BeastProcError)
+        outsider = self.env['res.users'].create({
+            'name': 'Wire Outsider', 'login': 'beast_wire_outsider',
+            'email': 'beast_wire_outsider@beast.test',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('approvals.group_approval_user').id,
+                                  self.env.ref('purchase.group_purchase_user').id,
+                                  self.env.ref('beast_proc_core.group_beast_user').id])],
+        })
+        instance = self.env['beast.workflow.instance'].start(self.record, 'TEST.WIRE')
+        instance.advance()
+        request = instance.sudo().approval_request_ids
+        with self.assertRaises(BeastProcError) as cm:
+            request.with_user(outsider).action_approve()
+        self.assertIn('Wire Approver', str(cm.exception))
+        # the real approver still decides normally
+        request.with_user(self.approver).action_approve()
+        self.assertEqual(instance.current_stage_id.code, 'approved')
+
     # ------------------------------------------------------------------
     # Matrix mode: multi-approver chains
     # ------------------------------------------------------------------
@@ -87,6 +110,12 @@ class TestApprovalStageWiring(TransactionCase):
         lines = request.approver_ids.sorted(key=lambda a: (a.sequence, a.id))
         self.assertEqual(lines.mapped('user_id'), self.approver | approver2)
         self.assertEqual(lines.mapped('status'), ['pending', 'waiting'])
+        # jumping the queue is refused with a clear message
+        from odoo.addons.beast_proc_core.models.beast_error_code import (
+            BeastProcError)
+        with self.assertRaises(BeastProcError) as cm:
+            request.with_user(approver2).action_approve()
+        self.assertIn('not your turn', str(cm.exception))
         # first decision does NOT complete the stage; it wakes approver 2
         request.with_user(self.approver).action_approve()
         self.assertEqual(instance.current_stage_id.code, 'business_review')
