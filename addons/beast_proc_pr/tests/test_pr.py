@@ -395,7 +395,7 @@ class TestPrSubmission(TransactionCase):
                 self.env.ref('purchase.group_purchase_user').id])]})
         for stage in ('business_review', 'budget_check'):
             self.env['beast.approval.matrix'].create({
-                'stage_code': stage, 'business_case': 'normal',
+                'stage_code': stage,
                 'value_from': 0, 'value_to': 0,
                 'approver_user_id': approver.id})
         pr = self._pr()

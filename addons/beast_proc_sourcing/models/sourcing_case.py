@@ -95,7 +95,6 @@ class BeastSourcingCase(models.Model):
     amount_sar = fields.Monetary(
         related='pr_id.amount_total', string='Amount (SAR)', store=True,
         readonly=True, currency_field='currency_id')
-    business_case = fields.Selection(related='pr_id.business_case', readonly=True)
     context_type = fields.Selection(related='pr_id.context_type', readonly=True)
     need_date = fields.Date(related='pr_id.need_date', readonly=True)
 

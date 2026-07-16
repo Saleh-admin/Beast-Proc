@@ -72,7 +72,7 @@ class E2EBase(TransactionCase):
         for stage, user in (('business_review', self.approver),
                             ('budget_check', self.budget_user),
                             ('awarded', self.award_approver)):
-            Matrix.create({'stage_code': stage, 'business_case': 'normal',
+            Matrix.create({'stage_code': stage,
                            'value_from': 0, 'value_to': 0,
                            'approver_user_id': user.id})
 
@@ -96,7 +96,6 @@ class E2EBase(TransactionCase):
         pr = env['beast.proc.request'].with_user(self.requester).create({
             'context_type': 'corporate',
             'org_unit_ref': 'E2E-BU',
-            'business_case': 'normal',
             'need_date': fields_date_in(env, 60),
             'line_ids': [(0, 0, {
                 'catalogue_item_id': self.item.id,

@@ -207,8 +207,6 @@
                                 <group string="Assignment (technical keys)">
                                     <field name="org_unit_ref" readonly="1"/>
                                     <field name="event_ref" readonly="1"/>
-                                    <field name="business_case" readonly="1"
-                                           groups="beast_proc_core.group_beast_admin"/>
                                 </group>
                             </group>
                             <group string="Description">
@@ -240,8 +238,6 @@
                 <field name="department_id" optional="show"/>
                 <field name="org_unit_ref" optional="hide"/>
                 <field name="event_ref" optional="hide"/>
-                <field name="business_case" optional="hide"
-                       groups="beast_proc_core.group_beast_admin"/>
                 <field name="need_date"/>
                 <field name="amount_total" sum="Total"/>
                 <field name="currency_id" invisible="1"/>
@@ -277,8 +273,6 @@
                     <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
                     <filter name="group_context" string="Context" context="{'group_by': 'context_type'}"/>
                     <filter name="group_requester" string="Requester" context="{'group_by': 'requester_id'}"/>
-                    <filter name="group_business_case" string="Business Case"
-                            context="{'group_by': 'business_case'}"/>
                 </group>
             </search>
         </field>

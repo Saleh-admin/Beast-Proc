@@ -3,7 +3,7 @@
 
 All approvals run at PR level (business need, budget, route deviation,
 award-per-DoA). The matrix resolves who must approve a given stage from:
-entity × context/business case × category × SAR value band × risk × stage.
+entity × context × category × SAR value band × risk × stage.
 
 The Enterprise Approvals app is UX only (``beast_proc_approvals`` fronts the
 matrix with approval.category records); the matrix — not the app — is the
@@ -17,26 +17,24 @@ faithfully; role-based resolution takes precedence when configured.
 """
 from odoo import api, fields, models, _
 
-BUSINESS_CASES = [
-    ('normal', 'Normal'),
-    ('soundstorm', 'Soundstorm'),
-    ('artist_fees', 'Artist Fees'),
-]
-
 
 class BeastApprovalMatrix(models.Model):
     _name = 'beast.approval.matrix'
     _description = 'BEAST PROC Approval Matrix'
-    _order = 'stage_code, business_case, sequence, value_to, id'
+    _order = 'stage_code, sequence, value_to, id'
 
     name = fields.Char(compute='_compute_name', store=True)
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company,
                                  required=True)
+    stage_id = fields.Many2one(
+        'beast.workflow.stage', string='Approval Stage',
+        domain=[('is_approval', '=', True)],
+        help="Pick the workflow approval stage — the technical stage code "
+             "syncs automatically.")
     stage_code = fields.Char(
         required=True, index=True,
-        help="PR-lifecycle stage this row approves (business_review, budget_check, "
-             "route_deviation, award, ...). Never a PO stage (D9).")
-    business_case = fields.Selection(BUSINESS_CASES, default='normal', required=True, index=True)
+        help="Technical stage key (auto-filled from the Approval Stage; "
+             "still writable for API/migration use). Never a PO stage (D9).")
     context_applicability = fields.Selection([
         ('corporate', 'Corporate'), ('event', 'Events'), ('both', 'Both')],
         default='both', required=True)
@@ -83,18 +81,42 @@ class BeastApprovalMatrix(models.Model):
          'The upper band must be greater than or equal to the lower band.'),
     ]
 
-    @api.depends('stage_code', 'business_case', 'org_unit_ref', 'value_from', 'value_to')
+    @api.depends('stage_code', 'org_unit_ref', 'value_from', 'value_to')
     def _compute_name(self):
         for rec in self:
-            rec.name = '%s / %s / %s / %s–%s' % (
-                rec.stage_code or '?', rec.business_case or '-', rec.org_unit_ref or 'all',
+            rec.name = '%s / %s / %s–%s' % (
+                rec.stage_code or '?', rec.org_unit_ref or 'all',
                 int(rec.value_from or 0), int(rec.value_to or 0) or '∞')
+
+    @api.model
+    def _sync_stage_code(self, vals):
+        if vals.get('stage_id') and not vals.get('stage_code'):
+            stage = self.env['beast.workflow.stage'].browse(vals['stage_id'])
+            vals['stage_code'] = stage.code
+        return vals
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            self._sync_stage_code(vals)
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if vals.get('stage_id'):
+            vals = self._sync_stage_code(dict(vals, stage_code=False))
+        return super().write(vals)
+
+    @api.onchange('stage_id')
+    def _onchange_stage_id(self):
+        for rec in self:
+            if rec.stage_id:
+                rec.stage_code = rec.stage_id.code
 
     # ------------------------------------------------------------------
     # Resolution
     # ------------------------------------------------------------------
     @api.model
-    def resolve(self, stage_code, amount_sar, company=None, business_case='normal',
+    def resolve(self, stage_code, amount_sar, company=None,
                 context_applicability=None, org_unit_ref=None, category=None, risk=None):
         """Return the matrix rows governing an approval, most specific first.
 
@@ -104,7 +126,6 @@ class BeastApprovalMatrix(models.Model):
         domain = [
             ('stage_code', '=', stage_code),
             ('company_id', '=', company.id),
-            ('business_case', '=', business_case or 'normal'),
             ('value_from', '<=', amount_sar),
             '|', ('value_to', '=', 0), ('value_to', '>=', amount_sar),
         ]

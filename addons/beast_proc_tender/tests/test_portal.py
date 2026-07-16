@@ -46,7 +46,6 @@ class TestTenderPortal(HttpCase):
         pr = env['beast.proc.request'].create({
             'context_type': 'corporate',
             'org_unit_ref': 'OU-PORTAL-01',
-            'business_case': 'normal',
             'need_date': fields.Date.today() + timedelta(days=60),
             'line_ids': [(0, 0, {
                 'name': 'Portal smoke line',

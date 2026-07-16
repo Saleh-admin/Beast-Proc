@@ -55,7 +55,6 @@ class TestPoControl(TransactionCase):
 
         # PR (draft — lines stay editable; no FD snapshot needed here)
         self.pr = env['beast.proc.request'].create({
-            'business_case': 'normal',
             'org_unit_ref': 'OU-PO-01',
             'need_date': fields.Date.context_today(env.user),
             'line_ids': [(0, 0, {

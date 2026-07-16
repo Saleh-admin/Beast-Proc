@@ -43,8 +43,26 @@ class ApprovalRequest(models.Model):
     def action_approve(self, approver=None):
         res = super().action_approve(approver=approver)
         for request in self:
+            request._beast_wake_next_approver()
             request._beast_callback()
         return res
+
+    def _beast_wake_next_approver(self):
+        """Sequential chains: after an approval that leaves the request
+        pending, move the next WAITING approver to pending (with their
+        activity). The legacy module's own wake-up only touches its
+        department-alternate lines, never plain matrix approvers."""
+        self.ensure_one()
+        if not (self.beast_instance_id and self.approver_sequence):
+            return
+        if self.request_status in ('approved', 'refused', 'cancel'):
+            return
+        nxt = self.approver_ids.sorted(
+            key=lambda a: (a.sequence, a.id)).filtered(
+            lambda a: a.status == 'waiting')[:1]
+        if nxt:
+            nxt.sudo().write({'status': 'pending'})
+            nxt.sudo()._create_activity()
 
     def action_refuse(self, approver=None):
         res = super().action_refuse(approver=approver)
@@ -156,31 +174,52 @@ class BeastApprovalMatrixBridge(models.Model):
     # Request creation for a workflow stage
     # ------------------------------------------------------------------
     @api.model
-    def create_request_for(self, instance, stage_code, amount_sar, business_case='normal',
+    def create_request_for(self, instance, stage_code, amount_sar,
                            context_applicability=None, org_unit_ref=None, category=None,
                            risk=None, name=None):
-        """Resolve the matrix and open the fronting Approvals-app request."""
+        """Resolve the matrix and open the fronting Approvals-app request.
+
+        The rows' ``mode`` decides the chain semantics:
+        * single      — any ONE resolved approver completes the stage;
+        * sequential  — approvers decide IN ORDER (later ones wait), ALL must
+                        approve (strictest mode wins across matched rows);
+        * parallel    — all approve, any order;
+        * quorum      — the Approvals app cannot carry a per-request minimum
+                        (category-level only), so it is treated as parallel —
+                        the stricter interpretation.
+        """
         rows = self.resolve(stage_code, amount_sar,
-                            business_case=business_case,
                             context_applicability=context_applicability,
                             org_unit_ref=org_unit_ref, category=category, risk=risk)
         if not rows:
             self.env['beast.error.code'].raise_error(
                 'APR-001',
-                reason=_('No approval matrix row covers stage %s / %s / %s SAR.') % (
-                    stage_code, business_case, amount_sar),
+                reason=_('No approval matrix row covers stage %s / %s SAR.') % (
+                    stage_code, amount_sar),
                 required_action=_('Configure the approval matrix (ZAPR01) for this band.'),
                 owner=_('System Administrator'))
         self.sync_approval_categories()
         cat = self.env['approval.category'].search(
             [('beast_stage_code', '=', stage_code)], limit=1)
+        modes = set(rows.mapped('mode'))
+        if 'sequential' in modes:
+            effective_mode = 'sequential'
+        elif modes & {'parallel', 'quorum'}:
+            effective_mode = 'parallel'
+        else:
+            effective_mode = 'single'
+        required = effective_mode != 'single'
         approvers = []
         seen = self.env['res.users']
+        seq = 0
         for row in rows.sorted(key=lambda r: (r.sequence, r.id)):
             for user in row.get_approver_users():
                 if user not in seen:
                     seen |= user
-                    approvers.append((0, 0, {'user_id': user.id}))
+                    seq += 10
+                    approvers.append((0, 0, {'user_id': user.id,
+                                             'sequence': seq,
+                                             'required': required}))
         record = self.env[instance.model_name].browse(instance.res_id)
         # sudo: opening the fronting request is plumbing too — the acting
         # user (owner, preserved below) need not hold approvals ACLs; the
@@ -191,6 +230,7 @@ class BeastApprovalMatrixBridge(models.Model):
             'category_id': cat.id,
             'request_owner_id': self.env.uid,
             'approver_ids': approvers,
+            'approver_sequence': effective_mode == 'sequential',
             'beast_instance_id': instance.id,
             'beast_stage_code': stage_code,
             'beast_matrix_row_ids': [(6, 0, rows.ids)],

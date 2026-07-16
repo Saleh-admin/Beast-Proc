@@ -69,7 +69,6 @@ class TestTender(TransactionCase):
         pr = self.env['beast.proc.request'].create({
             'context_type': 'corporate',
             'org_unit_ref': 'OU-TND-%02d' % self._seq,
-            'business_case': 'normal',
             'need_date': fields.Date.today() + timedelta(days=90),
             'line_ids': [(0, 0, {
                 'name': 'Tender test line',

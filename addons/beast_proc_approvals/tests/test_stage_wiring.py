@@ -18,7 +18,6 @@ class TestApprovalStageWiring(TransactionCase):
         })
         self.env['beast.approval.matrix'].create({
             'stage_code': 'business_review',
-            'business_case': 'normal',
             'value_from': 0, 'value_to': 0,
             'approver_user_id': self.approver.id,
         })
@@ -59,3 +58,62 @@ class TestApprovalStageWiring(TransactionCase):
         request = instance.approval_request_ids
         request.with_user(self.approver).action_refuse()
         self.assertEqual(instance.current_stage_id.code, 'submitted')
+
+    # ------------------------------------------------------------------
+    # Matrix mode: multi-approver chains
+    # ------------------------------------------------------------------
+    def _second_approver(self):
+        return self.env['res.users'].create({
+            'name': 'Wire Approver 2', 'login': 'beast_wire_appr2',
+            'email': 'beast_wire_appr2@beast.test',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref('approvals.group_approval_user').id,
+                                  self.env.ref('purchase.group_purchase_user').id,
+                                  self.env.ref('beast_proc_core.group_beast_user').id])],
+        })
+
+    def test_sequential_two_approvers_decide_in_order(self):
+        approver2 = self._second_approver()
+        # a second row on the same stage/band: sequence orders the chain
+        self.env['beast.approval.matrix'].create({
+            'stage_code': 'business_review',
+            'value_from': 0, 'value_to': 0, 'sequence': 20,
+            'mode': 'sequential', 'approver_user_id': approver2.id,
+        })
+        instance = self.env['beast.workflow.instance'].start(self.record, 'TEST.WIRE')
+        instance.advance()
+        request = instance.sudo().approval_request_ids
+        self.assertTrue(request.approver_sequence)
+        lines = request.approver_ids.sorted(key=lambda a: (a.sequence, a.id))
+        self.assertEqual(lines.mapped('user_id'), self.approver | approver2)
+        self.assertEqual(lines.mapped('status'), ['pending', 'waiting'])
+        # first decision does NOT complete the stage; it wakes approver 2
+        request.with_user(self.approver).action_approve()
+        self.assertEqual(instance.current_stage_id.code, 'business_review')
+        self.assertEqual(
+            lines.sorted(key=lambda a: (a.sequence, a.id)).mapped('status'),
+            ['approved', 'pending'])
+        # second decision completes the chain and advances the transaction
+        request.with_user(approver2).action_approve()
+        self.assertEqual(request.request_status, 'approved')
+        self.assertEqual(instance.current_stage_id.code, 'approved')
+
+    def test_parallel_two_approvers_all_must_approve(self):
+        approver2 = self._second_approver()
+        self.env['beast.approval.matrix'].search(
+            [('stage_code', '=', 'business_review')]).write({'mode': 'parallel'})
+        self.env['beast.approval.matrix'].create({
+            'stage_code': 'business_review',
+            'value_from': 0, 'value_to': 0, 'sequence': 20,
+            'mode': 'parallel', 'approver_user_id': approver2.id,
+        })
+        instance = self.env['beast.workflow.instance'].start(self.record, 'TEST.WIRE')
+        instance.advance()
+        request = instance.sudo().approval_request_ids
+        self.assertFalse(request.approver_sequence)
+        self.assertEqual(request.approver_ids.mapped('status'),
+                         ['pending', 'pending'])   # everyone acts at once
+        request.with_user(approver2).action_approve()
+        self.assertEqual(instance.current_stage_id.code, 'business_review')
+        request.with_user(self.approver).action_approve()
+        self.assertEqual(instance.current_stage_id.code, 'approved')

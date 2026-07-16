@@ -107,8 +107,7 @@
                             <field name="id" invisible="1"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                             <field name="context_type"/>
-                            <field name="business_case"/>
-                            <field name="need_date"/>
+                                                        <field name="need_date"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="amount_sar"/>
                         </group>

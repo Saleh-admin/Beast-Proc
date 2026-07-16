@@ -99,9 +99,8 @@ else:
     # approval matrix rows (the demo approver decides every stage)
     for stage in ('business_review', 'budget_check', 'awarded'):
         get_or_create('beast.approval.matrix',
-                      [('stage_code', '=', stage),
-                       ('business_case', '=', 'normal')],
-                      {'stage_code': stage, 'business_case': 'normal',
+                      [('stage_code', '=', stage)],
+                      {'stage_code': stage,
                        'value_from': 0, 'value_to': 0,
                        'approver_user_id': approver.id})
 

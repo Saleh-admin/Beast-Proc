@@ -12,7 +12,7 @@
             <field name="name">PR Register</field>
             <field name="dataset_id" ref="dataset_prs"/>
             <field name="description">All purchase requests with amounts, context and lifecycle state.</field>
-            <field name="selection_fields">[{"field": "state", "label": "Status", "type": "selection"}, {"field": "business_case", "label": "Business Case", "type": "selection"}, {"field": "context_type", "label": "Context", "type": "selection"}, {"field": "create_date", "label": "Created", "type": "date_range"}]</field>
+            <field name="selection_fields">[{"field": "state", "label": "Status", "type": "selection"}, {"field": "context_type", "label": "Context", "type": "selection"}, {"field": "create_date", "label": "Created", "type": "date_range"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">state</field>
             <field name="measure_fields">amount_total</field>

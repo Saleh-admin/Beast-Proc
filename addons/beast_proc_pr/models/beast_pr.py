@@ -38,12 +38,6 @@ PR_STATES = [
     ('cancelled', 'Cancelled'),
 ]
 
-BUSINESS_CASES = [
-    ('normal', 'Normal'),
-    ('soundstorm', 'Soundstorm'),
-    ('artist_fees', 'Artist Fees'),
-]
-
 # Content frozen after submission (version preservation). Editable again only
 # in state 'returned' (targeted return reopens the flagged content).
 #: Sourcing-pack document slots: (binary field, label, beast.document type).
@@ -59,7 +53,7 @@ SUBMISSION_DOC_SLOTS = [
 PROTECTED_HEADER_FIELDS = {
     'requester_id', 'company_id', 'context_type', 'org_unit_ref', 'event_ref',
     'department_id',
-    'business_case', 'need_date', 'description', 'currency_id', 'line_ids',
+    'need_date', 'description', 'currency_id', 'line_ids',
 } | {'analytic_account_ids_level_%d' % i for i in range(1, 11)} \
   | {slot[0] for slot in SUBMISSION_DOC_SLOTS}
 PROTECTED_LINE_FIELDS = {
@@ -120,7 +114,6 @@ class BeastProcRequest(models.Model):
     cost_estimate_file = fields.Binary(string='Cost Estimate / Budget Evidence',
                                        copy=False, attachment=True)
     cost_estimate_filename = fields.Char(copy=False)
-    business_case = fields.Selection(BUSINESS_CASES, required=True, default='normal')
     need_date = fields.Date(help="Required at submission; must not be in the past.")
     description = fields.Text()
     currency_id = fields.Many2one(

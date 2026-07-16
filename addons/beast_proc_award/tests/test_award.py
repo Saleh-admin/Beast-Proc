@@ -50,7 +50,6 @@ class TestAward(TransactionCase):
         for stage in ('business_review', 'budget_check', 'awarded'):
             env['beast.approval.matrix'].create({
                 'stage_code': stage,
-                'business_case': 'normal',
                 'value_from': 0, 'value_to': 0,
                 'approver_user_id': self.approver.id,
             })
@@ -60,7 +59,7 @@ class TestAward(TransactionCase):
         self.profile_b = self._make_profile('AWD Vendor B')
 
         # PR walked to its Evaluation stage through the real engine
-        self.pr = env['beast.proc.request'].create({'business_case': 'normal'})
+        self.pr = env['beast.proc.request'].create({})
         self._walk_pr_to_evaluation()
 
         # tender (sub-transaction; state set by sanctioned direct write —

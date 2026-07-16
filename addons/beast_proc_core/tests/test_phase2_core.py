@@ -241,7 +241,7 @@ class TestApprovalMatrix(TransactionCase):
         approver = self.env['res.users'].create({'name': 'A1', 'login': 'beast_appr1'})
         alt = self.env['res.users'].create({'name': 'A2', 'login': 'beast_appr2'})
         row = self.env['beast.approval.matrix'].create({
-            'stage_code': 'business_review', 'business_case': 'normal',
+            'stage_code': 'business_review',
             'value_from': 0, 'value_to': 100000,
             'approver_user_id': approver.id,
             'alt_user_id': alt.id,

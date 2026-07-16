@@ -23,7 +23,6 @@ class TestDoaSeedMigration(TransactionCase):
             'alt_user_id': alt_user.id,
             'date_from': '2026-08-01 00:00:00',
             'date_to': '2026-08-15 00:00:00',
-            'business_case': 'soundstorm',
             'min_order_amount': 1000,
             'max_order_amount': 250000,
             'sequence': 3,
@@ -37,7 +36,6 @@ class TestDoaSeedMigration(TransactionCase):
             ('legacy_ref', '=', 'hr.department.approver,%d' % self.legacy.id)])
         self.assertEqual(len(row), 1)
         self.assertEqual(row.stage_code, 'award')                      # D9: final authority step
-        self.assertEqual(row.business_case, 'soundstorm')
         self.assertEqual(row.department_id, self.dept)
         self.assertEqual(row.value_from, 1000)
         self.assertEqual(row.value_to, 250000)
@@ -79,7 +77,6 @@ class TestApprovalsBridge(TransactionCase):
         })
         self.matrix_row = self.env['beast.approval.matrix'].create({
             'stage_code': 'business_review',
-            'business_case': 'normal',
             'value_from': 0, 'value_to': 0,
             'approver_user_id': self.approver.id,
         })

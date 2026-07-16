@@ -45,7 +45,6 @@ class BeastDoaSeedMigration(models.TransientModel):
                 continue
             vals = {
                 'stage_code': self.target_stage_code,
-                'business_case': row.business_case,
                 'department_id': row.department_id.id,
                 'org_unit_ref': row.department_id.complete_name or row.department_id.name,
                 'company_id': (row.department_id.company_id or self.env.company).id,
@@ -64,7 +63,7 @@ class BeastDoaSeedMigration(models.TransientModel):
                 'MAP   #%-5d %s / %s / %s–%s SAR / seq %s / %s%s%s' % (
                     row.id,
                     row.department_id.display_name,
-                    row.business_case,
+                    '-',
                     int(row.min_order_amount), int(row.max_order_amount),
                     row.sequence,
                     row.user_id.login,

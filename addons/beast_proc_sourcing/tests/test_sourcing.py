@@ -63,7 +63,6 @@ class TestSourcingRoute(TransactionCase):
         pr = self.env['beast.proc.request'].create({
             'context_type': 'corporate',
             'org_unit_ref': org_unit,
-            'business_case': 'normal',
             # context_today: the SAME clock the route engine uses to count
             # days-to-need — fields.Date.today() is the UTC date and drifts
             # one day behind around midnight in an eastern user timezone

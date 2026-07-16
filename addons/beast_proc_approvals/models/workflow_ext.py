@@ -10,7 +10,7 @@ and matrix authority before advancing.
 
 The transaction record supplies the resolution context through a light
 protocol — fields read if present: ``amount_total`` (or ``amount_sar``),
-``business_case``, ``context_type``, ``org_unit_ref``, ``company_id``.
+``context_type``, ``org_unit_ref``, ``company_id``.
 """
 from odoo import api, fields, models, _
 
@@ -51,8 +51,6 @@ class BeastWorkflowInstance(models.Model):
             self,
             stage.code,
             amount_sar=amount,
-            business_case=('business_case' in record._fields
-                           and record.business_case or 'normal'),
             context_applicability=('context_type' in record._fields
                                    and record.context_type or None),
             org_unit_ref=('org_unit_ref' in record._fields

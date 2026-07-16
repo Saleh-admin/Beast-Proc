@@ -36,7 +36,7 @@ class TestDelivery(TransactionCase):
             {'partner_id': partner.id})
         self.profile.write({'qualification_status': 'qualified'})
 
-        self.pr = env['beast.proc.request'].create({'business_case': 'normal'})
+        self.pr = env['beast.proc.request'].create({})
         case = env['beast.sourcing.case'].create({'pr_id': self.pr.id})
         self.tender = env['beast.tender.event'].create({
             'name': 'DEL Test Tender', 'sourcing_case_id': case.id})
