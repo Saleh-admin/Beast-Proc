@@ -55,17 +55,94 @@ class TestCatalogueRequest(TransactionCase):
             ('action_code', '=', 'CAT-REQUEST')])
         self.assertTrue(audit)
 
+    def _fpa_user(self):
+        return self.env['res.users'].create({
+            'name': 'Cat FPA', 'login': 'beast_cat_fpa',
+            'email': 'beast_cat_fpa@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref(
+                    'beast_proc_core.group_role_budget_approver').id])],
+        })
+
     def test_approve_creates_draft_item_and_links_it(self):
+        """Procurement validation creates the draft item and hands the
+        request to FP&A (financial mapping) — no longer straight to
+        approved."""
         request = self._make_request()
         request.with_user(self.cat_manager).action_review()
         self.assertEqual(request.state, 'in_review')
         request.with_user(self.cat_manager).action_approve()
-        self.assertEqual(request.state, 'approved')
+        self.assertEqual(request.state, 'financial_mapping')
         item = request.created_item_id
         self.assertTrue(item)
         self.assertEqual(item.state, 'draft')
         self.assertEqual(item.name, request.name)
         self.assertTrue(item.code.startswith('CAT/'))
+        # the FP&A worklist ticket exists
+        task = self.env['beast.task'].sudo().search([
+            ('model_name', '=', 'beast.catalogue.item'),
+            ('res_id', '=', item.id),
+            ('status', '=', 'open')])
+        self.assertEqual(task.role_group_id, self.env.ref(
+            'beast_proc_core.group_role_budget_approver'))
+
+    def test_fpa_mapping_publishes_and_completes_cycle(self):
+        fpa = self._fpa_user()
+        request = self._make_request()
+        request.with_user(self.cat_manager).action_review()
+        request.with_user(self.cat_manager).action_approve()
+        item = request.created_item_id
+        # mapping without the GL is refused (FD-001)
+        with self.assertRaises(BeastProcError) as ctx:
+            request.with_user(fpa).action_complete_mapping()
+        self.assertEqual(ctx.exception.beast_code, 'FD-001')
+        # FP&A assigns GL + a dimension default, completes the mapping
+        gl = self.env['account.account'].search([], limit=1)
+        aa = self.env['account.analytic.account'].create(
+            {'name': 'CAT-MAP', 'code': 'CATMAP'})
+        item.sudo().write({'gl_account_id': gl.id,
+                           'analytic_account_ids_level_1': aa.id})
+        request.with_user(fpa).action_complete_mapping()
+        self.assertEqual(request.state, 'approved')
+        self.assertEqual(item.state, 'published')
+        # a non-FP&A user cannot complete the mapping
+        request2 = self._make_request(name='Second Item')
+        request2.with_user(self.cat_manager).action_approve()
+        with self.assertRaises(BeastProcError):
+            request2.with_user(self.cat_manager).action_complete_mapping()
+
+    def test_budget_exception_path_blocks_until_reviewed(self):
+        if 'beast.exception.register' not in self.env:
+            self.skipTest('exception register module not installed')
+        fpa = self._fpa_user()
+        request = self._make_request()
+        request.with_user(self.cat_manager).action_approve()
+        item = request.created_item_id
+        gl = self.env['account.account'].search([], limit=1)
+        item.sudo().write({'gl_account_id': gl.id})
+        # amount + reason are mandatory for the exception
+        with self.assertRaises(BeastProcError):
+            request.with_user(fpa).action_request_budget_exception()
+        # FP&A fills the exception fields (write ACL granted to the role)
+        request.with_user(fpa).write(
+            {'exception_amount': 250000.0,
+             'exception_reason': 'No budget line covers LED walls this '
+                                 'FY.'})
+        request.with_user(fpa).action_request_budget_exception()
+        self.assertEqual(request.state, 'budget_exception')
+        entry = request._exception_entry()
+        self.assertTrue(entry)
+        self.assertEqual(entry.state, 'open')
+        # mapping is blocked while the exception is OPEN
+        with self.assertRaises(BeastProcError) as ctx:
+            request.with_user(fpa).action_complete_mapping()
+        self.assertEqual(ctx.exception.beast_code, 'THR-001')
+        # reviewed exception unblocks the publication
+        entry.action_mark_reviewed()
+        request.with_user(fpa).action_complete_mapping()
+        self.assertEqual(request.state, 'approved')
+        self.assertEqual(item.state, 'published')
 
     def test_reject_requires_reason(self):
         request = self._make_request()

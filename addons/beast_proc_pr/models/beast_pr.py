@@ -561,9 +561,21 @@ class BeastProcRequest(models.Model):
             and l.pending_catalogue_request_id.state != 'approved')
         checks.append((not pending,
                        _('No unresolved new-item requests'),
-                       _('Waiting on the Category Manager: %s.') % ', '.join(
+                       _('In the cataloguing cycle (you will be notified): '
+                         '%s.') % ', '.join(
                            pending.mapped('pending_catalogue_request_id.name'))
                        if pending else ''))
+        if self.env['ir.config_parameter'].sudo().get_param(
+                'beast_pr.allow_free_lines', 'False') != 'True':
+            free = self.line_ids.filtered(
+                lambda l: not l.catalogue_item_id
+                and not l.pending_catalogue_request_id)
+            checks.append((not free,
+                           _('Approved catalogue item on every line'),
+                           _('Pick a published item or Request Cataloguing '
+                             'on: %s.') % ', '.join(
+                               free.mapped('display_name'))
+                           if free else ''))
 
         questions = self.line_ids.filtered(
             lambda l: l.catalogue_item_id
@@ -958,6 +970,8 @@ class BeastProcRequest(models.Model):
         #    new-item request; NON-catalogue lines are allowed through with a
         #    description — the item is identified and catalogued later
         #    (needs_cataloguing carries them). 5. Mandatory smart questions.
+        allow_free_lines = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_pr.allow_free_lines', 'False') == 'True'
         for line in self.line_ids:
             lref = '%s / %s' % (ref, line.display_name)
             if not line.catalogue_item_id:
@@ -965,11 +979,34 @@ class BeastProcRequest(models.Model):
                 if pending and pending.state != 'approved':
                     Err.raise_error(
                         'ATT-001',
-                        reason=_('Catalogue item request #%s ("%s") is not yet '
-                                 'approved.') % (pending.id, pending.name),
-                        required_action=_('Wait for the Category Manager to resolve '
-                                          'the request (or remove the pending line).'),
-                        owner=_('Category Manager'),
+                        reason=_('Catalogue item request #%s ("%s") is still '
+                                 'in the cataloguing cycle (%s) — you will '
+                                 'be notified when the item is available.')
+                        % (pending.id, pending.name,
+                           dict(pending._fields['state'].selection).get(
+                               pending.state, pending.state)),
+                        required_action=_('Wait for Procurement validation '
+                                          'and the FP&A financial mapping '
+                                          '(or remove the pending line).'),
+                        owner=_('Category Manager / FP&A'),
+                        reference=lref)
+                if not allow_free_lines:
+                    # catalogue-only policy (user decision 2026-07-16):
+                    # requesters pick APPROVED items; anything else goes
+                    # through the cataloguing cycle first
+                    Err.raise_error(
+                        'ATT-001',
+                        reason=_('Only APPROVED catalogue items can be '
+                                 'requested — line "%s" carries none.')
+                        % line.display_name,
+                        required_action=_('Pick a published catalogue item, '
+                                          'or click "Request Cataloguing" '
+                                          'on the line: Procurement '
+                                          'validates it, FP&A assigns the '
+                                          'financial mapping, and you are '
+                                          'notified the moment the item is '
+                                          'available.'),
+                        owner=_('Requester'),
                         reference=lref)
                 if not (line.name or '').strip():
                     Err.raise_error(
@@ -1218,6 +1255,13 @@ class BeastProcRequestLine(models.Model):
                 line.uom_id = item.uom_id
                 line.gl_account_id = item.gl_account_id
                 line.smart_questions_done = not item.smart_question_survey_id
+                # FP&A's financial mapping travels with the item: dimension
+                # defaults fill empty line levels (explicit values win)
+                for i in range(1, 11):
+                    field = 'analytic_account_ids_level_%d' % i
+                    if field in item._fields and item[field] \
+                            and not line[field]:
+                        line[field] = item[field]
 
     # ------------------------------------------------------------------
     # Frozen after submission (version preservation)

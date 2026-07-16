@@ -29,9 +29,26 @@ class BeastCatalogueRequest(models.Model):
     state = fields.Selection([
         ('new', 'New'),
         ('in_review', 'In Review'),
+        ('financial_mapping', 'Financial Mapping (FP&A)'),
+        ('budget_exception', 'Budget Exception Pending'),
         ('approved', 'Approved'),
         ('rejected', 'Rejected'),
-    ], default='new', required=True, index=True, copy=False)
+    ], default='new', required=True, index=True, copy=False,
+        help="New → Procurement validates (In Review) → FP&A assigns the "
+             "GL + financial dimensions (Financial Mapping) — or files a "
+             "budget exception for the additional amount — → the item "
+             "publishes and the requester is notified it is available.")
+    exception_amount = fields.Float(
+        string='Additional Amount (SAR)',
+        help="FP&A: the amount NOT covered by existing budget — filed as a "
+             "budget exception (ZEXC01) instead of direct mapping.")
+    exception_reason = fields.Text(
+        string='Exception Reason',
+        help="Why the additional amount needs a budget exception.")
+    exception_ref = fields.Char(
+        readonly=True, copy=False, string='Exception Entry',
+        help="The ZEXC01 exception register entry filed for the additional "
+             "amount (model,id reference).")
     created_item_id = fields.Many2one(
         'beast.catalogue.item', string='Created Catalogue Item', readonly=True,
         copy=False, help="Draft item created on approval; the Category Manager "
@@ -74,23 +91,260 @@ class BeastCatalogueRequest(models.Model):
                 rec._name, rec.id, 'CAT-REQUEST-REVIEW', new_value='in_review')
         return True
 
+    FPA_GROUP = 'beast_proc_core.group_role_budget_approver'
+
+    def _assert_fpa(self):
+        if not (self.env.user.has_group(self.FPA_GROUP)
+                or self.env.user.has_group(
+                    'beast_proc_core.group_beast_admin')):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('The financial mapping of a new catalogue item '
+                         'belongs to FP&A (GL account + financial '
+                         'dimensions, or a budget exception).'),
+                required_action=_('Route the request to an FP&A Reviewer / '
+                                  'Budget Approver.'),
+                owner=_('FP&A Reviewer / Budget Approver'))
+
+    def _close_worklist_tasks(self):
+        self.ensure_one()
+        self.env['beast.task'].sudo().search([
+            ('model_name', '=', self._name), ('res_id', '=', self.id),
+            ('status', 'in', ('open', 'in_progress', 'overdue')),
+        ]).write({'status': 'completed'})
+
     def action_approve(self):
-        """Approve: create the draft catalogue item and link it. The item
-        still needs Category-Manager completion + publication before any PR
-        line using it can be submitted."""
+        """Procurement validation: create the draft catalogue item and hand
+        the request to FP&A for the financial mapping (GL + dimensions, or
+        a budget exception for the additional amount)."""
         Item = self.env['beast.catalogue.item']
+        Task = self.env['beast.task'].sudo()
+        fpa_group = self.env.ref(self.FPA_GROUP, raise_if_not_found=False)
         for rec in self:
+            if rec.state not in ('new', 'in_review'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Validation runs on new / in-review requests '
+                             '(current state: %s).') % rec.state,
+                    required_action=_('The request already moved on.'),
+                    reference=rec.name)
             item = Item.create({
                 'name': rec.name,
                 'description': rec.description,
                 'company_ids': [(6, 0, rec.company_id.ids)] if rec.company_id else False,
             })
-            rec.write({'state': 'approved', 'created_item_id': item.id})
+            rec.write({'state': 'financial_mapping',
+                       'created_item_id': item.id})
+            rec._close_worklist_tasks()   # the Category-Manager ticket
+            if fpa_group:
+                Task.create({
+                    'name': _('Assign GL + financial dimensions: %s')
+                    % item.display_name,
+                    'model_name': item._name,
+                    'res_id': item.id,
+                    'role_group_id': fpa_group.id,
+                    'sla_hours': REQUEST_SLA_HOURS,
+                    'deadline': Task.add_working_hours(
+                        fields.Datetime.now(), REQUEST_SLA_HOURS),
+                    'description': _('New catalogue item validated by '
+                                     'Procurement (request: %s). Assign the '
+                                     'GL account and financial dimensions '
+                                     'on the item, then complete the '
+                                     'mapping on the request — or file a '
+                                     'budget exception for the additional '
+                                     'amount.') % rec.name,
+                })
             self.env['beast.audit.event'].log(
                 rec._name, rec.id, 'CAT-REQUEST-APPROVE',
                 new_value=item.code,
-                reason=_('Request approved — draft catalogue item %s created') % item.code)
+                reason=_('Request validated — draft catalogue item %s '
+                         'created; awaiting FP&A financial mapping')
+                % item.code)
         return True
+
+    def action_request_budget_exception(self):
+        """FP&A path B: no budget for the new item — file a ZEXC01 budget
+        exception for the additional amount instead of mapping directly."""
+        for rec in self:
+            rec._assert_fpa()
+            if rec.state != 'financial_mapping':
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Budget exceptions are filed during the FP&A '
+                             'financial mapping (current state: %s).')
+                    % rec.state,
+                    required_action=_('Validate the request first.'),
+                    reference=rec.name)
+            if not (rec.exception_amount and
+                    (rec.exception_reason or '').strip()):
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('A budget exception needs the ADDITIONAL '
+                             'AMOUNT and its reason.'),
+                    required_action=_('Fill "Additional Amount (SAR)" and '
+                                      '"Exception Reason", then file '
+                                      'again.'),
+                    reference=rec.name)
+            if 'beast.exception.register' not in self.env:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('The exception register (ZEXC01) is not '
+                             'installed.'),
+                    required_action=_('Install beast_proc_fasttrack or map '
+                                      'the budget directly.'),
+                    reference=rec.name)
+            entry = self.env['beast.exception.register'].log_exception(
+                'threshold_exception', rec._name, rec.id,
+                _('BUDGET EXCEPTION — new catalogue item "%s": additional '
+                  'amount %.2f SAR is not covered by existing budget. '
+                  'Reason: %s') % (rec.name, rec.exception_amount,
+                                   rec.exception_reason),
+                severity='high')
+            # authority asserted above (_assert_fpa) — the state move is
+            # the sanctioned outcome, independent of raw model ACLs
+            rec.sudo().write({'state': 'budget_exception',
+                              'exception_ref': '%s,%s'
+                              % (entry._name, entry.id)})
+            self.env['beast.audit.event'].log(
+                rec._name, rec.id, 'CAT-REQUEST-BUDGET-EXC',
+                new_value='%.2f' % rec.exception_amount,
+                reason=rec.exception_reason)
+        return True
+
+    def _exception_entry(self):
+        self.ensure_one()
+        if not self.exception_ref:
+            return None
+        model, _sep, rid = self.exception_ref.partition(',')
+        if model not in self.env or not rid.isdigit():
+            return None
+        return self.env[model].sudo().browse(int(rid)).exists() or None
+
+    def action_complete_mapping(self):
+        """FP&A path A (or B after the exception is reviewed): the item
+        carries its GL + dimensions → publish it, notify the requester the
+        item is now AVAILABLE, and auto-link the waiting PR lines."""
+        for rec in self:
+            rec._assert_fpa()
+            if rec.state not in ('financial_mapping', 'budget_exception'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Financial mapping completes from the FP&A '
+                             'stage (current state: %s).') % rec.state,
+                    required_action=_('Validate the request first.'),
+                    reference=rec.name)
+            if rec.state == 'budget_exception':
+                entry = rec._exception_entry()
+                if entry and entry.state == 'open':
+                    self.env['beast.error.code'].raise_error(
+                        'THR-001',
+                        reason=_('The budget exception for this item is '
+                                 'still OPEN in the exception register '
+                                 '(ZEXC01).'),
+                        required_action=_('Have the exception reviewed '
+                                          '(ZEXC01), then complete the '
+                                          'mapping.'),
+                        owner=_('FP&A Reviewer / Budget Approver'),
+                        reference=rec.name)
+            item = rec.created_item_id
+            if not item:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('No draft item is linked to this request.'),
+                    required_action=_('Validate the request first (it '
+                                      'creates the draft item).'),
+                    reference=rec.name)
+            if not item.gl_account_id:
+                self.env['beast.error.code'].raise_error(
+                    'FD-001',
+                    reason=_('Item %s has no GL account — the financial '
+                             'mapping is incomplete.') % item.display_name,
+                    required_action=_('Assign the GL account (and the '
+                                      'financial dimensions) on the item, '
+                                      'then complete the mapping.'),
+                    owner=_('FP&A Reviewer / Budget Approver'),
+                    reference=rec.name)
+            if item.state != 'published':
+                # sanctioned system step: Procurement validated the item at
+                # the previous stage; FP&A's mapping completion publishes it
+                item.sudo().action_publish()
+            rec.sudo().write({'state': 'approved'})
+            rec._close_worklist_tasks()
+            self.env['beast.task'].sudo().search([
+                ('model_name', '=', item._name), ('res_id', '=', item.id),
+                ('status', 'in', ('open', 'in_progress', 'overdue')),
+            ]).write({'status': 'completed'})
+            self.env['beast.audit.event'].log(
+                rec._name, rec.id, 'CAT-REQUEST-PUBLISHED',
+                new_value=item.code,
+                reason=_('Financial mapping complete — item %s published '
+                         'and the requester notified.') % item.code)
+            rec._link_pr_lines_and_notify()
+        return True
+
+    def _link_pr_lines_and_notify(self):
+        """The Amazon moment: the waiting PR lines auto-link to the now
+        PUBLISHED item (inheriting its GL + dimension defaults where the
+        line is empty) and the requester is told the item is available."""
+        self.ensure_one()
+        item = self.created_item_id
+        todo = self.env.ref('mail.mail_activity_data_todo',
+                            raise_if_not_found=False)
+
+        def _notify(record, user, body):
+            if hasattr(record, 'message_post'):
+                record.message_post(
+                    body=body,
+                    partner_ids=user.partner_id.ids,
+                    message_type='notification')
+            if not todo:
+                return
+            try:
+                with self.env.cr.savepoint():
+                    self.env['mail.activity'].sudo().create({
+                        'res_model_id': self.env['ir.model']._get_id(
+                            record._name),
+                        'res_id': record.id,
+                        'activity_type_id': todo.id,
+                        'user_id': user.id,
+                        'summary': _('Catalogue item available: %s')
+                        % item.display_name,
+                        'note': body,
+                    })
+            except Exception:  # noqa: BLE001 — a notification must never
+                # block the publication
+                pass
+
+        if 'beast.proc.request.line' not in self.env:
+            if self.requester_id:
+                _notify(self, self.requester_id,
+                        _('Catalogue item %s is now AVAILABLE.')
+                        % item.display_name)
+            return
+        lines = self.env['beast.proc.request.line'].sudo().search(
+            [('pending_catalogue_request_id', '=', self.id)])
+        for line in lines:
+            vals = {'catalogue_item_id': item.id}
+            if not line.uom_id and item.uom_id:
+                vals['uom_id'] = item.uom_id.id
+            if not line.gl_account_id and item.gl_account_id:
+                vals['gl_account_id'] = item.gl_account_id.id
+            for i in range(1, 11):
+                field = 'analytic_account_ids_level_%d' % i
+                if field in item._fields and field in line._fields \
+                        and item[field] and not line[field]:
+                    vals[field] = item[field].id
+            line.write(vals)
+        for pr in lines.mapped('request_id'):
+            user = pr.requester_id or pr.create_uid
+            _notify(pr, user,
+                    _('Good news — catalogue item %s is now AVAILABLE and '
+                      'has been linked to your line. Complete the request '
+                      'and Submit it for approval.') % item.display_name)
+        if not lines and self.requester_id:
+            _notify(self, self.requester_id,
+                    _('Catalogue item %s is now AVAILABLE — add it to your '
+                      'request and Submit.') % item.display_name)
 
     def action_reject(self, reason=None):
         if not reason:

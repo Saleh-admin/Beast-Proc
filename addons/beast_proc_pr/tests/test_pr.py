@@ -149,7 +149,7 @@ class TestPrSubmission(TransactionCase):
         line.update(catalogue_item_id=False, pending_catalogue_request_id=request.id)
         pr = self._pr(lines=[line])
         exc = self._assert_blocks(pr, 'ATT-001')
-        self.assertIn('not yet approved', exc.args[0])
+        self.assertIn('still in the cataloguing cycle', exc.args[0])
 
     def test_unanswered_smart_questions_block_att_001(self):
         survey = self.env['survey.survey'].create({'title': 'Laptop Smart Questions'})
@@ -329,21 +329,34 @@ class TestPrSubmission(TransactionCase):
                             or modifiers.get('column_invisible'))
 
     # ------------------------------------------------------------------
-    # Non-catalogue lines: allowed with a description, flagged for later
-    # cataloguing; blocked only when an item request is still unresolved
+    # Catalogue-only policy (default): free lines go through the
+    # cataloguing cycle; the legacy carry-over needs the opt-in param
     # ------------------------------------------------------------------
-    def test_free_line_with_description_submits_and_flags(self):
+    def test_free_line_blocked_under_catalogue_only_policy(self):
         free = self._line_vals()
         free.update(catalogue_item_id=False,
                     name='Custom stage rigging — nature TBD')
         pr = self._pr(lines=[self._line_vals(), free])
-        pr.action_submit()
-        self.assertEqual(pr.state, 'submitted')
-        flagged = pr.line_ids.filtered('needs_cataloguing')
-        self.assertEqual(len(flagged), 1)
-        self.assertFalse(flagged.catalogue_item_id)
-        # the catalogue snapshot only covers catalogued lines
-        self.assertIn(self.laptop.code, pr.catalogue_snapshot)
+        self._assert_blocks(pr, 'ATT-001')
+
+    def test_free_line_with_description_submits_when_opted_in(self):
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_pr.allow_free_lines', 'True')
+        try:
+            free = self._line_vals()
+            free.update(catalogue_item_id=False,
+                        name='Custom stage rigging — nature TBD')
+            pr = self._pr(lines=[self._line_vals(), free])
+            pr.action_submit()
+            self.assertEqual(pr.state, 'submitted')
+            flagged = pr.line_ids.filtered('needs_cataloguing')
+            self.assertEqual(len(flagged), 1)
+            self.assertFalse(flagged.catalogue_item_id)
+            # the catalogue snapshot only covers catalogued lines
+            self.assertIn(self.laptop.code, pr.catalogue_snapshot)
+        finally:
+            self.env['ir.config_parameter'].sudo().set_param(
+                'beast_pr.allow_free_lines', 'False')
 
     def test_free_line_without_description_blocks_att_001(self):
         free = self._line_vals()
@@ -448,6 +461,56 @@ class TestPrSubmission(TransactionCase):
             + timedelta(days=30)
         pr.action_submit()
         self.assertFalse(pr.submission_checklist_html)
+
+    # ------------------------------------------------------------------
+    # The Amazon cycle: request item → validate → FP&A maps → published →
+    # requester notified, line auto-linked, PR submits
+    # ------------------------------------------------------------------
+    def test_catalogue_cycle_autolinks_line_and_notifies_requester(self):
+        free = self._line_vals()
+        free.update(catalogue_item_id=False, name='LED Wall Panels XL')
+        pr = self._pr(lines=[free])
+        line = pr.line_ids
+        line.action_request_cataloguing()
+        request = line.pending_catalogue_request_id
+        # blocked while the item is in the cataloguing cycle
+        self._assert_blocks(pr, 'ATT-001')
+        # Procurement validates → FP&A stage
+        request.action_review()
+        request.action_approve()
+        self.assertEqual(request.state, 'financial_mapping')
+        self._assert_blocks(pr, 'ATT-001')   # still not available
+        # FP&A assigns GL + a dimension default, completes the mapping
+        item = request.created_item_id
+        gl = self.env['account.account'].search([], limit=1)
+        aa4 = self.env['account.analytic.account'].create(
+            {'name': 'PRT-CYCLE', 'code': 'PRTCYC'})
+        item.sudo().write({'gl_account_id': gl.id,
+                           'uom_id': self.laptop.uom_id.id,
+                           'analytic_account_ids_level_4': aa4.id})
+        fpa = self.env['res.users'].create({
+            'name': 'PR Cycle FPA', 'login': 'beast_pr_cycle_fpa',
+            'email': 'beast_pr_cycle_fpa@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref(
+                    'beast_proc_core.group_role_budget_approver').id])]})
+        request.with_user(fpa).action_complete_mapping()
+        # the waiting line auto-linked, inheriting the financial mapping
+        self.assertEqual(line.catalogue_item_id, item)
+        self.assertEqual(line.gl_account_id, gl)
+        self.assertEqual(line.analytic_account_ids_level_4, aa4)
+        self.assertFalse(line.needs_cataloguing)
+        # the requester is notified the item is available
+        activity = self.env['mail.activity'].sudo().search([
+            ('res_model_id', '=', self.env['ir.model']._get_id(pr._name)),
+            ('res_id', '=', pr.id),
+            ('summary', 'like', 'Catalogue item available%')])
+        self.assertTrue(activity)
+        self.assertEqual(activity.user_id, pr.requester_id)
+        # and the cycle completes: the PR submits for business approval
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
 
     # ------------------------------------------------------------------
     # MoF static value auto-sets live on the PR (third-batch MoF item)

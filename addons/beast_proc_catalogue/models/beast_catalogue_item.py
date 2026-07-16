@@ -24,6 +24,9 @@ ITEM_TYPES = [
 class BeastCatalogueItem(models.Model):
     _name = 'beast.catalogue.item'
     _description = 'BEAST PROC Catalogue Item'
+    # analytic.account.mixin: the item carries its FP&A-assigned financial
+    # dimension defaults (levels 1-10) — copied onto PR lines with the GL
+    _inherit = ['analytic.account.mixin']
     _order = 'code'
 
     code = fields.Char(readonly=True, copy=False, index=True,

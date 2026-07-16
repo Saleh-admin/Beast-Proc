@@ -58,11 +58,27 @@
                         </group>
                     </group>
                     <group>
-                        <group string="Financial Mapping Proposal">
+                        <group string="Financial Mapping (FP&amp;A: GL + dimensions)">
                             <field name="gl_account_id"/>
                         </group>
                         <group string="Smart Questions">
                             <field name="smart_question_survey_id"/>
+                        </group>
+                    </group>
+                    <group string="Financial Dimension Defaults (copied onto PR lines)">
+                        <group>
+                            <field name="analytic_account_ids_level_1"/>
+                            <field name="analytic_account_ids_level_2"/>
+                            <field name="analytic_account_ids_level_3"/>
+                            <field name="analytic_account_ids_level_4"/>
+                            <field name="analytic_account_ids_level_5"/>
+                        </group>
+                        <group>
+                            <field name="analytic_account_ids_level_6"/>
+                            <field name="analytic_account_ids_level_7"/>
+                            <field name="analytic_account_ids_level_8"/>
+                            <field name="analytic_account_ids_level_9"/>
+                            <field name="analytic_account_ids_level_10"/>
                         </group>
                     </group>
                     <notebook>
@@ -183,13 +199,23 @@
                     <button name="action_review" type="object" string="Start Review"
                             states="new"
                             groups="beast_proc_core.group_role_category_manager,beast_proc_core.group_beast_admin"/>
-                    <button name="action_approve" type="object" string="Approve — Create Draft Item"
+                    <button name="action_approve" type="object" string="Validate — Create Draft Item"
                             class="oe_highlight" states="new,in_review"
                             groups="beast_proc_core.group_role_category_manager,beast_proc_core.group_beast_admin"/>
+                    <button name="action_complete_mapping" type="object"
+                            string="Complete Mapping — Publish Item"
+                            class="oe_highlight" states="financial_mapping,budget_exception"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                            help="Requires the GL account (+ dimensions) on the item; publishes it, links the waiting PR lines and notifies the requester."/>
+                    <button name="action_request_budget_exception" type="object"
+                            string="Request Budget Exception"
+                            states="financial_mapping"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                            help="No budget for the new item: files a ZEXC01 exception for the additional amount — complete the mapping once it is reviewed."/>
                     <button name="%(action_beast_catalogue_request_reject)d" type="action"
-                            string="Reject" states="new,in_review"
+                            string="Reject" states="new,in_review,financial_mapping"
                             groups="beast_proc_core.group_role_category_manager,beast_proc_core.group_beast_admin"/>
-                    <field name="state" widget="statusbar" statusbar_visible="new,in_review,approved"/>
+                    <field name="state" widget="statusbar" statusbar_visible="new,in_review,financial_mapping,approved"/>
                 </header>
                 <sheet>
                     <div class="oe_title">
@@ -205,6 +231,14 @@
                             <field name="pr_line_ref"/>
                             <field name="created_item_id"/>
                         </group>
+                    </group>
+                    <group string="FP&amp;A — Budget Exception"
+                           attrs="{'invisible': [('state', 'in', ('new', 'in_review', 'rejected'))]}"
+                           groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin">
+                        <field name="exception_amount"/>
+                        <field name="exception_reason"/>
+                        <field name="exception_ref" readonly="1"
+                               attrs="{'invisible': [('exception_ref', '=', False)]}"/>
                     </group>
                     <group string="Justification">
                         <field name="justification" nolabel="1" required="1"/>
