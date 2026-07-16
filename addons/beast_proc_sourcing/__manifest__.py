@@ -23,6 +23,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'security/ir.model.access.csv',
         'data/sourcing_data.xml',
         'views/sourcing_views.xml',
+        'views/pr_sourcing_views.xml',
     ],
     'application': False,
     'installable': True,

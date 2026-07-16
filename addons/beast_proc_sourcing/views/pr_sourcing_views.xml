@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- One-page flow item 4: the sourcing case embedded on the PR — the
+         buyer assesses, confirms and completes the route without leaving
+         the request. -->
+    <record id="view_beast_proc_request_form_sourcing" model="ir.ui.view">
+        <field name="name">beast.proc.request.form.sourcing</field>
+        <field name="model">beast.proc.request</field>
+        <field name="inherit_id" ref="beast_proc_pr.view_beast_proc_request_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='page_approvals']" position="after">
+                <page string="Sourcing" name="page_sourcing"
+                      attrs="{'invisible': [('sourcing_case_id', '=', False)]}">
+                    <field name="sourcing_case_id" invisible="1"/>
+                    <div class="mb-2">
+                        <button name="action_sourcing_assess" type="object"
+                                string="Assess Route" class="btn-primary mr-1"
+                                groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_category_manager"
+                                attrs="{'invisible': [('sourcing_case_state', 'not in', ('intake', 'route_assessment'))]}"/>
+                        <button name="action_sourcing_confirm" type="object"
+                                string="Confirm Route" class="btn-primary mr-1"
+                                groups="beast_proc_core.group_role_buyer"
+                                attrs="{'invisible': [('sourcing_case_state', '!=', 'route_assessment')]}"/>
+                        <button name="action_sourcing_complete" type="object"
+                                string="Complete Strategy" class="btn-primary mr-1"
+                                groups="beast_proc_core.group_role_buyer"
+                                attrs="{'invisible': [('sourcing_case_state', '!=', 'strategy_approval')]}"/>
+                        <button name="action_open_sourcing_case" type="object"
+                                string="Open Sourcing Case" class="btn-secondary"/>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="sourcing_case_state"/>
+                            <field name="sourcing_buyer_id"/>
+                            <field name="sourcing_needs_market_validation"
+                                   attrs="{'invisible': [('sourcing_needs_market_validation', '=', False)]}"/>
+                        </group>
+                        <group>
+                            <field name="sourcing_recommended_route"/>
+                            <field name="sourcing_selected_route"/>
+                            <field name="sourcing_route_deviation"
+                                   attrs="{'invisible': [('sourcing_route_deviation', '=', False)]}"/>
+                        </group>
+                    </group>
+                    <group string="Recommendation Basis"
+                           attrs="{'invisible': [('sourcing_recommendation_basis', '=', False)]}">
+                        <field name="sourcing_recommendation_basis" nolabel="1"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

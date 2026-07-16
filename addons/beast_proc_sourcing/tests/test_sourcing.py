@@ -286,6 +286,31 @@ class TestSourcingRoute(TransactionCase):
         self.assertEqual(case.state, 'strategy_approval')
 
     # ------------------------------------------------------------------
+    # One-page flow: the sourcing panel on the PR proxies the case
+    # ------------------------------------------------------------------
+    def test_sourcing_panel_proxies_drive_the_case(self):
+        pr = self._make_pr_in_sourcing(50000.0)
+        case = self._case_for(pr)
+        self.assertEqual(pr.sourcing_case_id, case)
+        self.assertEqual(pr.sourcing_case_state, 'intake')
+        pr_as_buyer = pr.with_user(self.buyer_user)
+        pr_as_buyer.action_sourcing_assess()
+        pr.invalidate_cache()
+        self.assertEqual(pr.sourcing_case_state, 'route_assessment')
+        self.assertEqual(pr.sourcing_recommended_route, 'direct_low')
+        self.assertTrue(pr.sourcing_recommendation_basis)
+        pr_as_buyer.action_sourcing_confirm()
+        pr_as_buyer.action_sourcing_complete()
+        pr.invalidate_cache()
+        self.assertEqual(pr.sourcing_case_state, 'completed')
+        self.assertEqual(pr.sourcing_route, 'direct_low')
+        self.assertNotEqual(pr.state, 'sourcing')
+        # the deep-link opens the real case
+        action = pr.action_open_sourcing_case()
+        self.assertEqual(action['res_model'], 'beast.sourcing.case')
+        self.assertEqual(action['res_id'], case.id)
+
+    # ------------------------------------------------------------------
     # Strategy completion advances the PR through the engine
     # ------------------------------------------------------------------
     def test_complete_strategy_advances_pr(self):
