@@ -820,15 +820,20 @@ class BeastExternalBudgetConfirmation(models.Model):
             model_id = self.env['ir.model']._get_id(record._name)
             Activity = self.env['mail.activity'].sudo()
             for user in users:
-                Activity.create({
-                    'res_model_id': model_id,
-                    'res_id': record.id,
-                    'activity_type_id': todo.id,
-                    'user_id': user.id,
-                    'summary': _('Approve external budget confirmation %s')
-                    % self.reference,
-                    'note': body,
-                })
+                try:
+                    with self.env.cr.savepoint():
+                        Activity.create({
+                            'res_model_id': model_id,
+                            'res_id': record.id,
+                            'activity_type_id': todo.id,
+                            'user_id': user.id,
+                            'summary': _('Approve external budget '
+                                         'confirmation %s') % self.reference,
+                            'note': body,
+                        })
+                except Exception:  # noqa: BLE001 — a to-do must never
+                    # block the transaction
+                    continue
 
     def _close_pending_activities(self):
         self.ensure_one()

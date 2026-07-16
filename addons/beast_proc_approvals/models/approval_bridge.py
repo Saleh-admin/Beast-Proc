@@ -235,17 +235,23 @@ class ApprovalRequest(models.Model):
             kept = existing - stale
             stale.unlink()
             for uid in set(pending_uids) - set(kept.mapped('user_id').ids):
-                Activity.create({
-                    'res_model_id': model_id,
-                    'res_id': record.id,
-                    'activity_type_id': todo.id,
-                    'user_id': uid,
-                    'summary': summary,
-                    'note': _('Approval request "%s" awaits you — the '
-                              'Approve/Refuse (or Claim) buttons are on '
-                              'this record and on the request.')
-                    % request.name,
-                })
+                try:
+                    with self.env.cr.savepoint():
+                        Activity.create({
+                            'res_model_id': model_id,
+                            'res_id': record.id,
+                            'activity_type_id': todo.id,
+                            'user_id': uid,
+                            'summary': summary,
+                            'note': _('Approval request "%s" awaits you — '
+                                      'the Approve/Refuse (or Claim) '
+                                      'buttons are on this record and on '
+                                      'the request.') % request.name,
+                        })
+                except Exception:  # noqa: BLE001 — a to-do must never
+                    # block the transaction (e.g. assignee without
+                    # document access); the approver line itself stands
+                    continue
 
     def _beast_wake_next_approver(self):
         """Sequential chains: after an approval that leaves the request

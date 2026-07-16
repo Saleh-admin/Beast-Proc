@@ -85,14 +85,20 @@ class BeastWorkflowInstance(models.Model):
             ])
             if already or not todo:
                 continue
-            Activity.create({
-                'res_model_id': model_id,
-                'res_id': record.id,
-                'activity_type_id': todo.id,
-                'user_id': user.id,
-                'summary': _('Clear budget — %s') % record.display_name,
-                'note': body,
-            })
+            try:
+                with self.env.cr.savepoint():
+                    Activity.create({
+                        'res_model_id': model_id,
+                        'res_id': record.id,
+                        'activity_type_id': todo.id,
+                        'user_id': user.id,
+                        'summary': _('Clear budget — %s')
+                        % record.display_name,
+                        'note': body,
+                    })
+            except Exception:  # noqa: BLE001 — a to-do must never block
+                # the transaction (e.g. assignee without document access)
+                continue
         self.env['beast.audit.event'].log(
             record._name, record.id, 'BUD-FPA-NOTIFIED',
             stage_code=stage.code,
