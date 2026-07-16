@@ -336,6 +336,29 @@
                            attrs="{'required': [('mode', '=', 'external')]}"
                            placeholder="I attest that the full amount is confirmed against the external approved budget..."/>
                 </group>
+                <group string="Budget Line Coordinates (internal mode)"
+                       attrs="{'invisible': [('mode', '!=', 'internal')]}">
+                    <group>
+                        <field name="auto_create_line"/>
+                        <field name="gl_account_id"/>
+                        <field name="period_date"/>
+                    </group>
+                    <group>
+                        <field name="analytic_account_ids_level_1"/>
+                        <field name="analytic_account_ids_level_2"/>
+                        <field name="fpa_planned_amount"
+                               attrs="{'invisible': [('auto_create_line', '=', False)]}"/>
+                    </group>
+                    <div class="text-muted" colspan="2"
+                         attrs="{'invisible': [('auto_create_line', '=', False)]}">
+                        The budget line is MATCHED on these coordinates, or
+                        materialized: named from the budgetary position +
+                        analytics, planned amount pulled from the governing
+                        Odoo budget (GL → budgetary position → budget line)
+                        or the explicit FP&amp;A amount — never from this
+                        reservation.
+                    </div>
+                </group>
                 <footer>
                     <button name="action_clear" type="object" string="Clear Full Amount"
                             class="btn-primary"/>

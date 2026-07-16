@@ -144,8 +144,9 @@ like a coherent modern Odoo application.
    register as controlled documents only at submission).
 9. **beast.budget.version defaults** — visible default values for `code`
    and `name` (e.g. FY-based suggestion) so new versions never start blank.
+   **DONE** (delivered with the budget-line auto-generation batch).
 
-## Bucket list — auto-generated budget lines from the reservation (user request 2026-07-16, NOT STARTED)
+## Bucket list — auto-generated budget lines from the reservation (user request 2026-07-16, **DONE — commit follows this doc update**)
 
 Replace hand-built budget lines with FIND-OR-CREATE from the clearance
 coordinates, driven by budgetary positions:

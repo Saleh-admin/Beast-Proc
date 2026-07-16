@@ -102,3 +102,8 @@ Per build decision BD-004, phases stay at **Under Review** (code + tests authore
     - 5 published tender response templates (RFQ goods/services, RFP full, Open Tender sealed pack, Framework call-off) — NOTE: created draft + publish-flip records because published templates freeze their field lines; the flip applies on fresh installs only (noupdate), existing DBs were flipped by direct state write,
     - 8 in-app notification rule templates (NTF-101…108).
   - Guardian rules ship no templates: the model requires 1–3 named users holding the Guardian role (constraint) — configuration only.
+
+### 2026-07-16 — Session 2 (continued): budget lines materialize from clearance coordinates
+- `beast.budget.line.find_or_create_for(gl, aa1, aa2, period, planned_amount=None)`: MATCH-first against the active FY version (which itself materializes when absent — BUD-VERSION-AUTOCREATE); on create, the line is named from budgetary position + analytic codes + FY, carries the coordinates, and its planned amount pulls from the governing Odoo budget (GL → account.budget.post → crossovered line for the analytic + period) or an explicit FP&A amount — NEVER the reservation's own amount (no circular self-funding; hard BUD-001 otherwise). Unbudgeted-GL note when no position contains the account. BUD-LINE-AUTOCREATE audited with the amount's provenance.
+- ZFUND01 clearance wizard: internal-mode coordinate section (GL/AA1/AA2/period + find-or-create toggle + FP&A fallback amount), defaults pre-filled from the source PR (header dimensions + first line's GL); materialization notes land on the reservation.
+- beast.budget.version now defaults code/name/fiscal_year from the current FY (bucket item 9). Suite: **278 tests, 0 failures** (5 new).

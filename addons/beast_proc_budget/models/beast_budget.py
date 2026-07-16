@@ -51,9 +51,16 @@ class BeastBudgetVersion(models.Model):
     _description = 'BEAST PROC Budget Version'
     _order = 'fiscal_year desc, code'
 
-    code = fields.Char(required=True, index=True)
-    name = fields.Char(required=True)
-    fiscal_year = fields.Char(required=True, help="Fiscal year, e.g. '2026'.")
+    code = fields.Char(
+        required=True, index=True,
+        default=lambda self: 'FY%s' % fields.Date.context_today(self).year)
+    name = fields.Char(
+        required=True,
+        default=lambda self: _('FY %s Budget')
+        % fields.Date.context_today(self).year)
+    fiscal_year = fields.Char(
+        required=True, help="Fiscal year, e.g. '2026'.",
+        default=lambda self: str(fields.Date.context_today(self).year))
     company_id = fields.Many2one(
         'res.company', required=True, default=lambda self: self.env.company)
     currency_id = fields.Many2one(
@@ -178,6 +185,148 @@ class BeastBudgetLine(models.Model):
             if token.isdigit() and ('analytic_account_ids_level_%s' % token) in self._fields:
                 levels.append(int(token))
         return levels or [1, 2, 3]
+
+    # ------------------------------------------------------------------
+    # FIND-OR-CREATE from clearance coordinates (no more hand-built lines)
+    # ------------------------------------------------------------------
+    @api.model
+    def find_or_create_for(self, company=None, gl_account=None, aa1=None,
+                           aa2=None, period_date=None, planned_amount=None):
+        """Materialize the budget line from the coordinates a clearance
+        supplies (GL and/or analytic levels 1-2 + period) — MATCH FIRST,
+        create only when nothing matches.
+
+        The planned AMOUNT never comes from the calling transaction (no
+        circular self-funding): it pulls from the governing Odoo budget —
+        GL → budgetary position (account.budget.post) → crossovered budget
+        line for the analytic + period — or from an EXPLICIT FP&A
+        ``planned_amount``. Neither available → BUD-001 pointing at the
+        external-attestation path.
+
+        :returns: (line, 'matched'|'created', notes[list of str])
+        """
+        Error = self.env['beast.error.code']
+        company = company or self.env.company
+        period_date = period_date or fields.Date.context_today(self)
+        fiscal_year = str(period_date.year)
+        notes = []
+
+        # 1. the ACTIVE fiscal-year version — materialized too when absent
+        Version = self.env['beast.budget.version']
+        version = Version.search([
+            ('company_id', '=', company.id),
+            ('fiscal_year', '=', fiscal_year),
+            ('state', '=', 'active')], limit=1)
+        if not version:
+            version = Version.create({
+                'code': 'FY%s' % fiscal_year,
+                'name': _('FY %s Budget (auto)') % fiscal_year,
+                'fiscal_year': fiscal_year,
+                'company_id': company.id,
+            })
+            version.action_activate()
+            self.env['beast.audit.event'].log(
+                version._name, version.id, 'BUD-VERSION-AUTOCREATE',
+                reason=_('Budget version %s materialized from clearance '
+                         'coordinates (no active FY %s version existed).')
+                % (version.code, fiscal_year))
+            notes.append(_('Budget version %s auto-created.') % version.code)
+
+        # 2. MATCH first
+        level_values = {}
+        if aa1:
+            level_values[1] = aa1
+        if aa2:
+            level_values[2] = aa2
+        line = next(
+            (l for l in version.line_ids
+             if l.matches(gl_account=gl_account, level_values=level_values)
+             and (l.gl_account_id or l.analytic_account_ids_level_1
+                  or l.analytic_account_ids_level_2)),
+            None)
+        if line is not None:
+            return line, 'matched', notes
+
+        # 3. independent amount source: Odoo budget via budgetary position
+        positions = self.env['account.budget.post'].search(
+            [('account_ids', 'in', gl_account.ids)]) \
+            if gl_account and 'account.budget.post' in self.env \
+            else (self.env['account.budget.post']
+                  if 'account.budget.post' in self.env else None)
+        if gl_account and positions is not None and not positions:
+            notes.append(_('UNBUDGETED GL: no budgetary position contains '
+                           'account %s — check the account or the budget '
+                           'setup.') % gl_account.display_name)
+        odoo_line = None
+        if 'crossovered.budget.lines' in self.env:
+            for analytic in (aa1, aa2):
+                if not analytic:
+                    continue
+                domain = [
+                    ('analytic_account_id', '=', analytic.id),
+                    ('crossovered_budget_id.state', 'not in',
+                     ('draft', 'cancel')),
+                    ('date_from', '<=', period_date),
+                    ('date_to', '>=', period_date),
+                ]
+                if positions:
+                    domain = ['|', ('general_budget_id', '=', False),
+                              ('general_budget_id', 'in', positions.ids)
+                              ] + domain
+                odoo_line = self.env['crossovered.budget.lines'].sudo(
+                    ).search(domain, limit=1)
+                if odoo_line:
+                    break
+        if odoo_line:
+            amount = abs(odoo_line.planned_amount or 0.0)
+            source = _('Odoo budget "%s" (%s → %s)') % (
+                odoo_line.crossovered_budget_id.name,
+                odoo_line.date_from, odoo_line.date_to)
+        elif planned_amount:
+            amount = planned_amount
+            source = _('explicit FP&A planned amount')
+        else:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('The budget line cannot be materialized: no Odoo '
+                         'budget line governs these coordinates (GL %s / '
+                         'AA %s) and no explicit FP&A planned amount was '
+                         'given — a reservation must never define its own '
+                         'budget.')
+                % (gl_account and gl_account.display_name or '-',
+                   aa1 and aa1.display_name or '-'),
+                required_action=_('Load/confirm the Odoo budget for these '
+                                  'coordinates, provide an FP&A planned '
+                                  'amount, or clear through the external '
+                                  'attestation path (ZFUND01).'),
+                owner=_('FP&A Reviewer / Budget Approver'))
+
+        # 4. materialize — name composed from the coordinates
+        parts = []
+        if positions:
+            parts.append(positions[0].name)
+        elif gl_account:
+            parts.append(gl_account.code or gl_account.display_name)
+        parts += [a.code or a.display_name for a in (aa1, aa2) if a]
+        parts.append('FY%s' % fiscal_year)
+        line = self.create({
+            'version_id': version.id,
+            'name': ' / '.join(parts),
+            'gl_account_id': gl_account and gl_account.id or False,
+            'analytic_account_ids_level_1': aa1 and aa1.id or False,
+            'analytic_account_ids_level_2': aa2 and aa2.id or False,
+            'amount': amount,
+        })
+        self.env['beast.audit.event'].log(
+            line._name, line.id, 'BUD-LINE-AUTOCREATE',
+            reason=_('Budget line "%s" materialized from clearance '
+                     'coordinates; planned amount %s %.2f sourced from %s.%s')
+            % (line.name, version.currency_id.name or '', amount, source,
+               notes and ' ' + ' '.join(notes) or ''),
+            new_value='%.2f' % amount)
+        notes.append(_('Budget line "%s" auto-created (amount from %s).')
+                     % (line.name, source))
+        return line, 'created', notes
 
     def matches(self, gl_account=None, org_unit_ref=None, level_values=None):
         """True iff this line matches the given coordinates.

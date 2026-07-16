@@ -33,6 +33,61 @@ class BeastBudgetClearWizard(models.TransientModel):
         help="External mode: the outside-BEAST system / e-mail reference.")
     attestation = fields.Text(
         help="External mode: the attestation statement of the confirmer.")
+    # ---- internal mode: clearance coordinates → find-or-create the line
+    gl_account_id = fields.Many2one(
+        'account.account', string='GL Account',
+        help="Resolves the budgetary position → the governing Odoo budget.")
+    analytic_account_ids_level_1 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 1')
+    analytic_account_ids_level_2 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 2')
+    period_date = fields.Date(
+        string='Budget Period Date',
+        default=fields.Date.context_today,
+        help="A date inside the budget period (keys the fiscal year and "
+             "the Odoo budget line window).")
+    auto_create_line = fields.Boolean(
+        string='Find/Create Budget Line', default=True,
+        help="Internal mode: match an existing budget line on these "
+             "coordinates, or materialize it — named from the budgetary "
+             "position + analytics, planned amount pulled from the Odoo "
+             "budget (never from this reservation).")
+    fpa_planned_amount = fields.Monetary(
+        string='FP&A Planned Amount', currency_field='currency_id',
+        help="Fallback amount source when no Odoo budget governs the "
+             "coordinates — an explicit FP&A entry, never the request "
+             "amount by default.")
+    line_notes = fields.Text(readonly=True)
+
+    @api.model
+    def default_get(self, fields_list):
+        """Pre-fill the coordinates from the source record (PR header
+        dimensions + first line's GL)."""
+        res = super().default_get(fields_list)
+        model = res.get('model_name') or self.env.context.get('active_model')
+        res_id = res.get('res_id') or self.env.context.get('active_id')
+        if not (model and res_id and model in self.env):
+            return res
+        record = self.env[model].browse(res_id)
+        if not record.exists():
+            return res
+        if 'amount' in fields_list and not res.get('amount'):
+            res['amount'] = getattr(record, 'amount_total', 0.0) or 0.0
+        for field, wf in (('analytic_account_ids_level_1',
+                           'analytic_account_ids_level_1'),
+                          ('analytic_account_ids_level_2',
+                           'analytic_account_ids_level_2')):
+            if wf in fields_list and field in record._fields and record[field]:
+                res[wf] = record[field].id
+        if 'gl_account_id' in fields_list:
+            lines = getattr(record, 'line_ids', None)
+            if lines:
+                gls = lines.filtered(
+                    lambda l: 'gl_account_id' in l._fields
+                    and l.gl_account_id)
+                if gls:
+                    res['gl_account_id'] = gls[0].gl_account_id.id
+        return res
 
     def _compute_mode(self):
         mode = self.env['ir.config_parameter'].sudo().get_param(
@@ -43,10 +98,30 @@ class BeastBudgetClearWizard(models.TransientModel):
     def action_clear(self):
         self.ensure_one()
         record = self.env[self.model_name].browse(self.res_id)
+        notes = []
+        level_values = {}
+        if self.mode == 'internal' and self.auto_create_line:
+            line, how, notes = self.env['beast.budget.line'].find_or_create_for(
+                company=getattr(record, 'company_id', False)
+                or self.env.company,
+                gl_account=self.gl_account_id,
+                aa1=self.analytic_account_ids_level_1,
+                aa2=self.analytic_account_ids_level_2,
+                period_date=self.period_date,
+                planned_amount=self.fpa_planned_amount or None)
+        if self.analytic_account_ids_level_1:
+            level_values[1] = self.analytic_account_ids_level_1
+        if self.analytic_account_ids_level_2:
+            level_values[2] = self.analytic_account_ids_level_2
         reservation = self.env['beast.budget.reservation'].clear_for(
             record, self.amount,
+            gl_account=self.gl_account_id or None,
+            level_values=level_values or None,
             external_reference=self.external_reference or None,
             attestation=self.attestation or None)
+        if notes:
+            reservation.write({'notes': '\n'.join(
+                ([reservation.notes] if reservation.notes else []) + notes)})
         return {
             'type': 'ir.actions.act_window',
             'name': _('Budget Reservation'),

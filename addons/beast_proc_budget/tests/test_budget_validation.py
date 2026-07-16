@@ -202,3 +202,119 @@ class TestBudgetValidation(TransactionCase):
         for checkpoint in ('award', 'po'):
             with self.assertRaises(BeastProcError):
                 self.Engine.assert_valid(pr, checkpoint=checkpoint)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestBudgetLineAutoGeneration(TransactionCase):
+    """Find-or-create budget lines from clearance coordinates: amounts pull
+    from the Odoo budget via the budgetary position (never the reservation),
+    versions/lines materialize with audited provenance."""
+
+    def setUp(self):
+        super().setUp()
+        env = self.env
+        self.Line = env['beast.budget.line']
+        self.today = fields.Date.context_today(env['res.users'].browse(env.uid))
+        self.aa1 = env['account.analytic.account'].create(
+            {'name': 'AUTO BU', 'code': 'AUTO-BU'})
+        self.gl = env['account.account'].search(
+            [('user_type_id', '!=', False)], limit=1)
+        self.position = env['account.budget.post'].create({
+            'name': 'AUTO Opex Position',
+            'account_ids': [(6, 0, self.gl.ids)],
+        })
+        self.odoo_budget = env['crossovered.budget'].create({
+            'name': 'AUTO FY Budget',
+            'date_from': self.today.replace(month=1, day=1),
+            'date_to': self.today.replace(month=12, day=31),
+            'crossovered_budget_line': [(0, 0, {
+                'analytic_account_id': self.aa1.id,
+                'general_budget_id': self.position.id,
+                'date_from': self.today.replace(month=1, day=1),
+                'date_to': self.today.replace(month=12, day=31),
+                'planned_amount': -120000.0,
+            })],
+        })
+        self.odoo_budget.action_budget_confirm()
+
+    def test_version_defaults(self):
+        version = self.env['beast.budget.version'].create({})
+        self.assertEqual(version.code, 'FY%s' % self.today.year)
+        self.assertIn(str(self.today.year), version.name)
+        self.assertEqual(version.fiscal_year, str(self.today.year))
+
+    def test_materializes_line_from_odoo_budget_via_position(self):
+        line, how, notes = self.Line.find_or_create_for(
+            gl_account=self.gl, aa1=self.aa1, period_date=self.today)
+        self.assertEqual(how, 'created')
+        self.assertEqual(line.amount, 120000.0)          # from the Odoo budget
+        self.assertIn('AUTO Opex Position', line.name)   # named from position
+        self.assertIn('AUTO-BU', line.name)
+        self.assertIn('FY%s' % self.today.year, line.name)
+        self.assertEqual(line.analytic_account_ids_level_1, self.aa1)
+        self.assertEqual(line.gl_account_id, self.gl)
+        self.assertTrue(line.version_id.state == 'active')
+        audit = self.env['beast.audit.event'].search([
+            ('model_name', '=', 'beast.budget.line'),
+            ('res_id', '=', line.id),
+            ('action_code', '=', 'BUD-LINE-AUTOCREATE')])
+        self.assertTrue(audit)
+        self.assertIn('AUTO FY Budget', audit.reason)
+        # second call MATCHES — no duplicate line
+        line2, how2, _n = self.Line.find_or_create_for(
+            gl_account=self.gl, aa1=self.aa1, period_date=self.today)
+        self.assertEqual(line2, line)
+        self.assertEqual(how2, 'matched')
+
+    def test_explicit_fpa_amount_when_no_odoo_budget(self):
+        other_aa = self.env['account.analytic.account'].create(
+            {'name': 'AUTO Other', 'code': 'AUTO-OTH'})
+        line, how, notes = self.Line.find_or_create_for(
+            aa1=other_aa, period_date=self.today, planned_amount=77000.0)
+        self.assertEqual(how, 'created')
+        self.assertEqual(line.amount, 77000.0)
+
+    def test_no_amount_source_blocks(self):
+        orphan_aa = self.env['account.analytic.account'].create(
+            {'name': 'AUTO Orphan', 'code': 'AUTO-ORPH'})
+        with self.assertRaises(BeastProcError) as cm:
+            self.Line.find_or_create_for(aa1=orphan_aa,
+                                         period_date=self.today)
+        self.assertIn('never define its own budget', str(cm.exception))
+
+    def test_wizard_internal_mode_end_to_end(self):
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_budget.mode', 'internal')
+        pr = self.env['beast.proc.request'].create({
+            'context_type': 'corporate', 'org_unit_ref': 'AUTO-BU-REF',
+            'line_ids': [(0, 0, {
+                'name': 'auto line', 'quantity': 1.0,
+                'uom_id': self.env.ref('uom.product_uom_unit').id,
+                'price_estimate': 30000.0,
+                'gl_account_id': self.gl.id,
+                'analytic_account_ids_level_1': self.aa1.id,
+            })],
+        })
+        wizard = self.env['beast.budget.clear.wizard'].with_context(
+            active_model=pr._name, active_id=pr.id).create({
+                'model_name': pr._name, 'res_id': pr.id,
+                'amount': pr.amount_total,
+                'gl_account_id': self.gl.id,
+                'analytic_account_ids_level_1': self.aa1.id,
+                'period_date': self.today,
+            })
+        wizard.action_clear()
+        reservation = self.env['beast.budget.reservation'].search([
+            ('model_name', '=', pr._name), ('res_id', '=', pr.id)])
+        self.assertEqual(reservation.state, 'cleared')
+        self.assertEqual(reservation.kind, 'official')
+        self.assertTrue(reservation.budget_line_id)
+        self.assertEqual(reservation.budget_line_id.amount, 120000.0)
+        self.assertIn('auto-created', reservation.notes or '')
+        # wizard defaults pre-fill from the source record
+        defaults = self.env['beast.budget.clear.wizard'].with_context(
+            active_model=pr._name, active_id=pr.id).default_get(
+            ['model_name', 'res_id', 'amount', 'gl_account_id',
+             'analytic_account_ids_level_1'])
+        self.assertEqual(defaults.get('gl_account_id'), self.gl.id)
+        self.assertEqual(defaults.get('amount'), 30000.0)
