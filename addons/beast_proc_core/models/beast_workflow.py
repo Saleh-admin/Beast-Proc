@@ -344,8 +344,18 @@ class BeastWorkflowInstance(models.Model):
         result = []
         events = instance.timeline_ids.sorted(lambda e: (e.stage_id.sequence, e.id))
         latest_by_stage = {}
+        entered_by_stage = {}
+        ended_by_stage = {}
         for ev in events:
             latest_by_stage[ev.stage_id.id] = ev
+            if ev.status == 'current':
+                # a re-entered stage (return) restarts its clock
+                entered_by_stage[ev.stage_id.id] = ev
+                ended_by_stage.pop(ev.stage_id.id, None)
+            elif ev.status in ('completed', 'returned', 'rejected',
+                               'skipped_fast_track'):
+                ended_by_stage[ev.stage_id.id] = ev
+        now = fields.Datetime.now()
         for stage in instance._stages_sorted():
             ev = latest_by_stage.get(stage.id)
             if ev:
@@ -354,6 +364,19 @@ class BeastWorkflowInstance(models.Model):
                 status = 'blocked'
             else:
                 status = 'pending'
+            # cycle time (one-page flow item 12): elapsed in the stage vs
+            # the SLA deadline stamped at entry (working-hours calendar)
+            entered = entered_by_stage.get(stage.id)
+            ended = ended_by_stage.get(stage.id)
+            elapsed_hours = 0.0
+            over_sla = False
+            if entered:
+                end_dt = ended and ended.create_date or now
+                elapsed_hours = max(
+                    0.0,
+                    (end_dt - entered.create_date).total_seconds() / 3600.0)
+                if entered.sla_deadline:
+                    over_sla = end_dt > entered.sla_deadline
             result.append({
                 'stage': stage.name,
                 'code': stage.code,
@@ -365,6 +388,8 @@ class BeastWorkflowInstance(models.Model):
                 'note': ev and (ev.note or '') or '',
                 'sla_deadline': ev and ev.sla_deadline and
                                 fields.Datetime.to_string(ev.sla_deadline) or '',
+                'elapsed_hours': round(elapsed_hours, 2),
+                'over_sla': over_sla,
             })
         return result
 

@@ -60,6 +60,19 @@ var BeastTimeline = AbstractField.extend({
                     title: _t('Protected stage — cannot be skipped, even by Fast Track'),
                 }));
             }
+            // cycle-time chip: elapsed in the stage, red when over SLA
+            if (stage.elapsed_hours) {
+                var elapsed = stage.elapsed_hours >= 24
+                    ? (stage.elapsed_hours / 24).toFixed(1) + _t('d')
+                    : stage.elapsed_hours.toFixed(1) + _t('h');
+                $body.append($('<span/>', {
+                    class: 'o_beast_tl_cycle' + (stage.over_sla ? ' o_beast_tl_over_sla' : ''),
+                    text: elapsed + (stage.over_sla ? ' ⚠' : ''),
+                    title: stage.over_sla
+                        ? _t('Stage exceeded its SLA deadline')
+                        : _t('Time spent in this stage'),
+                }));
+            }
             var meta = [];
             if (stage.user) { meta.push(stage.user); }
             if (stage.at) { meta.push(stage.at); }

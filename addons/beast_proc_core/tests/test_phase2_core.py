@@ -217,6 +217,21 @@ class TestWorkflowEngine(TransactionCase):
         with self.assertRaises(BeastProcError):
             event.unlink()
 
+    def test_timeline_cycle_time_projection(self):
+        """One-page flow item 12: the projection carries per-stage elapsed
+        time and the SLA verdict for the cycle-time chips."""
+        Instance = self.env['beast.workflow.instance']
+        instance = Instance.start(self.record, 'TEST.FLOW')
+        instance.advance(reason='ok')
+        by_code = {t['code']: t for t in Instance.get_timeline(
+            'res.partner', self.record.id)}
+        self.assertIn('elapsed_hours', by_code['submitted'])
+        self.assertGreaterEqual(by_code['submitted']['elapsed_hours'], 0.0)
+        # 'review' just opened with an 8h SLA — inside the window
+        self.assertFalse(by_code['review']['over_sla'])
+        # never-entered stages carry no clock
+        self.assertEqual(by_code['done']['elapsed_hours'], 0.0)
+
     def test_stage_tasks_mirror_the_stage(self):
         """The workspace mirrors reality: stage worklist entries deep-link
         into the record, refuse meaningless manual completion, and close
