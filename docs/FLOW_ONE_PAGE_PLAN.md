@@ -114,3 +114,33 @@ status and current responsibility immediately understandable; validation
 messages state problem + required action; desktop enterprise is the primary
 target. Retain the approved SAP ECC-style visual language while behaving
 like a coherent modern Odoo application.
+
+## Bucket list — UX corrections batch (user request 2026-07-16, NOT STARTED)
+
+1. **Budget-check verdict as an alert/popup** — when the Budget Validation
+   Engine blocks (or warns), surface it as a dialog/alert at the moment of
+   action, not only in the Budget Validation tab.
+2. **Approval matrix org scope = hr.department** — the matrix org/department
+   scope becomes an hr.department m2o and participates in resolution (a row
+   applies only when the PR's department matches, empty = all). Note: the
+   PR's own department is already hr.department; the matrix bridge has a
+   department_id column but resolution still matches the org_unit_ref char.
+3. **Role-based self-assignment on approvals** — beyond the existing
+   approver-role resolution (approver_group_id), unassigned/open approval
+   "tickets" should be visible to every member of the role with a CLAIM
+   action, so people can assign themselves.
+4. **Color-code open vs closed tickets** — list decorations everywhere
+   requests/PRs appear: open/in-flight vs decided/closed at a glance.
+5. **PR form header** — the header (h1) shows the PR sequence number only;
+   requester moves down to a normal grouped field (today it renders as an
+   oversized sub-header).
+6. **context_type → "Business Line"** — rename the field label and make the
+   two options self-explanatory (e.g. "Corporate (day-to-day)" vs
+   "Event production").
+7. **Validate Budget button visibility** — hidden in draft; appears from
+   submission onward (when a verdict is actionable).
+8. **Attachment tally** — the four sourcing-pack document slots must count
+   into the PR's Documents smart button / attachment o2m (uploads currently
+   register as controlled documents only at submission).
+9. **beast.budget.version defaults** — visible default values for `code`
+   and `name` (e.g. FY-based suggestion) so new versions never start blank.
