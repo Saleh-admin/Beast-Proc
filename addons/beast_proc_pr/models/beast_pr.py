@@ -256,6 +256,10 @@ class BeastProcRequest(models.Model):
             dim = dims.get(level)
             in_tree = node.getparent() is not None and any(
                 a.tag == 'tree' for a in node.iterancestors())
+            # inside an embedded subview (e.g. the line detail form) the
+            # request's fields are only reachable through parent.*
+            in_subview = node.getparent() is not None and any(
+                a.tag == 'field' for a in node.iterancestors())
             modifiers = json.loads(node.get('modifiers') or '{}')
             if not (dim and dim.enabled and dim._is_effective()):
                 modifiers['column_invisible' if in_tree
@@ -268,7 +272,8 @@ class BeastProcRequest(models.Model):
                     node.set('domain', str(domain))
                 if not in_tree and dim.context_applicability != 'both':
                     modifiers['invisible'] = [
-                        ('context_type',
+                        ('parent.context_type' if in_subview
+                         else 'context_type',
                          '!=' if dim.context_applicability == 'event'
                          else '=', 'event')]
             node.set('modifiers', json.dumps(modifiers))

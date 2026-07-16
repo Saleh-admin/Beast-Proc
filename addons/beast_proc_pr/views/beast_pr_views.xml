@@ -165,48 +165,83 @@
                     </group>
                     <notebook>
                         <page string="Lines" name="page_lines">
+                            <!-- Intent-first grid: WHAT, HOW MUCH, COST,
+                                 cataloguing state. Financial mapping and
+                                 dimensions live in the line detail form
+                                 (open the row) — header dimensions inherit
+                                 into lines anyway (precedence line →
+                                 header → rule default). -->
                             <field name="line_ids"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}">
-                                <tree editable="bottom">
+                                <tree editable="bottom"
+                                      decoration-warning="needs_cataloguing">
                                     <field name="sequence" widget="handle"/>
-                                    <field name="catalogue_item_id"/>
-                                    <field name="name"/>
+                                    <field name="catalogue_item_id"
+                                           options="{'no_create': True}"/>
+                                    <field name="name" string="Description"/>
                                     <field name="quantity"/>
-                                    <field name="uom_id"/>
+                                    <field name="uom_id" options="{'no_create': True}"/>
                                     <field name="price_estimate"/>
                                     <field name="subtotal" sum="Total"/>
-                                    <field name="gl_account_id" optional="show"/>
-                                    <field name="cost_string" optional="show"/>
-                                    <field name="analytic_account_ids_level_1" optional="show"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="analytic_account_ids_level_2" optional="show"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="analytic_account_ids_level_3" optional="show"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="analytic_account_ids_level_4" optional="hide"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="analytic_account_ids_level_5" optional="hide"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="analytic_account_ids_level_6" optional="hide"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="analytic_account_ids_level_7" optional="hide"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="analytic_account_ids_level_8" optional="hide"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="analytic_account_ids_level_9" optional="hide"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="analytic_account_ids_level_10" optional="hide"
-                                           context="{'hide_locked_analytic': True}"/>
-                                    <field name="needs_cataloguing" optional="show"/>
-                                    <field name="catalogue_suggestion" optional="show" readonly="1"/>
+                                    <field name="needs_cataloguing"
+                                           string="To Catalogue" widget="boolean"
+                                           optional="show"/>
                                     <button name="action_request_cataloguing" type="object"
                                             string="Request Cataloguing" icon="fa-plus-square"
                                             attrs="{'invisible': ['|', ('catalogue_item_id', '!=', False), ('pending_catalogue_request_id', '!=', False)]}"/>
+                                    <field name="cost_string" optional="hide"/>
+                                    <field name="gl_account_id" optional="hide"/>
+                                    <field name="catalogue_suggestion" optional="hide"/>
                                     <field name="pending_catalogue_request_id" optional="hide"/>
-                                    <field name="survey_user_input_id" optional="hide"/>
                                     <field name="smart_questions_done" optional="hide"/>
                                     <field name="currency_id" invisible="1"/>
                                 </tree>
+                                <form string="Request Line">
+                                    <group>
+                                        <group string="Item &amp; Need">
+                                            <field name="catalogue_item_id"
+                                                   options="{'no_create': True}"/>
+                                            <field name="name" string="Description"/>
+                                            <field name="description"/>
+                                            <field name="quantity"/>
+                                            <field name="uom_id" options="{'no_create': True}"/>
+                                            <field name="price_estimate"/>
+                                            <field name="subtotal" readonly="1"/>
+                                            <field name="currency_id" invisible="1"/>
+                                        </group>
+                                        <group string="Financial Mapping">
+                                            <field name="gl_account_id"/>
+                                            <field name="cost_string" readonly="1"/>
+                                        </group>
+                                    </group>
+                                    <group string="Financial Dimensions (empty levels inherit the header values)">
+                                        <group>
+                                            <field name="analytic_account_ids_level_1" context="{'hide_locked_analytic': True}"/>
+                                            <field name="analytic_account_ids_level_2" context="{'hide_locked_analytic': True}"/>
+                                            <field name="analytic_account_ids_level_3" context="{'hide_locked_analytic': True}"/>
+                                            <field name="analytic_account_ids_level_4" context="{'hide_locked_analytic': True}"/>
+                                            <field name="analytic_account_ids_level_5" context="{'hide_locked_analytic': True}"/>
+                                        </group>
+                                        <group>
+                                            <field name="analytic_account_ids_level_6" context="{'hide_locked_analytic': True}"/>
+                                            <field name="analytic_account_ids_level_7" context="{'hide_locked_analytic': True}"/>
+                                            <field name="analytic_account_ids_level_8" context="{'hide_locked_analytic': True}"/>
+                                            <field name="analytic_account_ids_level_9" context="{'hide_locked_analytic': True}"/>
+                                            <field name="analytic_account_ids_level_10" context="{'hide_locked_analytic': True}"/>
+                                        </group>
+                                    </group>
+                                    <group string="Cataloguing"
+                                           attrs="{'invisible': [('catalogue_item_id', '!=', False)]}">
+                                        <field name="needs_cataloguing" readonly="1"/>
+                                        <field name="catalogue_suggestion" readonly="1"/>
+                                        <field name="pending_catalogue_request_id" readonly="1"/>
+                                    </group>
+                                    <group string="Smart Questions"
+                                           attrs="{'invisible': [('catalogue_item_id', '=', False)]}">
+                                        <field name="smart_questions_done"/>
+                                        <field name="survey_user_input_id" readonly="1"/>
+                                    </group>
+                                </form>
                             </field>
                         </page>
                         <page string="Budget Validation" name="page_budget_validation">
