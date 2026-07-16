@@ -28,23 +28,22 @@ else:
         return rec or env[model].create(vals)
 
     # ------------------------------------------------------------- registry
-    event = get_or_create('beast.event', [('code', '=', 'SS26')], {
-        'name': 'Soundstorm 2026', 'code': 'SS26',
-        'date_from': '2026-12-10', 'date_to': '2026-12-13',
-        'description': 'Flagship festival — demo event record.'})
-
+    # Event is a FINANCIAL DIMENSION (level 9) since the second walk — the
+    # beast.event registry model no longer exists; every PR below carries
+    # the level-9 value (aa[9]), which auto-fills event_ref.
     dept_tech = get_or_create('hr.department', [('name', '=', 'Technology')],
                               {'name': 'Technology'})
     dept_events = get_or_create('hr.department',
                                 [('name', '=', 'Events Production')],
                                 {'name': 'Events Production'})
 
-    # analytic accounts for the enabled dimensions (1-3) + project (9)
+    # analytic accounts for the enabled dimensions (1-4) + event (9)
     aa = {}
     for level, (code, name) in {
             1: ('BU-100', 'BU Technology'),
             2: ('CC-2100', 'Cost Center IT Ops'),
             3: ('PRJ-SS26', 'Project Soundstorm 26'),
+            4: ('CAT-ITHW', 'Category IT Hardware'),
             9: ('EVT-SS26', 'Event Soundstorm 26')}.items():
         aa[level] = get_or_create('account.analytic.account',
                                   [('code', '=', code)],
@@ -137,11 +136,20 @@ else:
             'analytic_account_ids_level_1': aa[1].id,
             'analytic_account_ids_level_2': aa[2].id,
             'analytic_account_ids_level_3': aa[3].id,
+            'analytic_account_ids_level_4': aa[4].id,
             'analytic_account_ids_level_9': aa[9].id,
             'line_ids': [(0, 0, v) for v in line_vals],
         }
         if context == 'event':
-            vals['event_id'] = event.id
+            # sourcing-pack documents are MANDATORY at submission for the
+            # Event context (ATT-001) — seed all four slots
+            blob = b'ZGVtbyBzb3VyY2luZy1wYWNrIGV2aWRlbmNl'
+            vals.update({
+                'scope_of_work_file': blob,
+                'specification_file': blob,
+                'schedule_file': blob,
+                'cost_estimate_file': blob,
+            })
         else:
             vals['department_id'] = (dept_events if 'Event' in name_suffix
                                      else dept_tech).id
@@ -154,10 +162,30 @@ else:
         request.with_user(approver).action_approve()
 
     def clear_budget(pr):
-        env['beast.budget.reservation'].clear_for(
-            pr, pr.amount_total,
-            external_reference='DEMO-BUD-%d' % pr.id,
-            attestation='Demo: external budget confirmation.')
+        # mode-aware: internal mode needs a matching budget line (a fully
+        # wildcard demo line matches any coordinates); external mode keeps
+        # the attestation path. Never flips the configured mode.
+        mode = ICP.get_param('beast_budget.mode', 'external')
+        if mode == 'internal':
+            fy = str(today.year)
+            version = env['beast.budget.version'].search(
+                [('fiscal_year', '=', fy), ('state', '=', 'active')],
+                limit=1)
+            if not version:
+                version = env['beast.budget.version'].create(
+                    {'fiscal_year': fy, 'state': 'active'})
+            get_or_create('beast.budget.line',
+                          [('version_id', '=', version.id),
+                           ('name', '=', 'Demo wildcard budget line')],
+                          {'version_id': version.id,
+                           'name': 'Demo wildcard budget line',
+                           'amount': 5000000.0})
+            env['beast.budget.reservation'].clear_for(pr, pr.amount_total)
+        else:
+            env['beast.budget.reservation'].clear_for(
+                pr, pr.amount_total,
+                external_reference='DEMO-BUD-%d' % pr.id,
+                attestation='Demo: external budget confirmation.')
 
     made = []
 
