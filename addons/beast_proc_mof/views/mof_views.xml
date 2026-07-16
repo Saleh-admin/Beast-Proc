@@ -73,11 +73,16 @@
                 <field name="dimension_id"/>
                 <field name="company_id" groups="base.group_multi_company"/>
                 <field name="context_applicability"/>
+                <field name="department_id"/>
                 <field name="category"/>
-                <field name="trigger_group_id"/>
+                <field name="trigger_group_id" optional="hide"/>
                 <field name="visible"/>
                 <field name="mandatory"/>
-                <field name="default_account_id"/>
+                <field name="value_mode"/>
+                <field name="value_group_id"/>
+                <field name="static_account_id"
+                       attrs="{'required': [('value_mode', '=', 'static')], 'readonly': [('value_mode', '!=', 'static')]}"/>
+                <field name="default_account_id" optional="hide"/>
                 <field name="active"/>
             </tree>
         </field>
@@ -106,6 +111,7 @@
                     <group>
                         <field name="company_id" groups="base.group_multi_company"/>
                         <field name="context_applicability"/>
+                        <field name="department_id"/>
                         <field name="gl_account_id"/>
                         <field name="category"/>
                     </group>

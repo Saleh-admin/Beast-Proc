@@ -579,7 +579,8 @@ class BeastProcRequest(models.Model):
                     context_applicability=self.context_type or 'corporate',
                     gl_account=line.gl_account_id,
                     category=line.catalogue_item_id.category,
-                    product=None, partner=None)
+                    product=None, partner=None,
+                    department=self.department_id or None)
                 for level, spec in resolved.items():
                     if not spec.get('mandatory') or spec.get('default'):
                         continue
@@ -678,6 +679,27 @@ class BeastProcRequest(models.Model):
             '<ul class="list-unstyled mb-0">%s</ul></div>'
             % (_('Ready to submit: %d / %d checks pass')
                % (done, len(checks)), ''.join(items)))
+
+    @api.onchange('context_type', 'department_id')
+    def _onchange_dimension_defaults(self):
+        """MoF static values auto-set LIVE: when the request's conditions
+        (business line / department) match a STATIC rule, the configured
+        analytic account fills the empty header dimension — the requester
+        sees it before submission (submit re-applies authoritatively)."""
+        if 'beast.fd.rule' not in self.env:
+            return
+        if self.state and self.state not in ('draft', 'returned'):
+            return
+        resolved = self.env['beast.fd.rule'].resolve_line(
+            company=self.company_id,
+            context_applicability=self.context_type or 'corporate',
+            department=self.department_id or None)
+        for level, spec in resolved.items():
+            field = spec.get('field') or \
+                'analytic_account_ids_level_%d' % int(level)
+            if spec.get('default') and field in self._fields \
+                    and not self[field]:
+                self[field] = spec['default']
 
     def action_open_clear_budget(self):
         """Open the ZFUND01 clearance wizard pre-filled with this PR (the
@@ -991,7 +1013,8 @@ class BeastProcRequest(models.Model):
                 context_applicability=self.context_type,
                 gl_account=line.gl_account_id,
                 category=line.catalogue_item_id.category,
-                product=None, partner=None)
+                product=None, partner=None,
+                department=self.department_id or None)
             # apply configured defaults into empty level fields
             default_vals = {}
             for level, spec in resolved.items():

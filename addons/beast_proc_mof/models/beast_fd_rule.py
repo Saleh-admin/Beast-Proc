@@ -39,6 +39,28 @@ class BeastFdRule(models.Model):
         ('corporate', 'Corporate'), ('event', 'Events'), ('both', 'Both')],
         default='both', required=True)
     category = fields.Char(help="Procurement category condition; empty = always.")
+    department_id = fields.Many2one(
+        'hr.department', string='Department',
+        help="Condition: the rule applies only to requests of this "
+             "department; empty = all departments. A department-scoped "
+             "rule is MORE SPECIFIC — its value/default outranks a rule "
+             "conditioned on applicability alone.")
+    value_mode = fields.Selection([
+        ('dynamic', 'Dynamic — any value of the value group'),
+        ('static', 'Static — one fixed analytic account of the group'),
+    ], default='dynamic', required=True,
+        help="Dynamic: the user picks any account of the value group (the "
+             "domain narrows to it). Static: the configured account is "
+             "AUTO-SET on the request when this rule's conditions match.")
+    value_group_id = fields.Many2one(
+        'account.analytic.group', string='Value Group',
+        help="The analytic value group this rule resolves the dimension "
+             "to; empty keeps the dimension registry's own domain.")
+    static_account_id = fields.Many2one(
+        'account.analytic.account', string='Static Value',
+        domain="[('group_id', '=', value_group_id)]",
+        help="Static mode: the fixed analytic account (must belong to the "
+             "value group when one is set) auto-set on matching requests.")
     trigger_group_id = fields.Many2one(
         'account.analytic.group', string='Trigger AA Group (L3)',
         help="L3 only: applies when dimension 0's analytic account belongs to this group.")
@@ -52,6 +74,31 @@ class BeastFdRule(models.Model):
     active = fields.Boolean(default=True)
     version_id = fields.Many2one('beast.config.version', string='Configuration Version')
 
+    @api.constrains('value_mode', 'static_account_id', 'value_group_id')
+    def _check_static_value(self):
+        for rule in self:
+            if rule.value_mode == 'static' and not rule.static_account_id:
+                self.env['beast.error.code'].raise_error(
+                    'FD-001',
+                    reason=_('A STATIC rule needs its fixed analytic '
+                             'account (dimension "%s").')
+                    % rule.dimension_id.name,
+                    required_action=_('Pick the Static Value (an account '
+                                      'of the value group), or switch the '
+                                      'rule to Dynamic.'),
+                    owner=_('Finance (Dimension Owner)'))
+            if rule.static_account_id and rule.value_group_id and \
+                    rule.static_account_id.group_id != rule.value_group_id:
+                self.env['beast.error.code'].raise_error(
+                    'FD-001',
+                    reason=_('The static value "%s" does not belong to the '
+                             'value group "%s".')
+                    % (rule.static_account_id.display_name,
+                       rule.value_group_id.display_name),
+                    required_action=_('Pick an analytic account inside the '
+                                      'configured value group.'),
+                    owner=_('Finance (Dimension Owner)'))
+
     # ------------------------------------------------------------------
     # Resolution
     # ------------------------------------------------------------------
@@ -63,16 +110,22 @@ class BeastFdRule(models.Model):
     @api.model
     def resolve_line(self, company=None, context_applicability='corporate',
                      gl_account=None, category=None, product=None, partner=None,
-                     date=None, dim0_account=None):
+                     date=None, dim0_account=None, department=None):
         """Resolve the applicable dimension set for one line.
 
         Returns ``{level_index: {'label', 'field', 'visible', 'mandatory',
         'default', 'domain'}}`` for the ENABLED dimensions. The caller
         snapshots this dict on the transaction at submission.
+
+        Value/default conflicts resolve MOST-SPECIFIC-WINS: a rule with
+        more matching conditions (global < applicability <
+        applicability + department) supplies the value group / static
+        default; visible/mandatory keep the historical stricter-wins merge.
         """
         company = company or self.env.company
         Dimension = self.env['beast.fd.dimension']
         result = {}
+        specificity = {}
         for dim in Dimension.get_enabled(company, context_applicability):
             result[dim.level_index] = {
                 'label': dim.name,
@@ -82,10 +135,13 @@ class BeastFdRule(models.Model):
                 'default': False,
                 'domain': dim.value_domain(),
             }
+            specificity[dim.level_index] = {'default': -1, 'domain': -1}
             # L1 global rules
-            for rule in self._matching_rules('l1', dim, company, context_applicability,
-                                             category):
-                self._apply_rule(result[dim.level_index], rule)
+            for rule in self._matching_rules('l1', dim, company,
+                                             context_applicability,
+                                             category, department):
+                self._apply_rule(result[dim.level_index], rule,
+                                 specificity[dim.level_index])
 
         # L2 — the existing engine, UNCHANGED (best-match analytic default).
         # sudo: requesters resolve dimension RULES without holding accounting
@@ -117,14 +173,18 @@ class BeastFdRule(models.Model):
         # L3 — flagged OFF by default
         if self._layer3_enabled() and dim0_account and dim0_account.group_id:
             for dim in Dimension.get_enabled(company, context_applicability):
-                for rule in self._matching_rules('l3', dim, company, context_applicability,
-                                                 category):
+                for rule in self._matching_rules('l3', dim, company,
+                                                 context_applicability,
+                                                 category, department):
                     if rule.trigger_group_id and rule.trigger_group_id == dim0_account.group_id:
-                        self._apply_rule(result[dim.level_index], rule)
+                        self._apply_rule(result[dim.level_index], rule,
+                                         specificity[dim.level_index])
         return result
 
     @api.model
-    def _matching_rules(self, layer, dimension, company, context_applicability, category):
+    def _matching_rules(self, layer, dimension, company,
+                        context_applicability, category, department=None):
+        dept_id = department.id if hasattr(department, 'id') else department
         rules = self.search([
             ('layer', '=', layer),
             ('dimension_id', '=', dimension.id),
@@ -133,11 +193,28 @@ class BeastFdRule(models.Model):
         return rules.filtered(
             lambda r: (not r.company_id or r.company_id == company)
             and r.context_applicability in ('both', context_applicability)
-            and (not r.category or r.category == (category or '')))
+            and (not r.category or r.category == (category or ''))
+            and (not r.department_id or (dept_id
+                                         and r.department_id.id == dept_id)))
 
-    @staticmethod
-    def _apply_rule(spec, rule):
-        """Merge one rule into a level spec — stricter always wins."""
+    @api.model
+    def _rule_specificity(self, rule):
+        """How many conditions the rule carries — global 0, applicability
+        1, applicability + department 2, etc. The MOST specific matching
+        rule supplies the value group / default."""
+        return sum((
+            bool(rule.company_id),
+            rule.context_applicability != 'both',
+            bool(rule.category),
+            bool(rule.department_id),
+        ))
+
+    @api.model
+    def _apply_rule(self, spec, rule, best=None):
+        """Merge one rule into a level spec: visible/mandatory keep the
+        stricter-wins merge; the VALUE (group domain / static or default
+        account) goes to the most specific rule (ties: later in sequence
+        order wins)."""
         if rule.visible == 'hidden':
             spec['visible'] = False
         elif rule.visible == 'visible' and not spec['visible']:
@@ -146,8 +223,20 @@ class BeastFdRule(models.Model):
             spec['mandatory'] = True
         elif rule.mandatory == 'optional' and not spec['mandatory']:
             spec['mandatory'] = False
-        if rule.default_account_id:
+        if best is None:
+            best = {'default': -1, 'domain': -1}
+        score = self._rule_specificity(rule)
+        if rule.value_group_id and score >= best['domain']:
+            spec['domain'] = [('group_id', '=', rule.value_group_id.id)]
+            best['domain'] = score
+        static_value = (rule.value_mode == 'static'
+                        and rule.static_account_id)
+        if static_value and score >= best['default']:
+            spec['default'] = rule.static_account_id.id
+            best['default'] = score
+        elif rule.default_account_id and score >= best['default']:
             spec['default'] = rule.default_account_id.id
+            best['default'] = score
 
     @api.model
     def validate_configuration(self, company=None, context_applicability='corporate',
@@ -183,6 +272,7 @@ class BeastFdSimulate(models.TransientModel):
         default='corporate', required=True)
     gl_account_id = fields.Many2one('account.account', string='GL Account')
     category = fields.Char()
+    department_id = fields.Many2one('hr.department', string='Department')
     product_id = fields.Many2one('product.product')
     partner_id = fields.Many2one('res.partner')
     dim0_account_id = fields.Many2one('account.analytic.account',
@@ -202,7 +292,8 @@ class BeastFdSimulate(models.TransientModel):
             category=self.category,
             product=self.product_id,
             partner=self.partner_id,
-            dim0_account=self.dim0_account_id)
+            dim0_account=self.dim0_account_id,
+            department=self.department_id or None)
         lines = []
         for level in sorted(resolved):
             spec = resolved[level]

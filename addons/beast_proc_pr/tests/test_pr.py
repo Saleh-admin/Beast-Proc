@@ -450,6 +450,25 @@ class TestPrSubmission(TransactionCase):
         self.assertFalse(pr.submission_checklist_html)
 
     # ------------------------------------------------------------------
+    # MoF static value auto-sets live on the PR (third-batch MoF item)
+    # ------------------------------------------------------------------
+    def test_static_dimension_auto_sets_on_pr(self):
+        group = self.env['account.analytic.group'].create(
+            {'name': 'PR Static Group'})
+        aa = self.env['account.analytic.account'].create(
+            {'name': 'PR-STATIC', 'code': 'PRSTAT', 'group_id': group.id})
+        dept = self.env['hr.department'].create({'name': 'PR Static Dept'})
+        self.env['beast.fd.rule'].create({
+            'layer': 'l1', 'dimension_id': self.dim1.id,
+            'context_applicability': 'corporate',
+            'department_id': dept.id,
+            'value_mode': 'static', 'value_group_id': group.id,
+            'static_account_id': aa.id})
+        pr = self._pr(department_id=dept.id)
+        pr._onchange_dimension_defaults()
+        self.assertEqual(pr.analytic_account_ids_level_1, aa)
+
+    # ------------------------------------------------------------------
     # Catalogue follow-up loop on free-text lines
     # ------------------------------------------------------------------
     def test_request_cataloguing_from_free_line(self):

@@ -18,7 +18,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'author': 'MDLBEAST',
     'website': 'https://mdlbeast.com',
     'license': 'Other proprietary',
-    'depends': ['beast_proc_core', 'multilevel_analytic_accounting'],
+    'depends': ['beast_proc_core', 'multilevel_analytic_accounting', 'hr'],
     'data': [
         'security/ir.model.access.csv',
         'data/beast_fd_dimension_data.xml',

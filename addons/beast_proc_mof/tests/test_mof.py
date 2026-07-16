@@ -107,6 +107,61 @@ class TestRuleResolution(TransactionCase):
         self.assertTrue(resolved[1]['mandatory'])
         (r_opt + r_mand).unlink()
 
+    def test_static_value_group_and_specificity(self):
+        """Third-batch MoF: a STATIC rule auto-sets its account; the rule
+        with MORE matching conditions wins the default — global <
+        applicability < applicability + department."""
+        group = self.env['account.analytic.group'].create(
+            {'name': 'Static Value Group'})
+        aa_ctx = self.env['account.analytic.account'].create(
+            {'name': 'CTX-Value', 'group_id': group.id})
+        aa_dept = self.env['account.analytic.account'].create(
+            {'name': 'DEPT-Value', 'group_id': group.id})
+        dept = self.env['hr.department'].create({'name': 'MoF Dept'})
+        r_ctx = self.Rule.create({
+            'layer': 'l1', 'dimension_id': self.dim1.id,
+            'context_applicability': 'corporate',
+            'value_mode': 'static', 'value_group_id': group.id,
+            'static_account_id': aa_ctx.id})
+        r_dept = self.Rule.create({
+            'layer': 'l1', 'dimension_id': self.dim1.id,
+            'context_applicability': 'corporate',
+            'department_id': dept.id,
+            'value_mode': 'static', 'value_group_id': group.id,
+            'static_account_id': aa_dept.id})
+        # applicability + department matches BOTH rules → the more
+        # specific department rule supplies the value
+        resolved = self.Rule.resolve_line(
+            context_applicability='corporate', department=dept)
+        self.assertEqual(resolved[1]['default'], aa_dept.id)
+        self.assertEqual(resolved[1]['domain'],
+                         [('group_id', '=', group.id)])
+        # no department → the department rule does not match at all
+        resolved = self.Rule.resolve_line(
+            context_applicability='corporate')
+        self.assertEqual(resolved[1]['default'], aa_ctx.id)
+        # a different department → same
+        other = self.env['hr.department'].create({'name': 'Other Dept'})
+        resolved = self.Rule.resolve_line(
+            context_applicability='corporate', department=other)
+        self.assertEqual(resolved[1]['default'], aa_ctx.id)
+        (r_ctx + r_dept).unlink()
+
+    def test_static_rule_requires_account_in_group(self):
+        group = self.env['account.analytic.group'].create(
+            {'name': 'Guarded Group'})
+        outsider = self.env['account.analytic.account'].create(
+            {'name': 'Outside-AA'})
+        with self.assertRaises(BeastProcError):
+            self.Rule.create({
+                'layer': 'l1', 'dimension_id': self.dim1.id,
+                'value_mode': 'static'})
+        with self.assertRaises(BeastProcError):
+            self.Rule.create({
+                'layer': 'l1', 'dimension_id': self.dim1.id,
+                'value_mode': 'static', 'value_group_id': group.id,
+                'static_account_id': outsider.id})
+
     def test_mandatory_hidden_is_config_error(self):
         """T-DIM-4: mandatory+hidden surfaces in Simulate as a config error."""
         rules = self.Rule.create([
