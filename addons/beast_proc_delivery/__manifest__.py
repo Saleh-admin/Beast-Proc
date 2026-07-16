@@ -32,6 +32,7 @@ dependency).
         'security/ir.model.access.csv',
         'data/delivery_data.xml',
         'views/delivery_views.xml',
+        'views/pr_delivery_views.xml',
     ],
     'application': False,
     'installable': True,

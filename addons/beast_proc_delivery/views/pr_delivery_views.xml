@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Receipt progress joins the Post-Award tab (created by
+         beast_proc_po's PR view extension). -->
+    <record id="view_beast_proc_request_form_delivery" model="ir.ui.view">
+        <field name="name">beast.proc.request.form.delivery</field>
+        <field name="model">beast.proc.request</field>
+        <field name="inherit_id" ref="beast_proc_po.view_beast_proc_request_form_postaward"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='page_postaward']//group[last()]" position="after">
+                <group string="Delivery &amp; Receipt Progress">
+                    <field name="delivery_plan_ids" readonly="1" nolabel="1">
+                        <tree decoration-success="state == 'completed'"
+                              decoration-info="state == 'active'">
+                            <field name="po_control_id"/>
+                            <field name="state"/>
+                            <field name="milestone_progress"/>
+                            <field name="vendor_profile_id"/>
+                        </tree>
+                    </field>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

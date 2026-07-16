@@ -40,6 +40,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'security/po_security.xml',
         'data/po_data.xml',
         'views/po_views.xml',
+        'views/pr_postaward_views.xml',
         'views/portal_templates.xml',
     ],
     'application': False,
