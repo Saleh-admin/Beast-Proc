@@ -363,6 +363,21 @@ class BeastProcRequest(models.Model):
             'domain': [('id', 'in', self.approval_request_ids.ids)],
         }
 
+    def action_open_clear_budget(self):
+        """Open the ZFUND01 clearance wizard pre-filled with this PR (the
+        wizard's default_get reads the context and the record)."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Clear Budget — %s') % self.reference,
+            'res_model': 'beast.budget.clear.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'active_model': self._name, 'active_id': self.id,
+                        'default_model_name': self._name,
+                        'default_res_id': self.id},
+        }
+
     def action_validate_budget(self):
         """On-demand run of the Budget Validation Engine (checkpoint 'pr')
         — the result lands in the Budget Validation tab, explaining every

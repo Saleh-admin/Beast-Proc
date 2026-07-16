@@ -211,26 +211,47 @@ class BeastBudgetLine(models.Model):
         fiscal_year = str(period_date.year)
         notes = []
 
-        # 1. the ACTIVE fiscal-year version — materialized too when absent
+        # 1. the ACTIVE fiscal-year version — a pre-existing DRAFT version
+        #    is activated; superseded/closed ones stay untouched and a new
+        #    version is materialized with a collision-free code
         Version = self.env['beast.budget.version']
         version = Version.search([
             ('company_id', '=', company.id),
             ('fiscal_year', '=', fiscal_year),
             ('state', '=', 'active')], limit=1)
         if not version:
-            version = Version.create({
-                'code': 'FY%s' % fiscal_year,
-                'name': _('FY %s Budget (auto)') % fiscal_year,
-                'fiscal_year': fiscal_year,
-                'company_id': company.id,
-            })
-            version.action_activate()
-            self.env['beast.audit.event'].log(
-                version._name, version.id, 'BUD-VERSION-AUTOCREATE',
-                reason=_('Budget version %s materialized from clearance '
-                         'coordinates (no active FY %s version existed).')
-                % (version.code, fiscal_year))
-            notes.append(_('Budget version %s auto-created.') % version.code)
+            draft = Version.search([
+                ('company_id', '=', company.id),
+                ('fiscal_year', '=', fiscal_year),
+                ('state', '=', 'draft')], order='id desc', limit=1)
+            if draft:
+                draft.action_activate()
+                version = draft
+                notes.append(_('Existing draft budget version %s activated.')
+                             % version.code)
+            else:
+                code = 'FY%s' % fiscal_year
+                taken = Version.search_count([
+                    ('company_id', '=', company.id), ('code', '=', code)])
+                if taken:
+                    code = 'FY%s-AUTO%d' % (
+                        fiscal_year, Version.search_count([
+                            ('company_id', '=', company.id),
+                            ('fiscal_year', '=', fiscal_year)]) + 1)
+                version = Version.create({
+                    'code': code,
+                    'name': _('FY %s Budget (auto)') % fiscal_year,
+                    'fiscal_year': fiscal_year,
+                    'company_id': company.id,
+                })
+                version.action_activate()
+                self.env['beast.audit.event'].log(
+                    version._name, version.id, 'BUD-VERSION-AUTOCREATE',
+                    reason=_('Budget version %s materialized from clearance '
+                             'coordinates (no active FY %s version existed).')
+                    % (version.code, fiscal_year))
+                notes.append(_('Budget version %s auto-created.')
+                             % version.code)
 
         # 2. MATCH first
         level_values = {}

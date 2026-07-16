@@ -24,9 +24,13 @@
                             string="Refuse"
                             attrs="{'invisible': [('my_pending_approval_id', '=', False)]}"
                             confirm="Refuse? The request returns to its first stage with your refusal recorded."/>
+                    <button name="action_open_clear_budget" type="object"
+                            string="Clear Budget"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('state', 'in', ('draft', 'closed', 'rejected', 'cancelled')), ('budget_reservation_count', '>', 0)]}"/>
                     <button name="action_validate_budget" type="object"
                             string="Validate Budget"
-                            attrs="{'invisible': [('state', 'in', ('closed', 'rejected', 'cancelled'))]}"/>
+                            attrs="{'invisible': [('state', 'in', ('draft', 'closed', 'rejected', 'cancelled'))]}"/>
                     <button name="action_cancel" type="object" string="Cancel"
                             states="draft"
                             confirm="Cancel this purchase request? The record and its audit trail are preserved."/>

@@ -266,6 +266,27 @@ class TestBudgetLineAutoGeneration(TransactionCase):
         self.assertEqual(line2, line)
         self.assertEqual(how2, 'matched')
 
+    def test_preexisting_versions_never_collide(self):
+        Version = self.env['beast.budget.version']
+        fy = str(self.today.year)
+        # a superseded version already owns the FY code → the materializer
+        # must NOT collide with the unique(code, company) constraint
+        stale = Version.create({'code': 'FY%s' % fy, 'fiscal_year': fy})
+        stale.write({'state': 'superseded'})
+        line, how, notes = self.Line.find_or_create_for(
+            gl_account=self.gl, aa1=self.aa1, period_date=self.today)
+        self.assertEqual(how, 'created')
+        self.assertNotEqual(line.version_id, stale)
+        self.assertEqual(line.version_id.state, 'active')
+        self.assertNotEqual(line.version_id.code, stale.code)
+        # a DRAFT version for the FY gets activated and reused instead
+        line.version_id.write({'state': 'superseded'})
+        draft = Version.create({'code': 'FY%s-DRAFT' % fy, 'fiscal_year': fy})
+        line2, how2, notes2 = self.Line.find_or_create_for(
+            gl_account=self.gl, aa1=self.aa1, period_date=self.today)
+        self.assertEqual(line2.version_id, draft)
+        self.assertEqual(draft.state, 'active')
+
     def test_explicit_fpa_amount_when_no_odoo_budget(self):
         other_aa = self.env['account.analytic.account'].create(
             {'name': 'AUTO Other', 'code': 'AUTO-OTH'})
