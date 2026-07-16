@@ -110,18 +110,79 @@
         </field>
     </record>
 
-    <!-- ZBUD01 — Budget Control Center (EXACT xmlid for the T-code seed) -->
+    <!-- ZBUD01 — Budget Periods & Versions (EXACT xmlid for the T-code
+         seed). Opening a new period/version is a CONFIGURATION EVENT —
+         this action lives in the Configuration center, not the everyday
+         budget menu. -->
     <record id="action_zbud01" model="ir.actions.act_window">
-        <field name="name">Budget Control Center (ZBUD01)</field>
+        <field name="name">Budget Periods &amp; Versions (ZBUD01)</field>
         <field name="res_model">beast.budget.version</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="view_beast_budget_version_search"/>
         <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">Create a budget version</p>
-            <p>Versions carry budget lines; activating one supersedes the previous
-               active version of the same company and fiscal year, while existing
-               reservations keep their original version (version preservation).</p>
+            <p class="o_view_nocontent_smiling_face">Open a budget period</p>
+            <p>Triggering a new period/version is a governance event: activating
+               a version supersedes the previous active one of the same company
+               and fiscal year, while every existing reservation keeps the
+               version it was cleared against (version preservation). Everyday
+               budget work — lines, availability, clearances, reservations —
+               lives under BEAST PROC → Budget.</p>
         </field>
+    </record>
+
+    <!-- Everyday availability view: all lines across versions, color-coded -->
+    <record id="view_beast_budget_line_tree_standalone" model="ir.ui.view">
+        <field name="name">beast.budget.line.tree.standalone</field>
+        <field name="model">beast.budget.line</field>
+        <field name="arch" type="xml">
+            <tree decoration-danger="available_amount &lt;= 0"
+                  decoration-warning="available_amount &gt; 0 and available_amount &lt; amount * 0.2"
+                  decoration-success="available_amount &gt;= amount * 0.2"
+                  create="false">
+                <field name="version_id"/>
+                <field name="name"/>
+                <field name="gl_account_id" optional="show"/>
+                <field name="analytic_account_ids_level_1" optional="show"
+                       context="{'hide_locked_analytic': True}"/>
+                <field name="analytic_account_ids_level_2" optional="show"
+                       context="{'hide_locked_analytic': True}"/>
+                <field name="amount" sum="Total"/>
+                <field name="reserved_amount" sum="Reserved"/>
+                <field name="available_amount" sum="Available"/>
+                <field name="currency_id" invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_budget_line_search" model="ir.ui.view">
+        <field name="name">beast.budget.line.search</field>
+        <field name="model">beast.budget.line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="gl_account_id"/>
+                <field name="analytic_account_ids_level_1"/>
+                <filter name="filter_exhausted" string="Exhausted"
+                        domain="[('available_amount', '&lt;=', 0)]"/>
+                <filter name="filter_active_version" string="Active Version"
+                        domain="[('version_id.state', '=', 'active')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_version" string="Version"
+                            context="{'group_by': 'version_id'}"/>
+                    <filter name="group_gl" string="GL Account"
+                            context="{'group_by': 'gl_account_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_beast_budget_line_availability" model="ir.actions.act_window">
+        <field name="name">Budget Lines &amp; Availability</field>
+        <field name="res_model">beast.budget.line</field>
+        <field name="view_mode">tree</field>
+        <field name="view_id" ref="view_beast_budget_line_tree_standalone"/>
+        <field name="search_view_id" ref="view_beast_budget_line_search"/>
+        <field name="context">{'search_default_group_version': 1, 'search_default_filter_active_version': 1}</field>
     </record>
 
     <!-- ============ Reservations ============ -->
@@ -383,7 +444,12 @@
     <!-- ============ Menu ============ -->
     <menuitem id="menu_beast_budget_root" name="Budget"
               parent="beast_proc_core.menu_beast_root" sequence="30"/>
+    <!-- new period/version = a configuration event: ZBUD01 lives in the
+         Configuration center, gated to budget approvers + admins -->
     <menuitem id="menu_beast_budget_zbud01" action="action_zbud01"
+              parent="beast_proc_core.menu_beast_configuration" sequence="11"
+              groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"/>
+    <menuitem id="menu_beast_budget_lines" action="action_beast_budget_line_availability"
               parent="menu_beast_budget_root" sequence="10"/>
     <menuitem id="menu_beast_budget_zfund01" action="action_zfund01"
               parent="menu_beast_budget_root" sequence="20"/>
