@@ -218,6 +218,28 @@ class TestWorkflowEngine(TransactionCase):
         with self.assertRaises(BeastProcError):
             event.unlink()
 
+    def test_integration_event_idempotent_retry_and_dead_letter(self):
+        """V-2608 batch 1.3: idempotent keys, retry backoff to dead letter,
+        resolve-without-delete."""
+        Event = self.env['beast.integration.event']
+        e1 = Event.log_event('test.evt', 'IT-KEY-1', 'TestSys',
+                             payload={'a': 1})
+        e2 = Event.log_event('test.evt', 'IT-KEY-1', 'TestSys',
+                             payload={'a': 2})
+        self.assertEqual(e1, e2)   # same key → same event, no duplicate
+        self.assertEqual(e1.state, 'queued')
+        e1.sudo().write({'max_attempts': 2})
+        e1.action_retry()          # no handler registered → failed
+        self.assertEqual(e1.state, 'failed')
+        self.assertEqual(e1.attempt_count, 1)
+        self.assertTrue(e1.next_retry_at)
+        e1.action_retry()          # attempt 2 of 2 → dead letter
+        self.assertEqual(e1.state, 'dead_letter')
+        with self.assertRaises(BeastProcError):
+            e1.unlink()            # evidence — never deleted
+        e1.action_resolve(note='handled offline')
+        self.assertEqual(e1.state, 'resolved')
+
     def test_notification_engine_is_live(self):
         """V-2608 batch 1.1/1.2: fire() lands one inbox row per recipient
         with the delivery outcome and a deep link."""

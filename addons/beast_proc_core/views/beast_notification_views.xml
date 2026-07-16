@@ -112,7 +112,7 @@
         </field>
     </record>
 
-    <menuitem id="menu_beast_notifications" name="My Notifications"
+    <menuitem id="menu_beast_my_notifications" name="My Notifications"
               parent="menu_beast_root" action="action_beast_notifications"
               sequence="2"/>
 </odoo>

@@ -385,13 +385,25 @@ class BeastContractIndex(models.Model):
                 continue
             raw = (juro.status or '').strip()
             row = Map.search([('juro_status', '=', raw)], limit=1)
+            event = self.env['beast.integration.event'].sudo().log_event(
+                'juro.sync',
+                'juro:%s:%s:%s' % (juro.contract_id, rec.id, raw),
+                'Juro', direction='in',
+                payload={'contract_id': juro.contract_id, 'status': raw},
+                model_name='beast.contract.index', res_id=rec.id)
             if not row:
+                if event.state == 'queued':
+                    event.mark_failed(
+                        _('Juro raw status %r has no row in the status '
+                          'map (ZCTR01)') % raw)
                 rec.beast_audit(
                     'CTR-STATUS-UNMAPPED', new_value=raw,
                     reason=_('Juro raw status %r has no row in the status '
                              'map (ZCTR01 configuration) — the contract '
                              'state is kept at %s.') % (raw, rec.state))
                 continue
+            if event.state == 'queued':
+                event.mark_sent(response_meta=_('status mapped'))
             old = rec.state
             newly_signed = row.is_signed and old not in ('signed', 'active')
             if row.beast_state != old:

@@ -33,3 +33,5 @@ access_beast_notification_rule_user,beast.notification.rule user,model_beast_not
 access_beast_notification_rule_admin,beast.notification.rule admin,model_beast_notification_rule,group_beast_admin,1,1,1,1
 access_beast_notification_user,beast.notification user,model_beast_notification,group_beast_user,1,1,0,0
 access_beast_notification_admin,beast.notification admin,model_beast_notification,group_beast_admin,1,1,1,1
+access_beast_integration_event_user,beast.integration.event user,model_beast_integration_event,group_beast_user,1,0,0,0
+access_beast_integration_event_admin,beast.integration.event admin,model_beast_integration_event,group_beast_admin,1,1,1,0

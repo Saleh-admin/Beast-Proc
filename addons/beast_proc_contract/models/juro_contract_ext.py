@@ -13,7 +13,7 @@ Char. THIS inherit only reacts:
   CTR-STATUS-UNMAPPED) and completes signature work items when a signed
   status arrives.
 """
-from odoo import api, models
+from odoo import api, models, _
 
 
 class JuroContract(models.Model):
@@ -49,3 +49,27 @@ class JuroContract(models.Model):
                 ('juro_contract_id', 'in', self.ids)])
             indexes._sync_from_juro()
         return res
+
+
+class BeastIntegrationEvent(models.Model):
+    _inherit = 'beast.integration.event'
+
+    def _get_handler(self):
+        """Retry handler: a failed 'juro.sync' re-runs the status remap —
+        the moment the status map gains the missing row, the retry heals."""
+        self.ensure_one()
+        if self.event_type == 'juro.sync' \
+                and self.model_name == 'beast.contract.index':
+            def _handler(event):
+                index = self.env['beast.contract.index'].sudo().browse(
+                    event.res_id).exists()
+                if not index:
+                    return False, _('contract index no longer exists')
+                raw = (index.juro_contract_id.status or '').strip()
+                if not self.env['beast.juro.status.map'].sudo().search(
+                        [('juro_status', '=', raw)], limit=1):
+                    return False, _('status %r still unmapped') % raw
+                index._sync_from_juro()
+                return True, _('re-synced from Juro (status %r)') % raw
+            return _handler
+        return super()._get_handler()

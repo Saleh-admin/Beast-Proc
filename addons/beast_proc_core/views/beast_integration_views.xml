@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_integration_event_tree" model="ir.ui.view">
+        <field name="name">beast.integration.event.tree</field>
+        <field name="model">beast.integration.event</field>
+        <field name="arch" type="xml">
+            <tree decoration-danger="state == 'dead_letter'"
+                  decoration-warning="state == 'failed'"
+                  decoration-muted="state in ('sent', 'resolved')"
+                  create="false">
+                <field name="create_date" string="When"/>
+                <field name="name"/>
+                <field name="direction"/>
+                <field name="source_system"/>
+                <field name="target_system"/>
+                <field name="state" widget="badge"
+                       decoration-danger="state == 'dead_letter'"
+                       decoration-warning="state == 'failed'"
+                       decoration-success="state in ('sent', 'resolved')"/>
+                <field name="attempt_count"/>
+                <field name="next_retry_at" optional="show"/>
+                <field name="owner_id" optional="show"/>
+                <button name="action_retry" type="object" string="Retry"
+                        icon="fa-refresh"
+                        attrs="{'invisible': [('state', 'not in', ('failed', 'dead_letter', 'queued'))]}"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_integration_event_form" model="ir.ui.view">
+        <field name="name">beast.integration.event.form</field>
+        <field name="model">beast.integration.event</field>
+        <field name="arch" type="xml">
+            <form create="false">
+                <header>
+                    <button name="action_retry" type="object" string="Retry (idempotent)"
+                            class="btn-primary"
+                            attrs="{'invisible': [('state', 'not in', ('failed', 'dead_letter', 'queued'))]}"/>
+                    <button name="action_assign_me" type="object" string="Assign to Me"
+                            attrs="{'invisible': [('state', 'in', ('sent', 'resolved'))]}"/>
+                    <button name="action_resolve" type="object" string="Resolve (keep evidence)"
+                            groups="beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'in', ('sent', 'resolved'))]}"
+                            confirm="Resolve this event without deletion? The row stays as evidence."/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h2><field name="name" readonly="1"/></h2></div>
+                    <group>
+                        <group>
+                            <field name="direction" readonly="1"/>
+                            <field name="source_system" readonly="1"/>
+                            <field name="target_system" readonly="1"/>
+                            <field name="event_type" readonly="1"/>
+                            <field name="event_key" readonly="1"/>
+                            <field name="payload_hash" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="model_name" readonly="1"/>
+                            <field name="res_id" readonly="1"/>
+                            <field name="attempt_count" readonly="1"/>
+                            <field name="max_attempts"/>
+                            <field name="next_retry_at" readonly="1"/>
+                            <field name="owner_id"/>
+                        </group>
+                    </group>
+                    <group string="Last Error"
+                           attrs="{'invisible': [('last_error', '=', False)]}">
+                        <field name="last_error" readonly="1" nolabel="1"/>
+                    </group>
+                    <group string="Payload">
+                        <field name="payload" readonly="1" nolabel="1"/>
+                    </group>
+                    <group string="Request / Response Metadata">
+                        <field name="request_meta" readonly="1"/>
+                        <field name="response_meta" readonly="1"/>
+                    </group>
+                    <group string="Resolution"
+                           attrs="{'invisible': [('resolution_note', '=', False)]}">
+                        <field name="resolution_note" readonly="1" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_integration_event_search" model="ir.ui.view">
+        <field name="name">beast.integration.event.search</field>
+        <field name="model">beast.integration.event</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="event_key"/>
+                <field name="event_type"/>
+                <filter string="Needs Attention" name="attention"
+                        domain="[('state', 'in', ('failed', 'dead_letter'))]"/>
+                <filter string="Dead Letter" name="dead"
+                        domain="[('state', '=', 'dead_letter')]"/>
+                <group expand="0" string="Group By">
+                    <filter string="Status" name="group_state" context="{'group_by': 'state'}"/>
+                    <filter string="Type" name="group_type" context="{'group_by': 'event_type'}"/>
+                    <filter string="Target" name="group_target" context="{'group_by': 'target_system'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_beast_integration_monitor" model="ir.actions.act_window">
+        <field name="name">Integration Monitor</field>
+        <field name="res_model">beast.integration.event</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_attention': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No integration events need attention.</p>
+            <p>Every integration touchpoint is idempotent and never silent:
+               failures queue here with retry backoff, an assignable owner,
+               and resolution WITHOUT deletion.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_integration_monitor" name="Integration Monitor"
+              parent="menu_beast_configuration" action="action_beast_integration_monitor"
+              sequence="90" groups="beast_proc_core.group_beast_admin"/>
+
+    <record id="cron_beast_integration_retry" model="ir.cron">
+        <field name="name">BEAST PROC: retry failed integration events</field>
+        <field name="model_id" ref="model_beast_integration_event"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_retry_failed()</field>
+        <field name="interval_number">10</field>
+        <field name="interval_type">minutes</field>
+        <field name="numbercall">-1</field>
+        <field name="active" eval="True"/>
+    </record>
+</odoo>

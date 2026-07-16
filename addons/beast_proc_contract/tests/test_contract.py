@@ -84,6 +84,38 @@ class TestContract(TransactionCase):
             ('action_code', '=', action_code)])
 
     # ------------------------------------------------------------------
+    # Integration event backbone tracks every Juro sync (V-2608 §13.1)
+    # ------------------------------------------------------------------
+    def test_juro_sync_logs_idempotent_integration_event(self):
+        self._set_valid_coverage_window()
+        self.index.action_simulate_juro_signature()
+        event = self.env['beast.integration.event'].sudo().search([
+            ('event_type', '=', 'juro.sync'),
+            ('res_id', '=', self.index.id)], limit=1)
+        self.assertTrue(event)
+        self.assertEqual(event.state, 'sent')
+        self.assertEqual(event.direction, 'in')
+
+    def test_unmapped_juro_status_fails_then_retry_heals(self):
+        self._set_valid_coverage_window()
+        self.index.action_simulate_juro_signature()
+        juro = self.index.juro_contract_id
+        juro.sudo().write({'status': 'WEIRD_NEW_STATUS'})
+        event = self.env['beast.integration.event'].sudo().search([
+            ('event_type', '=', 'juro.sync'),
+            ('res_id', '=', self.index.id),
+            ('state', '=', 'failed')], limit=1)
+        self.assertTrue(event)
+        self.assertIn('WEIRD_NEW_STATUS', event.last_error)
+        # the admin maps the status → the retry heals the event
+        self.env['beast.juro.status.map'].sudo().create({
+            'juro_status': 'WEIRD_NEW_STATUS', 'beast_state': 'active',
+            'is_signed': True})
+        event.action_retry()
+        self.assertEqual(event.state, 'sent')
+        self.assertEqual(self.index.state, 'active')
+
+    # ------------------------------------------------------------------
     # Juro ↔ framework coverage bridge (third-batch item 3)
     # ------------------------------------------------------------------
     def test_signed_framework_agreement_derives_coverage(self):

@@ -7,6 +7,7 @@ from . import beast_role
 from . import beast_approval_matrix
 from . import beast_task
 from . import beast_notification
+from . import beast_integration
 from . import beast_tcode
 from . import beast_document
 from . import beast_mixins
