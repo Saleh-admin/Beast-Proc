@@ -89,12 +89,33 @@ class BeastSourcingCase(models.Model):
         related='pr_id.company_id', store=True, readonly=True)
     currency_id = fields.Many2one(
         related='pr_id.currency_id', store=True, readonly=True)
-    # TODO (R-011): convert the PR total to SAR via the purchase_multi_currency
-    # helpers once multi-currency PRs land; for now the PR total is taken as
-    # the SAR assessment amount.
+    # R-011: the PR total converted to SAR through the configured currency
+    # rates; with no rates configured the conversion is 1:1 (historical
+    # behavior — nothing breaks on rate-less databases).
     amount_sar = fields.Monetary(
-        related='pr_id.amount_total', string='Amount (SAR)', store=True,
-        readonly=True, currency_field='currency_id')
+        compute='_compute_amount_sar', store=True, readonly=True,
+        string='Amount (SAR)', currency_field='currency_id',
+        help="Assessment amount in SAR (R-011): converted from the PR "
+             "currency when it differs from SAR and rates are configured.")
+
+    @api.depends('pr_id.amount_total', 'pr_id.currency_id',
+                 'pr_id.company_id')
+    def _compute_amount_sar(self):
+        # conversion engages only once SAR is an ACTIVE currency (i.e. the
+        # deployment consciously runs multi-currency with SAR rates);
+        # otherwise the PR total is taken as SAR — historical behavior
+        sar = self.env.ref('base.SAR', raise_if_not_found=False)
+        convert = bool(sar and sar.active)
+        for case in self:
+            total = case.pr_id.amount_total or 0.0
+            currency = case.pr_id.currency_id
+            if convert and currency and currency.active \
+                    and currency != sar:
+                case.amount_sar = currency._convert(
+                    total, sar, case.pr_id.company_id or self.env.company,
+                    fields.Date.context_today(case))
+            else:
+                case.amount_sar = total
     context_type = fields.Selection(related='pr_id.context_type', readonly=True)
     need_date = fields.Date(related='pr_id.need_date', readonly=True)
 
@@ -175,7 +196,7 @@ class BeastSourcingCase(models.Model):
             return existing
         case = self.create({
             'pr_id': pr.id,
-            'buyer_id': self._pick_buyer(),
+            'buyer_id': self._pick_buyer(pr=pr),
         })
         case.beast_audit(
             'SRC-CASE-CREATE', new_value=pr.reference,
@@ -185,9 +206,11 @@ class BeastSourcingCase(models.Model):
         return case
 
     @api.model
-    def _pick_buyer(self):
-        """Round-robin buyer assignment: the Buyer-role user with the fewest
-        open sourcing cases (deterministic tie-break by user id)."""
+    def _pick_buyer(self, pr=None):
+        """Buyer assignment: CATEGORY AFFINITY first (the buyer who already
+        handles cases in the PR's categories), then fewest open cases,
+        deterministic tie-break by user id — still a role pool, never a
+        named user in code."""
         group = self.env.ref('beast_proc_core.group_role_buyer',
                              raise_if_not_found=False)
         users = group.users if group else self.env['res.users']
@@ -198,12 +221,39 @@ class BeastSourcingCase(models.Model):
              ('state', 'not in', ('completed', 'cancelled'))],
             ['buyer_id'], ['buyer_id'])
         counts = {d['buyer_id'][0]: d['buyer_id_count'] for d in data}
-        return min(users, key=lambda u: (counts.get(u.id, 0), u.id)).id
+        affinity = {}
+        categories = set(pr and self._categories_of(pr) or [])
+        if categories:
+            for case in self.search([('buyer_id', 'in', users.ids)],
+                                    limit=200, order='id desc'):
+                if categories & set(self._categories_of(case.pr_id)):
+                    affinity[case.buyer_id.id] = \
+                        affinity.get(case.buyer_id.id, 0) + 1
+        return min(users, key=lambda u: (-affinity.get(u.id, 0),
+                                         counts.get(u.id, 0), u.id)).id
+
+    @api.model
+    def _categories_of(self, pr):
+        """Every distinct catalogue category on the PR's lines (order
+        preserved) — multi-category PRs are assessed on ALL of them, not
+        just line 1."""
+        seen, result = set(), []
+        for line in pr.line_ids:
+            cat = line.catalogue_item_id.category or False
+            if cat and cat not in seen:
+                seen.add(cat)
+                result.append(cat)
+        return result
+
+    def _pr_categories(self):
+        self.ensure_one()
+        return self._categories_of(self.pr_id)
 
     def _pr_category(self):
-        """The assessment category: the first PR line's catalogue category."""
+        """First assessment category (legacy single-category callers)."""
         self.ensure_one()
-        return self.pr_id.line_ids[:1].catalogue_item_id.category or False
+        cats = self._pr_categories()
+        return cats[0] if cats else False
 
     # ------------------------------------------------------------------
     # Policy access — config-first, never hardcoded
@@ -287,6 +337,32 @@ class BeastSourcingCase(models.Model):
                 count += 1
         return count
 
+    def _worst_case_vendor_count(self, categories):
+        """Market depth for a (possibly multi-category) PR: the WORST
+        category decides — a competitive route needs vendors for every
+        category it covers."""
+        if not categories:
+            return self._count_qualified_vendors(False)
+        return min(self._count_qualified_vendors(c) for c in categories)
+
+    def _best_framework(self, categories, company, amount):
+        """The BEST active coverage covering EVERY category of the PR (not
+        the first match): ranked by remaining headroom, then latest expiry,
+        then vendor rolling score. Returns (coverage, candidate_count)."""
+        Coverage = self.env['beast.framework.coverage']
+        candidates = Coverage.search([('state', '=', 'active')]).filtered(
+            lambda c: all(c.covers(cat, company, amount)
+                          for cat in (categories or [False])))
+        if not candidates:
+            return Coverage, 0
+        best = candidates.sorted(
+            key=lambda c: (
+                (c.ceiling_amount or 0.0) - (c.consumed_amount or 0.0),
+                c.date_to or fields.Date.today(),
+                c.vendor_profile_id.rolling_score or 0.0),
+            reverse=True)[:1]
+        return best, len(candidates)
+
     # ------------------------------------------------------------------
     # THE ROUTE ENGINE (flow 9.4 steps 3–5)
     # ------------------------------------------------------------------
@@ -303,37 +379,47 @@ class BeastSourcingCase(models.Model):
                 reference=self.reference)
         policy = self._get_route_policy()
         pr = self.pr_id
-        category = self._pr_category()
+        categories = self._pr_categories()
+        category = categories[0] if categories else False
+        cats_label = ', '.join(categories) if categories else _('(none)')
         amount = self.amount_sar
         today = fields.Date.context_today(self)
 
-        vendor_count = self._count_qualified_vendors(category)
+        # multi-category PRs: the WORST category decides market depth
+        vendor_count = self._worst_case_vendor_count(categories)
         threshold = policy['min_qualified_vendors']
         band, band_idx = self._band_for_amount(policy, amount)
         basis_lines = []
+        if len(categories) > 1:
+            basis_lines.append(_(
+                'Multi-category requirement (%s): every category is '
+                'assessed; the qualified-vendor count is the WORST category '
+                'and a framework must cover ALL of them.') % cats_label)
 
-        # a. Framework coverage first (framework priority, Ticket 9.4 step 3)
-        matched_fw = self.env['beast.framework.coverage']
-        for coverage in matched_fw.search([('state', '=', 'active')]):
-            if coverage.covers(category, pr.company_id, amount):
-                matched_fw = coverage
-                break
+        # a. Framework coverage first (framework priority, Ticket 9.4
+        #    step 3) — the BEST covering framework, not the first match
+        matched_fw, fw_candidates = self._best_framework(
+            categories, pr.company_id, amount)
         if matched_fw:
             recommended = 'framework_calloff'
             basis_lines.append(_(
                 "Framework call-off recommended: active framework '%s' "
-                "(vendor: %s) covers category '%s' for company %s within its "
-                "validity window %s → %s, with remaining ceiling %s %s >= the "
-                "requirement amount %s SAR. Framework coverage takes priority "
-                "over the value bands.")
+                "(vendor: %s) covers category(ies) '%s' for company %s "
+                "within its validity window %s → %s, with remaining ceiling "
+                "%s %s >= the requirement amount %s SAR. Framework coverage "
+                "takes priority over the value bands.%s")
                 % (matched_fw.name,
                    matched_fw.vendor_profile_id.partner_id.display_name,
-                   category or _('(all)'),
+                   cats_label,
                    matched_fw.company_id.name or _('(any)'),
                    matched_fw.date_from, matched_fw.date_to,
                    (matched_fw.ceiling_amount or 0.0)
                    - (matched_fw.consumed_amount or 0.0),
-                   matched_fw.currency_id.name, amount))
+                   matched_fw.currency_id.name, amount,
+                   fw_candidates > 1 and _(
+                       ' Chosen over %d other covering framework(s) by '
+                       'remaining headroom / expiry / vendor score.')
+                   % (fw_candidates - 1) or ''))
         else:
             # b. Urgency: need date inside the configured lead time AND a
             #    qualified vendor available for the category
@@ -345,12 +431,12 @@ class BeastSourcingCase(models.Model):
                     "Direct award (urgent) recommended: the need date %s is "
                     "%s day(s) away — below the configured lead-time "
                     "threshold of %s day(s) — and %s qualified vendor(s) are "
-                    "available for category '%s'. Value band that would "
+                    "available for category(ies) '%s'. Value band that would "
                     "otherwise apply to the amount %s SAR: %s ('%s'). This "
                     "urgency-based departure from the value band is "
                     "documented here per Ticket 9.4.")
                     % (pr.need_date, days_to_need, policy['lead_days'],
-                       vendor_count, category or _('(none)'), amount,
+                       vendor_count, cats_label, amount,
                        dict(ROUTES).get(band['route'], band['route']),
                        band['name']))
             else:
@@ -377,16 +463,19 @@ class BeastSourcingCase(models.Model):
         if needs_mv:
             basis_lines.append(_(
                 'MARKET VALIDATION REQUIRED: only %s qualified vendor(s) are '
-                'available for category \'%s\' — below the configured minimum '
-                'of %s for competitive routes. Confirmation of this route '
-                'requires documented market validation and approval.')
-                % (vendor_count, category or _('(none)'), threshold))
+                'available for category(ies) \'%s\' (worst category counts) '
+                '— below the configured minimum of %s for competitive '
+                'routes. Confirmation of this route requires documented '
+                'market validation and approval.')
+                % (vendor_count, cats_label, threshold))
 
         basis_lines.append(_('Policy source: %s.') % policy['version_ref'])
         basis = '\n'.join(basis_lines)
 
-        # Anti-splitting check (blocking-controls list — non-blocking warn)
-        anti_note = self._check_anti_splitting(policy, category, amount, band_idx)
+        # Anti-splitting check — configurable warn (default) vs block via
+        # the SOURCING.ROUTES param 'anti_splitting_policy'
+        anti_note = self._check_anti_splitting(
+            policy, categories, amount, band_idx)
 
         self.write({
             'recommended_route': recommended,
@@ -403,12 +492,13 @@ class BeastSourcingCase(models.Model):
             config_version_ref=policy['version_ref'])
         return True
 
-    def _check_anti_splitting(self, policy, category, amount, band_idx):
-        """Ticket 9.4 anti-splitting validation (non-blocking warn): other
-        requests of the same org unit and category submitted within the last
-        30 days whose combined amount crosses into a HIGHER value band than
-        this request alone. Returns the warning text (and logs a
-        Guardian-flagged audit event) or False."""
+    def _check_anti_splitting(self, policy, categories, amount, band_idx):
+        """Ticket 9.4 anti-splitting validation: other requests of the same
+        org unit sharing ANY category, submitted within the last 30 days,
+        whose combined amount crosses into a HIGHER value band than this
+        request alone. Returns the warning text (Guardian-flagged audit) or
+        False; with SOURCING.ROUTES param ``anti_splitting_policy = block``
+        it RAISES instead of warning."""
         self.ensure_one()
         pr = self.pr_id
         if not pr.org_unit_ref:
@@ -420,28 +510,40 @@ class BeastSourcingCase(models.Model):
             ('submitted_at', '>=', since),
             ('state', 'not in', ('draft', 'cancelled', 'rejected')),
         ])
+        my_cats = set(categories or [])
         others = others.filtered(
-            lambda o: (o.line_ids[:1].catalogue_item_id.category or False)
-            == category)
+            lambda o: (set(self._categories_of(o)) & my_cats) if my_cats
+            else not self._categories_of(o))
         if not others:
             return False
         combined = amount + sum(others.mapped('amount_total'))
         combined_band, combined_idx = self._band_for_amount(policy, combined)
         if combined_idx <= band_idx:
             return False
+        cats_label = ', '.join(sorted(my_cats)) if my_cats else _('(none)')
         note = _(
             'ANTI-SPLITTING WARNING: %s other request(s) from org unit %s in '
-            'category \'%s\' were submitted within the last %s days (%s). The '
-            'combined amount %s SAR crosses into the higher value band '
-            '\'%s\' (%s). Verify the requirement has not been split to avoid '
-            'a more rigorous sourcing route.') % (
-                len(others), pr.org_unit_ref, category or _('(none)'),
+            'category(ies) \'%s\' were submitted within the last %s days '
+            '(%s). The combined amount %s SAR crosses into the higher value '
+            'band \'%s\' (%s). Verify the requirement has not been split to '
+            'avoid a more rigorous sourcing route.') % (
+                len(others), pr.org_unit_ref, cats_label,
                 ANTI_SPLITTING_WINDOW_DAYS,
                 ', '.join(others.mapped('reference')), combined,
                 combined_band['name'],
                 dict(ROUTES).get(combined_band['route'], combined_band['route']))
         self.beast_audit('SRC-ANTISPLIT', reason=note, guardian_flag=True,
                          new_value='%s' % combined)
+        mode = (policy['params'].get('anti_splitting_policy')
+                or 'warn').strip().lower()
+        if mode == 'block':
+            self.env['beast.error.code'].raise_error(
+                'THR-001', reason=note,
+                required_action=_('Consolidate the split requirements into '
+                                  'one sourcing case, or change the '
+                                  'anti_splitting_policy param back to '
+                                  '"warn" (SOURCING.ROUTES).'),
+                reference=self.reference)
         return note
 
     # ------------------------------------------------------------------
@@ -477,12 +579,31 @@ class BeastSourcingCase(models.Model):
                                       'validation reason on the case, then '
                                       'confirm again.'),
                     reference=self.reference)
-            if not self.env.user.has_group(
+            allowed = self._deviation_approvers()
+            if allowed:
+                # matrix-resolved deviation authority (stage_code
+                # 'route_deviation' in ZAPR01) — consistent with every
+                # other approval on the platform
+                if not (self.env.user in allowed or self.env.user.has_group(
+                        'beast_proc_core.group_beast_admin')):
+                    self.env['beast.error.code'].raise_error(
+                        'APR-001',
+                        reason=_('route deviation requires a matrix-'
+                                 'resolved deviation approver: %s.')
+                        % ', '.join(allowed.mapped('name')),
+                        required_action=_('Route the confirmation to a '
+                                          'resolved approver (ZAPR01 stage '
+                                          '"route_deviation" governs this '
+                                          'authority).'),
+                        reference=self.reference)
+            elif not self.env.user.has_group(
                     'beast_proc_core.group_role_head_procurement'):
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
                     reason=_('route deviation requires the configured '
-                             'deviation approver (Head of Procurement).'),
+                             'deviation approver (Head of Procurement; '
+                             'configure ZAPR01 stage "route_deviation" to '
+                             'delegate).'),
                     required_action=_('Route the confirmation to the Head of '
                                       'Procurement (flow 9.4: approves '
                                       'deviation / fewer-than-minimum).'),
@@ -509,6 +630,25 @@ class BeastSourcingCase(models.Model):
                    % (dict(ROUTES).get(selected, selected), self.reference))
         self.write({'state': 'strategy_approval'})
         return True
+
+    def _deviation_approvers(self):
+        """Matrix-resolved deviation authority (ZAPR01 rows with stage_code
+        'route_deviation'); empty when unconfigured — the historical
+        Head-of-Procurement fallback then applies."""
+        self.ensure_one()
+        Matrix = self.env['beast.approval.matrix'].sudo()
+        rows = Matrix.resolve(
+            'route_deviation', self.amount_sar, company=self.company_id,
+            context_applicability=self.context_type or None,
+            org_unit_ref=self.pr_id.org_unit_ref or None)
+        users = self.env['res.users']
+        for row in rows:
+            try:
+                users |= row.get_approver_users()
+            except Exception:  # noqa: BLE001 — an unresolvable row falls
+                # back to the other rows / the HoP fallback
+                continue
+        return users
 
     def action_complete_strategy(self):
         """Strategy approval (exit criterion of flow 9.4): completes the case

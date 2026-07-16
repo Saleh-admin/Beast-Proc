@@ -351,6 +351,105 @@ class TestSourcingRoute(TransactionCase):
         self.assertTrue(event.guardian_flag)
 
     # ------------------------------------------------------------------
+    # Optimization batch (third-batch item 2)
+    # ------------------------------------------------------------------
+    def test_anti_splitting_block_policy_raises(self):
+        self._make_pr_in_sourcing(60000.0, org_unit='OU-BLOCK')
+        pr2 = self._make_pr_in_sourcing(60000.0, org_unit='OU-BLOCK')
+        case2 = self._case_for(pr2)
+        policy = case2._get_route_policy()
+        policy['params']['anti_splitting_policy'] = 'block'
+        band, band_idx = case2._band_for_amount(policy, case2.amount_sar)
+        with self.assertRaises(BeastProcError) as ctx:
+            case2._check_anti_splitting(
+                policy, case2._pr_categories(), case2.amount_sar, band_idx)
+        self.assertEqual(ctx.exception.beast_code, 'THR-001')
+
+    def test_multi_category_worst_case_market(self):
+        item2 = self.env['beast.catalogue.item'].create({
+            'name': 'Stage Rigging (TEST)', 'item_type': 'goods',
+            'uom_id': self.uom_unit.id, 'category': 'EV-PROD',
+            'state': 'published'})
+        self._make_qualified_vendor('MC IT Vendor', categories='IT-HW')
+        pr = self.env['beast.proc.request'].create({
+            'context_type': 'corporate', 'org_unit_ref': 'OU-MC',
+            'need_date': fields.Date.context_today(self.env.user)
+            + timedelta(days=60),
+            'line_ids': [
+                (0, 0, {'name': 'IT line', 'catalogue_item_id': self.item.id,
+                        'quantity': 1.0, 'uom_id': self.uom_unit.id,
+                        'price_estimate': 30000.0}),
+                (0, 0, {'name': 'Rig line', 'catalogue_item_id': item2.id,
+                        'quantity': 1.0, 'uom_id': self.uom_unit.id,
+                        'price_estimate': 30000.0}),
+            ]})
+        pr.write({'submitted_at': fields.Datetime.now()})
+        instance = self.env['beast.workflow.instance'].create({
+            'workflow_id': self.wf.id, 'model_name': pr._name,
+            'res_id': pr.id})
+        instance._enter_stage(self.wf.get_stage('sourcing'))
+        case = self._case_for(pr)
+        self.assertEqual(case._pr_categories(), ['IT-HW', 'EV-PROD'])
+        case.action_assess_route()
+        self.assertIn('Multi-category', case.recommendation_basis)
+        expected = min(case._count_qualified_vendors('IT-HW'),
+                       case._count_qualified_vendors('EV-PROD'))
+        self.assertEqual(case.qualified_vendor_count, expected)
+
+    def test_best_framework_ranked_by_headroom(self):
+        vendor = self._make_qualified_vendor('FW Rank Vendor')
+        self._make_active_coverage(vendor, name='FWK small',
+                                   ceiling_amount=100000.0)
+        big = self._make_active_coverage(vendor, name='FWK big',
+                                         ceiling_amount=900000.0)
+        pr = self._make_pr_in_sourcing(50000.0)
+        case = self._case_for(pr)
+        case.action_assess_route()
+        self.assertEqual(case.recommended_route, 'framework_calloff')
+        self.assertEqual(case.framework_coverage_id, big)
+        self.assertIn('Chosen over', case.recommendation_basis)
+
+    def test_deviation_authority_via_matrix_row(self):
+        dev_user = self.env['res.users'].create({
+            'name': 'SRC Deviation Approver', 'login': 'src_dev_appr',
+            'email': 'src_dev_appr@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id,
+                self.env.ref('beast_proc_core.group_role_buyer').id])]})
+        self.env['beast.approval.matrix'].create({
+            'stage_code': 'route_deviation',
+            'value_from': 0, 'value_to': 0,
+            'approver_user_id': dev_user.id})
+        pr = self._make_pr_in_sourcing(50000.0)
+        case = self._case_for(pr)
+        case.action_assess_route()
+        case.write({'deviation_reason': 'Category plan mandates RFQ.'})
+        # a non-listed user is refused with the matrix-resolved names
+        with self.assertRaises(BeastProcError) as ctx:
+            case.with_user(self.buyer_user).action_confirm_route('rfq')
+        self.assertIn(dev_user.name, str(ctx.exception))
+        # the matrix-resolved approver (NOT Head of Procurement) confirms
+        case.with_user(dev_user).action_confirm_route('rfq')
+        self.assertEqual(case.deviation_approved_by_id, dev_user)
+        self.assertEqual(case.state, 'strategy_approval')
+
+    def test_amount_sar_identity_while_sar_inactive(self):
+        """R-011: conversion engages only once SAR is an active currency;
+        rate-less/single-currency deployments keep the historical 1:1."""
+        pr = self._make_pr_in_sourcing(50000.0)
+        case = self._case_for(pr)
+        sar = self.env.ref('base.SAR', raise_if_not_found=False)
+        if not (sar and sar.active):
+            self.assertEqual(case.amount_sar, pr.amount_total)
+        else:
+            self.assertEqual(
+                case.amount_sar,
+                pr.currency_id._convert(
+                    pr.amount_total, sar, pr.company_id,
+                    fields.Date.context_today(case)))
+
+    # ------------------------------------------------------------------
     # Missing published policy
     # ------------------------------------------------------------------
     def test_missing_published_config_raises_apr001(self):
