@@ -809,11 +809,9 @@ class BeastExternalBudgetConfirmation(models.Model):
             self.reference, self.reservation_id.currency_id.name,
             self.reservation_id.amount,
             group and group.name or _('the configured approver'))
-        if hasattr(record, 'message_post'):
-            record.message_post(
-                body=body,
-                partner_ids=users.mapped('partner_id').ids,
-                message_type='notification')
+        # chatter ping + inbox rows through the live NTF catalogue
+        self.env['beast.notification.rule'].sudo().fire(
+            'BUD-EXTERNAL-PENDING', record, body=body)
         todo = self.env.ref('mail.mail_activity_data_todo',
                             raise_if_not_found=False)
         if todo:

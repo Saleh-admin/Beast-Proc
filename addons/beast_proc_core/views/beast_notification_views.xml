@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_notification_tree" model="ir.ui.view">
+        <field name="name">beast.notification.tree</field>
+        <field name="model">beast.notification</field>
+        <field name="arch" type="xml">
+            <tree decoration-bf="is_read == False"
+                  decoration-danger="delivery_status == 'failed'"
+                  create="false">
+                <field name="create_date" string="When"/>
+                <field name="name"/>
+                <field name="record_display"/>
+                <field name="rule_code" optional="show"/>
+                <field name="channel" optional="hide"/>
+                <field name="delivery_status" optional="show" widget="badge"
+                       decoration-danger="delivery_status == 'failed'"/>
+                <field name="is_read" invisible="1"/>
+                <field name="model_name" invisible="1"/>
+                <field name="res_id" invisible="1"/>
+                <button name="action_open_record" type="object"
+                        icon="fa-external-link" string="Open"
+                        attrs="{'invisible': [('model_name', '=', False)]}"/>
+                <button name="action_mark_read" type="object"
+                        icon="fa-check" string="Mark Read"
+                        attrs="{'invisible': [('is_read', '=', True)]}"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_notification_form" model="ir.ui.view">
+        <field name="name">beast.notification.form</field>
+        <field name="model">beast.notification</field>
+        <field name="arch" type="xml">
+            <form create="false">
+                <header>
+                    <field name="model_name" invisible="1"/>
+                    <field name="res_id" invisible="1"/>
+                    <field name="is_read" invisible="1"/>
+                    <button name="action_open_record" type="object"
+                            string="Open Record" class="btn-primary"
+                            attrs="{'invisible': [('model_name', '=', False)]}"/>
+                    <button name="action_mark_read" type="object" string="Mark Read"
+                            attrs="{'invisible': [('is_read', '=', True)]}"/>
+                    <button name="action_mark_unread" type="object" string="Mark Unread"
+                            attrs="{'invisible': [('is_read', '=', False)]}"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h2><field name="name" readonly="1"/></h2></div>
+                    <group>
+                        <group>
+                            <field name="record_display" readonly="1"/>
+                            <field name="rule_code" readonly="1"/>
+                            <field name="trigger_code" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="channel" readonly="1"/>
+                            <field name="delivery_status" readonly="1"/>
+                            <field name="delivery_note" readonly="1"
+                                   attrs="{'invisible': [('delivery_note', '=', False)]}"/>
+                            <field name="read_at" readonly="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="body" readonly="1" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_notification_search" model="ir.ui.view">
+        <field name="name">beast.notification.search</field>
+        <field name="model">beast.notification</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="record_display"/>
+                <filter string="Unread" name="unread" domain="[('is_read', '=', False)]"/>
+                <filter string="Delivery Failed" name="failed"
+                        domain="[('delivery_status', '=', 'failed')]"/>
+                <group expand="0" string="Group By">
+                    <filter string="Rule" name="group_rule" context="{'group_by': 'rule_code'}"/>
+                    <filter string="Trigger" name="group_trigger" context="{'group_by': 'trigger_code'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- rows are user-scoped: everyone sees their own inbox; admins see all -->
+    <record id="rule_beast_notification_own" model="ir.rule">
+        <field name="name">beast.notification: own inbox</field>
+        <field name="model_id" ref="model_beast_notification"/>
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_user'))]"/>
+    </record>
+    <record id="rule_beast_notification_admin" model="ir.rule">
+        <field name="name">beast.notification: admin all</field>
+        <field name="model_id" ref="model_beast_notification"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_admin'))]"/>
+    </record>
+
+    <record id="action_beast_notifications" model="ir.actions.act_window">
+        <field name="name">My Notifications</field>
+        <field name="res_model">beast.notification</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{'search_default_unread': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No notifications.</p>
+            <p>Every fired notification rule lands here per recipient — with
+               a deep link to the governed record and the delivery outcome.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_notifications" name="My Notifications"
+              parent="menu_beast_root" action="action_beast_notifications"
+              sequence="2"/>
+</odoo>

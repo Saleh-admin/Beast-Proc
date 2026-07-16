@@ -70,5 +70,113 @@
             <field name="recipient_mode">role</field>
             <field name="role_group_id" ref="group_role_guardian"/>
         </record>
+
+        <!-- V-2608 merge batch 1.1 — full §14.2 event catalogue -->
+        <record id="ntf_tpl_budget_clearance" model="beast.notification.rule">
+            <field name="code">NTF-109</field>
+            <field name="name">Budget clearance needed — FP&amp;A action required</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">BUD-CLEARANCE-NEEDED</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">role</field>
+            <field name="role_group_id" ref="group_role_budget_approver"/>
+        </record>
+        <record id="ntf_tpl_budget_ext_pending" model="beast.notification.rule">
+            <field name="code">NTF-110</field>
+            <field name="name">External budget confirmation pending approval</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">BUD-EXTERNAL-PENDING</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">role</field>
+            <field name="role_group_id" ref="group_role_budget_approver"/>
+        </record>
+        <record id="ntf_tpl_po_issued" model="beast.notification.rule">
+            <field name="code">NTF-111</field>
+            <field name="name">PO issued — vendor transmission complete</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">PO-ISSUED</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">requester</field>
+        </record>
+        <record id="ntf_tpl_po_ack" model="beast.notification.rule">
+            <field name="code">NTF-112</field>
+            <field name="name">Vendor acknowledged the PO</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">PO-ACK</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">requester</field>
+        </record>
+        <record id="ntf_tpl_receipt_certified" model="beast.notification.rule">
+            <field name="code">NTF-113</field>
+            <field name="name">Receipt certified — delivery progress</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">REC-CERTIFIED</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">requester</field>
+        </record>
+        <record id="ntf_tpl_vendor_invited" model="beast.notification.rule">
+            <field name="code">NTF-114</field>
+            <field name="name">Vendors invited — tender released</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">VND-INVITED</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">requester</field>
+        </record>
+        <!-- warning class -->
+        <record id="ntf_tpl_sla_approaching" model="beast.notification.rule">
+            <field name="code">NTF-120</field>
+            <field name="name">WARNING — task approaching its SLA deadline</field>
+            <field name="model_name">beast.task</field>
+            <field name="trigger_code">SLA-APPROACHING</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">followers</field>
+        </record>
+        <!-- exception class -->
+        <record id="ntf_tpl_route_deviation" model="beast.notification.rule">
+            <field name="code">NTF-130</field>
+            <field name="name">EXCEPTION — sourcing route deviation approved</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">SRC-ROUTE-DEVIATION</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">role</field>
+            <field name="role_group_id" ref="group_role_head_procurement"/>
+        </record>
+        <record id="ntf_tpl_below_min_vendors" model="beast.notification.rule">
+            <field name="code">NTF-131</field>
+            <field name="name">EXCEPTION — competitive route below minimum qualified vendors</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">THR-BELOW-MIN-VENDORS</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">role</field>
+            <field name="role_group_id" ref="group_role_head_procurement"/>
+        </record>
+        <record id="ntf_tpl_non_lowest_award" model="beast.notification.rule">
+            <field name="code">NTF-132</field>
+            <field name="name">EXCEPTION — non-lowest award recommended</field>
+            <field name="model_name">beast.proc.request</field>
+            <field name="trigger_code">AWD-NON-LOWEST</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">role</field>
+            <field name="role_group_id" ref="group_role_guardian"/>
+        </record>
+        <record id="ntf_tpl_ncr_critical" model="beast.notification.rule">
+            <field name="code">NTF-133</field>
+            <field name="name">EXCEPTION — critical non-conformance raised</field>
+            <field name="model_name">beast.nonconformance</field>
+            <field name="trigger_code">NCR-CRITICAL</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">role</field>
+            <field name="role_group_id" ref="group_role_head_procurement"/>
+        </record>
+    </data>
+
+    <!-- existing DBs: NTF-102's recipients must be the PENDING APPROVERS
+         (the new 'approvers' mode), not a static stage-owner role — the
+         block above is noupdate=1, so flip it explicitly (idempotent). -->
+    <data>
+        <function model="beast.notification.rule" name="write">
+            <value eval="[ref('ntf_tpl_approval_opened')]"/>
+            <value eval="{'recipient_mode': 'approvers'}"/>
+        </function>
     </data>
 </odoo>

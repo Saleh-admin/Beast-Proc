@@ -2,6 +2,7 @@
 """Phase 2 core-framework tests (TESTPLAN T-AUD-1, T-SOD-1, T-VER-1 + engine)."""
 from datetime import datetime
 
+from odoo import fields
 from odoo.tests.common import TransactionCase, tagged
 
 from ..models.beast_error_code import BeastProcError
@@ -216,6 +217,58 @@ class TestWorkflowEngine(TransactionCase):
             event.write({'note': 'tampered'})
         with self.assertRaises(BeastProcError):
             event.unlink()
+
+    def test_notification_engine_is_live(self):
+        """V-2608 batch 1.1/1.2: fire() lands one inbox row per recipient
+        with the delivery outcome and a deep link."""
+        group = self.env.ref('beast_proc_core.group_role_buyer')
+        user = self.env['res.users'].create({
+            'name': 'NTF Target', 'login': 'ntf_target',
+            'email': 'ntf_target@beast.test',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
+                                  group.id])]})
+        self.env['beast.notification.rule'].create({
+            'code': 'NTF-T1', 'name': 'Test trigger fired',
+            'model_name': 'res.partner', 'trigger_code': 'TEST-TRIG',
+            'channel': 'inapp', 'recipient_mode': 'role',
+            'role_group_id': group.id})
+        record = self.env['res.partner'].create({'name': 'NTF Record'})
+        self.env['beast.notification.rule'].fire(
+            'TEST-TRIG', record, body='hello from the engine')
+        note = self.env['beast.notification'].sudo().search([
+            ('user_id', '=', user.id),
+            ('trigger_code', '=', 'TEST-TRIG')])
+        self.assertEqual(len(note), 1)
+        self.assertFalse(note.is_read)
+        self.assertEqual(note.body, 'hello from the engine')
+        self.assertEqual(note.delivery_status, 'delivered')
+        action = note.action_open_record()
+        self.assertEqual(action['res_model'], 'res.partner')
+        self.assertEqual(action['res_id'], record.id)
+        self.assertTrue(note.is_read)   # opening marks read
+
+    def test_sla_pre_breach_reminder_fires_once(self):
+        user = self.env['res.users'].create({
+            'name': 'SLA Reminder Target', 'login': 'sla_rem_target',
+            'email': 'sla_rem_target@beast.test',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id])]})
+        task = self.env['beast.task'].sudo().create({
+            'name': 'Reminder task', 'assignee_id': user.id,
+            'deadline': fields.Datetime.add(fields.Datetime.now(), hours=1),
+        })
+        self.env['beast.task']._cron_check_sla()
+        self.assertTrue(task.sla_reminded)
+        note = self.env['beast.notification'].sudo().search([
+            ('user_id', '=', user.id),
+            ('trigger_code', '=', 'SLA-APPROACHING'),
+            ('res_id', '=', task.id)])
+        self.assertEqual(len(note), 1)
+        # second cron run does not duplicate
+        self.env['beast.task']._cron_check_sla()
+        self.assertEqual(self.env['beast.notification'].sudo().search_count([
+            ('user_id', '=', user.id),
+            ('trigger_code', '=', 'SLA-APPROACHING'),
+            ('res_id', '=', task.id)]), 1)
 
     def test_timeline_cycle_time_projection(self):
         """One-page flow item 12: the projection carries per-stage elapsed

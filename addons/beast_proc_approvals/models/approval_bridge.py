@@ -294,6 +294,9 @@ class ApprovalRequest(models.Model):
                 instance.model_name, instance.res_id, 'APR-APPROVED',
                 stage_code=self.beast_stage_code,
                 reason=_('Approved via Approvals app request %s') % self.display_name)
+            self.env['beast.notification.rule'].sudo().fire(
+                'APR-APPROVED', record,
+                body=_('Stage "%s" approved.') % (self.beast_stage_code or ''))
             instance.advance(reason=_('Approval completed: %s') % self.name)
         elif self.request_status == 'refused':
             self.env['beast.audit.event'].log(
@@ -312,6 +315,8 @@ class ApprovalRequest(models.Model):
             if instruction:
                 reason = _('Approval refused: %s — CORRECTION REQUIRED: '
                            '%s') % (self.name, instruction)
+            self.env['beast.notification.rule'].sudo().fire(
+                'APR-REFUSED', record, body=reason)
             instance.return_to(target.code, reason)
 
     def action_open_refuse_wizard(self):
@@ -470,6 +475,10 @@ class BeastApprovalMatrixBridge(models.Model):
             'beast_matrix_row_ids': [(6, 0, rows.ids)],
         })
         request.action_confirm()
+        self.env['beast.notification.rule'].sudo().fire(
+            'APR-REQUESTED', record,
+            body=_('Approval request "%s" opened — your decision is '
+                   'needed.') % request.name)
         if len(approvers) == 1:
             # a single resolved approver IS the assignment — stamp it so
             # ownership is visible without a claim step

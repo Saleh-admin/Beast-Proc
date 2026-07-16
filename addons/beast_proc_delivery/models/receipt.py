@@ -317,6 +317,11 @@ class BeastReceipt(models.Model):
             rec.write({'certified_by_id': self.env.uid})
             if rec.receipt_type == 'service':
                 rec._generate_completion_certificate()
+            if rec.po_control_id.pr_id:
+                self.env['beast.notification.rule'].sudo().fire(
+                    'REC-CERTIFIED', rec.po_control_id.pr_id,
+                    body=_('Receipt %s certified (%s).')
+                    % (rec.reference, rec.state))
             rec.beast_audit(
                 'REC-CERTIFY', new_value=rec.state,
                 reason=_('Receipt %s certified (%s) by %s — received by %s '

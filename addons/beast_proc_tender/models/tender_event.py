@@ -380,6 +380,12 @@ class BeastTenderEvent(models.Model):
                        % (rec.template_id.display_name,
                           len(rec.criteria_ids), rec.submission_deadline,
                           self.env.user.name))
+            pr = rec.sourcing_case_id.pr_id
+            if pr:
+                self.env['beast.notification.rule'].sudo().fire(
+                    'VND-INVITED', pr,
+                    body=_('Tender %s released — %d vendor(s) invited.')
+                    % (rec.reference, len(rec.invitation_ids)))
         return True
 
     def action_enter_clarification(self):

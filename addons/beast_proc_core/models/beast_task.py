@@ -44,6 +44,10 @@ class BeastTask(models.Model):
     deadline = fields.Datetime(index=True)
     sla_hours = fields.Float()
     escalated = fields.Boolean(default=False, readonly=True)
+    sla_reminded = fields.Boolean(
+        default=False, readonly=True,
+        help="A pre-breach SLA reminder was already sent (fires once when "
+             "the deadline is within beast_core.sla_reminder_hours).")
     escalation_group_id = fields.Many2one('res.groups', string='Escalate To')
     evidence_required = fields.Boolean(default=False)
     evidence_ref = fields.Char(help="beast.document reference completing the evidence mandate.")
@@ -145,6 +149,23 @@ class BeastTask(models.Model):
         """Mark overdue tasks and escalate once (activity to the escalation
         group, or the owner role's members when none is configured)."""
         now = fields.Datetime.now()
+        # pre-breach REMINDERS (Ticket 14.3): fire once when the deadline
+        # is within the configured window (working-hours approximation)
+        hours = float(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_core.sla_reminder_hours', '4') or 4)
+        approaching = self.search([
+            ('status', 'in', ('open', 'in_progress')),
+            ('deadline', '!=', False),
+            ('sla_reminded', '=', False),
+            ('deadline', '>', now),
+            ('deadline', '<=', fields.Datetime.add(now, hours=hours)),
+        ])
+        for task in approaching:
+            self.env['beast.notification.rule'].sudo().fire(
+                'SLA-APPROACHING', task,
+                body=_('Task "%s" reaches its SLA deadline at %s.')
+                % (task.name, task.deadline))
+        approaching.write({'sla_reminded': True})
         overdue = self.search([
             ('status', 'in', ('open', 'in_progress')),
             ('deadline', '!=', False),
@@ -195,6 +216,7 @@ class BeastNotificationRule(models.Model):
         ('requester', 'Requester / Record Owner'),
         ('followers', 'Followers'),
         ('role', 'Specific Role'),
+        ('approvers', 'Pending Approvers'),
     ], default='stage_owner', required=True)
     role_group_id = fields.Many2one('res.groups')
     active = fields.Boolean(default=True)
@@ -204,38 +226,96 @@ class BeastNotificationRule(models.Model):
     ]
 
     @api.model
-    def fire(self, trigger_code, record, context_values=None):
+    def fire(self, trigger_code, record, context_values=None, body=None):
         """Dispatch all active rules for a trigger. Never raises — a broken
-        notification must not block a transaction (it logs instead)."""
+        notification must not block a transaction (it logs instead).
+
+        LIVE since the V-2608 merge (batch 1.1): every fired rule lands an
+        inbox row per recipient (``beast.notification``), chatter-pings the
+        recipients, and optionally emails via the rule template. Delivery
+        failures are recorded on the inbox row — never silent."""
         rules = self.search([('trigger_code', '=', trigger_code), ('active', '=', True)])
+        Inbox = self.env['beast.notification'].sudo()
         for rule in rules:
             try:
-                partners = rule._resolve_recipients(record)
-                if not partners:
+                users = rule._resolve_recipient_users(record)
+                if not users:
                     continue
+                subject = rule.name
+                text = body or _('%s — %s') % (rule.name, record.display_name)
+                mail_ok, mail_note = True, False
                 if rule.channel in ('email', 'both') and rule.template_id:
-                    rule.template_id.sudo().send_mail(record.id, force_send=False)
+                    try:
+                        with self.env.cr.savepoint():
+                            rule.template_id.sudo().send_mail(
+                                record.id, force_send=False)
+                    except Exception as exc:  # noqa: BLE001
+                        mail_ok, mail_note = False, str(exc)[:200]
                 if rule.channel in ('inapp', 'both') and hasattr(record, 'message_post'):
-                    record.message_post(
-                        body=_('%s') % rule.name,
-                        partner_ids=partners.ids,
-                        message_type='notification')
+                    try:
+                        with self.env.cr.savepoint():
+                            record.message_post(
+                                body=text,
+                                partner_ids=users.mapped('partner_id').ids,
+                                message_type='notification')
+                    except Exception:  # noqa: BLE001
+                        pass
+                for user in users:
+                    Inbox.create({
+                        'name': subject,
+                        'body': text,
+                        'rule_code': rule.code,
+                        'trigger_code': trigger_code,
+                        'model_name': record._name,
+                        'res_id': record.id,
+                        'record_display': record.display_name,
+                        'user_id': user.id,
+                        'channel': rule.channel,
+                        'delivery_status': 'delivered' if mail_ok
+                        else 'failed',
+                        'delivery_note': mail_note or False,
+                    })
                 self.env['beast.audit.event'].log(
                     record._name, record.id, 'NOT-SENT',
-                    reason='%s (%s)' % (rule.code, rule.name))
+                    reason='%s (%s) → %s' % (rule.code, rule.name,
+                                             ', '.join(users.mapped('login'))))
             except Exception:  # noqa: BLE001 — deliberately non-blocking (logged)
                 self.env['beast.audit.event'].log(
                     record._name, record.id, 'NOT-FAIL',
                     reason='Notification %s failed to dispatch' % rule.code)
 
-    def _resolve_recipients(self, record):
+    def _resolve_recipient_users(self, record):
+        """Concrete recipient USERS for a rule (inbox rows are per user)."""
         self.ensure_one()
-        Partner = self.env['res.partner']
+        Users = self.env['res.users'].sudo()
+        if record._name == 'beast.task':
+            # a task's audience is its assignee (or the owner role pool)
+            return record.assignee_id or (
+                record.role_group_id.users.filtered('active')
+                if record.role_group_id else Users)
         if self.recipient_mode == 'requester':
-            user = getattr(record, 'create_uid', False)
-            return user.partner_id if user else Partner
+            user = getattr(record, 'requester_id', False) or \
+                getattr(record, 'create_uid', False)
+            return user or Users
         if self.recipient_mode == 'followers' and hasattr(record, 'message_partner_ids'):
-            return record.message_partner_ids
+            return record.message_partner_ids.mapped('user_ids')
+        if self.recipient_mode == 'approvers':
+            instance = getattr(record, 'beast_instance_id', False)
+            if not instance:
+                instance = self.env['beast.workflow.instance'].sudo().search(
+                    [('model_name', '=', record._name),
+                     ('res_id', '=', record.id)], order='id desc', limit=1)
+            if instance and 'approval_request_ids' in instance._fields:
+                pending = instance.sudo().approval_request_ids.filtered(
+                    lambda r: r.request_status in ('new', 'pending',
+                                                   'under_approval'))
+                return pending.mapped('approver_ids').filtered(
+                    lambda a: a.status in ('new', 'pending')).mapped('user_id')
+            return Users
         if self.recipient_mode in ('stage_owner', 'role') and self.role_group_id:
-            return self.role_group_id.users.mapped('partner_id')
-        return Partner
+            return self.role_group_id.users.filtered('active')
+        return Users
+
+    def _resolve_recipients(self, record):
+        """Legacy partner-level resolution (kept for compatibility)."""
+        return self._resolve_recipient_users(record).mapped('partner_id')

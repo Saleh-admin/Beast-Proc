@@ -469,6 +469,12 @@ class BeastSourcingCase(models.Model):
                 'market validation and approval.')
                 % (vendor_count, cats_label, threshold))
 
+        if needs_mv:
+            self.env['beast.notification.rule'].sudo().fire(
+                'THR-BELOW-MIN-VENDORS', pr,
+                body=_('Competitive route recommended with only %s '
+                       'qualified vendor(s) (minimum %s) — market '
+                       'validation required.') % (vendor_count, threshold))
         basis_lines.append(_('Policy source: %s.') % policy['version_ref'])
         basis = '\n'.join(basis_lines)
 
@@ -610,6 +616,11 @@ class BeastSourcingCase(models.Model):
                     owner=_('Head of Procurement'),
                     reference=self.reference)
             self.write({'deviation_approved_by_id': self.env.uid})
+            self.env['beast.notification.rule'].sudo().fire(
+                'SRC-ROUTE-DEVIATION', self.pr_id,
+                body=_('Route deviation approved on %s: %s -> %s. Reason: '
+                       '%s') % (self.reference, self.recommended_route,
+                                selected, self.deviation_reason or ''))
             self.beast_audit(
                 'SRC-ROUTE-DEVIATION',
                 old_value=self.recommended_route, new_value=selected,

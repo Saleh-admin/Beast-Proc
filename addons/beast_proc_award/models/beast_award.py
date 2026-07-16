@@ -541,6 +541,16 @@ class BeastAward(models.Model):
                      '(approvers: %s). The award record is now immutable.')
                    % (request.display_name, ', '.join(approvers)),
             evidence_ref=request.display_name)
+        self.env['beast.notification.rule'].sudo().fire(
+            'AWD-APPROVED', self.pr_id,
+            body=_('Award %s approved per DoA — the award record is now '
+                   'immutable.') % self.reference)
+        if self.non_lowest_applicable:
+            self.env['beast.notification.rule'].sudo().fire(
+                'AWD-NON-LOWEST', self.pr_id,
+                body=_('EXCEPTION: award %s includes a non-lowest vendor '
+                       'selection — justification: %s') % (
+                    self.reference, self.non_lowest_justification or ''))
         return True
 
     # ------------------------------------------------------------------

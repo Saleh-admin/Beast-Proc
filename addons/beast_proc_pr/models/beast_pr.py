@@ -1096,6 +1096,11 @@ class BeastProcRequest(models.Model):
             reason=_('PR submitted — snapshot frozen (%s line(s), total %s %s)')
             % (len(self.line_ids), self.amount_total, self.currency_id.name),
             config_version_ref=self.config_snapshot)
+        self.env['beast.notification.rule'].sudo().fire(
+            'PR-SUBMIT', self,
+            body=_('Purchase request %s submitted (%d line(s), total '
+                   '%s %s).') % (self.reference, len(self.line_ids),
+                                 self.amount_total, self.currency_id.name))
         self.beast_start_workflow('BEAST.PR')
         return True
 

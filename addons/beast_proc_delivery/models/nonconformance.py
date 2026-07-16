@@ -124,6 +124,10 @@ class BeastNonconformance(models.Model):
                        % (rec.reference, rec.po_control_id.reference,
                           rec.severity, rec.description))
             if critical:
+                self.env['beast.notification.rule'].sudo().fire(
+                    'NCR-CRITICAL', rec,
+                    body=_('CRITICAL non-conformance %s opened against %s.')
+                    % (rec.reference, rec.po_control_id.reference))
                 rec._guardian_alert(
                     _('CRITICAL non-conformance %s opened against %s: %s')
                     % (rec.reference, rec.po_control_id.reference,

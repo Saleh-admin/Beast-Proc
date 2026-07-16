@@ -140,6 +140,11 @@ class BeastGuardianAlert(models.Model):
                        % (user.name, fasttrack.reference),
                 fast_track=True, guardian_flag=True)
             alerts |= alert
+        if alerts:
+            self.env['beast.notification.rule'].sudo().fire(
+                'FT-GUARDIAN-ALERT', alerts[:1],
+                body=_('Fast Track %s activated — Guardian oversight '
+                       'required.') % fasttrack.reference)
         return alerts
 
     # ------------------------------------------------------------------

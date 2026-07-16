@@ -474,6 +474,10 @@ class BeastPoControl(models.Model):
             if rec.purchase_order_id.state in ('draft', 'sent'):
                 rec.purchase_order_id.button_confirm()
             rec.write({'state': 'issued'})
+            self.env['beast.notification.rule'].sudo().fire(
+                'PO-ISSUED', rec.pr_id,
+                body=_('PO %s issued to the vendor.')
+                % (rec.purchase_order_id.name or rec.reference))
             rec.beast_audit(
                 'PO-ISSUED', new_value=rec.purchase_order_id.name,
                 reason=_('PO %s issued to vendor %s by Procurement (%s). '
@@ -507,6 +511,10 @@ class BeastPoControl(models.Model):
                 'acknowledged_at': fields.Datetime.now(),
                 'acknowledged_by_ref': identity,
             })
+            self.env['beast.notification.rule'].sudo().fire(
+                'PO-ACK', rec.pr_id,
+                body=_('Vendor acknowledged PO %s.')
+                % (rec.purchase_order_id.name or rec.reference))
             rec.beast_audit(
                 'PO-ACK', new_value='acknowledged',
                 portal_identity=identity,

@@ -67,11 +67,9 @@ class BeastWorkflowInstance(models.Model):
             record.display_name,
             amount and _(' (required amount: %.2f SAR, all-or-nothing)')
             % amount or '')
-        if hasattr(record, 'message_post'):
-            record.message_post(
-                body=body,
-                partner_ids=users.mapped('partner_id').ids,
-                message_type='notification')
+        # chatter ping + inbox rows through the live NTF catalogue
+        self.env['beast.notification.rule'].sudo().fire(
+            'BUD-CLEARANCE-NEEDED', record, body=body)
         todo = self.env.ref('mail.mail_activity_data_todo',
                             raise_if_not_found=False)
         model_id = self.env['ir.model']._get_id(record._name)

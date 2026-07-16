@@ -154,6 +154,10 @@ class BeastWorkflowInstance(models.Model):
                 reason=_('%s — pass-through milestone, auto-advanced.')
                 % stage.name)
         self._notify_stage_owner(stage)
+        # V-2608 §14: the configurable notification catalogue fires on
+        # every stage entry (rules match 'WF-ENTER:<stage code>')
+        self.env['beast.notification.rule'].sudo().fire(
+            'WF-ENTER:%s' % stage.code, self._record())
 
     def advance(self, reason=None, fast_track=None):
         """Complete the current stage and enter the next one.
@@ -231,6 +235,9 @@ class BeastWorkflowInstance(models.Model):
             self._audit('WF-RETURN', self.current_stage_id, reason=reason)
             self._close_stage_tasks(self.current_stage_id, 'cancelled')
         self._enter_stage(target, note=reason)
+        self.env['beast.notification.rule'].sudo().fire(
+            'WF-RETURN', self._record(),
+            body=_('Returned for correction: %s') % (reason or ''))
         return True
 
     def reject(self, reason):

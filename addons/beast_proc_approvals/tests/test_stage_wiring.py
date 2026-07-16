@@ -61,6 +61,12 @@ class TestApprovalStageWiring(TransactionCase):
             self.record, 'TEST.WIRE')
         instance.advance(reason='to review')
         self.assertTrue(self._approval_activities(self.approver))
+        # the LIVE notification catalogue (NTF-102, approvers mode) landed
+        # an inbox row for the pending approver
+        self.assertTrue(self.env['beast.notification'].sudo().search([
+            ('user_id', '=', self.approver.id),
+            ('trigger_code', '=', 'APR-REQUESTED'),
+            ('res_id', '=', self.record.id)]))
         request = instance.approval_request_ids
         request.with_user(self.approver).action_approve()
         self.assertFalse(self._approval_activities(self.approver))
