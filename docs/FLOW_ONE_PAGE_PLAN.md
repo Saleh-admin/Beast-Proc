@@ -144,3 +144,25 @@ like a coherent modern Odoo application.
    register as controlled documents only at submission).
 9. **beast.budget.version defaults** — visible default values for `code`
    and `name` (e.g. FY-based suggestion) so new versions never start blank.
+
+## Bucket list — auto-generated budget lines from the reservation (user request 2026-07-16, NOT STARTED)
+
+Replace hand-built budget lines with FIND-OR-CREATE from the clearance
+coordinates, driven by budgetary positions:
+
+- On beast.budget.reservation: user picks GL and/or AA level 1 / level 2 +
+  period. The system first MATCHES an existing beast.budget.line; only when
+  nothing matches does it materialize one.
+- Auto-generated line: name composed from budgetary position + analytic
+  codes + FY; analytic accounts attached below; period set.
+- Planned AMOUNT never comes from the reservation itself (no circular
+  self-funding): it pulls from the governing Odoo crossovered.budget line —
+  resolved GL → budgetary position (account.budget.post) → Odoo budget line
+  for that analytic + period. No Odoo budget → fall back to the external
+  attestation path (unchanged gate), or explicit FP&A amount entry.
+- Budgetary-position side benefits to wire in: "unbudgeted GL" legality
+  check (no position contains the GL → warn/block per ZBUD02 policy);
+  actuals attribution stays automatic once mapped.
+- Governance: line-materialization audited (BUD-LINE-AUTOCREATE); optional
+  maker-checker toggle in ZBUD02 for newly created lines; duplicate
+  prevention via match-first.
