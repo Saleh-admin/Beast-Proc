@@ -16,6 +16,7 @@ import json
 from lxml import etree
 
 from odoo import api, fields, models, _
+from odoo.osv import expression
 
 # Canonical PR statuses (Ticket §18.2) — stage codes of BEAST.PR plus the
 # entry/exit/terminal states the engine syncs.
@@ -378,11 +379,13 @@ class BeastProcRequest(models.Model):
         return True
 
     def action_refuse_request(self):
+        """Targeted refusal (Ticket 9.2): the wizard demands the correction
+        instruction and the stage to return to."""
         self.ensure_one()
         request = self.my_pending_approval_id
-        if request:
-            request.action_refuse()
-        return True
+        if not request:
+            return True
+        return request.action_open_refuse_wizard()
 
     def action_view_approvals(self):
         self.ensure_one()
@@ -477,6 +480,204 @@ class BeastProcRequest(models.Model):
         return _('Budget Check — NO budget cleared. Pending on FP&A (%s) '
                  'to clear the budget (ZFUND01) — the team has been '
                  'notified.') % names
+
+    # ------------------------------------------------------------------
+    # One-page flow item 6: live pre-submission checklist (advisory mirror
+    # of action_submit's blocking validations — the server stays
+    # authoritative; this only kills the error roundtrips)
+    # ------------------------------------------------------------------
+    submission_checklist_html = fields.Html(
+        compute='_compute_submission_checklist', sanitize=False,
+        string='Pre-submission Checklist')
+
+    @api.depends('state', 'context_type', 'department_id', 'org_unit_ref',
+                 'need_date', 'event_ref',
+                 'scope_of_work_file', 'specification_file', 'schedule_file',
+                 'cost_estimate_file',
+                 'line_ids.quantity', 'line_ids.uom_id', 'line_ids.name',
+                 'line_ids.catalogue_item_id',
+                 'line_ids.smart_questions_done',
+                 'line_ids.pending_catalogue_request_id')
+    def _compute_submission_checklist(self):
+        for rec in self:
+            if rec.state not in ('draft', 'returned'):
+                rec.submission_checklist_html = False
+                continue
+            rec.submission_checklist_html = rec._render_checklist(
+                rec._submission_checklist())
+
+    def _submission_checklist(self):
+        """[(ok, label, hint)] mirroring action_submit's checks, without
+        side effects."""
+        self.ensure_one()
+        today = fields.Date.context_today(self)
+        checks = []
+
+        checks.append((bool(self.context_type),
+                       _('Business Line selected'),
+                       _('Choose Corporate or Event production.')))
+        if self.context_type == 'event':
+            event_dim = self._event_dimension()
+            event_value = (event_dim and self[event_dim.field_name]) or False
+            checks.append((bool(event_value or self.event_ref),
+                           _('Event identified'),
+                           _('Select the event under Financial '
+                             'Dimensions.')))
+            missing_docs = [label for field, label, _t in SUBMISSION_DOC_SLOTS
+                            if not self[field]]
+            checks.append((not missing_docs,
+                           _('Sourcing-pack documents (4 slots)'),
+                           _('Missing: %s.') % ', '.join(missing_docs)
+                           if missing_docs else ''))
+        else:
+            checks.append((bool(self.department_id or self.org_unit_ref),
+                           _('Business Org (department)'),
+                           _('Select the requesting department.')))
+
+        checks.append((bool(self.line_ids),
+                       _('At least one line'),
+                       _('Add what is being requested.')))
+        checks.append((bool(self.need_date and self.need_date >= today),
+                       _('Need-by date set and not in the past'),
+                       _('Set a date of today or later.')))
+
+        bad_lines = self.line_ids.filtered(
+            lambda l: l.quantity <= 0 or not l.uom_id
+            or (not l.catalogue_item_id and not (l.name or '').strip()))
+        checks.append((bool(self.line_ids) and not bad_lines,
+                       _('Lines complete (quantity, UoM, description)'),
+                       _('Fix: %s.') % ', '.join(
+                           bad_lines.mapped('display_name'))
+                       if bad_lines else ''))
+
+        pending = self.line_ids.filtered(
+            lambda l: not l.catalogue_item_id
+            and l.pending_catalogue_request_id
+            and l.pending_catalogue_request_id.state != 'approved')
+        checks.append((not pending,
+                       _('No unresolved new-item requests'),
+                       _('Waiting on the Category Manager: %s.') % ', '.join(
+                           pending.mapped('pending_catalogue_request_id.name'))
+                       if pending else ''))
+
+        questions = self.line_ids.filtered(
+            lambda l: l.catalogue_item_id
+            and l.catalogue_item_id.smart_question_survey_id
+            and not l.smart_questions_done)
+        checks.append((not questions,
+                       _('Smart questions answered'),
+                       _('Open the question set on: %s.') % ', '.join(
+                           questions.mapped('display_name'))
+                       if questions else ''))
+
+        if 'beast.fd.rule' in self.env and self.line_ids:
+            Rule = self.env['beast.fd.rule']
+            missing = set()
+            for line in self.line_ids:
+                resolved = Rule.resolve_line(
+                    company=self.company_id,
+                    context_applicability=self.context_type or 'corporate',
+                    gl_account=line.gl_account_id,
+                    category=line.catalogue_item_id.category,
+                    product=None, partner=None)
+                for level, spec in resolved.items():
+                    if not spec.get('mandatory') or spec.get('default'):
+                        continue
+                    field = spec.get('field') or \
+                        'analytic_account_ids_level_%d' % int(level)
+                    line_val = field in line._fields and line[field]
+                    header_val = field in self._fields and self[field]
+                    if not (line_val or header_val):
+                        missing.add(spec.get('label') or str(level))
+            checks.append((not missing,
+                           _('Mandatory financial dimensions'),
+                           _('Fill (header or line): %s.') % ', '.join(
+                               sorted(missing)) if missing else ''))
+        return checks
+
+    # ------------------------------------------------------------------
+    # One-page flow item 7: DoA preview — which approval chain the current
+    # total triggers, read LIVE from the matrix (expectation management
+    # before submission; the request-time resolution stays authoritative)
+    # ------------------------------------------------------------------
+    doa_preview_html = fields.Html(
+        compute='_compute_doa_preview', sanitize=False,
+        string='Approval Chain Preview')
+
+    @api.depends('amount_total', 'context_type', 'org_unit_ref',
+                 'department_id', 'state', 'line_ids.price_estimate',
+                 'line_ids.quantity')
+    def _compute_doa_preview(self):
+        for rec in self:
+            if rec.state not in ('draft', 'returned'):
+                rec.doa_preview_html = False
+                continue
+            rec.doa_preview_html = rec._render_doa_preview()
+
+    def _render_doa_preview(self):
+        self.ensure_one()
+        workflow = self.env['beast.workflow.definition'].sudo().search(
+            [('code', '=', 'BEAST.PR'), ('active', '=', True)], limit=1)
+        if not workflow:
+            return False
+        Matrix = self.env['beast.approval.matrix'].sudo()
+        amount = self.amount_total or 0.0
+        items = []
+        for stage in workflow.stage_ids.filtered('is_approval').sorted(
+                'sequence'):
+            rows = Matrix.resolve(
+                stage.code, amount, company=self.company_id,
+                context_applicability=self.context_type or None,
+                org_unit_ref=self.org_unit_ref or None,
+                department=self.department_id or None)
+            if not rows:
+                items.append(
+                    '<li class="text-warning"><b>%s</b> — %s</li>'
+                    % (stage.name,
+                       _('no matrix row covers this band — configure '
+                         'ZAPR01')))
+                continue
+            modes = set(rows.mapped('mode'))
+            if 'sequential' in modes:
+                mode_label = _('sequential')
+            elif modes & {'parallel', 'quorum'}:
+                mode_label = _('parallel')
+            else:
+                mode_label = _('single — any listed approver')
+            try:
+                names, seen = [], self.env['res.users']
+                for row in rows:
+                    for user in row.get_approver_users():
+                        if user not in seen:
+                            seen |= user
+                            names.append(user.name)
+                who = ', '.join(names)
+            except Exception:  # noqa: BLE001 — preview never blocks drafting
+                who = _('unresolvable — assign the approver role (ZROL01)')
+            items.append('<li><b>%s</b> — %s: %s</li>'
+                         % (stage.name, mode_label, who))
+        return (
+            '<div class="o_beast_doa_preview"><b>%s</b>'
+            '<ul class="list-unstyled mb-0">%s</ul></div>'
+            % (_('This total (%.2f SAR) triggers:') % amount,
+               ''.join(items)))
+
+    def _render_checklist(self, checks):
+        items = []
+        for ok, label, hint in checks:
+            icon = '&#10003;' if ok else '&#10007;'
+            klass = 'text-success' if ok else 'text-danger'
+            hint_html = (' <span class="text-muted">— %s</span>' % hint
+                         if (hint and not ok) else '')
+            items.append(
+                '<li class="%s"><b>%s</b> %s%s</li>'
+                % (klass, icon, label, hint_html))
+        done = sum(1 for ok, _l, _h in checks if ok)
+        return (
+            '<div class="o_beast_checklist"><b>%s</b>'
+            '<ul class="list-unstyled mb-0">%s</ul></div>'
+            % (_('Ready to submit: %d / %d checks pass')
+               % (done, len(checks)), ''.join(items)))
 
     def action_open_clear_budget(self):
         """Open the ZFUND01 clearance wizard pre-filled with this PR (the
@@ -899,6 +1100,76 @@ class BeastProcRequestLine(models.Model):
         'survey.user_input', string='Smart Question Answers', copy=False)
     smart_questions_done = fields.Boolean(copy=False)
     state = fields.Selection(related='request_id.state', store=True, readonly=True)
+
+    catalogue_suggestion = fields.Char(
+        compute='_compute_catalogue_suggestion', string='Catalogue Hint',
+        help="Similar PUBLISHED catalogue items spotted from the free-text "
+             "description — picking one avoids cataloguing debt.")
+
+    @api.depends('name', 'catalogue_item_id')
+    def _compute_catalogue_suggestion(self):
+        has_catalogue = 'beast.catalogue.item' in self.env
+        Item = has_catalogue and self.env['beast.catalogue.item'].sudo()
+        for line in self:
+            line.catalogue_suggestion = False
+            if not has_catalogue or line.catalogue_item_id \
+                    or not (line.name or '').strip():
+                continue
+            tokens = [t for t in line.name.split() if len(t) >= 4][:3]
+            if not tokens:
+                continue
+            matches = Item.search(
+                [('state', '=', 'published')]
+                + expression.OR([[('name', 'ilike', t)] for t in tokens]),
+                limit=3)
+            if matches:
+                line.catalogue_suggestion = _(
+                    'Similar catalogue items exist: %s — pick one instead '
+                    'of free text.') % ', '.join(matches.mapped('name'))
+
+    def action_request_cataloguing(self):
+        """One-page flow item 9: burn down needs-cataloguing debt — a free
+        line files its new-item request in one click (the Category Manager
+        gets the worklist task via the request's own create hook)."""
+        for line in self:
+            ref = '%s / %s' % (line.request_id.reference, line.display_name)
+            if line.catalogue_item_id:
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('The line already carries catalogue item %s.')
+                    % line.catalogue_item_id.display_name,
+                    required_action=_('Cataloguing requests are for '
+                                      'free-text lines only.'),
+                    reference=ref)
+            pending = line.pending_catalogue_request_id
+            if pending and pending.state != 'rejected':
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('Item request "%s" is already %s for this '
+                             'line.') % (pending.name, pending.state),
+                    required_action=_('Wait for the Category Manager to '
+                                      'resolve it.'),
+                    reference=ref)
+            if not (line.name or '').strip():
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('Describe the item/service on the line first — '
+                             'the request needs a name.'),
+                    required_action=_('Fill the line description, then '
+                                      'request cataloguing.'),
+                    reference=ref)
+            request = self.env['beast.catalogue.request'].create({
+                'name': line.name,
+                'description': line.description or line.name,
+                'needed_by': line.request_id.need_date,
+                'justification': _('Requested from PR line %s') % ref,
+                'pr_line_ref': '%s,%s' % (line._name, line.id),
+            })
+            line.pending_catalogue_request_id = request
+            line.request_id.message_post(
+                body=_('New-item cataloguing requested for line "%s" '
+                       '(request: %s).') % (line.name, request.name))
+        return True
 
     @api.depends('quantity', 'price_estimate')
     def _compute_subtotal(self):

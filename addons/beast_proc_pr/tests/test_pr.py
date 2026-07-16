@@ -432,6 +432,69 @@ class TestPrSubmission(TransactionCase):
         self.assertEqual(pr.state, 'sourcing')
 
     # ------------------------------------------------------------------
+    # Pre-submission checklist mirrors the submit validations (advisory)
+    # ------------------------------------------------------------------
+    def test_submission_checklist_mirrors_blockers(self):
+        pr = self._pr()
+        html = pr.submission_checklist_html
+        self.assertIn('checks pass', html)
+        self.assertNotIn('text-danger', html)
+        # break a validation → the checklist flags it live
+        pr.need_date = False
+        self.assertIn('text-danger', pr.submission_checklist_html)
+        self.assertIn('Need-by date', pr.submission_checklist_html)
+        # fix and submit → the checklist leaves the stage
+        pr.need_date = fields.Date.context_today(self.env.user) \
+            + timedelta(days=30)
+        pr.action_submit()
+        self.assertFalse(pr.submission_checklist_html)
+
+    # ------------------------------------------------------------------
+    # Catalogue follow-up loop on free-text lines
+    # ------------------------------------------------------------------
+    def test_request_cataloguing_from_free_line(self):
+        free = self._line_vals()
+        free.update(catalogue_item_id=False, name='Custom rigging works')
+        pr = self._pr(lines=[free])
+        line = pr.line_ids
+        line.action_request_cataloguing()
+        request = line.pending_catalogue_request_id
+        self.assertTrue(request)
+        self.assertEqual(request.state, 'new')
+        self.assertEqual(request.name, 'Custom rigging works')
+        # one live request per line
+        with self.assertRaises(BeastProcError):
+            line.action_request_cataloguing()
+
+    def test_catalogue_suggestion_hints_similar_items(self):
+        free = self._line_vals()
+        free.update(catalogue_item_id=False,
+                    name='%s replacement' % self.laptop.name)
+        pr = self._pr(lines=[free])
+        self.assertIn(self.laptop.name, pr.line_ids.catalogue_suggestion)
+
+    # ------------------------------------------------------------------
+    # DoA preview reads the matrix live while drafting
+    # ------------------------------------------------------------------
+    def test_doa_preview_reads_matrix_live(self):
+        approver = self.env['res.users'].create({
+            'name': 'PR Preview Approver', 'login': 'beast_pr_prev_appr',
+            'email': 'beast_pr_prev_appr@beast.test',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id])]})
+        self.env['beast.approval.matrix'].create({
+            'stage_code': 'doa_approval',
+            'value_from': 0, 'value_to': 0,
+            'approver_user_id': approver.id})
+        pr = self._pr()
+        html = pr.doa_preview_html
+        self.assertIn('DoA Approval', html)
+        self.assertIn(approver.name, html)
+        # uncovered stages surface as configuration warnings, not errors
+        self.assertIn('no matrix row', html)
+        pr.action_submit()
+        self.assertFalse(pr.doa_preview_html)
+
+    # ------------------------------------------------------------------
     # Budget Check banner names who the request is pending on
     # ------------------------------------------------------------------
     def test_budget_check_banner_names_pending_party(self):

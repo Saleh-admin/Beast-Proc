@@ -27,8 +27,7 @@
                             confirm="Approve the current stage of this request?"/>
                     <button name="action_refuse_request" type="object"
                             string="Refuse"
-                            attrs="{'invisible': [('my_pending_approval_id', '=', False)]}"
-                            confirm="Refuse? The request returns to its first stage with your refusal recorded."/>
+                            attrs="{'invisible': [('my_pending_approval_id', '=', False)]}"/>
                     <button name="action_open_clear_budget" type="object"
                             string="Clear Budget"
                             groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
@@ -67,6 +66,17 @@
                     <div class="alert alert-info mb8 o_form_readonly" role="alert"
                          attrs="{'invisible': [('next_action_hint', '=', False)]}">
                         <strong>Next: </strong><field name="next_action_hint" readonly="1" nolabel="1" class="oe_inline"/>
+                    </div>
+                    <!-- live advisory mirror of the submit validations —
+                         fix problems BEFORE the error roundtrip -->
+                    <div class="alert alert-light border mb8" role="status"
+                         attrs="{'invisible': [('state', 'not in', ('draft', 'returned'))]}">
+                        <field name="submission_checklist_html" readonly="1" nolabel="1"/>
+                    </div>
+                    <!-- DoA preview: which approval chain this total triggers -->
+                    <div class="alert alert-light border mb8" role="status"
+                         attrs="{'invisible': [('doa_preview_html', '=', False)]}">
+                        <field name="doa_preview_html" readonly="1" nolabel="1"/>
                     </div>
                     <div class="row">
                     <div class="col-12 col-xl-9">
@@ -188,6 +198,10 @@
                                     <field name="analytic_account_ids_level_10" optional="hide"
                                            context="{'hide_locked_analytic': True}"/>
                                     <field name="needs_cataloguing" optional="show"/>
+                                    <field name="catalogue_suggestion" optional="show" readonly="1"/>
+                                    <button name="action_request_cataloguing" type="object"
+                                            string="Request Cataloguing" icon="fa-plus-square"
+                                            attrs="{'invisible': ['|', ('catalogue_item_id', '!=', False), ('pending_catalogue_request_id', '!=', False)]}"/>
                                     <field name="pending_catalogue_request_id" optional="hide"/>
                                     <field name="survey_user_input_id" optional="hide"/>
                                     <field name="smart_questions_done" optional="hide"/>
