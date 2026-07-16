@@ -627,6 +627,16 @@ class BeastAwardLine(models.Model):
     vendor_profile_id = fields.Many2one(
         related='invitation_id.vendor_profile_id', store=True, readonly=True,
         string='Vendor')
+    # one-page flow item 11: the vendor snapshot travels with the vendor
+    vendor_qualification = fields.Selection(
+        related='vendor_profile_id.qualification_status', readonly=True,
+        string='Qualification')
+    vendor_restriction = fields.Selection(
+        related='vendor_profile_id.restriction', readonly=True,
+        string='Restriction')
+    vendor_rolling_score = fields.Float(
+        related='vendor_profile_id.rolling_score', readonly=True,
+        string='Vendor Score')
     ranking_line_id = fields.Many2one(
         'beast.ranking.line', string='Ranking Line',
         help="The combined-ranking line backing this award line (basis "

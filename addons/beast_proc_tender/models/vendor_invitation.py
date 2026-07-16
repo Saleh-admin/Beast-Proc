@@ -35,6 +35,16 @@ class BeastVendorInvitation(models.Model):
     state = fields.Selection(
         INVITATION_STATES, default='draft', required=True, index=True,
         tracking=True, copy=False)
+    # one-page flow item 11: the vendor snapshot travels with the vendor
+    vendor_qualification = fields.Selection(
+        related='vendor_profile_id.qualification_status', readonly=True,
+        string='Qualification')
+    vendor_restriction = fields.Selection(
+        related='vendor_profile_id.restriction', readonly=True,
+        string='Restriction')
+    vendor_rolling_score = fields.Float(
+        related='vendor_profile_id.rolling_score', readonly=True,
+        string='Score')
     acknowledged_at = fields.Datetime(readonly=True, copy=False)
     declined_reason = fields.Text(readonly=True, copy=False)
     token = fields.Char(

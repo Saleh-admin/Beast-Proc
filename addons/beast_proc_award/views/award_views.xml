@@ -129,9 +129,16 @@
                         <page string="Award Lines" name="lines">
                             <field name="line_ids"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'recommended'))]}">
-                                <tree editable="bottom">
+                                <tree editable="bottom"
+                                      decoration-danger="vendor_restriction not in ('none', False)">
                                     <field name="invitation_id"/>
                                     <field name="vendor_profile_id"/>
+                                    <field name="vendor_qualification" widget="badge"
+                                           decoration-success="vendor_qualification == 'qualified'"
+                                           decoration-warning="vendor_qualification in ('in_progress', 'expired')"/>
+                                    <field name="vendor_restriction" widget="badge" optional="show"
+                                           decoration-danger="vendor_restriction not in ('none', False)"/>
+                                    <field name="vendor_rolling_score" optional="show"/>
                                     <field name="ranking_line_id"/>
                                     <field name="rank" readonly="1"/>
                                     <field name="technical_score" readonly="1"/>
