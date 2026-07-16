@@ -390,12 +390,14 @@ class TestPrSubmission(TransactionCase):
             'email': 'beast_pr_adv_appr@beast.test',
             'groups_id': [(6, 0, [
                 self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id,
                 self.env.ref('approvals.group_approval_user').id,
                 self.env.ref('purchase.group_purchase_user').id])]})
-        self.env['beast.approval.matrix'].create({
-            'stage_code': 'business_review', 'business_case': 'normal',
-            'value_from': 0, 'value_to': 0,
-            'approver_user_id': approver.id})
+        for stage in ('business_review', 'budget_check'):
+            self.env['beast.approval.matrix'].create({
+                'stage_code': stage, 'business_case': 'normal',
+                'value_from': 0, 'value_to': 0,
+                'approver_user_id': approver.id})
         pr = self._pr()
         self.assertFalse(pr.can_advance)          # draft: nothing to advance
         pr.action_submit()
@@ -403,6 +405,21 @@ class TestPrSubmission(TransactionCase):
         pr.action_advance_stage()
         self.assertEqual(pr.state, 'business_review')
         self.assertFalse(pr.can_advance)          # approval stage: decision-driven
+
+        # one-page consolidation: the request surfaces on the PR, the
+        # approver decides right there, and the request links back
+        self.assertEqual(pr.approval_count, 1)
+        request = pr.approval_request_ids
+        self.assertEqual(request.beast_stage_code, 'business_review')
+        redirect = request.sudo().action_open_beast_record()
+        self.assertEqual(redirect['res_model'], 'beast.proc.request')
+        self.assertEqual(redirect['res_id'], pr.id)
+        pr_as_approver = pr.with_user(approver)
+        self.assertEqual(pr_as_approver.my_pending_approval_id, request)
+        pr_as_approver.action_approve_request()
+        self.assertEqual(pr.state, 'budget_check')
+        self.assertFalse(pr_as_approver.my_pending_approval_id.beast_stage_code
+                         == 'business_review')
 
     # ------------------------------------------------------------------
     # Dimension defaults (L1 rule default fills the level at submit)

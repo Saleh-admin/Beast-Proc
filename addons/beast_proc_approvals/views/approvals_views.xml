@@ -50,4 +50,28 @@
               parent="beast_proc_core.menu_beast_configuration"
               action="action_beast_doa_seed_migration" sequence="9"
               groups="beast_proc_core.group_beast_admin"/>
+
+    <!-- The governed transaction is the anchor: approvers jump from the
+         request straight to the PR (where they can also decide). -->
+    <record id="approval_request_view_form_beast" model="ir.ui.view">
+        <field name="name">approval.request.form.beast</field>
+        <field name="model">approval.request</field>
+        <field name="inherit_id" ref="approvals.approval_request_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="beast_instance_id" invisible="1"/>
+                <button name="action_open_beast_record" type="object"
+                        string="Open Purchase Request" class="oe_highlight"
+                        attrs="{'invisible': [('beast_instance_id', '=', False)]}"/>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <group attrs="{'invisible': [('beast_instance_id', '=', False)]}"
+                       string="BEAST PROC">
+                    <field name="beast_stage_code" readonly="1"/>
+                    <field name="beast_matrix_row_ids" widget="many2many_tags"
+                           readonly="1"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
 </odoo>

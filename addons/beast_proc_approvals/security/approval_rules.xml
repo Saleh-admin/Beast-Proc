@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- BEAST-fronting approval requests ARE workflow state of the
+             governed transaction: every BEAST user who can read the PR can
+             see its approvals (the Approvals page on the PR renders them).
+             Non-BEAST requests keep the app's owner/approver scoping. -->
+        <record id="approval_request_beast_read_rule" model="ir.rule">
+            <field name="name">BEAST-fronting approval requests: read for BEAST users</field>
+            <field name="model_id" ref="approvals.model_approval_request"/>
+            <field name="domain_force">[('beast_instance_id', '!=', False)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+    </data>
+</odoo>

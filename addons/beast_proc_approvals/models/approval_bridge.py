@@ -76,6 +76,21 @@ class ApprovalRequest(models.Model):
             first = stages[:1]
             instance.return_to(first.code, _('Approval refused: %s') % self.name)
 
+    def action_open_beast_record(self):
+        """Redirect the approver to the governed transaction (the PR is the
+        anchor — the request is UX fronting it)."""
+        self.ensure_one()
+        instance = self.beast_instance_id
+        if not instance:
+            return False
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': instance.model_name,
+            'res_id': instance.res_id,
+            'view_mode': 'form',
+            'target': 'current',
+        }
+
     def _assert_matrix_authority(self):
         """The acting approvers must be resolvable from the matrix rows —
         the app cannot grant authority the matrix does not."""

@@ -149,6 +149,19 @@ class BeastProcRequest(models.Model):
              "the stage is not an approval stage (those complete through "
              "the approval decision) and not owned by a sub-flow (sourcing "
              "completes through the sourcing case's strategy).")
+    # one-page consolidation: the PR is the anchor record — approvals,
+    # budget and sub-flows all surface (and act) here
+    approval_request_ids = fields.Many2many(
+        'approval.request', compute='_compute_approvals',
+        string='Approval Requests')
+    approval_count = fields.Integer(compute='_compute_approvals')
+    my_pending_approval_id = fields.Many2one(
+        'approval.request', compute='_compute_approvals',
+        string='My Pending Approval',
+        help="The open approval request of this PR awaiting the CURRENT "
+             "user's decision — approve/refuse without leaving the page.")
+    budget_reservation_count = fields.Integer(
+        compute='_compute_budget_reservation_count')
     cost_string = fields.Char(readonly=True, copy=False,
                               help="Header roll-up of the first line's cost string.")
 
@@ -291,6 +304,85 @@ class BeastProcRequest(models.Model):
             rec.beast_advance(reason=_('Advanced from the PR form by %s')
                               % self.env.user.name)
         return True
+
+    # ------------------------------------------------------------------
+    # One-page consolidation: approvals surface + decision on the PR
+    # ------------------------------------------------------------------
+    def _instance(self):
+        self.ensure_one()
+        return self.id and self.env['beast.workflow.instance'].search(
+            [('model_name', '=', self._name), ('res_id', '=', self.id)],
+            limit=1)
+
+    @api.depends('state')
+    @api.depends_context('uid')
+    def _compute_approvals(self):
+        for rec in self:
+            instance = rec._instance()
+            # sudo: the record rules scope request visibility to
+            # owner/approvers — on the PR the requests are workflow state
+            # (a dedicated read rule opens them to BEAST users; the sudo
+            # covers the compute itself)
+            requests = (instance and instance.sudo().approval_request_ids
+                        or self.env['approval.request'].sudo())
+            rec.approval_request_ids = [(6, 0, requests.ids)]
+            rec.approval_count = len(requests)
+            mine = requests.filtered(
+                lambda r: r.request_status in ('new', 'pending',
+                                               'under_approval')
+                and any(a.user_id.id == self.env.uid
+                        and a.status in ('new', 'pending')
+                        for a in r.approver_ids))
+            rec.my_pending_approval_id = mine[:1].id
+
+    def action_approve_request(self):
+        """Approve the pending request right here — the decision still runs
+        as the acting user through the full bridge (SoD + matrix authority
+        re-validation, audit, engine advance)."""
+        self.ensure_one()
+        request = self.my_pending_approval_id
+        if request:
+            request.action_approve()
+        return True
+
+    def action_refuse_request(self):
+        self.ensure_one()
+        request = self.my_pending_approval_id
+        if request:
+            request.action_refuse()
+        return True
+
+    def action_view_approvals(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Approvals — %s') % self.reference,
+            'res_model': 'approval.request',
+            'view_mode': 'tree,form',
+            'domain': [('id', 'in', self.approval_request_ids.ids)],
+        }
+
+    def _compute_budget_reservation_count(self):
+        # beast_proc_budget is not a dependency — count only when installed
+        has_budget = 'beast.budget.reservation' in self.env
+        for rec in self:
+            rec.budget_reservation_count = has_budget and \
+                self.env['beast.budget.reservation'].search_count([
+                    ('model_name', '=', rec._name),
+                    ('res_id', '=', rec.id)]) or 0
+
+    def action_view_budget_reservations(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Budget Reservations — %s') % self.reference,
+            'res_model': 'beast.budget.reservation',
+            'view_mode': 'tree,form',
+            'domain': [('model_name', '=', self._name),
+                       ('res_id', '=', self.id)],
+            'context': {'default_model_name': self._name,
+                        'default_res_id': self.id},
+        }
 
     def write(self, vals):
         if 'department_id' in vals:

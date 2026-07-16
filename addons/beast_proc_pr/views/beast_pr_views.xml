@@ -15,6 +15,15 @@
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
                             attrs="{'invisible': [('can_advance', '=', False)]}"
                             confirm="Advance this request to its next workflow stage?"/>
+                    <field name="my_pending_approval_id" invisible="1"/>
+                    <button name="action_approve_request" type="object"
+                            string="Approve" class="oe_highlight"
+                            attrs="{'invisible': [('my_pending_approval_id', '=', False)]}"
+                            confirm="Approve the current stage of this request?"/>
+                    <button name="action_refuse_request" type="object"
+                            string="Refuse"
+                            attrs="{'invisible': [('my_pending_approval_id', '=', False)]}"
+                            confirm="Refuse? The request returns to its first stage with your refusal recorded."/>
                     <button name="action_cancel" type="object" string="Cancel"
                             states="draft"
                             confirm="Cancel this purchase request? The record and its audit trail are preserved."/>
@@ -23,6 +32,14 @@
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
+                        <button name="action_view_approvals" type="object"
+                                class="oe_stat_button" icon="fa-check-square-o">
+                            <field name="approval_count" widget="statinfo" string="Approvals"/>
+                        </button>
+                        <button name="action_view_budget_reservations" type="object"
+                                class="oe_stat_button" icon="fa-money">
+                            <field name="budget_reservation_count" widget="statinfo" string="Budget"/>
+                        </button>
                         <button name="action_view_beast_documents" type="object"
                                 class="oe_stat_button" icon="fa-file-text-o">
                             <field name="beast_document_count" widget="statinfo" string="Documents"/>
@@ -161,6 +178,18 @@
                         </page>
                         <page string="Timeline" name="page_timeline">
                             <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
+                        </page>
+                        <page string="Approvals" name="page_approvals">
+                            <field name="approval_request_ids" readonly="1">
+                                <tree decoration-success="request_status == 'approved'"
+                                      decoration-danger="request_status == 'refused'"
+                                      decoration-info="request_status in ('new', 'pending')">
+                                    <field name="name"/>
+                                    <field name="beast_stage_code" string="Stage"/>
+                                    <field name="request_owner_id"/>
+                                    <field name="request_status"/>
+                                </tree>
+                            </field>
                         </page>
                         <page string="Details" name="page_details">
                             <group>
