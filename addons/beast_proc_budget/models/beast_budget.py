@@ -615,7 +615,7 @@ class BeastBudgetReservation(models.Model):
             'cleared_at': False if mandate else fields.Datetime.now(),
             'external_reference': external_reference,
         })
-        self.env['beast.external.budget.confirmation'].create({
+        confirmation = self.env['beast.external.budget.confirmation'].create({
             'reservation_id': reservation.id,
             'reference': external_reference,
             'attestation': attestation,
@@ -623,6 +623,7 @@ class BeastBudgetReservation(models.Model):
             'state': 'pending' if mandate else 'approved',
         })
         if mandate:
+            confirmation._notify_pending(record)
             reservation._audit(
                 'BUD-EXTERNAL-PENDING',
                 _('External budget confirmation recorded for %s %.2f '
@@ -778,6 +779,40 @@ class BeastExternalBudgetConfirmation(models.Model):
                 % (group.full_name, self.APPROVER_GROUP_PARAM),
                 required_action=_('Route the confirmation to the configured '
                                   'approver.'))
+
+    def _notify_pending(self, record):
+        """A confirmation opened PENDING: the configured approver group must
+        know it waits on them (chatter ping + to-do activity per member)."""
+        self.ensure_one()
+        group = self._approver_group()
+        users = group and group.users.filtered('active') \
+            or self.env['res.users']
+        body = _('External budget confirmation %s is PENDING APPROVAL for '
+                 '%s %.2f — the reservation stays draft (Budget Check '
+                 'blocked) until %s approves it.') % (
+            self.reference, self.reservation_id.currency_id.name,
+            self.reservation_id.amount,
+            group and group.name or _('the configured approver'))
+        if hasattr(record, 'message_post'):
+            record.message_post(
+                body=body,
+                partner_ids=users.mapped('partner_id').ids,
+                message_type='notification')
+        todo = self.env.ref('mail.mail_activity_data_todo',
+                            raise_if_not_found=False)
+        if todo:
+            model_id = self.env['ir.model']._get_id(record._name)
+            Activity = self.env['mail.activity'].sudo()
+            for user in users:
+                Activity.create({
+                    'res_model_id': model_id,
+                    'res_id': record.id,
+                    'activity_type_id': todo.id,
+                    'user_id': user.id,
+                    'summary': _('Approve external budget confirmation %s')
+                    % self.reference,
+                    'note': body,
+                })
 
     def action_approve(self):
         for rec in self:

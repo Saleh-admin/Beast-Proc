@@ -422,6 +422,41 @@ class TestPrSubmission(TransactionCase):
                          == 'business_review')
 
     # ------------------------------------------------------------------
+    # Budget Check banner names who the request is pending on
+    # ------------------------------------------------------------------
+    def test_budget_check_banner_names_pending_party(self):
+        approver = self.env['res.users'].create({
+            'name': 'PR Banner Approver', 'login': 'beast_pr_banner_appr',
+            'email': 'beast_pr_banner_appr@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id,
+                self.env.ref('approvals.group_approval_user').id,
+                self.env.ref('purchase.group_purchase_user').id])]})
+        for stage in ('business_review', 'budget_check'):
+            self.env['beast.approval.matrix'].create({
+                'stage_code': stage,
+                'value_from': 0, 'value_to': 0,
+                'approver_user_id': approver.id})
+        pr = self._pr()
+        pr.action_submit()
+        pr.action_advance_stage()
+        pr.with_user(approver).action_approve_request()
+        self.assertEqual(pr.state, 'budget_check')
+        # no budget yet: the banner says FP&A must clear and was notified
+        hint = pr.next_action_hint
+        self.assertIn('NO budget cleared', hint)
+        self.assertIn('Pending on FP&A', hint)
+        # cleared: the banner flips to the stage approver
+        self.env['beast.budget.reservation'].clear_for(
+            pr, pr.amount_total or 1000.0,
+            external_reference='ERP-REF-BANNER', attestation='Confirmed')
+        pr.invalidate_cache(['next_action_hint'], pr.ids)
+        hint = pr.next_action_hint
+        self.assertIn('budget cleared', hint)
+        self.assertIn(approver.name, hint)
+
+    # ------------------------------------------------------------------
     # Dimension defaults (L1 rule default fills the level at submit)
     # ------------------------------------------------------------------
     def test_dimension_default_applied_on_submit(self):

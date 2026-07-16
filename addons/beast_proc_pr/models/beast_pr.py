@@ -389,10 +389,8 @@ class BeastProcRequest(models.Model):
                 names = pending.sudo().mapped('approver_ids').filtered(
                     lambda a: a.status == 'pending').mapped('user_id.name')
                 who = ', '.join(names) or _('the matrix-resolved approver')
-                if (rec.state == 'budget_check'
-                        and not rec.budget_reservation_count):
-                    hint = _('Budget Check — budget NOT cleared yet (Clear '
-                             'Budget, FP&A), then waiting on: %s.') % who
+                if rec.state == 'budget_check':
+                    hint = rec._budget_check_hint(who)
                 else:
                     hint = _('%s — waiting on: %s.') % (
                         dict(PR_STATES).get(rec.state, rec.state), who)
@@ -409,6 +407,52 @@ class BeastProcRequest(models.Model):
                 hint = _('Contracted — PO readiness and issuance take over '
                          '(ZPO01).')
             rec.next_action_hint = hint
+
+    def _format_pending_users(self, users, group=None):
+        """Readable pending-on party: up to four names, then a +N tail;
+        the bare group name when membership is empty."""
+        names = users.mapped('name')
+        if not names:
+            return group and group.name or _('the FP&A team')
+        if len(names) > 4:
+            return _('%s +%d more') % (', '.join(names[:4]), len(names) - 4)
+        return ', '.join(names)
+
+    def _budget_check_hint(self, who):
+        """Budget Check pending-on, precisely: FP&A clearance needed, the
+        external-confirmation approver, or the stage approver — the banner
+        always names who the request waits on (soft-guarded: the budget
+        module is optional to this one)."""
+        self.ensure_one()
+        env = self.env
+        if 'beast.budget.reservation' not in env:
+            return _('Budget Check — waiting on: %s.') % who
+        reservations = env['beast.budget.reservation'].sudo().search([
+            ('model_name', '=', self._name), ('res_id', '=', self.id)])
+        if reservations.filtered(lambda r: r.state in ('cleared',
+                                                       'consumed')):
+            return _('Budget Check — budget cleared; waiting on approval '
+                     'by: %s.') % who
+        pending_conf = 'beast.external.budget.confirmation' in env and \
+            env['beast.external.budget.confirmation'].sudo().search([
+                ('reservation_id', 'in', reservations.ids),
+                ('state', '=', 'pending')], limit=1)
+        if pending_conf:
+            group = pending_conf._approver_group()
+            names = self._format_pending_users(
+                group and group.users.filtered('active')
+                or env['res.users'], group)
+            return _('Budget Check — external budget confirmation %s '
+                     'recorded; PENDING approval by: %s.') % (
+                pending_conf.reference, names)
+        group = env.ref('beast_proc_core.group_role_budget_approver',
+                        raise_if_not_found=False)
+        names = self._format_pending_users(
+            group and group.users.filtered('active') or env['res.users'],
+            group)
+        return _('Budget Check — NO budget cleared. Pending on FP&A (%s) '
+                 'to clear the budget (ZFUND01) — the team has been '
+                 'notified.') % names
 
     def action_open_clear_budget(self):
         """Open the ZFUND01 clearance wizard pre-filled with this PR (the

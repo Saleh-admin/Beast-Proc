@@ -47,3 +47,78 @@ class TestBudgetStageWiring(TransactionCase):
         reservation.action_release()
         with self.assertRaises(BeastProcError):
             instance.advance(reason='funding was released')
+
+    # ------------------------------------------------------------------
+    # FP&A is actively notified when budget_check opens with NO budget
+    # ------------------------------------------------------------------
+    def _fpa_user(self, login='fpa_wire_notify'):
+        return self.env['res.users'].create({
+            'name': 'FPA Wire Reviewer', 'login': login,
+            'email': '%s@beast.test' % login,
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref(
+                    'beast_proc_core.group_role_budget_approver').id])]})
+
+    def _activities_for(self, record, user):
+        model_id = self.env['ir.model']._get_id(record._name)
+        return self.env['mail.activity'].sudo().search([
+            ('res_model_id', '=', model_id),
+            ('res_id', '=', record.id),
+            ('user_id', '=', user.id)])
+
+    def test_no_budget_entry_notifies_fpa(self):
+        fpa = self._fpa_user()
+        instance = self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.BUDWIRE')
+        # to-do activity lands on the FP&A member
+        acts = self._activities_for(self.record, fpa)
+        self.assertTrue(any('Clear budget' in (a.summary or '')
+                            for a in acts))
+        # audited
+        audit = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', self.record._name),
+            ('res_id', '=', self.record.id),
+            ('action_code', '=', 'BUD-FPA-NOTIFIED')])
+        self.assertTrue(audit)
+        # journey rail: the current Budget Check node names the pending party
+        event = self.env['beast.timeline.event'].sudo().search([
+            ('instance_id', '=', instance.id),
+            ('stage_code', '=', 'budget_check'),
+            ('status', '=', 'current')], order='id desc', limit=1)
+        self.assertIn('Waiting on FP&A', event.note or '')
+
+    def test_no_fpa_notification_when_budget_already_cleared(self):
+        fpa = self._fpa_user('fpa_wire_precleared')
+        self.env['beast.budget.reservation'].clear_for(
+            self.record, 5000.0,
+            external_reference='ERP-REF-79', attestation='Confirmed')
+        self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.BUDWIRE')
+        self.assertFalse(self._activities_for(self.record, fpa))
+        self.assertFalse(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', self.record._name),
+            ('res_id', '=', self.record.id),
+            ('action_code', '=', 'BUD-FPA-NOTIFIED')]))
+
+    def test_pending_external_confirmation_notifies_approver(self):
+        fpa = self._fpa_user('fpa_wire_mandate')
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_budget.external_evidence_required', 'True')
+        evidence = self.env['ir.attachment'].create({
+            'name': 'budget-evidence.pdf',
+            'datas': b'ZXZpZGVuY2U=',
+        })
+        try:
+            reservation = self.env['beast.budget.reservation'].clear_for(
+                self.record, 5000.0,
+                external_reference='ERP-REF-80',
+                attestation='Confirmed with evidence',
+                evidence_attachment_id=evidence.id)
+            self.assertEqual(reservation.state, 'draft')
+            acts = self._activities_for(self.record, fpa)
+            self.assertTrue(any('Approve external budget confirmation'
+                                in (a.summary or '') for a in acts))
+        finally:
+            self.env['ir.config_parameter'].sudo().set_param(
+                'beast_budget.external_evidence_required', 'False')
