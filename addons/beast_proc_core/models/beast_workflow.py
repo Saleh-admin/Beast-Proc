@@ -72,6 +72,11 @@ class BeastWorkflowStage(models.Model):
     protected = fields.Boolean(
         default=False,
         help="Protected invariant stage: cannot be skipped, even by Fast Track.")
+    auto_advance = fields.Boolean(
+        default=False,
+        help="Pass-through milestone: the timeline records the stage, then "
+             "the engine advances immediately — no human hand-off, no "
+             "worklist task. Ignored on approval stages.")
     description = fields.Text()
 
 
@@ -142,6 +147,12 @@ class BeastWorkflowInstance(models.Model):
         self._post_timeline(stage, 'current', note)
         self._audit('WF-ENTER', stage, reason=note, fast_track=bool(fast_track))
         self._sync_record_state(stage.code)
+        if stage.auto_advance and not stage.is_approval:
+            # pass-through milestone: recorded on the timeline, then the
+            # engine moves on — nobody waits here, so no worklist task
+            return self.advance(
+                reason=_('%s — pass-through milestone, auto-advanced.')
+                % stage.name)
         self._notify_stage_owner(stage)
 
     def advance(self, reason=None, fast_track=None):

@@ -16,6 +16,11 @@
                             attrs="{'invisible': [('can_advance', '=', False)]}"
                             confirm="Advance this request to its next workflow stage?"/>
                     <field name="my_pending_approval_id" invisible="1"/>
+                    <field name="my_claimable_approval_id" invisible="1"/>
+                    <button name="action_claim_request" type="object"
+                            string="Claim Approval" class="oe_highlight"
+                            attrs="{'invisible': [('my_claimable_approval_id', '=', False)]}"
+                            confirm="Claim this approval ticket? It becomes yours to decide; other role members stop seeing it."/>
                     <button name="action_approve_request" type="object"
                             string="Approve" class="oe_highlight"
                             attrs="{'invisible': [('my_pending_approval_id', '=', False)]}"
@@ -35,7 +40,7 @@
                             states="draft"
                             confirm="Cancel this purchase request? The record and its audit trail are preserved."/>
                     <field name="state" widget="statusbar"
-                           statusbar_visible="draft,submitted,business_review,budget_check,approved,sourcing,tendering,evaluation,awarded,contracted,po_issued,delivered,closed"/>
+                           statusbar_visible="draft,submitted,business_review,budget_check,doa_approval,approved,sourcing,tendering,evaluation,awarded,contracted,po_issued,delivered,closed"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">

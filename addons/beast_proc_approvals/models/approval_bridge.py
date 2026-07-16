@@ -42,6 +42,10 @@ class ApprovalRequest(models.Model):
              "takes it, the other role members stop seeing it as theirs.")
     can_claim = fields.Boolean(compute='_compute_claim_flags')
     can_unclaim = fields.Boolean(compute='_compute_claim_flags')
+    beast_requires_claim = fields.Boolean(
+        compute='_compute_claim_flags',
+        help="Unassigned role ticket: the decision buttons stay hidden "
+             "until a member claims it.")
 
     @api.depends('approver_ids.status', 'claimed_by_id', 'approver_sequence')
     @api.depends_context('uid')
@@ -66,6 +70,7 @@ class ApprovalRequest(models.Model):
                          'beast_proc_core.group_beast_admin'))
                 and request.request_status in ('new', 'pending',
                                                'under_approval'))
+            request.beast_requires_claim = request._beast_requires_claim()
 
     def action_claim(self):
         """Take a role-resolved ticket: the claimer keeps their pending
@@ -108,6 +113,22 @@ class ApprovalRequest(models.Model):
             request.sudo().write({'claimed_by_id': False})
         return True
 
+    def _beast_requires_claim(self):
+        """Unassigned role ticket: single-mode, unclaimed, more than one
+        open approver line. The decision buttons stay hidden and the server
+        refuses to decide until a member CLAIMS it — only the ASSIGNED
+        approver (named user, chain turn-holder, or claimer) ever decides."""
+        self.ensure_one()
+        open_lines = self.approver_ids.filtered(
+            lambda a: a.status in ('new', 'pending'))
+        return bool(
+            self.beast_instance_id
+            and not self.claimed_by_id
+            and not self.approver_sequence
+            and not any(a.required for a in self.approver_ids)
+            and len(open_lines) > 1
+            and self.request_status in ('new', 'pending', 'under_approval'))
+
     # ------------------------------------------------------------------
     # Decision callbacks — the app is UX; the engine re-validates and moves
     # ------------------------------------------------------------------
@@ -144,6 +165,18 @@ class ApprovalRequest(models.Model):
                     required_action=_('Wait for the preceding decision; '
                                       'you will be notified when the '
                                       'request reaches you.'),
+                    reference=request.display_name)
+            if request._beast_requires_claim():
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('this is an UNASSIGNED role ticket (%d '
+                             'eligible members) — it must be claimed '
+                             'before it can be decided.')
+                    % len(request.approver_ids.filtered(
+                        lambda a: a.status in ('new', 'pending'))),
+                    required_action=_('Claim the ticket (on the PR or the '
+                                      'approval) — it then belongs to you '
+                                      'until released.'),
                     reference=request.display_name)
 
     def action_approve(self, approver=None):

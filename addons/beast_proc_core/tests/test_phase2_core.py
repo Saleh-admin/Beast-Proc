@@ -217,6 +217,40 @@ class TestWorkflowEngine(TransactionCase):
         with self.assertRaises(BeastProcError):
             event.unlink()
 
+    def test_auto_advance_pass_through(self):
+        """A stage flagged auto_advance is recorded, then the engine moves
+        on immediately — no waiting room, no worklist task."""
+        workflow = self.env['beast.workflow.definition'].create({
+            'code': 'TEST.PASS', 'name': 'Pass-Through Flow',
+            'model_name': 'res.partner',
+            'entry_state': 'draft', 'exit_state': 'closed',
+            'stage_ids': [
+                (0, 0, {'sequence': 1, 'code': 'submitted',
+                        'name': 'Submitted'}),
+                (0, 0, {'sequence': 2, 'code': 'milestone',
+                        'name': 'Milestone', 'auto_advance': True,
+                        'owner_group_xmlid':
+                            'beast_proc_core.group_role_buyer'}),
+                (0, 0, {'sequence': 3, 'code': 'working', 'name': 'Working'}),
+            ],
+        })
+        record = self.env['res.partner'].create({'name': 'Pass Target'})
+        instance = self.env['beast.workflow.instance'].start(
+            record, 'TEST.PASS')
+        instance.advance(reason='go')
+        # landed beyond the milestone in ONE advance
+        self.assertEqual(instance.current_stage_id.code, 'working')
+        # the milestone is recorded on the timeline as completed
+        timeline = self.env['beast.workflow.instance'].get_timeline(
+            'res.partner', record.id)
+        by_code = {t['code']: t['status'] for t in timeline}
+        self.assertEqual(by_code['milestone'], 'completed')
+        self.assertEqual(by_code['working'], 'current')
+        # no worklist task was opened for the pass-through stage
+        self.assertFalse(self.env['beast.task'].sudo().search([
+            ('instance_id', '=', instance.id),
+            ('stage_code', '=', 'milestone')]))
+
 
 @tagged('post_install', '-at_install', 'beast_proc')
 class TestSlaCalendar(TransactionCase):

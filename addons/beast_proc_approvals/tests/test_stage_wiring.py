@@ -147,6 +147,11 @@ class TestApprovalStageWiring(TransactionCase):
         instance.advance()
         request = instance.sudo().approval_request_ids
         self.assertEqual(len(request.approver_ids), 2)
+        # UNCLAIMED: nobody may decide — the ticket must be assigned first
+        with self.assertRaises(BeastProcError) as cm:
+            request.with_user(member2).action_approve()
+        self.assertIn('UNASSIGNED', str(cm.exception))
+        self.assertTrue(request.with_user(member2).beast_requires_claim)
         # member2 claims
         req2 = request.with_user(member2)
         self.assertTrue(req2.can_claim)

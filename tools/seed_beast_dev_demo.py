@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from odoo import fields
 
-SEED_VERSION = '1'
+SEED_VERSION = '2'  # v2: doa_approval matrix row (DoA staging after budget)
 
 ICP = env['ir.config_parameter'].sudo()
 if ICP.get_param('beast_demo.seed_version') == SEED_VERSION:
@@ -97,7 +97,8 @@ else:
                 ])]})
 
     # approval matrix rows (the demo approver decides every stage)
-    for stage in ('business_review', 'budget_check', 'awarded'):
+    for stage in ('business_review', 'budget_check', 'doa_approval',
+                  'awarded'):
         get_or_create('beast.approval.matrix',
                       [('stage_code', '=', stage)],
                       {'stage_code': stage,

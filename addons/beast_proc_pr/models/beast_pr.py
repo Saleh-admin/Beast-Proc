@@ -24,6 +24,7 @@ PR_STATES = [
     ('submitted', 'Submitted'),
     ('business_review', 'Business Review'),
     ('budget_check', 'Budget Check'),
+    ('doa_approval', 'DoA Approval'),
     ('approved', 'Approved'),
     ('sourcing', 'Sourcing'),
     ('tendering', 'Tendering'),
@@ -157,6 +158,12 @@ class BeastProcRequest(models.Model):
         string='My Pending Approval',
         help="The open approval request of this PR awaiting the CURRENT "
              "user's decision — approve/refuse without leaving the page.")
+    my_claimable_approval_id = fields.Many2one(
+        'approval.request', compute='_compute_approvals',
+        string='My Claimable Approval',
+        help="An UNASSIGNED role ticket of this PR the current user is "
+             "eligible for — claim it to become the assigned approver; "
+             "decision buttons appear only after the claim.")
     budget_reservation_count = fields.Integer(
         compute='_compute_budget_reservation_count')
     # Budget Validation Engine — last structured verdict (platform service
@@ -342,7 +349,23 @@ class BeastProcRequest(models.Model):
                 and any(a.user_id.id == self.env.uid
                         and a.status in ('new', 'pending')
                         for a in r.approver_ids))
-            rec.my_pending_approval_id = mine[:1].id
+            # unassigned role tickets must be CLAIMED before deciding —
+            # the decision buttons belong to the assigned approver only
+            claimable = mine.filtered(
+                lambda r: r._beast_requires_claim()) \
+                if 'claimed_by_id' in requests._fields \
+                else requests.browse()
+            rec.my_claimable_approval_id = claimable[:1].id
+            rec.my_pending_approval_id = (mine - claimable)[:1].id
+
+    def action_claim_request(self):
+        """Claim the unassigned role ticket right here — the claimer
+        becomes the assigned approver; other role members stop seeing it."""
+        self.ensure_one()
+        request = self.my_claimable_approval_id
+        if request:
+            request.action_claim()
+        return True
 
     def action_approve_request(self):
         """Approve the pending request right here — the decision still runs
@@ -382,7 +405,8 @@ class BeastProcRequest(models.Model):
             elif rec.state == 'submitted':
                 hint = _('Submitted — intake hand-off: Advance Stage opens '
                          'Business Review.')
-            elif rec.state in ('business_review', 'budget_check', 'awarded'):
+            elif rec.state in ('business_review', 'budget_check',
+                               'doa_approval', 'awarded'):
                 pending = rec.approval_request_ids.filtered(
                     lambda r: r.request_status in ('new', 'pending',
                                                    'under_approval'))
@@ -395,7 +419,7 @@ class BeastProcRequest(models.Model):
                     hint = _('%s — waiting on: %s.') % (
                         dict(PR_STATES).get(rec.state, rec.state), who)
             elif rec.state == 'approved':
-                hint = _('Approved — Advance Stage sends it to Sourcing.')
+                hint = _('Approved — forwarded to Sourcing automatically.')
             elif rec.state == 'sourcing':
                 hint = _('Sourcing — the buyer drives the case: Assess '
                          'Route → Confirm → Complete Strategy.')

@@ -71,6 +71,7 @@ class E2EBase(TransactionCase):
         Matrix = env['beast.approval.matrix']
         for stage, user in (('business_review', self.approver),
                             ('budget_check', self.budget_user),
+                            ('doa_approval', self.approver),
                             ('awarded', self.award_approver)):
             Matrix.create({'stage_code': stage,
                            'value_from': 0, 'value_to': 0,
@@ -163,10 +164,12 @@ class TestDirectLowJourney(E2EBase):
             self._approve_stage(pr, self.budget_user)
         self._clear_budget(pr)
         self._approve_stage(pr, self.budget_user)
-        self.assertEqual(pr.state, 'approved')
+        # DoA staging comes AFTER the budget check (funded requests only)
+        self.assertEqual(pr.state, 'doa_approval')
+        self._approve_stage(pr, self.approver)
 
-        # sourcing: intake auto-creates the case on entering the stage
-        pr.beast_instance_id.advance(reason='to sourcing')
+        # 'approved' is a pass-through milestone: the engine forwards to
+        # sourcing automatically; intake auto-creates the case on entry
         self.assertEqual(pr.state, 'sourcing')
         case = env['beast.sourcing.case'].search([('pr_id', '=', pr.id)])
         self.assertEqual(len(case), 1)

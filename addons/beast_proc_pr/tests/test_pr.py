@@ -393,7 +393,7 @@ class TestPrSubmission(TransactionCase):
                 self.env.ref('beast_proc_core.group_beast_user').id,
                 self.env.ref('approvals.group_approval_user').id,
                 self.env.ref('purchase.group_purchase_user').id])]})
-        for stage in ('business_review', 'budget_check'):
+        for stage in ('business_review', 'budget_check', 'doa_approval'):
             self.env['beast.approval.matrix'].create({
                 'stage_code': stage,
                 'value_from': 0, 'value_to': 0,
@@ -420,6 +420,16 @@ class TestPrSubmission(TransactionCase):
         self.assertEqual(pr.state, 'budget_check')
         self.assertFalse(pr_as_approver.my_pending_approval_id.beast_stage_code
                          == 'business_review')
+
+        # budget cleared + approved → DoA staging (funded requests only)
+        self.env['beast.budget.reservation'].clear_for(
+            pr, pr.amount_total or 1.0,
+            external_reference='TEST-BUD-ADV', attestation='Confirmed')
+        pr.with_user(approver).action_approve_request()
+        self.assertEqual(pr.state, 'doa_approval')
+        # DoA decision → 'approved' is a pass-through milestone → sourcing
+        pr.with_user(approver).action_approve_request()
+        self.assertEqual(pr.state, 'sourcing')
 
     # ------------------------------------------------------------------
     # Budget Check banner names who the request is pending on

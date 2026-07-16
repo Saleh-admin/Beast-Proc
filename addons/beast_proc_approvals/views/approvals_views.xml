@@ -94,6 +94,16 @@
                         confirm="Claim this ticket? The other role members stop seeing it as theirs."/>
                 <button name="action_unclaim" type="object" string="Release Claim"
                         attrs="{'invisible': [('can_unclaim', '=', False)]}"/>
+                <field name="beast_requires_claim" invisible="1"/>
+            </xpath>
+            <!-- Unassigned role tickets: the decision belongs to the
+                 ASSIGNED approver only — hide the stock buttons until a
+                 member claims the ticket (the server refuses regardless). -->
+            <xpath expr="//header/button[@name='action_approve']" position="attributes">
+                <attribute name="attrs">{'invisible': ['|', ('user_status', '!=', 'pending'), ('beast_requires_claim', '=', True)]}</attribute>
+            </xpath>
+            <xpath expr="//header/button[@name='action_refuse']" position="attributes">
+                <attribute name="attrs">{'invisible': ['|', ('user_status', '!=', 'pending'), ('beast_requires_claim', '=', True)]}</attribute>
             </xpath>
             <xpath expr="//sheet" position="inside">
                 <group attrs="{'invisible': [('beast_instance_id', '=', False)]}"

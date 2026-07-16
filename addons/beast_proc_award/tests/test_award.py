@@ -47,7 +47,8 @@ class TestAward(TransactionCase):
         })
         # matrix rows — the PR walk crosses two approval stages before the
         # award stage; the 'awarded' row is THE DoA authority (D9)
-        for stage in ('business_review', 'budget_check', 'awarded'):
+        for stage in ('business_review', 'budget_check', 'doa_approval',
+                      'awarded'):
             env['beast.approval.matrix'].create({
                 'stage_code': stage,
                 'value_from': 0, 'value_to': 0,
@@ -169,8 +170,10 @@ class TestAward(TransactionCase):
             self.pr, self.pr.amount_total or 1.0,
             external_reference='TEST-BUD-%d' % self.pr.id,
             attestation='test: external budget confirmation')
-        self._approve_open_request(instance)   # budget_check → approved
-        instance.advance(reason='test: to sourcing')
+        self._approve_open_request(instance)   # budget_check → doa_approval
+        # DoA decision completes the staging; 'approved' is a pass-through
+        # milestone — the engine forwards straight into sourcing
+        self._approve_open_request(instance)   # doa_approval → sourcing
         instance.advance(reason='test: to tendering')
         instance.advance(reason='test: to evaluation')
         self.assertEqual(self.pr.state, 'evaluation')
