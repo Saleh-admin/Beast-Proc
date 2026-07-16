@@ -217,6 +217,57 @@ class TestWorkflowEngine(TransactionCase):
         with self.assertRaises(BeastProcError):
             event.unlink()
 
+    def test_stage_tasks_mirror_the_stage(self):
+        """The workspace mirrors reality: stage worklist entries deep-link
+        into the record, refuse meaningless manual completion, and close
+        themselves when the stage completes."""
+        workflow = self.env['beast.workflow.definition'].create({
+            'code': 'TEST.MIRROR', 'name': 'Mirror Flow',
+            'model_name': 'res.partner',
+            'entry_state': 'draft', 'exit_state': 'closed',
+            'stage_ids': [
+                (0, 0, {'sequence': 1, 'code': 'submitted',
+                        'name': 'Submitted'}),
+                (0, 0, {'sequence': 2, 'code': 'review', 'name': 'Review',
+                        'owner_group_xmlid':
+                            'beast_proc_core.group_role_buyer'}),
+                (0, 0, {'sequence': 3, 'code': 'done', 'name': 'Done'}),
+            ],
+        })
+        record = self.env['res.partner'].create({'name': 'Mirror Target'})
+        instance = self.env['beast.workflow.instance'].start(
+            record, 'TEST.MIRROR')
+        instance.advance(reason='to review')
+        task = self.env['beast.task'].sudo().search([
+            ('instance_id', '=', instance.id),
+            ('stage_code', '=', 'review')])
+        self.assertEqual(task.status, 'open')
+        # manual completion of a stage mirror is refused with a redirect
+        with self.assertRaises(BeastProcError) as cm:
+            task.action_complete()
+        self.assertIn('completes automatically', str(cm.exception))
+        # deep-link opens the governed record
+        action = task.action_open_record()
+        self.assertEqual(action['res_model'], 'res.partner')
+        self.assertEqual(action['res_id'], record.id)
+        # the stage completes → the mirror closes itself
+        instance.advance(reason='review done')
+        self.assertEqual(task.status, 'completed')
+
+    def test_stage_tasks_cancelled_on_reject(self):
+        record = self.env['res.partner'].create({'name': 'Reject Target'})
+        # TEST.FLOW 'review' stage has no owner group — reuse TEST.MIRROR
+        # semantics via a task created by hand against this instance
+        instance = self.env['beast.workflow.instance'].start(
+            record, 'TEST.FLOW')
+        task = self.env['beast.task'].sudo().create({
+            'name': 'Mirror to cancel',
+            'model_name': 'res.partner', 'res_id': record.id,
+            'instance_id': instance.id, 'stage_code': 'submitted',
+        })
+        instance.reject(reason='not needed')
+        self.assertEqual(task.status, 'cancelled')
+
     def test_auto_advance_pass_through(self):
         """A stage flagged auto_advance is recorded, then the engine moves
         on immediately — no waiting room, no worklist task."""

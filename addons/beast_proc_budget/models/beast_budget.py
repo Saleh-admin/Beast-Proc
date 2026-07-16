@@ -489,14 +489,30 @@ class BeastBudgetReservation(models.Model):
         mode = self.env['ir.config_parameter'].sudo().get_param(
             MODE_PARAM, 'external')
         if mode == 'internal':
-            return self._clear_internal(
+            reservation = self._clear_internal(
                 record, amount, company, currency,
                 gl_account=gl_account, org_unit_ref=org_unit_ref,
                 level_values=level_values)
-        return self._clear_external(
-            record, amount, company, currency,
-            external_reference=external_reference, attestation=attestation,
-            evidence_attachment_id=evidence_attachment_id)
+        else:
+            reservation = self._clear_external(
+                record, amount, company, currency,
+                external_reference=external_reference,
+                attestation=attestation,
+                evidence_attachment_id=evidence_attachment_id)
+        # the clearing happened: the FP&A "Clear budget" to-dos are done
+        self._close_workspace_activities(record, _('Clear budget'))
+        return reservation
+
+    @api.model
+    def _close_workspace_activities(self, record, summary_prefix):
+        """Worklist truth: when the real action happens, the to-do
+        activities that pointed at it close themselves."""
+        model_id = self.env['ir.model']._get_id(record._name)
+        self.env['mail.activity'].sudo().search([
+            ('res_model_id', '=', model_id),
+            ('res_id', '=', record.id),
+            ('summary', '=like', summary_prefix + '%'),
+        ]).unlink()
 
     @api.model
     def _clear_internal(self, record, amount, company, currency,
@@ -814,12 +830,21 @@ class BeastExternalBudgetConfirmation(models.Model):
                     'note': body,
                 })
 
+    def _close_pending_activities(self):
+        self.ensure_one()
+        reservation = self.reservation_id
+        record = self.env[reservation.model_name].browse(reservation.res_id)
+        if record.exists():
+            self.env['beast.budget.reservation']._close_workspace_activities(
+                record, _('Approve external budget confirmation'))
+
     def action_approve(self):
         for rec in self:
             rec._assert_external_approver()
             if rec.state != 'pending':
                 continue
             rec.write({'state': 'approved'})
+            rec._close_pending_activities()
             reservation = rec.reservation_id
             if reservation.state == 'draft':
                 reservation.write({'state': 'cleared',
@@ -841,6 +866,7 @@ class BeastExternalBudgetConfirmation(models.Model):
             if rec.state != 'pending':
                 continue
             rec.write({'state': 'rejected'})
+            rec._close_pending_activities()
             reservation = rec.reservation_id
             if reservation.state == 'draft':
                 reservation.write({'state': 'released'})

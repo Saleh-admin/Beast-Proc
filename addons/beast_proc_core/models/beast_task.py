@@ -54,8 +54,48 @@ class BeastTask(models.Model):
         for rec in self:
             rec.write({'assignee_id': self.env.uid, 'status': 'in_progress'})
 
+    def action_open_record(self):
+        """Deep-link into the governed record — the workspace is a WORKLIST,
+        the work itself happens on the transaction."""
+        self.ensure_one()
+        if not (self.model_name and self.model_name in self.env
+                and self.res_id):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('Task "%s" carries no linked record.') % self.name,
+                required_action=_('Standalone tasks are completed here '
+                                  'directly.'),
+                reference=self.name)
+        return {
+            'type': 'ir.actions.act_window',
+            'name': self.env[self.model_name].browse(
+                self.res_id).display_name,
+            'res_model': self.model_name,
+            'res_id': self.res_id,
+            'view_mode': 'form',
+            'target': 'current',
+        }
+
     def action_complete(self, evidence_ref=None):
         for rec in self:
+            # workflow-stage mirrors complete THEMSELVES when the stage
+            # completes — the human acts on the record, never on the mirror
+            # (evidence-mandated tasks stay manual: the evidence IS the work)
+            if rec.instance_id and not rec.evidence_required \
+                    and rec.status not in ('completed', 'cancelled') \
+                    and not self.env.context.get('beast_engine_close'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Task "%s" mirrors the "%s" stage of %s — it '
+                             'completes automatically when the stage '
+                             'completes.')
+                    % (rec.name, rec.stage_code or '?',
+                       rec.model_name or '?'),
+                    required_action=_('Use "Open Record" and act there '
+                                      '(approve, clear budget, advance); '
+                                      'this worklist entry then closes '
+                                      'itself.'),
+                    reference=rec.name)
             if rec.evidence_required and not (evidence_ref or rec.evidence_ref):
                 self.env['beast.error.code'].raise_error(
                     'ATT-001',

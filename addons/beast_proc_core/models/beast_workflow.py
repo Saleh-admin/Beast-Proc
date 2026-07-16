@@ -166,6 +166,7 @@ class BeastWorkflowInstance(models.Model):
         if current:
             self._set_timeline_status(current, 'completed', reason)
             self._audit('WF-COMPLETE', current, reason=reason, fast_track=bool(fast_track))
+            self._close_stage_tasks(current, 'completed')
         nxt = self._next_stage()
         if nxt:
             self._enter_stage(nxt, note=reason, fast_track=fast_track)
@@ -228,6 +229,7 @@ class BeastWorkflowInstance(models.Model):
         if self.current_stage_id:
             self._set_timeline_status(self.current_stage_id, 'returned', reason)
             self._audit('WF-RETURN', self.current_stage_id, reason=reason)
+            self._close_stage_tasks(self.current_stage_id, 'cancelled')
         self._enter_stage(target, note=reason)
         return True
 
@@ -242,6 +244,7 @@ class BeastWorkflowInstance(models.Model):
         self.status = 'cancelled'
         self._audit('WF-REJECT', self.current_stage_id, reason=reason)
         self._sync_record_state('rejected')
+        self._close_stage_tasks(None, 'cancelled')
         return True
 
     # ------------------------------------------------------------------
@@ -282,6 +285,29 @@ class BeastWorkflowInstance(models.Model):
             self.model_name, self.res_id, action_code,
             stage_code=stage and stage.code or False,
             config_version_ref=self.config_snapshot, **kw)
+
+    def _close_stage_tasks(self, stage, outcome, note=None):
+        """The workspace mirrors reality: when a stage completes (or the
+        flow is returned/rejected), its worklist mirrors close themselves.
+        Evidence-mandated tasks are real blockers, never auto-closed."""
+        self.ensure_one()
+        domain = [
+            ('instance_id', '=', self.id),
+            ('status', 'in', ('open', 'in_progress', 'overdue')),
+            ('evidence_required', '=', False),
+        ]
+        if stage is not None:
+            domain.append(('stage_code', '=', stage.code))
+        tasks = self.env['beast.task'].sudo().search(domain)
+        if not tasks:
+            return
+        if outcome == 'completed':
+            tasks.with_context(beast_engine_close=True).action_complete()
+        else:
+            tasks.write({'status': 'cancelled'})
+            if note:
+                for task in tasks:
+                    task.message_post(body=note)
 
     def _notify_stage_owner(self, stage):
         """Create the stage owner's worklist task (SLA-tracked)."""

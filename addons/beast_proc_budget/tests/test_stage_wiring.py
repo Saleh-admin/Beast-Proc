@@ -101,6 +101,20 @@ class TestBudgetStageWiring(TransactionCase):
             ('res_id', '=', self.record.id),
             ('action_code', '=', 'BUD-FPA-NOTIFIED')]))
 
+    def test_clearing_closes_fpa_activities(self):
+        fpa = self._fpa_user('fpa_wire_activity')
+        self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.BUDWIRE')
+        self.assertTrue(any('Clear budget' in (a.summary or '')
+                            for a in self._activities_for(self.record, fpa)))
+        # the real action happens → the to-dos close themselves
+        self.env['beast.budget.reservation'].clear_for(
+            self.record, 5000.0,
+            external_reference='ERP-REF-81', attestation='Confirmed')
+        self.assertFalse(any('Clear budget' in (a.summary or '')
+                             for a in self._activities_for(self.record,
+                                                           fpa)))
+
     def test_pending_external_confirmation_notifies_approver(self):
         fpa = self._fpa_user('fpa_wire_mandate')
         self.env['ir.config_parameter'].sudo().set_param(

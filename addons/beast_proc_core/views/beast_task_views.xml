@@ -5,6 +5,8 @@
         <field name="model">beast.task</field>
         <field name="arch" type="xml">
             <tree decoration-danger="status == 'overdue'" decoration-muted="status in ('completed', 'cancelled')">
+                <field name="model_name" invisible="1"/>
+                <field name="res_id" invisible="1"/>
                 <field name="name"/>
                 <field name="stage_code"/>
                 <field name="assignee_id"/>
@@ -12,6 +14,9 @@
                 <field name="deadline"/>
                 <field name="status"/>
                 <field name="evidence_required"/>
+                <button name="action_open_record" type="object"
+                        icon="fa-external-link" string="Open Record"
+                        attrs="{'invisible': [('model_name', '=', False)]}"/>
             </tree>
         </field>
     </record>
@@ -24,12 +29,18 @@
                 <header>
                     <!-- states= would key on a 'state' field — this model's
                          lifecycle field is 'status' (JS crash otherwise) -->
+                    <field name="instance_id" invisible="1"/>
+                    <button name="action_open_record" type="object"
+                            string="Open Record" class="btn-primary"
+                            attrs="{'invisible': [('model_name', '=', False)]}"
+                            help="The work happens on the transaction — this worklist entry closes itself when the stage completes."/>
                     <button name="action_claim" type="object" string="Claim"
-                            class="btn-primary"
                             attrs="{'invisible': [('status', '!=', 'open')]}"/>
+                    <!-- workflow-stage mirrors complete THEMSELVES when the
+                         stage completes; evidence-mandated tasks stay manual -->
                     <button name="action_complete" type="object" string="Complete"
                             class="btn-primary"
-                            attrs="{'invisible': [('status', 'not in', ('open', 'in_progress', 'overdue'))]}"/>
+                            attrs="{'invisible': ['|', ('status', 'not in', ('open', 'in_progress', 'overdue')), '&amp;', ('instance_id', '!=', False), ('evidence_required', '=', False)]}"/>
                     <button name="action_cancel" type="object" string="Cancel"
                             attrs="{'invisible': [('status', 'not in', ('open', 'in_progress'))]}"
                             groups="beast_proc_core.group_beast_admin"/>
@@ -73,14 +84,19 @@
         <field name="arch" type="xml">
             <search>
                 <field name="name"/>
+                <!-- the workspace default: my own tasks PLUS unclaimed
+                     tickets of roles I hold (same scoping as ZHOME) -->
+                <filter string="My Work (mine + my roles)" name="my_work"
+                        domain="['|', ('assignee_id', '=', uid), '&amp;', ('assignee_id', '=', False), ('role_group_id.users', 'in', [uid])]"/>
                 <filter string="My Tasks" name="my" domain="[('assignee_id', '=', uid)]"/>
                 <filter string="Unclaimed (My Roles)" name="my_roles"
-                        domain="[('assignee_id', '=', False)]"/>
+                        domain="[('assignee_id', '=', False), ('role_group_id.users', 'in', [uid])]"/>
                 <filter string="Open" name="open" domain="[('status', 'in', ('open', 'in_progress', 'overdue'))]"/>
                 <filter string="Overdue" name="overdue" domain="[('status', '=', 'overdue')]"/>
                 <group expand="0" string="Group By">
                     <filter string="Status" name="group_status" context="{'group_by': 'status'}"/>
                     <filter string="Role" name="group_role" context="{'group_by': 'role_group_id'}"/>
+                    <filter string="Stage" name="group_stage" context="{'group_by': 'stage_code'}"/>
                 </group>
             </search>
         </field>
@@ -90,10 +106,12 @@
         <field name="name">My Role Workspace (ZMYW01)</field>
         <field name="res_model">beast.task</field>
         <field name="view_mode">tree,form</field>
-        <field name="context">{'search_default_my': 1, 'search_default_open': 1}</field>
+        <field name="context">{'search_default_my_work': 1, 'search_default_open': 1}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">Your worklist is clear.</p>
-            <p>Tasks assigned to you or to your roles appear here with their SLA deadlines.</p>
+            <p>Tasks assigned to you or open to your roles appear here with their SLA deadlines.
+               Use <b>Open Record</b> to act on the transaction — workflow entries close themselves
+               when the stage completes.</p>
         </field>
     </record>
 
