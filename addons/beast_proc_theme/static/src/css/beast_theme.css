@@ -219,3 +219,74 @@
     padding: 6px 12px;
     margin-bottom: 6px;
 }
+
+/* ---- ZHOME command-center tile grid (pass 2) ----------------------------- */
+.o_beast_home .oe_button_box {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+    margin: 6px 0 14px;
+}
+.o_beast_home .oe_button_box .oe_stat_button {
+    display: flex !important;
+    align-items: center;
+    width: 100% !important;
+    max-width: none !important;
+    flex: none !important;
+    height: auto !important;
+    min-height: 64px;
+    padding: 10px 14px !important;
+    border: 1px solid var(--beast-border) !important;
+    border-left: 3px solid var(--beast-gold) !important;
+    border-radius: var(--beast-radius);
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(20, 20, 26, 0.06);
+}
+.o_beast_home .oe_button_box .oe_stat_button:hover {
+    border-left-color: var(--beast-ink) !important;
+    background: var(--beast-paper);
+}
+.o_beast_home .oe_button_box .oe_stat_button .o_button_icon {
+    color: var(--beast-gold);
+    font-size: 20px;
+    margin-right: 12px;
+    flex: 0 0 auto;
+    position: static;
+}
+.o_beast_home .oe_button_box .oe_stat_button .o_field_widget,
+.o_beast_home .oe_button_box .oe_stat_button .o_stat_info {
+    flex: 1 1 auto;
+    overflow: visible;
+    white-space: normal;
+    max-width: none;
+}
+.o_beast_home .oe_button_box .oe_stat_button .o_stat_info .o_stat_value {
+    display: block;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--beast-ink);
+    line-height: 1.1;
+    overflow: visible;
+}
+.o_beast_home .oe_button_box .oe_stat_button .o_stat_info .o_stat_text {
+    display: block;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #6b6f76;
+    overflow: visible;
+    white-space: normal;
+}
+
+/* ---- pre-submission checklist + DoA preview panels (pass 2) -------------- */
+.o_beast_checklist ul, .o_beast_doa_preview ul { margin: 4px 0 0; }
+.o_beast_checklist li, .o_beast_doa_preview li {
+    padding: 1px 0;
+    font-size: 12px;
+}
+.o_beast_checklist > b, .o_beast_doa_preview > b {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: var(--beast-ink);
+}

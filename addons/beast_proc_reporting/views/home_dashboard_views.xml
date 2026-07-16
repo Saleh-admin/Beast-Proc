@@ -4,7 +4,7 @@
         <field name="name">beast.home.dashboard.form</field>
         <field name="model">beast.home.dashboard</field>
         <field name="arch" type="xml">
-            <form string="Command Center">
+            <form string="Command Center" class="o_beast_home">
                 <sheet>
                     <h1>BEAST PROC Command Center (ZHOME)</h1>
                     <p class="text-muted">Live counts — every tile drills to

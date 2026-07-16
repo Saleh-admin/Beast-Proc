@@ -47,3 +47,16 @@ token-driven.
 practice: re-run after UI changes and image-diff against `docs/uiux/after/`
 (the accepted state). The harness needs the dev server on 8069 and the
 seeded demo data (in-flight PR for the form shot).
+
+# Pass 2 (2026-07-16) — evidence under `docs/uiux/pass2/`
+
+| Screen | Pass-1 leftover | Implemented correction | Evidence |
+|---|---|---|---|
+| ZHOME | Tile typography/grid not tokenized | Command-center TILE GRID via tokens: responsive card grid, gold icon, 22px count, uppercase label, gold accent rule + ink hover (`.o_beast_home` component in beast_theme.css) | `pass2/zhome.png` |
+| PR form | Modal-wizard constraint; no "what's coming"; no cycle signal | Sourcing panel is a native form tab (constraint 4 resolved without custom JS); pre-submission checklist + DoA preview panels (tokenized `o_beast_checklist` / `o_beast_doa_preview`); journey rail carries per-stage cycle-time chips (red over SLA) and the new DoA Approval stage | `pass2/pr_form_inflight.png` |
+| Workspace (ZMYW01) | Kanban/SLA lane view not built | Open Record deep-link column + role-scoped "My Work" default; SLA lanes still open (backlog) | `pass2/workspace_zmyw01.png` |
+| All screens | — | Fresh full-set capture after the session-3 flow changes (regression evidence) | `pass2/*.png` |
+
+Remaining for later passes: full SA.1–SA.105 atlas coverage sweep,
+workspace SLA-lane kanban, per-user launchpad pinning, configurable
+budget-availability thresholds.
