@@ -119,7 +119,10 @@ like a coherent modern Odoo application.
 
 1. **Budget-check verdict as an alert/popup** — when the Budget Validation
    Engine blocks (or warns), surface it as a dialog/alert at the moment of
-   action, not only in the Budget Validation tab.
+   action, not only in the Budget Validation tab. **DONE** (display
+   notification on Validate Budget, sticky on non-pass; blocking verdicts
+   were already popups via BUD-001; budget lines/reservations color-coded
+   with live availability).
 2. **Approval matrix org scope = hr.department** — the matrix org/department
    scope becomes an hr.department m2o and participates in resolution (a row
    applies only when the PR's department matches, empty = all). Note: the

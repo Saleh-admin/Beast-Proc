@@ -62,7 +62,10 @@
                         <page string="Budget Lines" name="lines">
                             <field name="line_ids"
                                    attrs="{'readonly': [('state', 'in', ('superseded', 'closed'))]}">
-                                <tree editable="bottom">
+                                <tree editable="bottom"
+                                      decoration-danger="available_amount &lt;= 0"
+                                      decoration-warning="available_amount &gt; 0 and available_amount &lt; amount * 0.2"
+                                      decoration-success="available_amount &gt;= amount * 0.2">
                                     <field name="name"/>
                                     <field name="gl_account_id"/>
                                     <field name="org_unit_ref"/>
@@ -137,6 +140,7 @@
                 <field name="after_balance" optional="hide"/>
                 <field name="budget_version_id"/>
                 <field name="budget_line_id" optional="show"/>
+                <field name="budget_line_available" optional="show"/>
                 <field name="cleared_by_id"/>
                 <field name="cleared_at"/>
                 <field name="state"/>
@@ -178,6 +182,7 @@
                             <field name="cleared_at"/>
                             <field name="before_balance"/>
                             <field name="after_balance"/>
+                            <field name="budget_line_available"/>
                         </group>
                     </group>
                     <group>

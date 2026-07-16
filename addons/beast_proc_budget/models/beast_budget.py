@@ -420,6 +420,10 @@ class BeastBudgetReservation(models.Model):
         help="Line availability captured immediately before clearance (AC: "
              "reservation shows before/after balance).")
     after_balance = fields.Monetary(readonly=True, currency_field='currency_id')
+    budget_line_available = fields.Monetary(
+        related='budget_line_id.available_amount', readonly=True,
+        currency_field='currency_id', string='Line Available Now',
+        help="Live availability of the reserved budget line.")
     external_reference = fields.Char(
         help="External mode: reference of the outside-BEAST budget confirmation.")
     external_confirmation_ids = fields.One2many(

@@ -379,13 +379,38 @@ class BeastProcRequest(models.Model):
         }
 
     def action_validate_budget(self):
-        """On-demand run of the Budget Validation Engine (checkpoint 'pr')
-        — the result lands in the Budget Validation tab, explaining every
-        check in procurement terms."""
-        for rec in self:
-            self.env['beast.budget.validation'].validate(rec,
-                                                         checkpoint='pr')
-        return True
+        """On-demand run of the Budget Validation Engine (checkpoint 'pr').
+        The verdict pops up immediately (bucket item 1) — full per-check
+        detail stays in the Budget Validation tab."""
+        self.ensure_one()
+        result = self.env['beast.budget.validation'].validate(
+            self, checkpoint='pr')
+        problems = [c for c in result['checks']
+                    if c['status'] not in ('pass', 'skipped')]
+        if problems:
+            message = '\n'.join(
+                '%s — %s' % (c['name'], c['message']) for c in problems[:5])
+            if len(problems) > 5:
+                message += _('\n(+%d more — see the Budget Validation tab)'
+                             ) % (len(problems) - 5)
+        else:
+            message = _('All checks passed: %s %.2f validated against the '
+                        'located budget.') % (result['currency'],
+                                              result['amount'])
+        notification_type = {
+            'pass': 'success', 'info': 'info', 'warning': 'warning',
+            'rebudget': 'danger', 'fail': 'danger'}[result['status']]
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'title': _('Budget Validation — %s')
+                % result['status'].upper(),
+                'message': message,
+                'type': notification_type,
+                'sticky': result['status'] != 'pass',
+            },
+        }
 
     def _compute_budget_reservation_count(self):
         # beast_proc_budget is not a dependency — count only when installed
