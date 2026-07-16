@@ -26,22 +26,24 @@
         <field name="arch" type="xml">
             <form>
                 <header>
+                    <!-- states= would key on a 'state' field — this model's
+                         lifecycle field is 'status' (JS crash otherwise) -->
                     <button name="action_validate" type="object" string="Validate"
-                            states="draft" class="btn-primary"/>
+                            attrs="{'invisible': [('status', '!=', 'draft')]}" class="btn-primary"/>
                     <button name="action_simulate" type="object" string="Simulate"
-                            states="validated" class="btn-primary"/>
+                            attrs="{'invisible': [('status', '!=', 'validated')]}" class="btn-primary"/>
                     <button name="action_submit_review" type="object" string="Submit for Review"
-                            states="simulated" class="btn-primary"/>
+                            attrs="{'invisible': [('status', '!=', 'simulated')]}" class="btn-primary"/>
                     <button name="action_approve" type="object" string="Approve (Checker)"
-                            states="under_review" class="btn-primary"
+                            attrs="{'invisible': [('status', '!=', 'under_review')]}" class="btn-primary"
                             groups="beast_proc_core.group_beast_admin"/>
                     <button name="action_publish" type="object" string="Publish"
-                            states="approved" class="btn-primary"
+                            attrs="{'invisible': [('status', '!=', 'approved')]}" class="btn-primary"
                             groups="beast_proc_core.group_beast_admin"/>
                     <button name="action_back_to_draft" type="object" string="Back to Draft"
-                            states="validated,simulated,under_review"/>
+                            attrs="{'invisible': [('status', 'not in', ('validated', 'simulated', 'under_review'))]}"/>
                     <button name="action_new_version" type="object" string="New Version"
-                            states="published,superseded"/>
+                            attrs="{'invisible': [('status', 'not in', ('published', 'superseded'))]}"/>
                     <field name="status" widget="statusbar"
                            statusbar_visible="draft,validated,simulated,under_review,approved,published"/>
                 </header>
