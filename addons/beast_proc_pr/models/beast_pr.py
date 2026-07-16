@@ -143,6 +143,12 @@ class BeastProcRequest(models.Model):
                                copy=True)
     sourcing_route = fields.Char(readonly=True, copy=False,
                                  help="Set by the sourcing engine (Phase 5).")
+    can_advance = fields.Boolean(
+        compute='_compute_can_advance',
+        help="The current stage is human-advanced: the engine is running, "
+             "the stage is not an approval stage (those complete through "
+             "the approval decision) and not owned by a sub-flow (sourcing "
+             "completes through the sourcing case's strategy).")
     cost_string = fields.Char(readonly=True, copy=False,
                               help="Header roll-up of the first line's cost string.")
 
@@ -255,6 +261,36 @@ class BeastProcRequest(models.Model):
     def _compute_amount_total(self):
         for rec in self:
             rec.amount_total = sum(rec.line_ids.mapped('subtotal'))
+
+    #: stages a user advances from the PR form. Approval stages complete
+    #: through the approval decision; 'sourcing' completes through the
+    #: sourcing case (route strategy); terminal stages never advance.
+    ADVANCEABLE_STAGES = ('submitted', 'tendering', 'evaluation', 'approved')
+
+    @api.depends('state')
+    def _compute_can_advance(self):
+        Instance = self.env['beast.workflow.instance']
+        for rec in self:
+            # direct search — the mixin's computed beast_instance_id can be
+            # stale within the transaction that just started the workflow
+            instance = rec.id and Instance.search(
+                [('model_name', '=', rec._name), ('res_id', '=', rec.id)],
+                limit=1)
+            rec.can_advance = bool(
+                instance and instance.status == 'running'
+                and instance.current_stage_id
+                and not instance.current_stage_id.is_approval
+                and instance.current_stage_id.code in self.ADVANCEABLE_STAGES)
+
+    def action_advance_stage(self):
+        """Human hand-off to the next stage (e.g. intake: submitted →
+        business review). The ENGINE stays the sole state mutator — this
+        only asks it to advance; stage gates (budget, protection) still
+        decide."""
+        for rec in self:
+            rec.beast_advance(reason=_('Advanced from the PR form by %s')
+                              % self.env.user.name)
+        return True
 
     def write(self, vals):
         if 'department_id' in vals:

@@ -9,6 +9,12 @@
                 <header>
                     <button name="action_submit" type="object" string="Submit"
                             class="oe_highlight" states="draft,returned"/>
+                    <field name="can_advance" invisible="1"/>
+                    <button name="action_advance_stage" type="object"
+                            string="Advance Stage" class="oe_highlight"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('can_advance', '=', False)]}"
+                            confirm="Advance this request to its next workflow stage?"/>
                     <button name="action_cancel" type="object" string="Cancel"
                             states="draft"
                             confirm="Cancel this purchase request? The record and its audit trail are preserved."/>

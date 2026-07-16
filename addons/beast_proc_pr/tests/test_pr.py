@@ -381,6 +381,30 @@ class TestPrSubmission(TransactionCase):
         self.assertEqual(pr.line_ids.cost_string, 'PRTLINE-PRT200-PRT300')
 
     # ------------------------------------------------------------------
+    # Advance Stage button (intake hand-off)
+    # ------------------------------------------------------------------
+    def test_advance_stage_button(self):
+        # entering business_review auto-opens the matrix-resolved approval
+        approver = self.env['res.users'].create({
+            'name': 'PR Adv Approver', 'login': 'beast_pr_adv_appr',
+            'email': 'beast_pr_adv_appr@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('approvals.group_approval_user').id,
+                self.env.ref('purchase.group_purchase_user').id])]})
+        self.env['beast.approval.matrix'].create({
+            'stage_code': 'business_review', 'business_case': 'normal',
+            'value_from': 0, 'value_to': 0,
+            'approver_user_id': approver.id})
+        pr = self._pr()
+        self.assertFalse(pr.can_advance)          # draft: nothing to advance
+        pr.action_submit()
+        self.assertTrue(pr.can_advance)           # submitted: intake hand-off
+        pr.action_advance_stage()
+        self.assertEqual(pr.state, 'business_review')
+        self.assertFalse(pr.can_advance)          # approval stage: decision-driven
+
+    # ------------------------------------------------------------------
     # Dimension defaults (L1 rule default fills the level at submit)
     # ------------------------------------------------------------------
     def test_dimension_default_applied_on_submit(self):
