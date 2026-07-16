@@ -194,7 +194,11 @@ coordinates, driven by budgetary positions:
 ## Remaining open (not executed in this pass)
 - UI/UX comparison & remediation project (full Playwright visual pass) —
   large, staged separately.
-- One-page flow phases B/C/D items 4-12 (sourcing panel, deep-links,
-  pre-submission checklist, DoA preview, targeted refusal, catalogue
-  follow-up loop, post-award panel, vendor chips, cycle-time chips).
-- Claim/assign-to-me mechanic on role-based approvals (see item 3). **DONE** (Claim / Release Claim on BEAST requests, single-mode role tickets; claimed-by tracked; released members blocked with a clear message).
+- One-page flow phases B/C/D items 4-12. **ALL DONE 2026-07-16** (suite
+  301 green): sourcing panel on the PR (proxied case actions), approver
+  to-dos land on the PR, pre-submission checklist, DoA preview,
+  targeted refusal wizard (correction + return stage), catalogue
+  follow-up loop (one-click request + similar-item hints), post-award
+  panel (POs/invoice status/receipt progress), vendor snapshot chips
+  (invitations + award lines), cycle-time chips on the journey rail.
+- Claim/assign-to-me mechanic on role-based approvals (see item 3). **DONE** (Claim / Release Claim on BEAST requests, single-mode role tickets; claimed-by tracked; released members blocked with a clear message). **EXTENDED 2026-07-16**: claiming is now MANDATORY for unassigned multi-member role tickets — decision buttons hidden and server-refused until claimed (assigned-approver-only decisions).
