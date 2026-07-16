@@ -463,6 +463,33 @@
     </record>
 
     <!-- ============ Menu ============ -->
+    <record id="view_beast_budget_mode_rule_tree" model="ir.ui.view">
+        <field name="name">beast.budget.mode.rule.tree</field>
+        <field name="model">beast.budget.mode.rule</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="company_id"/>
+                <field name="context_type"/>
+                <field name="mode"/>
+                <field name="effective_from"/>
+                <field name="effective_to"/>
+                <field name="active"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_budget_mode_rules" model="ir.actions.act_window">
+        <field name="name">Budget Operating Mode (per entity / context)</field>
+        <field name="res_model">beast.budget.mode.rule</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No scoped mode rules.</p>
+            <p>The most specific active rule decides internal vs external
+               clearance per company/context/effective date; the global
+               <code>beast_budget.mode</code> parameter stays the fallback.</p>
+        </field>
+    </record>
+
     <menuitem id="menu_beast_budget_root" name="Budget"
               parent="beast_proc_core.menu_beast_root" sequence="30"/>
     <!-- new period/version = a configuration event: ZBUD01 lives in the
@@ -474,6 +501,9 @@
               parent="menu_beast_budget_root" sequence="10"/>
     <menuitem id="menu_beast_budget_zfund01" action="action_zfund01"
               parent="menu_beast_budget_root" sequence="20"/>
+    <menuitem id="menu_beast_budget_mode_rules" action="action_beast_budget_mode_rules"
+              parent="menu_beast_budget_root" sequence="60"
+              groups="beast_proc_core.group_beast_admin"/>
     <menuitem id="menu_beast_budget_clear_wizard" action="action_beast_budget_clear_wizard"
               parent="menu_beast_budget_root" sequence="30"/>
     <menuitem id="menu_beast_budget_reservations" action="action_beast_budget_reservation_all"

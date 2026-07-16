@@ -435,7 +435,7 @@ class TestPrSubmission(TransactionCase):
                          == 'business_review')
 
         # budget cleared + approved → DoA staging (funded requests only)
-        self.env['beast.budget.reservation'].clear_for(
+        self.env['beast.budget.reservation'].sudo().clear_for(
             pr, pr.amount_total or 1.0,
             external_reference='TEST-BUD-ADV', attestation='Confirmed')
         pr.with_user(approver).action_approve_request()
@@ -603,7 +603,7 @@ class TestPrSubmission(TransactionCase):
         self.assertIn('NO budget cleared', hint)
         self.assertIn('Pending on FP&A', hint)
         # cleared: the banner flips to the stage approver
-        self.env['beast.budget.reservation'].clear_for(
+        self.env['beast.budget.reservation'].sudo().clear_for(
             pr, pr.amount_total or 1000.0,
             external_reference='ERP-REF-BANNER', attestation='Confirmed')
         pr.invalidate_cache(['next_action_hint'], pr.ids)

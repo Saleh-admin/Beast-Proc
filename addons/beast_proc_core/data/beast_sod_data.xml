@@ -12,6 +12,15 @@
             <field name="enforcement">block</field>
             <field name="exception_authority">Head of Procurement</field>
         </record>
+        <record id="sod_submitter_clears_budget" model="beast.sod.rule">
+            <field name="code">SOD-08</field>
+            <field name="name">Requester clears budget for own request</field>
+            <field name="action_a">PR-SUBMIT</field>
+            <field name="action_b">BUD-CLEAR</field>
+            <field name="severity">high</field>
+            <field name="enforcement">block</field>
+            <field name="exception_authority">Head of Procurement</field>
+        </record>
         <record id="sod_preparer_opens_bid" model="beast.sod.rule">
             <field name="code">SOD-02</field>
             <field name="name">Tender preparer opens own sealed bid</field>

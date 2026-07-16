@@ -22,6 +22,8 @@ The mode and the dimension-subset key are configuration, never code:
 ``beast_budget.key_levels`` (default ``'1,2,3'`` — which analytic levels key
 the budget, D10/A9 registry-driven).
 """
+from datetime import timedelta
+
 from odoo import api, fields, models, _
 from odoo.tools import float_compare
 
@@ -424,6 +426,12 @@ class BeastBudgetReservation(models.Model):
         related='budget_line_id.available_amount', readonly=True,
         currency_field='currency_id', string='Line Available Now',
         help="Live availability of the reserved budget line.")
+    expiry_date = fields.Date(
+        index=True, copy=False,
+        help="Reservation validity (Ticket 9.4 blocking control): sourcing "
+             "cannot proceed on an expired reservation — re-clear first. "
+             "Set from beast_budget.reservation_validity_days at clearance "
+             "(0/unset = no expiry).")
     external_reference = fields.Char(
         help="External mode: reference of the outside-BEAST budget confirmation.")
     external_confirmation_ids = fields.One2many(
@@ -486,8 +494,22 @@ class BeastBudgetReservation(models.Model):
                                   'clearing again, or use it as-is.'),
                 reference=duplicate.reference)
 
-        mode = self.env['ir.config_parameter'].sudo().get_param(
-            MODE_PARAM, 'external')
+        # SoD (SOD-08): the submitter of the record never clears its
+        # budget — engine-driven, audit-based (su = sanctioned system path)
+        if not self.env.su:
+            self.env['beast.sod.rule'].check_action(record, 'BUD-CLEAR')
+        # currency guard (Ticket 9.3 blocking validation: same currency)
+        record_currency = getattr(record, 'currency_id', False)
+        if record_currency and record_currency != currency:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('Currency mismatch: the request is in %s but the '
+                         'budget clears in %s — same-currency clearance '
+                         'only.') % (record_currency.name, currency.name),
+                required_action=_('Align the request currency with the '
+                                  'company budget currency.'),
+                reference=reference)
+        mode = self._resolve_mode(record, company)
         if mode == 'internal':
             reservation = self._clear_internal(
                 record, amount, company, currency,
@@ -501,7 +523,25 @@ class BeastBudgetReservation(models.Model):
                 evidence_attachment_id=evidence_attachment_id)
         # the clearing happened: the FP&A "Clear budget" to-dos are done
         self._close_workspace_activities(record, _('Clear budget'))
+        # SOD-08 keys on this event: BUD-CLEAR by the clearing user
+        self.env['beast.audit.event'].log(
+            record._name, record.id, 'BUD-CLEAR',
+            reason=_('Budget cleared (%s mode) for %s by %s.')
+            % (mode, reference, self.env.user.name))
         return reservation
+
+    def _stamp_expiry(self):
+        days = int(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_budget.reservation_validity_days', '0') or 0)
+        if days > 0:
+            self.write({'expiry_date': fields.Date.context_today(self)
+                        + timedelta(days=days)})
+        return True
+
+    def is_expired(self):
+        self.ensure_one()
+        return bool(self.expiry_date
+                    and self.expiry_date < fields.Date.context_today(self))
 
     @api.model
     def _close_workspace_activities(self, record, summary_prefix):
@@ -513,6 +553,34 @@ class BeastBudgetReservation(models.Model):
             ('res_id', '=', record.id),
             ('summary', '=like', summary_prefix + '%'),
         ]).unlink()
+
+    @api.model
+    def _resolve_mode(self, record, company):
+        """Budget operating mode per entity/context/effective date
+        (Ticket 9.3 step 1): the most specific active beast.budget.mode.rule
+        wins; the global beast_budget.mode param stays the fallback."""
+        if 'beast.budget.mode.rule' in self.env:
+            Rule = self.env['beast.budget.mode.rule']
+            today = fields.Date.context_today(self)
+            context_type = getattr(record, 'context_type', False)
+            rules = Rule.sudo().search([('active', '=', True)])
+            best, best_score = None, -1
+            for rule in rules:
+                if rule.company_id and rule.company_id != company:
+                    continue
+                if rule.context_type and context_type                         and rule.context_type != context_type:
+                    continue
+                if rule.effective_from and rule.effective_from > today:
+                    continue
+                if rule.effective_to and rule.effective_to < today:
+                    continue
+                score = int(bool(rule.company_id)) + int(bool(rule.context_type))
+                if score > best_score:
+                    best, best_score = rule, score
+            if best:
+                return best.mode
+        return self.env['ir.config_parameter'].sudo().get_param(
+            MODE_PARAM, 'external')
 
     @api.model
     def _clear_internal(self, record, amount, company, currency,
@@ -580,6 +648,7 @@ class BeastBudgetReservation(models.Model):
             'before_balance': before,
             'after_balance': before - amount,
         })
+        reservation._stamp_expiry()
         reservation._audit(
             'BUD-CLEARED',
             _('Internal budget cleared for the full amount %s %.2f on line "%s" '
@@ -619,12 +688,24 @@ class BeastBudgetReservation(models.Model):
                                   'clearance wizard (ZFUND01), then clear '
                                   'again.'),
                 reference=reference)
+        # indicative remaining balance: configured external budget base
+        # minus prior ACTIVE provisional confirmations (Ticket 9.3 AC)
+        base = float(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_budget.external_indicative_budget', '0') or 0)
+        prior = sum(self.sudo().search([
+            ('company_id', '=', company.id),
+            ('kind', '=', 'provisional'),
+            ('state', 'in', RESERVING_STATES),
+        ]).mapped('amount'))
+        before_balance = base - prior
         reservation = self.create({
             'model_name': record._name,
             'res_id': record.id,
             'amount': amount,
             'currency_id': currency.id,
             'company_id': company.id,
+            'before_balance': before_balance,
+            'after_balance': before_balance - amount,
             'kind': 'provisional',
             'state': 'draft' if mandate else 'cleared',
             'cleared_by_id': False if mandate else self.env.uid,
@@ -638,6 +719,7 @@ class BeastBudgetReservation(models.Model):
             'attachment_id': evidence_attachment_id or False,
             'state': 'pending' if mandate else 'approved',
         })
+        reservation._stamp_expiry()
         if mandate:
             confirmation._notify_pending(record)
             reservation._audit(
@@ -739,6 +821,28 @@ class BeastBudgetReservation(models.Model):
                 _('Reservation %s consumed (PO issued).') % rec.reference,
                 new_value='consumed')
         return True
+
+
+class BeastBudgetModeRule(models.Model):
+    """Per-entity/context, effective-dated budget operating mode
+    (Ticket 9.3 step 1). Most specific active rule wins; the global
+    beast_budget.mode param remains the fallback."""
+    _name = 'beast.budget.mode.rule'
+    _description = 'BEAST PROC Budget Mode Rule'
+    _order = 'company_id, context_type, id'
+
+    company_id = fields.Many2one('res.company',
+                                 help="Empty = all companies.")
+    context_type = fields.Selection([
+        ('corporate', 'Corporate'), ('event', 'Events')],
+        help="Empty = both contexts.")
+    mode = fields.Selection([
+        ('internal', 'Internal (budget lines in BEAST)'),
+        ('external', 'External (attestation, D10 Day-1)')],
+        required=True, default='external')
+    effective_from = fields.Date()
+    effective_to = fields.Date()
+    active = fields.Boolean(default=True)
 
 
 class BeastExternalBudgetConfirmation(models.Model):

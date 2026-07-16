@@ -489,6 +489,14 @@ class BeastBudgetValidation(models.AbstractModel):
                     _('No cleared budget reservation exists (full amount '
                       'required: %s %.2f — all-or-nothing, no partial '
                       'clearance).') % (ctx['currency'].name, amount), False)
+        if reservation.is_expired():
+            return (False,
+                    _('Reservation %s EXPIRED on %s — re-clear the budget '
+                      'before proceeding (validity window is '
+                      'configuration: beast_budget.'
+                      'reservation_validity_days).')
+                    % (reservation.reference, reservation.expiry_date),
+                    False)
         rounding = ctx['currency'].rounding or 0.01
         if amount and float_compare(reservation.amount, amount,
                                     precision_rounding=rounding) < 0:

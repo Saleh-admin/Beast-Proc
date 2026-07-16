@@ -13,7 +13,7 @@ from datetime import timedelta
 
 from odoo import fields
 
-SEED_VERSION = '4'  # v4: named demo rows normalized to mode=single (pre-default-change rows were sequential)
+SEED_VERSION = '5'  # v5: budget cleared by the approver (SOD-08)
 
 ICP = env['ir.config_parameter'].sudo()
 if ICP.get_param('beast_demo.seed_version') == SEED_VERSION:
@@ -210,6 +210,8 @@ else:
         request.with_user(approver).action_approve()
 
     def clear_budget(pr):
+        # SOD-08: the submitter (admin) never clears own budget — the demo
+        # approver (FP&A role) clears
         # mode-aware: internal mode needs a matching budget line (a fully
         # wildcard demo line matches any coordinates); external mode keeps
         # the attestation path. Never flips the configured mode.
@@ -228,9 +230,10 @@ else:
                           {'version_id': version.id,
                            'name': 'Demo wildcard budget line',
                            'amount': 5000000.0})
-            env['beast.budget.reservation'].clear_for(pr, pr.amount_total)
+            env['beast.budget.reservation'].with_user(
+                approver).clear_for(pr, pr.amount_total)
         else:
-            env['beast.budget.reservation'].clear_for(
+            env['beast.budget.reservation'].with_user(approver).clear_for(
                 pr, pr.amount_total,
                 external_reference='DEMO-BUD-%d' % pr.id,
                 attestation='Demo: external budget confirmation.')
