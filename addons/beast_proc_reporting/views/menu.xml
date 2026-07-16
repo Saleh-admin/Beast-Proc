@@ -29,4 +29,10 @@
               parent="menu_beast_reporting_root"
               action="action_beast_report_dataset" sequence="90"
               groups="beast_proc_core.group_beast_admin"/>
+
+    <!-- the launchpad's small reporting section: the published reports the
+         user's roles can run (report/dataset security governs) -->
+    <menuitem id="menu_beast_launchpad_reports" name="My Reports"
+              parent="beast_proc_core.menu_beast_launchpad"
+              action="action_zrep01" sequence="90"/>
 </odoo>

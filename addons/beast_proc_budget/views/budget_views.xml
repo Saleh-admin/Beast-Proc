@@ -331,12 +331,15 @@
         <field name="name">beast.external.budget.confirmation.tree</field>
         <field name="model">beast.external.budget.confirmation</field>
         <field name="arch" type="xml">
-            <tree>
+            <tree decoration-warning="state == 'pending'"
+                  decoration-success="state == 'approved'"
+                  decoration-danger="state == 'rejected'">
                 <field name="reference"/>
                 <field name="reservation_id"/>
                 <field name="confirmed_by_id"/>
                 <field name="confirmed_at"/>
                 <field name="attachment_id"/>
+                <field name="state"/>
             </tree>
         </field>
     </record>
@@ -346,6 +349,16 @@
         <field name="model">beast.external.budget.confirmation</field>
         <field name="arch" type="xml">
             <form>
+                <header>
+                    <button name="action_approve" type="object" string="Approve"
+                            class="oe_highlight" states="pending"
+                            confirm="Approve this external budget confirmation? The provisional reservation clears immediately."/>
+                    <button name="action_reject" type="object" string="Reject"
+                            states="pending"
+                            confirm="Reject? The provisional reservation is voided (released)."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="pending,approved"/>
+                </header>
                 <sheet>
                     <div class="oe_title"><h1><field name="reference"/></h1></div>
                     <group>
@@ -401,6 +414,11 @@
                     <field name="attestation" nolabel="1"
                            attrs="{'required': [('mode', '=', 'external')]}"
                            placeholder="I attest that the full amount is confirmed against the external approved budget..."/>
+                    <field name="evidence_required" invisible="1"/>
+                    <field name="evidence_filename" invisible="1"/>
+                    <field name="evidence_file" widget="binary"
+                           filename="evidence_filename"
+                           attrs="{'required': [('evidence_required', '=', True)]}"/>
                 </group>
                 <group string="Budget Line Coordinates (internal mode)"
                        attrs="{'invisible': [('mode', '!=', 'internal')]}">

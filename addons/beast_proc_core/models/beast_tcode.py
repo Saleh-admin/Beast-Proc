@@ -77,6 +77,37 @@ class BeastTcode(models.Model):
             return {'error': _('%s — %s is not yet available in this build.') % (tcode.code, tcode.name)}
         return {'action': action.sudo().read()[0]}
 
+    def action_open(self):
+        """Launchpad card click: open the screen behind this T-code (same
+        server-side gating as the palette)."""
+        self.ensure_one()
+        result = self.resolve_code(self.code)
+        if result.get('error'):
+            self.env['beast.error.code'].raise_error(
+                'APR-001', reason=result['error'],
+                required_action=_('Ask an administrator for the role that '
+                                  'grants this screen (ZROL01).'))
+        return result['action']
+
+    @api.model
+    def open_my_launchpad(self):
+        """One page per user: every screen their roles allow, as cards."""
+        allowed = self.sudo().search([]).filtered(
+            lambda t: t._user_allowed() and t.action_xmlid
+            and self.env.ref(t.action_xmlid, raise_if_not_found=False))
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('My Launchpad'),
+            'res_model': 'beast.tcode',
+            'view_mode': 'kanban',
+            'domain': [('id', 'in', allowed.ids)],
+            'context': {'create': False, 'edit': False, 'delete': False},
+            'help': _('<p class="o_view_nocontent_smiling_face">No screens '
+                      'yet</p><p>Ask an administrator for a role assignment '
+                      '(ZROL01) — every screen your roles allow appears '
+                      'here.</p>'),
+        }
+
     @api.model
     def search_codes(self, term, limit=8):
         """Type-ahead search for the palette (code or name). Sudo lookup,

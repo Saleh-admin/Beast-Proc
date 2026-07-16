@@ -455,7 +455,8 @@ class BeastBudgetReservation(models.Model):
     # ------------------------------------------------------------------
     @api.model
     def clear_for(self, record, amount, gl_account=None, org_unit_ref=None,
-                  level_values=None, external_reference=None, attestation=None):
+                  level_values=None, external_reference=None, attestation=None,
+                  evidence_attachment_id=None):
         """Clear budget for ``record`` for the FULL ``amount`` — all-or-nothing,
         no partial clearance ever (flow 9.3 / BUD-001).
 
@@ -494,7 +495,8 @@ class BeastBudgetReservation(models.Model):
                 level_values=level_values)
         return self._clear_external(
             record, amount, company, currency,
-            external_reference=external_reference, attestation=attestation)
+            external_reference=external_reference, attestation=attestation,
+            evidence_attachment_id=evidence_attachment_id)
 
     @api.model
     def _clear_internal(self, record, amount, company, currency,
@@ -573,7 +575,8 @@ class BeastBudgetReservation(models.Model):
 
     @api.model
     def _clear_external(self, record, amount, company, currency,
-                        external_reference=None, attestation=None):
+                        external_reference=None, attestation=None,
+                        evidence_attachment_id=None):
         Error = self.env['beast.error.code']
         reference = '%s,%s' % (record._name, record.id)
         if not external_reference or not attestation:
@@ -585,6 +588,21 @@ class BeastBudgetReservation(models.Model):
                 required_action=_('Record the external system/e-mail reference '
                                   'and the attestation statement (ZFUND01).'),
                 reference=reference)
+        # evidence mandate (configuration): document required + the
+        # confirmation must be APPROVED by the configured approver before
+        # the reservation counts as cleared
+        mandate = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_budget.external_evidence_required', 'False') == 'True'
+        if mandate and not evidence_attachment_id:
+            Error.raise_error(
+                'ATT-001',
+                reason=_('The external-budget evidence document is '
+                         'MANDATORY: upload the confirmation evidence '
+                         '(e-mail, approval extract, budget sheet).'),
+                required_action=_('Attach the evidence document in the '
+                                  'clearance wizard (ZFUND01), then clear '
+                                  'again.'),
+                reference=reference)
         reservation = self.create({
             'model_name': record._name,
             'res_id': record.id,
@@ -592,23 +610,34 @@ class BeastBudgetReservation(models.Model):
             'currency_id': currency.id,
             'company_id': company.id,
             'kind': 'provisional',
-            'state': 'cleared',
-            'cleared_by_id': self.env.uid,
-            'cleared_at': fields.Datetime.now(),
+            'state': 'draft' if mandate else 'cleared',
+            'cleared_by_id': False if mandate else self.env.uid,
+            'cleared_at': False if mandate else fields.Datetime.now(),
             'external_reference': external_reference,
         })
         self.env['beast.external.budget.confirmation'].create({
             'reservation_id': reservation.id,
             'reference': external_reference,
             'attestation': attestation,
+            'attachment_id': evidence_attachment_id or False,
+            'state': 'pending' if mandate else 'approved',
         })
-        reservation._audit(
-            'BUD-CLEARED-EXTERNAL',
-            _('External budget confirmed for the full amount %s %.2f '
-              '(reference: %s). Provisional reservation created; reconciled '
-              'once the internal budget exists.')
-            % (currency.name, amount, external_reference),
-            new_value='cleared')
+        if mandate:
+            reservation._audit(
+                'BUD-EXTERNAL-PENDING',
+                _('External budget confirmation recorded for %s %.2f '
+                  '(reference: %s) WITH evidence — awaiting the configured '
+                  'approver before the reservation clears.')
+                % (currency.name, amount, external_reference),
+                new_value='draft')
+        else:
+            reservation._audit(
+                'BUD-CLEARED-EXTERNAL',
+                _('External budget confirmed for the full amount %s %.2f '
+                  '(reference: %s). Provisional reservation created; '
+                  'reconciled once the internal budget exists.')
+                % (currency.name, amount, external_reference),
+                new_value='cleared')
         return reservation
 
     @api.model
@@ -716,4 +745,74 @@ class BeastExternalBudgetConfirmation(models.Model):
     attestation = fields.Text(
         required=True, help="The attestation statement.")
     attachment_id = fields.Many2one(
-        'ir.attachment', string='Evidence', help="Optional evidence attachment.")
+        'ir.attachment', string='Evidence',
+        help="Evidence document of the external confirmation. MANDATORY "
+             "when beast_budget.external_evidence_required is on.")
+    state = fields.Selection([
+        ('pending', 'Pending Approval'),
+        ('approved', 'Approved'),
+        ('rejected', 'Rejected'),
+    ], default='approved', required=True, index=True, tracking=False,
+        help="With the evidence mandate ON, external confirmations open "
+             "PENDING and the reservation stays draft until the configured "
+             "approver approves; mandate OFF keeps the historical direct "
+             "clearance (created approved).")
+
+    APPROVER_GROUP_PARAM = 'beast_budget.external_approver_group'
+
+    def _approver_group(self):
+        xmlid = self.env['ir.config_parameter'].sudo().get_param(
+            self.APPROVER_GROUP_PARAM,
+            'beast_proc_core.group_role_budget_approver')
+        return self.env.ref(xmlid, raise_if_not_found=False)
+
+    def _assert_external_approver(self):
+        group = self._approver_group()
+        if group and not (self.env.user in group.users
+                          or self.env.user.has_group(
+                              'beast_proc_core.group_beast_admin')):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('Approving external budget confirmations requires '
+                         'the "%s" role (configurable: %s).')
+                % (group.full_name, self.APPROVER_GROUP_PARAM),
+                required_action=_('Route the confirmation to the configured '
+                                  'approver.'))
+
+    def action_approve(self):
+        for rec in self:
+            rec._assert_external_approver()
+            if rec.state != 'pending':
+                continue
+            rec.write({'state': 'approved'})
+            reservation = rec.reservation_id
+            if reservation.state == 'draft':
+                reservation.write({'state': 'cleared',
+                                   'cleared_by_id': self.env.uid,
+                                   'cleared_at': fields.Datetime.now()})
+                reservation._audit(
+                    'BUD-CLEARED-EXTERNAL',
+                    _('External confirmation %s APPROVED by %s — provisional '
+                      'reservation cleared for %s %.2f (evidence: %s).')
+                    % (rec.reference, self.env.user.name,
+                       reservation.currency_id.name, reservation.amount,
+                       rec.attachment_id.sudo().name or '-'),
+                    new_value='cleared')
+        return True
+
+    def action_reject(self):
+        for rec in self:
+            rec._assert_external_approver()
+            if rec.state != 'pending':
+                continue
+            rec.write({'state': 'rejected'})
+            reservation = rec.reservation_id
+            if reservation.state == 'draft':
+                reservation.write({'state': 'released'})
+                reservation._audit(
+                    'BUD-EXTERNAL-REJECTED',
+                    _('External confirmation %s REJECTED by %s — the '
+                      'provisional reservation is void.')
+                    % (rec.reference, self.env.user.name),
+                    new_value='released')
+        return True

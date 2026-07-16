@@ -339,3 +339,89 @@ class TestBudgetLineAutoGeneration(TransactionCase):
              'analytic_account_ids_level_1'])
         self.assertEqual(defaults.get('gl_account_id'), self.gl.id)
         self.assertEqual(defaults.get('amount'), 30000.0)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestExternalEvidenceFlow(TransactionCase):
+    """Evidence mandate: external clearances demand an evidence document and
+    a configurable approver's decision before the reservation clears."""
+
+    def setUp(self):
+        super().setUp()
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_budget.external_evidence_required', 'True')
+        self.pr = self.env['beast.proc.request'].create({
+            'context_type': 'corporate', 'org_unit_ref': 'EVD-BU',
+            'line_ids': [(0, 0, {
+                'name': 'evidence line', 'quantity': 1.0,
+                'uom_id': self.env.ref('uom.product_uom_unit').id,
+                'price_estimate': 10000.0})],
+        })
+        self.approver = self.env['res.users'].create({
+            'name': 'EVD Approver', 'login': 'beast_evd_approver',
+            'email': 'beast_evd_approver@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id,
+                self.env.ref('beast_proc_core.group_role_budget_approver').id])]})
+        self.outsider = self.env['res.users'].create({
+            'name': 'EVD Outsider', 'login': 'beast_evd_outsider',
+            'email': 'beast_evd_outsider@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id])]})
+
+    def _evidence(self):
+        import base64
+        return self.env['ir.attachment'].create({
+            'name': 'evidence.pdf',
+            'datas': base64.b64encode(b'external budget evidence').decode(),
+        }).id
+
+    def test_evidence_mandatory(self):
+        with self.assertRaises(BeastProcError) as cm:
+            self.env['beast.budget.reservation'].clear_for(
+                self.pr, 10000.0, external_reference='EVD-1',
+                attestation='attested')
+        self.assertIn('MANDATORY', str(cm.exception))
+
+    def test_pending_until_configured_approver_approves(self):
+        reservation = self.env['beast.budget.reservation'].clear_for(
+            self.pr, 10000.0, external_reference='EVD-2',
+            attestation='attested',
+            evidence_attachment_id=self._evidence())
+        self.assertEqual(reservation.state, 'draft')  # NOT cleared yet
+        confirmation = reservation.external_confirmation_ids
+        self.assertEqual(confirmation.state, 'pending')
+        # the gate does not accept a draft reservation
+        result = self.env['beast.budget.validation'].validate(
+            self.pr, checkpoint='pr')
+        self.assertEqual(result['status'], 'fail')
+        # an outsider cannot decide
+        with self.assertRaises(BeastProcError):
+            confirmation.with_user(self.outsider).action_approve()
+        # the configured approver clears it
+        confirmation.with_user(self.approver).action_approve()
+        self.assertEqual(confirmation.state, 'approved')
+        self.assertEqual(reservation.state, 'cleared')
+        self.assertEqual(reservation.cleared_by_id, self.approver)
+
+    def test_rejection_voids_the_reservation(self):
+        reservation = self.env['beast.budget.reservation'].clear_for(
+            self.pr, 10000.0, external_reference='EVD-3',
+            attestation='attested',
+            evidence_attachment_id=self._evidence())
+        confirmation = reservation.external_confirmation_ids
+        confirmation.with_user(self.approver).action_reject()
+        self.assertEqual(confirmation.state, 'rejected')
+        self.assertEqual(reservation.state, 'released')
+
+    def test_mandate_off_keeps_direct_clearance(self):
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_budget.external_evidence_required', 'False')
+        reservation = self.env['beast.budget.reservation'].clear_for(
+            self.pr, 10000.0, external_reference='EVD-4',
+            attestation='attested')
+        self.assertEqual(reservation.state, 'cleared')
+        self.assertEqual(reservation.external_confirmation_ids.state,
+                         'approved')

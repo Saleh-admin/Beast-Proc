@@ -33,6 +33,14 @@ class BeastBudgetClearWizard(models.TransientModel):
         help="External mode: the outside-BEAST system / e-mail reference.")
     attestation = fields.Text(
         help="External mode: the attestation statement of the confirmer.")
+    evidence_file = fields.Binary(
+        string='Evidence Document', attachment=True,
+        help="External mode: the confirmation evidence (e-mail, approval "
+             "extract, budget sheet). Mandatory when the evidence mandate "
+             "is on — the confirmation then routes to the configured "
+             "approver before the reservation clears.")
+    evidence_filename = fields.Char()
+    evidence_required = fields.Boolean(compute='_compute_mode')
     # ---- internal mode: clearance coordinates → find-or-create the line
     gl_account_id = fields.Many2one(
         'account.account', string='GL Account',
@@ -90,10 +98,13 @@ class BeastBudgetClearWizard(models.TransientModel):
         return res
 
     def _compute_mode(self):
-        mode = self.env['ir.config_parameter'].sudo().get_param(
-            'beast_budget.mode', 'external')
+        icp = self.env['ir.config_parameter'].sudo()
+        mode = icp.get_param('beast_budget.mode', 'external')
+        mandate = icp.get_param(
+            'beast_budget.external_evidence_required', 'False') == 'True'
         for rec in self:
             rec.mode = mode
+            rec.evidence_required = mode == 'external' and mandate
 
     def action_clear(self):
         self.ensure_one()
@@ -113,12 +124,21 @@ class BeastBudgetClearWizard(models.TransientModel):
             level_values[1] = self.analytic_account_ids_level_1
         if self.analytic_account_ids_level_2:
             level_values[2] = self.analytic_account_ids_level_2
+        evidence_id = None
+        if self.evidence_file:
+            evidence_id = self.env['ir.attachment'].create({
+                'name': self.evidence_filename or _('External budget evidence'),
+                'datas': self.evidence_file,
+                'res_model': self.model_name,
+                'res_id': self.res_id,
+            }).id
         reservation = self.env['beast.budget.reservation'].clear_for(
             record, self.amount,
             gl_account=self.gl_account_id or None,
             level_values=level_values or None,
             external_reference=self.external_reference or None,
-            attestation=self.attestation or None)
+            attestation=self.attestation or None,
+            evidence_attachment_id=evidence_id)
         if notes:
             reservation.write({'notes': '\n'.join(
                 ([reservation.notes] if reservation.notes else []) + notes)})

@@ -83,3 +83,15 @@
 .o_beast_timeline .o_beast_tl_meta { font-size: 11px; color: #868e96; }
 .o_beast_timeline .o_beast_tl_note { font-size: 12px; color: #495057; font-style: italic; }
 .o_beast_timeline .o_beast_tl_protected { color: #6f42c1; margin-left: 4px; }
+
+/* Journey rail: the YOU ARE HERE NOW timeline pinned to the right edge of
+   the transaction, visible while scrolling (bucket: journey sidebar) */
+.o_form_view .beast_journey_rail {
+    position: sticky;
+    top: 8px;
+    align-self: flex-start;
+    border-left: 1px solid #dee2e6;
+    padding-left: 12px;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+}

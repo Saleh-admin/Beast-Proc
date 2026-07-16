@@ -215,7 +215,7 @@ class BeastApprovalMatrixBridge(models.Model):
     @api.model
     def create_request_for(self, instance, stage_code, amount_sar,
                            context_applicability=None, org_unit_ref=None, category=None,
-                           risk=None, name=None):
+                           risk=None, name=None, department=None):
         """Resolve the matrix and open the fronting Approvals-app request.
 
         The rows' ``mode`` decides the chain semantics:
@@ -229,7 +229,8 @@ class BeastApprovalMatrixBridge(models.Model):
         """
         rows = self.resolve(stage_code, amount_sar,
                             context_applicability=context_applicability,
-                            org_unit_ref=org_unit_ref, category=category, risk=risk)
+                            org_unit_ref=org_unit_ref, category=category,
+                            risk=risk, department=department)
         if not rows:
             self.env['beast.error.code'].raise_error(
                 'APR-001',

@@ -55,4 +55,6 @@ class BeastWorkflowInstance(models.Model):
                                    and record.context_type or None),
             org_unit_ref=('org_unit_ref' in record._fields
                           and record.org_unit_ref or None),
+            department=('department_id' in record._fields
+                        and record.department_id or None),
         )

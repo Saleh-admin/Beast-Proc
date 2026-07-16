@@ -58,10 +58,17 @@
                     </div>
                     <div class="oe_title">
                         <h1><field name="reference" readonly="1" placeholder="PR/…"/></h1>
-                        <h3><field name="requester_id" attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/></h3>
                     </div>
+                    <div class="alert alert-info mb8 o_form_readonly" role="alert"
+                         attrs="{'invisible': [('next_action_hint', '=', False)]}">
+                        <strong>Next: </strong><field name="next_action_hint" readonly="1" nolabel="1" class="oe_inline"/>
+                    </div>
+                    <div class="row">
+                    <div class="col-12 col-xl-9">
                     <group>
                         <group string="Context">
+                            <field name="requester_id"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                             <field name="context_type" widget="radio"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))],
                                            'required': [('state', 'in', ('draft', 'returned'))]}"/>
@@ -183,9 +190,6 @@
                                 </tree>
                             </field>
                         </page>
-                        <page string="Timeline" name="page_timeline">
-                            <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
-                        </page>
                         <page string="Budget Validation" name="page_budget_validation">
                             <group>
                                 <field name="budget_validation_status" readonly="1"
@@ -232,6 +236,13 @@
                             </group>
                         </page>
                     </notebook>
+                    </div>
+                    <div class="col-12 col-xl-3 beast_journey_rail">
+                        <h4 class="text-muted">Journey</h4>
+                        <field name="beast_timeline_json" widget="beast_timeline"
+                               nolabel="1"/>
+                    </div>
+                    </div>
                 </sheet>
                 <div class="oe_chatter">
                     <field name="message_follower_ids"/>
@@ -248,7 +259,9 @@
         <field name="arch" type="xml">
             <tree decoration-info="state == 'draft'"
                   decoration-danger="state in ('rejected', 'cancelled')"
-                  decoration-warning="state == 'returned'">
+                  decoration-warning="state == 'returned'"
+                  decoration-bf="state not in ('draft', 'closed', 'rejected', 'cancelled')"
+                  decoration-muted="state == 'closed'">
                 <field name="reference"/>
                 <field name="requester_id"/>
                 <field name="context_type"/>

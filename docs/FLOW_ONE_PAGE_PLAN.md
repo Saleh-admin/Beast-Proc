@@ -123,26 +123,26 @@ like a coherent modern Odoo application.
    notification on Validate Budget, sticky on non-pass; blocking verdicts
    were already popups via BUD-001; budget lines/reservations color-coded
    with live availability).
-2. **Approval matrix org scope = hr.department** — the matrix org/department
+2. **Approval matrix org scope = hr.department** — the matrix org/department **DONE** (department participates in resolution; shown on matrix views).
    scope becomes an hr.department m2o and participates in resolution (a row
    applies only when the PR's department matches, empty = all). Note: the
    PR's own department is already hr.department; the matrix bridge has a
    department_id column but resolution still matches the org_unit_ref char.
-3. **Role-based self-assignment on approvals** — beyond the existing
+3. **Role-based self-assignment on approvals** — beyond the existing **PARTIAL**: role-based rows (approver_group_id) already let ANY role member decide in single mode — a dedicated claim/assign-to-me mechanic remains open.
    approver-role resolution (approver_group_id), unassigned/open approval
    "tickets" should be visible to every member of the role with a CLAIM
    action, so people can assign themselves.
-4. **Color-code open vs closed tickets** — list decorations everywhere
+4. **Color-code open vs closed tickets** — list decorations everywhere **DONE** (PR list: bold in-flight / muted closed / colored terminal states; reservations + confirmations colored by state).
    requests/PRs appear: open/in-flight vs decided/closed at a glance.
-5. **PR form header** — the header (h1) shows the PR sequence number only;
+5. **PR form header** — the header (h1) shows the PR sequence number only; **DONE**.
    requester moves down to a normal grouped field (today it renders as an
    oversized sub-header).
-6. **context_type → "Business Line"** — rename the field label and make the
+6. **context_type → "Business Line"** — rename the field label and make the **DONE** ("Corporate (day-to-day operations)" / "Event production").
    two options self-explanatory (e.g. "Corporate (day-to-day)" vs
    "Event production").
 7. **Validate Budget button visibility** — hidden in draft; appears from
    submission onward (when a verdict is actionable).
-8. **Attachment tally** — the four sourcing-pack document slots must count
+8. **Attachment tally** — the four sourcing-pack document slots must count **DONE** (slots register as controlled documents on upload; counter live).
    into the PR's Documents smart button / attachment o2m (uploads currently
    register as controlled documents only at submission).
 9. **beast.budget.version defaults** — visible default values for `code`
@@ -170,3 +170,31 @@ coordinates, driven by budgetary positions:
 - Governance: line-materialization audited (BUD-LINE-AUTOCREATE); optional
   maker-checker toggle in ZBUD02 for newly created lines; duplicate
   prevention via match-first.
+
+
+## Bucket list — items added 2026-07-16 (second batch)
+
+- **External budget evidence mandate** — **DONE**: with
+  `beast_budget.external_evidence_required` = True (ON in dev), external
+  clearances demand an uploaded evidence document, the confirmation opens
+  PENDING and routes to a configurable approver group
+  (`beast_budget.external_approver_group`, default Budget Approver); the
+  reservation stays draft (gate blocks) until approval; rejection voids it.
+  Mandate off = historical direct clearance (shipping default for
+  compatibility). The old always-optional evidence field is now the mandated
+  document.
+- **Per-role launchpad** — **DONE**: BEAST PROC → My Launchpad — every
+  screen the user's roles allow, as cards resolved through the same
+  server-side T-code gating as the palette, plus a "My Reports" section
+  (published reports, report security governs).
+- **Journey sidebar** — **DONE**: the YOU ARE HERE NOW timeline is a sticky
+  right-hand rail on the PR (Phase A2), with the Next-Action banner (Phase
+  A1) at the top of the form stating who acts next and what blocks.
+
+## Remaining open (not executed in this pass)
+- UI/UX comparison & remediation project (full Playwright visual pass) —
+  large, staged separately.
+- One-page flow phases B/C/D items 4-12 (sourcing panel, deep-links,
+  pre-submission checklist, DoA preview, targeted refusal, catalogue
+  follow-up loop, post-award panel, vendor chips, cycle-time chips).
+- Claim/assign-to-me mechanic on role-based approvals (see item 3).

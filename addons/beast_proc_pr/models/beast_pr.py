@@ -84,10 +84,14 @@ class BeastProcRequest(models.Model):
     company_id = fields.Many2one('res.company', required=True,
                                  default=lambda self: self.env.company)
     context_type = fields.Selection(
-        [('corporate', 'Corporate'), ('event', 'Event')], string='Context',
+        [('corporate', 'Corporate (day-to-day operations)'),
+         ('event', 'Event production')],
+        string='Business Line',
         tracking=True, default='corporate',
-        help="Exactly one Corporate XOR Event context (flow 9.1 step 1). "
-             "Enforced at submission (DEPT-001).")
+        help="Exactly one business line per request (flow 9.1 step 1, "
+             "DEPT-001): Corporate covers day-to-day operational needs; "
+             "Event production covers festival/event scopes (mandatory "
+             "Event dimension + sourcing pack).")
     department_id = fields.Many2one(
         'hr.department', string='Business Org', tracking=True,
         help="The requesting department. Mandatory at submission for the "
@@ -163,6 +167,10 @@ class BeastProcRequest(models.Model):
         readonly=True, copy=False, string='Budget Validation')
     budget_validation_summary = fields.Text(readonly=True, copy=False)
     budget_validation_json = fields.Text(readonly=True, copy=False)
+    next_action_hint = fields.Char(
+        compute='_compute_next_action_hint',
+        help="The one line that answers 'what now, and who?' — always "
+             "visible at the top of the request.")
     cost_string = fields.Char(readonly=True, copy=False,
                               help="Header roll-up of the first line's cost string.")
 
@@ -363,6 +371,45 @@ class BeastProcRequest(models.Model):
             'domain': [('id', 'in', self.approval_request_ids.ids)],
         }
 
+    @api.depends('state')
+    @api.depends_context('uid')
+    def _compute_next_action_hint(self):
+        for rec in self:
+            hint = False
+            if rec.state in ('draft', 'returned'):
+                hint = _('Draft — complete the request (department, '
+                         'dimensions, lines, documents) and Submit.')
+            elif rec.state == 'submitted':
+                hint = _('Submitted — intake hand-off: Advance Stage opens '
+                         'Business Review.')
+            elif rec.state in ('business_review', 'budget_check', 'awarded'):
+                pending = rec.approval_request_ids.filtered(
+                    lambda r: r.request_status in ('new', 'pending',
+                                                   'under_approval'))
+                names = pending.sudo().mapped('approver_ids').filtered(
+                    lambda a: a.status == 'pending').mapped('user_id.name')
+                who = ', '.join(names) or _('the matrix-resolved approver')
+                if (rec.state == 'budget_check'
+                        and not rec.budget_reservation_count):
+                    hint = _('Budget Check — budget NOT cleared yet (Clear '
+                             'Budget, FP&A), then waiting on: %s.') % who
+                else:
+                    hint = _('%s — waiting on: %s.') % (
+                        dict(PR_STATES).get(rec.state, rec.state), who)
+            elif rec.state == 'approved':
+                hint = _('Approved — Advance Stage sends it to Sourcing.')
+            elif rec.state == 'sourcing':
+                hint = _('Sourcing — the buyer drives the case: Assess '
+                         'Route → Confirm → Complete Strategy.')
+            elif rec.state in ('tendering', 'evaluation'):
+                hint = _('%s — competitive routes run their screens; direct '
+                         'routes pass through via Advance Stage.') % (
+                    dict(PR_STATES).get(rec.state, rec.state))
+            elif rec.state == 'contracted':
+                hint = _('Contracted — PO readiness and issuance take over '
+                         '(ZPO01).')
+            rec.next_action_hint = hint
+
     def action_open_clear_budget(self):
         """Open the ZFUND01 clearance wizard pre-filled with this PR (the
         wizard's default_get reads the context and the record)."""
@@ -455,7 +502,41 @@ class BeastProcRequest(models.Model):
                         required_action=_('Request a targeted return to reopen the '
                                           'content that must change.'),
                         reference=rec.reference)
-        return super().write(vals)
+        res = super().write(vals)
+        # sourcing-pack uploads register as controlled documents IMMEDIATELY
+        # (they tally into the Documents counter from the moment of upload,
+        # not only at submission)
+        touched = [s for s in SUBMISSION_DOC_SLOTS if s[0] in vals]
+        if touched:
+            for rec in self:
+                rec._register_doc_slots(touched)
+        return res
+
+    def _register_doc_slots(self, slots=None):
+        """Wrap uploaded sourcing-pack slots as controlled documents —
+        idempotent per slot; a re-upload refreshes the attachment."""
+        self.ensure_one()
+        Document = self.env['beast.document'].sudo()
+        for field_name, label, doc_type in (slots or SUBMISSION_DOC_SLOTS):
+            content = self[field_name]
+            if not content:
+                continue
+            doc_name = '%s — %s' % (self.reference, label)
+            filename = self[field_name.replace('_file', '_filename')] or label
+            existing = Document.search([
+                ('res_model', '=', self._name), ('res_id', '=', self.id),
+                ('name', '=', doc_name), ('is_current', '=', True)], limit=1)
+            if existing and existing.attachment_id:
+                existing.attachment_id.sudo().write(
+                    {'datas': content, 'name': filename})
+                continue
+            attachment = self.env['ir.attachment'].sudo().create({
+                'name': filename, 'datas': content,
+                'res_model': self._name, 'res_id': self.id,
+            })
+            self.beast_attach_document(attachment, name=doc_name,
+                                       doc_type=doc_type)
+        return True
 
     def unlink(self):
         for rec in self:
@@ -661,26 +742,9 @@ class BeastProcRequest(models.Model):
                 Err.raise_error('COST-001', reference=lref)
             header_cost.append(short)
 
-        # 6b. Register the uploaded sourcing-pack files as controlled
-        #     documents (document log; idempotent per name on resubmission)
-        Document = self.env['beast.document'].sudo()
-        for field_name, label, doc_type in SUBMISSION_DOC_SLOTS:
-            content = self[field_name]
-            if not content:
-                continue
-            doc_name = '%s — %s' % (ref, label)
-            if Document.search_count([
-                    ('res_model', '=', self._name), ('res_id', '=', self.id),
-                    ('name', '=', doc_name), ('is_current', '=', True)]):
-                continue
-            attachment = self.env['ir.attachment'].create({
-                'name': self[field_name.replace('_file', '_filename')] or label,
-                'datas': content,
-                'res_model': self._name,
-                'res_id': self.id,
-            })
-            self.beast_attach_document(attachment, name=doc_name,
-                                       doc_type=doc_type)
+        # 6b. Safety net: any sourcing-pack file not yet wrapped (files are
+        #     normally registered the moment they are uploaded)
+        self._register_doc_slots()
 
         # 7. Immutable submission snapshot (version preservation)
         self.write({

@@ -117,10 +117,14 @@ class BeastApprovalMatrix(models.Model):
     # ------------------------------------------------------------------
     @api.model
     def resolve(self, stage_code, amount_sar, company=None,
-                context_applicability=None, org_unit_ref=None, category=None, risk=None):
+                context_applicability=None, org_unit_ref=None, category=None,
+                risk=None, department=None):
         """Return the matrix rows governing an approval, most specific first.
 
         Row matching: band contains amount; scopes match or are empty.
+        ``department`` (hr.department record/id): a row carrying a
+        department applies ONLY when it matches the transaction's
+        department; empty = all departments.
         """
         company = company or self.env.company
         domain = [
@@ -139,6 +143,10 @@ class BeastApprovalMatrix(models.Model):
             rows = rows.filtered(lambda r: not r.category or r.category == category)
         if risk:
             rows = rows.filtered(lambda r: not r.risk or r.risk == risk)
+        if department and 'department_id' in self._fields:
+            dept_id = department.id if hasattr(department, 'id') else department
+            rows = rows.filtered(
+                lambda r: not r.department_id or r.department_id.id == dept_id)
         return rows.sorted(key=lambda r: (r.sequence, r.id))
 
     def get_approver_users(self, at=None):

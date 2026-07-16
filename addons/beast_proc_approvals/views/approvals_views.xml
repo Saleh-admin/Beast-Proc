@@ -51,6 +51,30 @@
               action="action_beast_doa_seed_migration" sequence="9"
               groups="beast_proc_core.group_beast_admin"/>
 
+    <!-- Department scoping on the matrix (the department participates in
+         approver resolution: a row with a department applies only when the
+         transaction's department matches; empty = all) -->
+    <record id="view_beast_approval_matrix_tree_dept" model="ir.ui.view">
+        <field name="name">beast.approval.matrix.tree.department</field>
+        <field name="model">beast.approval.matrix</field>
+        <field name="inherit_id" ref="beast_proc_core.view_beast_approval_matrix_tree"/>
+        <field name="arch" type="xml">
+            <field name="org_unit_ref" position="before">
+                <field name="department_id"/>
+            </field>
+        </field>
+    </record>
+    <record id="view_beast_approval_matrix_form_dept" model="ir.ui.view">
+        <field name="name">beast.approval.matrix.form.department</field>
+        <field name="model">beast.approval.matrix</field>
+        <field name="inherit_id" ref="beast_proc_core.view_beast_approval_matrix_form"/>
+        <field name="arch" type="xml">
+            <field name="org_unit_ref" position="before">
+                <field name="department_id"/>
+            </field>
+        </field>
+    </record>
+
     <!-- The governed transaction is the anchor: approvers jump from the
          request straight to the PR (where they can also decide). -->
     <record id="approval_request_view_form_beast" model="ir.ui.view">
