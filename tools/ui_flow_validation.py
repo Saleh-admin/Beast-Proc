@@ -132,7 +132,13 @@ def goto_wait(page, url, selector, settle=1800):
             return
         except Exception:
             page.wait_for_timeout(2000)
-    raise RuntimeError('did not render: %s (%s)' % (url, selector))
+    try:
+        page.screenshot(path=str(SHOTS / 'goto_fail.png'))
+        body = ' | '.join(page.inner_text('body')[:400].splitlines())
+    except Exception:
+        body = '?'
+    raise RuntimeError('did not render: %s (%s) — body: %s'
+                       % (url, selector, body))
 
 
 def open_pr(page, pr_id):
