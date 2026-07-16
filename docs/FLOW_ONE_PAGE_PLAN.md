@@ -203,9 +203,16 @@ coordinates, driven by budgetary positions:
   (invitations + award lines), cycle-time chips on the journey rail.
 - Claim/assign-to-me mechanic on role-based approvals (see item 3). **DONE** (Claim / Release Claim on BEAST requests, single-mode role tickets; claimed-by tracked; released members blocked with a clear message). **EXTENDED 2026-07-16**: claiming is now MANDATORY for unassigned multi-member role tickets — decision buttons hidden and server-refused until claimed (assigned-approver-only decisions).
 
-## Bucket list — items added 2026-07-16 (third batch)
+## Bucket list — items added 2026-07-16 (third batch, ALL DONE + MoF)
 
-1. **Approval-matrix config surface + claim semantics** — make ZAPR01 clearly
+4. **MoF static/dynamic value groups + department + specificity** — **DONE**:
+   rules pick a value group; STATIC fixes one account of the group and
+   auto-sets it on matching PRs (live onchange + submission); DYNAMIC keeps
+   the domain behavior; department condition added (hr.department); value
+   resolution is MOST-SPECIFIC-WINS (global < applicability <
+   applicability + department), strictness merge unchanged.
+
+1. **Approval-matrix config surface + claim semantics** — **DONE** — make ZAPR01 clearly
    express EITHER a role OR a named approver (constraint), change
    `beast.approval.matrix.mode` default from `sequential` to `single` (two
    approvers on one stage were silently becoming a required chain instead of
@@ -214,16 +221,18 @@ coordinates, driven by budgetary positions:
    three semantics (claim pool / assigned user / sequential chain) with the
    role assignments to back them.
 
-2. **Sourcing workbench optimization (procurement)** — NOT STARTED:
-   per-category assessment instead of first-line-only; rank covering
-   frameworks by remaining ceiling/expiry/vendor score instead of
-   first-match; resolve SAR from PR currency (R-011); route deviation
-   approval through the approval matrix rather than the hardcoded
-   Head-of-Procurement group; category-aware buyer assignment; configurable
-   block-vs-warn anti-splitting.
+2. **Sourcing workbench optimization (procurement)** — **DONE**:
+   per-category assessment (worst category decides market depth, frameworks
+   must cover all categories, anti-splitting on shared categories);
+   best-framework ranking (headroom/expiry/vendor score); SAR conversion
+   once SAR is an active currency (R-011); route deviation authority via
+   ZAPR01 stage_code 'route_deviation' (HoP fallback); category-affinity
+   buyer assignment; anti_splitting_policy param warn|block.
 
-3. **Framework coverage ↔ Juro link** — NOT STARTED, DECISION PENDING:
-   framework coverage is a native BEAST register (beast.framework.coverage),
-   not sourced from Juro. Decide whether coverage rows should be derived
-   from / linked to signed Juro framework contracts and wire
-   consumed_amount to call-offs (currently manual).
+3. **Framework coverage ↔ Juro link** — **DONE** (user: integration exists,
+   map it): beast.contract.index gains agreement_type; a FRAMEWORK
+   agreement reported SIGNED by Juro derives/refreshes an ACTIVE
+   beast.framework.coverage row (vendor/company/validity/ceiling from the
+   contract, categories from the PR lines, idempotent per contract,
+   INT-JURO-COVERAGE audited). Still open: wire consumed_amount to
+   call-offs (later phase).
