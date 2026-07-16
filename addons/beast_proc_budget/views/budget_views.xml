@@ -204,7 +204,10 @@
                 <field name="budget_line_available" optional="show"/>
                 <field name="cleared_by_id"/>
                 <field name="cleared_at"/>
-                <field name="state"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'cleared'"
+                       decoration-warning="state == 'consumed'"
+                       decoration-danger="state == 'released'"/>
                 <field name="currency_id" invisible="1"/>
             </tree>
         </field>

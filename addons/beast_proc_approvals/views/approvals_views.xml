@@ -84,14 +84,22 @@
         <field name="arch" type="xml">
             <xpath expr="//header" position="inside">
                 <field name="beast_instance_id" invisible="1"/>
+                <field name="can_claim" invisible="1"/>
+                <field name="can_unclaim" invisible="1"/>
                 <button name="action_open_beast_record" type="object"
                         string="Open Purchase Request" class="oe_highlight"
                         attrs="{'invisible': [('beast_instance_id', '=', False)]}"/>
+                <button name="action_claim" type="object" string="Claim"
+                        attrs="{'invisible': [('can_claim', '=', False)]}"
+                        confirm="Claim this ticket? The other role members stop seeing it as theirs."/>
+                <button name="action_unclaim" type="object" string="Release Claim"
+                        attrs="{'invisible': [('can_unclaim', '=', False)]}"/>
             </xpath>
             <xpath expr="//sheet" position="inside">
                 <group attrs="{'invisible': [('beast_instance_id', '=', False)]}"
                        string="BEAST PROC">
                     <field name="beast_stage_code" readonly="1"/>
+                    <field name="claimed_by_id" readonly="1"/>
                     <field name="beast_matrix_row_ids" widget="many2many_tags"
                            readonly="1"/>
                 </group>

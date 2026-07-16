@@ -95,3 +95,118 @@
     max-height: calc(100vh - 120px);
     overflow-y: auto;
 }
+
+/* ==========================================================================
+   BEAST PROC design system (UI/UX remediation pass 1)
+   Tokens + shared component styling — never style screens individually.
+   SAP-ECC-flavoured density on a coherent modern Odoo base.
+   ========================================================================== */
+:root {
+    --beast-ink: #14141a;          /* brand near-black */
+    --beast-ink-soft: #23232e;
+    --beast-gold: #d4af37;         /* brand accent */
+    --beast-paper: #f7f7f9;
+    --beast-border: #d8dade;
+    --beast-pass: #1f7a4d;
+    --beast-warn: #b8860b;
+    --beast-fail: #b02a37;
+    --beast-info: #2c6aa0;
+    --beast-radius: 3px;
+    --beast-density-row: 4px;      /* list row vertical padding */
+    --beast-density-cell: 8px;     /* list cell horizontal padding */
+}
+
+/* ---- application shell: BEAST identity ---------------------------------- */
+.o_web_client .o_main_navbar {
+    background-color: var(--beast-ink);
+    border-bottom: 2px solid var(--beast-gold);
+}
+.o_web_client .o_main_navbar .o_menu_brand {
+    color: var(--beast-gold);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+/* ---- dense but readable lists ------------------------------------------- */
+.o_web_client .o_list_view .o_data_row > td,
+.o_web_client .o_list_view thead th {
+    padding-top: var(--beast-density-row);
+    padding-bottom: var(--beast-density-row);
+    padding-left: var(--beast-density-cell);
+    padding-right: var(--beast-density-cell);
+}
+.o_web_client .o_list_view thead th {
+    background: var(--beast-paper);
+    border-bottom: 1px solid var(--beast-border);
+    text-transform: none;
+}
+
+/* references and codes read as identifiers */
+.o_web_client .o_list_view td[name="reference"],
+.o_web_client .o_list_view td[name="code"],
+.o_web_client .o_form_view .o_field_widget[name="reference"] {
+    font-family: SFMono-Regular, Consolas, "Liberation Mono", monospace;
+    font-size: 92%;
+}
+
+/* ---- form density: kill the whitespace deserts -------------------------- */
+.o_web_client .o_form_view .o_group {
+    margin-bottom: 4px;
+}
+.o_web_client .o_form_view .o_form_sheet {
+    padding-top: 12px;
+}
+.o_web_client .o_form_view .o_horizontal_separator {
+    margin: 10px 0 4px 0;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--beast-ink-soft);
+    border-bottom: 1px solid var(--beast-border);
+    padding-bottom: 2px;
+}
+.o_web_client .o_form_view .o_form_label {
+    font-weight: 600;
+    color: #3c3c46;
+}
+
+/* ---- status badges (list widget="badge" + statusbar) -------------------- */
+.o_web_client .o_field_badge.badge {
+    border-radius: var(--beast-radius);
+    font-weight: 600;
+    padding: 2px 8px;
+}
+.o_web_client .o_arrow_button_current {
+    background-color: var(--beast-ink) !important;
+    color: #fff !important;
+}
+
+/* ---- button hierarchy: one primary, calm secondaries, loud destructive -- */
+.o_web_client .o_form_statusbar .btn-primary,
+.o_web_client .o_list_buttons .btn-primary {
+    background-color: var(--beast-ink);
+    border-color: var(--beast-ink);
+}
+.o_web_client .o_form_statusbar .btn-primary:hover,
+.o_web_client .o_list_buttons .btn-primary:hover {
+    background-color: var(--beast-ink-soft);
+    border-color: var(--beast-ink-soft);
+}
+.o_web_client .o_form_statusbar button[name="action_refuse_request"],
+.o_web_client .o_form_statusbar button[name="action_reject"] {
+    color: var(--beast-fail);
+}
+
+/* ---- launchpad cards ----------------------------------------------------- */
+.o_web_client .o_kanban_view .oe_kanban_card .badge-dark {
+    background: var(--beast-ink);
+    color: var(--beast-gold);
+    font-family: SFMono-Regular, Consolas, monospace;
+}
+
+/* ---- alerts / validation messages: problem + required action ------------ */
+.o_web_client .o_form_view .alert {
+    border-radius: var(--beast-radius);
+    padding: 6px 12px;
+    margin-bottom: 6px;
+}

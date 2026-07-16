@@ -36,6 +36,77 @@ class ApprovalRequest(models.Model):
     beast_matrix_row_ids = fields.Many2many(
         'beast.approval.matrix', string='Matrix Rows',
         help="The matrix rows that resolved this request's approvers (rule authority).")
+    claimed_by_id = fields.Many2one(
+        'res.users', string='Claimed By', readonly=True, copy=False,
+        help="Role-resolved single-mode tickets can be claimed: the claimer "
+             "takes it, the other role members stop seeing it as theirs.")
+    can_claim = fields.Boolean(compute='_compute_claim_flags')
+    can_unclaim = fields.Boolean(compute='_compute_claim_flags')
+
+    @api.depends('approver_ids.status', 'claimed_by_id', 'approver_sequence')
+    @api.depends_context('uid')
+    def _compute_claim_flags(self):
+        for request in self:
+            mine = request.approver_ids.filtered(
+                lambda a: a.user_id.id == self.env.uid
+                and a.status in ('new', 'pending'))
+            other_pending = request.approver_ids.filtered(
+                lambda a: a.user_id.id != self.env.uid
+                and a.status in ('new', 'pending'))
+            request.can_claim = bool(
+                request.beast_instance_id and mine and other_pending
+                and not request.approver_sequence
+                and not any(a.required for a in request.approver_ids)
+                and request.request_status in ('new', 'pending',
+                                               'under_approval'))
+            request.can_unclaim = bool(
+                request.claimed_by_id
+                and (request.claimed_by_id.id == self.env.uid
+                     or self.env.user.has_group(
+                         'beast_proc_core.group_beast_admin'))
+                and request.request_status in ('new', 'pending',
+                                               'under_approval'))
+
+    def action_claim(self):
+        """Take a role-resolved ticket: the claimer keeps their pending
+        line, every other pending role member drops to Waiting (their
+        launchpads/PR buttons stop showing it). Only single-mode requests
+        can be claimed — sequential/parallel chains need every listed
+        approver."""
+        for request in self:
+            if not request.can_claim:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('this ticket cannot be claimed by you: either '
+                             'you hold no open approver line, it is already '
+                             'claimed/decided, or it is a sequential/'
+                             'parallel chain where every listed approver '
+                             'must decide.'),
+                    required_action=_('Refresh and check the ticket state; '
+                                      'chains cannot be claimed.'),
+                    reference=request.display_name)
+            others = request.approver_ids.filtered(
+                lambda a: a.user_id.id != self.env.uid
+                and a.status in ('new', 'pending'))
+            others.sudo().write({'status': 'waiting'})
+            request.sudo().write({'claimed_by_id': self.env.uid})
+            request.message_post(body=_('Ticket claimed by %s — other role '
+                                        'members released.')
+                                 % self.env.user.name)
+        return True
+
+    def action_unclaim(self):
+        for request in self:
+            if not request.can_unclaim:
+                continue
+            waiting = request.approver_ids.filtered(
+                lambda a: a.status == 'waiting' and not a.required)
+            waiting.sudo().write({'status': 'pending'})
+            request.message_post(body=_('Claim released by %s — the ticket '
+                                        'is open to the role again.')
+                                 % self.env.user.name)
+            request.sudo().write({'claimed_by_id': False})
+        return True
 
     # ------------------------------------------------------------------
     # Decision callbacks — the app is UX; the engine re-validates and moves

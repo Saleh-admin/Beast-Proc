@@ -272,7 +272,11 @@
                 <field name="amount_total" sum="Total"/>
                 <field name="currency_id" invisible="1"/>
                 <field name="submitted_at" optional="hide"/>
-                <field name="state"/>
+                <field name="state" widget="badge"
+                       decoration-info="state == 'draft'"
+                       decoration-danger="state in ('rejected', 'cancelled')"
+                       decoration-warning="state == 'returned'"
+                       decoration-success="state in ('approved', 'contracted', 'closed')"/>
             </tree>
         </field>
     </record>

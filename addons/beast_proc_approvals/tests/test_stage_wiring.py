@@ -127,6 +127,48 @@ class TestApprovalStageWiring(TransactionCase):
         self.assertEqual(request.request_status, 'approved')
         self.assertEqual(instance.current_stage_id.code, 'approved')
 
+    def test_claim_takes_the_ticket_from_the_role(self):
+        """Role-resolved single-mode tickets: any member may claim; the
+        others drop to Waiting and cannot decide until it is released."""
+        from odoo.addons.beast_proc_core.models.beast_error_code import (
+            BeastProcError)
+        member2 = self._second_approver()
+        role = self.env['res.groups'].create({
+            'name': 'Wire Claim Role',
+            'category_id': self.env.ref(
+                'beast_proc_core.module_category_beast_proc').id,
+            'users': [(6, 0, (self.approver | member2).ids)],
+        })
+        self.env['beast.approval.matrix'].search(
+            [('stage_code', '=', 'business_review')]).write(
+            {'mode': 'single', 'approver_user_id': False,
+             'approver_group_id': role.id})
+        instance = self.env['beast.workflow.instance'].start(self.record, 'TEST.WIRE')
+        instance.advance()
+        request = instance.sudo().approval_request_ids
+        self.assertEqual(len(request.approver_ids), 2)
+        # member2 claims
+        req2 = request.with_user(member2)
+        self.assertTrue(req2.can_claim)
+        req2.action_claim()
+        self.assertEqual(request.claimed_by_id, member2)
+        lines = request.approver_ids
+        self.assertEqual(
+            lines.filtered(lambda a: a.user_id == self.approver).status,
+            'waiting')
+        # the released member can no longer decide
+        with self.assertRaises(BeastProcError):
+            request.with_user(self.approver).action_approve()
+        # release re-opens it to the role
+        req2.action_unclaim()
+        self.assertEqual(
+            lines.filtered(lambda a: a.user_id == self.approver).status,
+            'pending')
+        # the claimer (or any member again) decides normally
+        req2.action_claim()
+        req2.action_approve()
+        self.assertEqual(instance.current_stage_id.code, 'approved')
+
     def test_parallel_two_approvers_all_must_approve(self):
         approver2 = self._second_approver()
         self.env['beast.approval.matrix'].search(

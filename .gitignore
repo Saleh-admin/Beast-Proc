@@ -25,3 +25,6 @@ files.zip
 # Enterprise source archive
 enterprise.zip
 .pgpass-note.txt
+
+# UI sweep chromium profile (evidence screenshots ARE committed)
+docs/uiux/.chrome_profile/

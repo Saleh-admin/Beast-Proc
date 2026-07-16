@@ -74,7 +74,7 @@ navigation over the existing controls.
 A (1–3) → B (4–6) → C (7–9) → D (10–12). Each phase ends with the full suite
 green + beast_dev upgrade, one commit per phase.
 
-## Bucket list — UI/UX comparison & remediation project (user request 2026-07-16, NOT STARTED)
+## Bucket list — UI/UX comparison & remediation project (user request 2026-07-16, **PASS 1 DONE** — see docs/UIUX_VISUAL_REPORT.md; remaining passes listed there)
 
 Full visual remediation of every BEAST PROC screen against the approved
 reference UI in the handoff blueprint (Ticket §3 UX/ECC Standards, PART 1A
@@ -197,4 +197,4 @@ coordinates, driven by budgetary positions:
 - One-page flow phases B/C/D items 4-12 (sourcing panel, deep-links,
   pre-submission checklist, DoA preview, targeted refusal, catalogue
   follow-up loop, post-award panel, vendor chips, cycle-time chips).
-- Claim/assign-to-me mechanic on role-based approvals (see item 3).
+- Claim/assign-to-me mechanic on role-based approvals (see item 3). **DONE** (Claim / Release Claim on BEAST requests, single-mode role tickets; claimed-by tracked; released members blocked with a clear message).
