@@ -77,8 +77,123 @@ class BeastCatalogueItem(models.Model):
                     'beast.catalogue.item') or '/'
         return super().create(vals_list)
 
+    synonym_ids = fields.One2many(
+        'beast.catalogue.synonym', 'item_id', string='Synonyms & Keywords',
+        help="Alternate names, keywords and search phrases (grow with every "
+             "merged new-item request) — the catalogue becomes richer "
+             "without duplicates.")
+    synonym_text = fields.Char(
+        compute='_compute_synonym_text', store=True,
+        help="Flattened synonyms/keywords — the searchable index behind "
+             "natural catalogue search.")
+
+    @api.depends('synonym_ids.name', 'synonym_ids.active')
+    def _compute_synonym_text(self):
+        for rec in self:
+            rec.synonym_text = ' | '.join(
+                rec.synonym_ids.filtered('active').mapped('name'))
+
     def name_get(self):
         return [(rec.id, '[%s] %s' % (rec.code or '?', rec.name)) for rec in self]
+
+    # ------------------------------------------------------------------
+    # Natural catalogue search (reqs 4-5): full-text over name/code/
+    # description/synonyms, tokenised keyword matching + similar items.
+    # ------------------------------------------------------------------
+    @api.model
+    def _name_search(self, name, args=None, operator='ilike', limit=100,
+                     name_get_uid=None):
+        """Tokenised keyword search across name, code, description and
+        synonyms: every whitespace token must match SOMEWHERE. Falls back
+        to the standard behaviour for the negative/equality operators."""
+        args = list(args or [])
+        tokens = [t for t in (name or '').split() if t]
+        if tokens and operator in ('ilike', 'like', '=ilike', '=like'):
+            domain = []
+            for token in tokens:
+                domain += ['|', '|', '|',
+                           ('name', operator, token),
+                           ('code', operator, token),
+                           ('description', operator, token),
+                           ('synonym_ids.name', operator, token)]
+            ids = self._search(domain + args, limit=limit,
+                               access_rights_uid=name_get_uid)
+            return ids
+        return super()._name_search(
+            name, args=args, operator=operator, limit=limit,
+            name_get_uid=name_get_uid)
+
+    @api.model
+    def search_catalogue(self, query, company=None, context_type=None,
+                         available_only=True, limit=20):
+        """The requester's 'Search Catalogue': ranked matches over
+        name/code/synonyms/description. Returns a recordset ordered by
+        relevance (name/code hits rank above synonym/description hits)."""
+        tokens = [t.lower() for t in (query or '').split() if t]
+        if not tokens:
+            return self.browse()
+        domain = []
+        for token in tokens:
+            domain += ['|', '|', '|',
+                       ('name', 'ilike', token),
+                       ('code', 'ilike', token),
+                       ('description', 'ilike', token),
+                       ('synonym_ids.name', 'ilike', token)]
+        candidates = self.search(domain)
+        if available_only:
+            candidates = candidates.filtered(
+                lambda i: i.is_available_for(company, context_type))
+
+        def score(item):
+            hay_strong = ('%s %s' % (item.name or '', item.code or '')).lower()
+            hay_weak = ('%s %s' % (item.description or '',
+                                   item.synonym_text or '')).lower()
+            s = 0
+            for token in tokens:
+                if token in hay_strong:
+                    s += 3
+                elif token in hay_weak:
+                    s += 1
+            return s
+        return candidates.sorted(key=score, reverse=True)[:limit]
+
+    def find_similar(self, limit=5):
+        """Similar catalogue items: same category or overlapping keyword
+        tokens — 'similar item recommendations' (req 4)."""
+        self.ensure_one()
+        my_tokens = set(
+            (self.name or '').lower().split()
+            + (self.synonym_text or '').lower().split())
+        domain = [('id', '!=', self.id), ('state', '=', 'published')]
+        pool = self.search(domain)
+        if self.category:
+            same_cat = pool.filtered(lambda i: i.category == self.category)
+        else:
+            same_cat = self.browse()
+
+        def overlap(item):
+            toks = set((item.name or '').lower().split()
+                       + (item.synonym_text or '').lower().split())
+            return len(my_tokens & toks)
+        others = (pool - same_cat).sorted(key=overlap, reverse=True)
+        ranked = same_cat.sorted(key=overlap, reverse=True) + others
+        return ranked.filtered(
+            lambda i: i.category == self.category or overlap(i))[:limit]
+
+    def add_synonym(self, text, source='manual', request=None):
+        """Append a searchable synonym/keyword (idempotent per item)."""
+        self.ensure_one()
+        text = (text or '').strip()
+        if not text:
+            return self.env['beast.catalogue.synonym']
+        existing = self.synonym_ids.filtered(
+            lambda s: (s.name or '').strip().lower() == text.lower())
+        if existing:
+            return existing
+        return self.env['beast.catalogue.synonym'].create({
+            'item_id': self.id, 'name': text, 'source': source,
+            'source_request_id': request.id if request else False,
+        })
 
     # ------------------------------------------------------------------
     # Lifecycle — explicit, role-gated actions (master data, no engine)
@@ -203,3 +318,25 @@ class BeastSmartQuestionSet(models.Model):
                     + (1 if row.context_applicability != 'both' else 0))
         rows = rows.sorted(key=specificity, reverse=True)
         return rows[:1].survey_id
+
+
+class BeastCatalogueSynonym(models.Model):
+    _name = 'beast.catalogue.synonym'
+    _description = 'BEAST PROC Catalogue Synonym / Keyword'
+    _order = 'item_id, id'
+
+    item_id = fields.Many2one(
+        'beast.catalogue.item', required=True, ondelete='cascade', index=True)
+    name = fields.Char(required=True, string='Synonym / Keyword / Phrase')
+    source = fields.Selection([
+        ('manual', 'Manual'),
+        ('merge', 'Merged request'),
+        ('keyword', 'Keyword'),
+    ], default='manual', required=True,
+        help="Provenance: a merged new-item request retains its submitted "
+             "wording here as a searchable synonym (the catalogue grows "
+             "without duplicates).")
+    source_request_id = fields.Many2one(
+        'beast.catalogue.request', string='Source Request', readonly=True,
+        help="The merged catalogue request this synonym came from.")
+    active = fields.Boolean(default=True)

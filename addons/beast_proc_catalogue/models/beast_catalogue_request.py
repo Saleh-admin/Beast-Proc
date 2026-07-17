@@ -26,6 +26,26 @@ class BeastCatalogueRequest(models.Model):
                                    default=lambda self: self.env.uid, index=True)
     needed_by = fields.Date()
     justification = fields.Text(required=True)
+    # req 5: the proposal captures the procurement classification up front
+    proposed_category = fields.Char(
+        string='Procurement Category',
+        help="Proposed procurement category for the new item.")
+    context_applicability = fields.Selection(
+        [('corporate', 'Corporate'), ('event', 'Events'), ('both', 'Both')],
+        string='Business Context', default='both')
+    suggested_spend_pool_id = fields.Many2one(
+        'beast.spend.pool', string='Suggested Spend Pool',
+        help="The requester's suggested spend pool — carried onto the "
+             "created/merged catalogue item so routing resolves from it.")
+    # merge: fold the proposal into an existing item instead of duplicating
+    merge_target_item_id = fields.Many2one(
+        'beast.catalogue.item', string='Merge Into',
+        help="Category Manager: an existing catalogue item this proposal "
+             "should merge into. The submitted wording is retained as a "
+             "searchable synonym — no duplicate item is created.")
+    merged_into_item_id = fields.Many2one(
+        'beast.catalogue.item', string='Merged Into', readonly=True,
+        copy=False)
     state = fields.Selection([
         ('new', 'New'),
         ('in_review', 'In Review'),
@@ -131,6 +151,10 @@ class BeastCatalogueRequest(models.Model):
             item = Item.create({
                 'name': rec.name,
                 'description': rec.description,
+                'category': rec.proposed_category or False,
+                'context_applicability': rec.context_applicability or 'both',
+                'suggested_spend_pool_id': rec.suggested_spend_pool_id.id
+                or False,
                 'company_ids': [(6, 0, rec.company_id.ids)] if rec.company_id else False,
             })
             rec.write({'state': 'financial_mapping',
@@ -345,6 +369,60 @@ class BeastCatalogueRequest(models.Model):
             _notify(self, self.requester_id,
                     _('Catalogue item %s is now AVAILABLE — add it to your '
                       'request and Submit.') % item.display_name)
+
+    def action_merge(self, target_item=None):
+        """Category-Manager decision: fold this proposal into an EXISTING
+        catalogue item instead of creating a duplicate (req 5). The
+        submitted wording (requested name + description) is retained as a
+        searchable SYNONYM on the target, so the catalogue grows richer
+        without duplicates; waiting PR lines link to the target."""
+        for rec in self:
+            if self.env.su or self.env.user.has_group(
+                    'beast_proc_core.group_beast_admin'):
+                pass
+            elif not self.env.user.has_group(
+                    'beast_proc_core.group_role_category_manager'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Merging a catalogue request requires the '
+                             'Category Manager role.'),
+                    required_action=_('Route the request to a Category '
+                                      'Manager.'),
+                    owner=_('Category Manager'), reference=rec.name)
+            if rec.state not in ('new', 'in_review'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Merge runs on new / in-review requests '
+                             '(current state: %s).') % rec.state,
+                    required_action=_('The request already moved on.'),
+                    reference=rec.name)
+            target = target_item or rec.merge_target_item_id
+            if not target:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Pick the existing catalogue item to merge '
+                             'into.'),
+                    required_action=_('Set "Merge Into" on the request.'),
+                    owner=_('Category Manager'), reference=rec.name)
+            # the submitted wording becomes searchable synonyms on the target
+            target.add_synonym(rec.name, source='merge', request=rec)
+            if rec.description:
+                target.add_synonym(rec.description, source='merge',
+                                   request=rec)
+            rec.write({'state': 'approved',
+                       'merge_target_item_id': target.id,
+                       'merged_into_item_id': target.id,
+                       'created_item_id': target.id})
+            rec._close_worklist_tasks()
+            rec._link_pr_lines_and_notify()
+            self.env['beast.audit.event'].log(
+                rec._name, rec.id, 'CAT-REQUEST-MERGE',
+                new_value=target.code,
+                reason=_('Request "%s" merged into existing catalogue item '
+                         '%s — submitted wording retained as searchable '
+                         'synonym(s); no duplicate created.')
+                % (rec.name, target.display_name))
+        return True
 
     def action_reject(self, reason=None):
         if not reason:

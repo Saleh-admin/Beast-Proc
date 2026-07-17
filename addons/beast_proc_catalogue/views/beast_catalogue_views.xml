@@ -83,6 +83,17 @@
                         </group>
                     </group>
                     <notebook>
+                        <page string="Synonyms &amp; Keywords" name="synonyms">
+                            <field name="synonym_ids">
+                                <tree editable="bottom">
+                                    <field name="name"/>
+                                    <field name="source"/>
+                                    <field name="source_request_id"/>
+                                    <field name="active"/>
+                                </tree>
+                            </field>
+                            <p class="text-muted">Alternate names, keywords and search phrases power natural catalogue search. Merged new-item requests add their wording here automatically.</p>
+                        </page>
                         <page string="Description">
                             <field name="description" placeholder="Scope, standard specifications, inclusions/exclusions…"/>
                         </page>
@@ -100,7 +111,8 @@
         <field name="model">beast.catalogue.item</field>
         <field name="arch" type="xml">
             <search string="Catalogue">
-                <field name="name" filter_domain="['|', ('name', 'ilike', self), ('code', 'ilike', self)]"/>
+                <field name="name" string="Search Catalogue"
+                       filter_domain="['|', '|', '|', ('name', 'ilike', self), ('code', 'ilike', self), ('description', 'ilike', self), ('synonym_ids.name', 'ilike', self)]"/>
                 <field name="category"/>
                 <filter name="filter_goods" string="Goods" domain="[('item_type', '=', 'goods')]"/>
                 <filter name="filter_services" string="Services" domain="[('item_type', '=', 'service')]"/>
@@ -203,6 +215,11 @@
                     <button name="action_approve" type="object" string="Validate — Create Draft Item"
                             class="oe_highlight" states="new,in_review"
                             groups="beast_proc_core.group_role_category_manager,beast_proc_core.group_beast_admin"/>
+                    <button name="action_merge" type="object" string="Merge Into Existing Item"
+                            states="new,in_review"
+                            attrs="{'invisible': [('merge_target_item_id', '=', False)]}"
+                            groups="beast_proc_core.group_role_category_manager,beast_proc_core.group_beast_admin"
+                            help="Fold this proposal into the selected existing item — the submitted wording is kept as a searchable synonym; no duplicate is created."/>
                     <button name="action_complete_mapping" type="object"
                             string="Complete Mapping — Publish Item"
                             class="oe_highlight" states="financial_mapping,budget_exception"
@@ -231,6 +248,19 @@
                         <group>
                             <field name="pr_line_ref"/>
                             <field name="created_item_id"/>
+                            <field name="merged_into_item_id"
+                                   attrs="{'invisible': [('merged_into_item_id', '=', False)]}"/>
+                        </group>
+                    </group>
+                    <group string="Proposal Classification (req 5)">
+                        <group>
+                            <field name="proposed_category"/>
+                            <field name="context_applicability"/>
+                        </group>
+                        <group>
+                            <field name="suggested_spend_pool_id"/>
+                            <field name="merge_target_item_id"
+                                   attrs="{'readonly': [('state', 'not in', ('new', 'in_review'))]}"/>
                         </group>
                     </group>
                     <group string="FP&amp;A — Budget Exception"
