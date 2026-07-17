@@ -91,6 +91,12 @@
                             groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
                             attrs="{'invisible': ['|', ('juro_simulation_enabled', '=', False), ('state', 'in', ('signed', 'active', 'expired', 'terminated'))]}"
                             confirm="SIMULATED action (non-production aid): a juro.contract row with status SIGNED will be created/updated and synced — no external Juro call is made. Audited INT-SIMULATED."/>
+                    <button name="action_confirm_external_signature" type="object"
+                            string="Confirm External Signature" class="btn-primary"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', '|', ('operating_mode', '=', 'juro'), ('external_signed_confirmed', '=', True), ('state', 'in', ('signed', 'active', 'expired', 'terminated'))]}"
+                            confirm="Confirm the NON-Juro contract as SIGNED? Evidence (signed copy) and the external reference are mandatory; the exact legal entity is validated. Audited CTR-EXT-SIGNED."
+                            help="Merge plan 5.1: internal/external operating modes pass the PO gate through this evidence-mandated confirmation."/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -117,11 +123,34 @@
                                    attrs="{'invisible': [('kind', '=', 'original'), ('parent_contract_id', '=', False)]}"/>
                         </group>
                         <group>
+                            <field name="operating_mode"/>
+                            <field name="legal_entity_id"
+                                   options="{'no_create': True}"/>
                             <field name="award_amount"/>
                             <field name="currency_id" groups="base.group_multi_currency"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                             <field name="juro_simulation_enabled" invisible="1"/>
                         </group>
+                    </group>
+                    <group string="External Signed Confirmation (non-Juro modes)"
+                           attrs="{'invisible': [('operating_mode', '=', 'juro')]}">
+                        <group>
+                            <field name="external_signed_ref"
+                                   attrs="{'readonly': [('external_signed_confirmed', '=', True)]}"/>
+                            <field name="external_signed_date"
+                                   attrs="{'readonly': [('external_signed_confirmed', '=', True)]}"/>
+                            <field name="external_signed_confirmed"/>
+                        </group>
+                        <group>
+                            <field name="signed_doc_file" filename="signed_doc_filename"
+                                   attrs="{'readonly': [('external_signed_confirmed', '=', True)]}"/>
+                            <field name="signed_doc_filename" invisible="1"/>
+                            <field name="signed_document_id"/>
+                        </group>
+                    </group>
+                    <group string="Scope &amp; Rates (as contracted)">
+                        <field name="scope_note"/>
+                        <field name="rates_note"/>
                     </group>
                     <notebook>
                         <page string="Assessment" name="assessment">

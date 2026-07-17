@@ -14,6 +14,8 @@ from datetime import timedelta
 from odoo import fields
 from odoo.tests.common import TransactionCase, tagged
 
+from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
+
 
 @tagged('post_install', '-at_install', 'beast_proc')
 class TestContract(TransactionCase):
@@ -254,6 +256,79 @@ class TestContract(TransactionCase):
         ok, reason = self.env['beast.contract.index'].check_po_gate(self.pr)
         self.assertFalse(ok)
         self.assertIn('not mapped', reason)
+
+    # ------------------------------------------------------------------
+    # Merge plan 5.1: operating modes + external signed confirmation
+    # ------------------------------------------------------------------
+    def _make_legal_user(self):
+        return self.env['res.users'].create({
+            'name': 'CTR Legal', 'login': 'ctr_legal',
+            'email': 'ctr_legal@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id,
+                self.env.ref(
+                    'beast_proc_core.group_role_legal_contract_manager'
+                ).id])],
+        })
+
+    def test_external_mode_gate_needs_confirmation(self):
+        """A non-Juro contract passes the PO gate ONLY through the
+        evidence-mandated external signed confirmation."""
+        legal = self._make_legal_user()
+        self.index.write({'operating_mode': 'external'})
+        self.index.assess_requirement()   # 6.2m → required
+        self._set_valid_coverage_window()
+        ok, reason = self.env['beast.contract.index'].check_po_gate(
+            self.pr)
+        self.assertFalse(ok)
+        self.assertIn('external signature', reason)
+        # evidence + reference mandated
+        with self.assertRaises(BeastProcError):
+            self.index.with_user(legal).action_confirm_external_signature()
+        self.index.write({'external_signed_ref': 'EXT-MSA-2026-001'})
+        with self.assertRaises(BeastProcError):
+            self.index.with_user(legal).action_confirm_external_signature()
+        self.index.write({'signed_doc_file': b'c2lnbmVkIGNvcHk=',
+                          'signed_doc_filename': 'signed_msa.pdf'})
+        # legal-only decision
+        with self.assertRaises(BeastProcError):
+            self.index.action_confirm_external_signature()
+        self.index.with_user(legal).action_confirm_external_signature()
+        self.assertTrue(self.index.external_signed_confirmed)
+        self.assertEqual(self.index.state, 'signed')
+        self.assertTrue(self.index.signed_document_id)
+        self.assertTrue(self._audits(self.index, 'CTR-EXT-SIGNED'))
+        ok, reason = self.env['beast.contract.index'].check_po_gate(
+            self.pr)
+        self.assertTrue(ok, reason)
+
+    def test_exact_legal_entity_validation(self):
+        legal = self._make_legal_user()
+        other_company = self.env['res.company'].create(
+            {'name': 'CTR Other Entity LLC'})
+        self.index.write({
+            'operating_mode': 'internal',
+            'legal_entity_id': other_company.id,
+            'external_signed_ref': 'INT-2026-9',
+            'signed_doc_file': b'c2lnbmVkIGNvcHk=',
+            'signed_doc_filename': 'signed.pdf'})
+        with self.assertRaises(BeastProcError) as ctx:
+            self.index.with_user(legal).action_confirm_external_signature()
+        self.assertIn('EXACTLY match', str(ctx.exception))
+        self.index.write(
+            {'legal_entity_id': self.pr.company_id.id})
+        self.index.with_user(legal).action_confirm_external_signature()
+        self.assertTrue(self.index.external_signed_confirmed)
+
+    def test_juro_mode_refuses_manual_confirmation(self):
+        legal = self._make_legal_user()
+        self.index.write({'external_signed_ref': 'X',
+                          'signed_doc_file': b'YQ==',
+                          'signed_doc_filename': 'x.pdf'})
+        with self.assertRaises(BeastProcError) as ctx:
+            self.index.with_user(legal).action_confirm_external_signature()
+        self.assertIn('JURO', str(ctx.exception).upper())
 
     # ------------------------------------------------------------------
     # SIMULATED mode (directive 9)

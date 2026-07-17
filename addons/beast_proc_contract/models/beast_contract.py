@@ -134,6 +134,49 @@ class BeastContractIndex(models.Model):
         help="Formal-contract trigger: Legal determined a formal contract "
              "is required.")
 
+    # --- operating mode + external signed confirmation (merge plan 5.1)
+    operating_mode = fields.Selection([
+        ('juro', 'Juro (integrated)'),
+        ('internal', 'Internal (manual upload)'),
+        ('external', 'External System'),
+        ('po_only', 'PO Only (no formal contract)'),
+    ], default=lambda self: self.env['ir.config_parameter'].sudo()
+        .get_param('beast_contract.default_operating_mode', 'juro'),
+        required=True, tracking=True,
+        help="How THIS contract is authored/signed. Juro contracts pass "
+             "the PO gate through the status map; internal/external ones "
+             "pass through the EXTERNAL SIGNED CONFIRMATION (evidence "
+             "mandatory).")
+    legal_entity_id = fields.Many2one(
+        'res.company', string='Contracting Legal Entity',
+        help="EXACT legal entity named on the contract — must equal the "
+             "PR's company or the confirmation/coverage refuses "
+             "(merge plan 5.1).")
+    scope_note = fields.Text(
+        string='Contract Scope',
+        help="Scope summary as contracted — coverage evidence.")
+    rates_note = fields.Text(
+        string='Rates / Commercial Terms',
+        help="Rates or commercial terms summary as contracted.")
+    external_signed_confirmed = fields.Boolean(
+        readonly=True, copy=False, tracking=True,
+        help="Legal confirmed the NON-Juro contract is signed — evidence "
+             "document attached; this is what the PO gate reads for "
+             "internal/external operating modes.")
+    external_signed_ref = fields.Char(
+        string='External Contract Ref', copy=False,
+        help="The external system / wet-ink reference of the signed "
+             "contract.")
+    external_signed_date = fields.Date(copy=False)
+    signed_doc_file = fields.Binary(
+        string='Signed Contract Copy', attachment=True, copy=False,
+        help="The signed copy — wrapped as a controlled document at "
+             "confirmation (mandatory for internal/external modes).")
+    signed_doc_filename = fields.Char(copy=False)
+    signed_document_id = fields.Many2one(
+        'beast.document', readonly=True, copy=False,
+        string='Signed Controlled Document')
+
     # --- coverage validation (step 3) ---
     ceiling_amount = fields.Monetary(
         currency_field='currency_id',
@@ -265,7 +308,22 @@ class BeastContractIndex(models.Model):
         for rec in self:
             notes, ok = [], True
             juro = rec.juro_contract_id
-            if not juro:
+            if not juro and rec.operating_mode in ('internal', 'external',
+                                                   'po_only'):
+                # merge plan 5.1: non-Juro modes — Legal's evidence-mandated
+                # confirmation (incl. exact legal-entity validation) stands
+                # in for the Juro name check
+                if rec.external_signed_confirmed:
+                    notes.append(_(
+                        'OK: externally signed confirmation by Legal '
+                        '(ref %s, %s mode) — the exact legal entity was '
+                        'validated at confirmation.')
+                        % (rec.external_signed_ref, rec.operating_mode))
+                else:
+                    ok = False
+                    notes.append(_('FAIL: the external signature has not '
+                                   'been confirmed by Legal.'))
+            elif not juro:
                 ok = False
                 notes.append(_('FAIL: no Juro contract is linked.'))
             else:
@@ -468,6 +526,102 @@ class BeastContractIndex(models.Model):
                    % (self.juro_contract_id.contract_id, SIMULATION_PARAM))
         return True
 
+    def _assert_legal_entity_match(self):
+        self.ensure_one()
+        pr_company = self.pr_id.company_id
+        if self.legal_entity_id and pr_company \
+                and self.legal_entity_id != pr_company:
+            self.env['beast.error.code'].raise_error(
+                'CTR-001',
+                reason=_('the contracting legal entity "%s" does not '
+                         'EXACTLY match the PR\'s company "%s".')
+                       % (self.legal_entity_id.name, pr_company.name),
+                required_action=_('Contract with the correct legal entity '
+                                  'or correct the field — near-matches '
+                                  'never pass.'),
+                owner=_('Legal / Contract Manager'),
+                reference=self.reference)
+
+    def action_confirm_external_signature(self):
+        """Merge plan 5.1: LEGAL confirms a NON-Juro contract is signed.
+        The signed copy is mandatory and becomes a controlled document;
+        the exact legal entity is validated; the PO gate reads this
+        confirmation for internal/external operating modes."""
+        for rec in self:
+            if not (self.env.user.has_group(
+                    'beast_proc_core.group_role_legal_contract_manager')
+                    or self.env.user.has_group(
+                        'beast_proc_core.group_beast_admin')):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('confirming an externally signed contract is '
+                             'the Legal / Contract Manager\'s decision.'),
+                    required_action=_('Route the confirmation to Legal.'),
+                    owner=_('Legal / Contract Manager'),
+                    reference=rec.reference)
+            if rec.operating_mode == 'juro':
+                self.env['beast.error.code'].raise_error(
+                    'CTR-001',
+                    reason=_('this contract runs in the JURO operating '
+                             'mode — the signature comes from the Juro '
+                             'status map, never a manual confirmation.'),
+                    required_action=_('Let the Juro sync confirm the '
+                                      'signature.'),
+                    reference=rec.reference)
+            if rec.external_signed_confirmed:
+                continue
+            if not (rec.external_signed_ref or '').strip():
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('the external contract reference is '
+                             'missing.'),
+                    required_action=_('Record the external system / '
+                                      'wet-ink reference, then confirm.'),
+                    reference=rec.reference)
+            if not rec.signed_doc_file and not rec.signed_document_id:
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('no signed contract copy is attached — the '
+                             'confirmation is evidence-mandated.'),
+                    required_action=_('Upload the signed copy, then '
+                                      'confirm.'),
+                    reference=rec.reference)
+            rec._assert_legal_entity_match()
+            if rec.signed_doc_file and not rec.signed_document_id:
+                attachment = self.env['ir.attachment'].create({
+                    'name': rec.signed_doc_filename
+                    or _('signed_contract_%s.pdf') % rec.reference,
+                    'datas': rec.signed_doc_file,
+                    'res_model': rec._name,
+                    'res_id': rec.id,
+                })
+                rec.signed_document_id = self.env['beast.document'].create({
+                    'name': _('Signed Contract — %s') % rec.reference,
+                    'attachment_id': attachment.id,
+                    'res_model': rec._name,
+                    'res_id': rec.id,
+                    'doc_type': 'contract',
+                    'confidentiality': 'confidential',
+                })
+            rec.write({
+                'external_signed_confirmed': True,
+                'external_signed_date': rec.external_signed_date
+                or fields.Date.context_today(rec),
+                'state': 'signed',
+            })
+            # the same coverage validation the Juro sync runs at signature
+            rec.validate_coverage()
+            rec.beast_audit(
+                'CTR-EXT-SIGNED', new_value=rec.external_signed_ref,
+                evidence_ref=rec.signed_document_id.reference or False,
+                reason=_('EXTERNAL signed confirmation by %s (%s mode): '
+                         'ref %s, signed copy stored as controlled '
+                         'document %s.')
+                       % (self.env.user.name, rec.operating_mode,
+                          rec.external_signed_ref,
+                          rec.signed_document_id.reference or '-'))
+        return True
+
     # ------------------------------------------------------------------
     # THE SIGNATURE GATE — Phase 9's PO module consumes EXACTLY this API
     # ------------------------------------------------------------------
@@ -512,6 +666,22 @@ class BeastContractIndex(models.Model):
         Map = self.env['beast.juro.status.map'].sudo()
         failures = []
         for idx in required:
+            if idx.operating_mode in ('internal', 'external', 'po_only'):
+                # merge plan 5.1: NON-Juro contracts pass through the
+                # evidence-mandated EXTERNAL SIGNED CONFIRMATION
+                if not idx.external_signed_confirmed:
+                    failures.append(
+                        _('%s: a formal contract is required (%s mode) '
+                          'but Legal has not confirmed the external '
+                          'signature with its evidence document')
+                        % (idx.reference, idx.operating_mode))
+                if not idx.coverage_valid:
+                    failures.append(
+                        _('%s: coverage is not valid (%s)')
+                        % (idx.reference,
+                           idx.coverage_note
+                           or _('coverage never validated')))
+                continue
             juro = idx.juro_contract_id
             if not juro:
                 failures.append(

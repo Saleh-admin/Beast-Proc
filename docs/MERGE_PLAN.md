@@ -31,12 +31,15 @@ ticket mandates per flow.
 
 ## A. EXECUTION BATCHES (ordered; each ends suite-green → commit → dev refresh)
 
-> **PROGRESS (2026-07-17):** Batches 1, 2 and 3 are COMPLETE (suite 344
-> green, Playwright gate 14/14 per commit). Batch 2.4 additionally fixed a
-> platform gap: the 'returned' record state was unreachable through the
-> engine — returns now park the record editable and resubmission resumes
-> the SAME instance (approvals reopen against corrected content). Next up:
-> Batch 4 (tender/eval/award governance).
+> **PROGRESS (2026-07-17):** Batches 1, 2, 3 and 4 are COMPLETE, Batch 5.1
+> landed (suite 365 green, Playwright gate 14/14 per commit). Notable
+> platform fixes along the way: the 'returned' record state was
+> unreachable through the engine (returns now park the record editable and
+> resubmission resumes the SAME instance); the one-award-per-tender SQL
+> constraint became a partial LIVE-award index so re-award works; per-
+> decision delegation is recognized by the matrix-authority check. In
+> Batch 4.4 the standalone technical/commercial PDF reports were folded
+> into Batch 7's report catalogue. Next: Batch 5.2-5.5.
 
 ### BATCH 1 — Platform backbone (prerequisite for many flows)
 1.1 **Make the notification engine LIVE** — `beast.notification.rule.fire()`
