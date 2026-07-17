@@ -62,11 +62,13 @@
                         <page string="Budget Lines" name="lines">
                             <field name="line_ids"
                                    attrs="{'readonly': [('state', 'in', ('superseded', 'closed'))]}">
+                                <!-- fields first — the NAME composes itself
+                                     from the coordinates (naming convention
+                                     automated, never hand-typed) -->
                                 <tree editable="bottom"
                                       decoration-danger="available_amount &lt;= 0"
                                       decoration-warning="available_amount &gt; 0 and available_amount &lt; amount * 0.2"
                                       decoration-success="available_amount &gt;= amount * 0.2">
-                                    <field name="name"/>
                                     <field name="gl_account_id"/>
                                     <field name="org_unit_ref"/>
                                     <field name="analytic_account_ids_level_1"
@@ -75,6 +77,7 @@
                                            context="{'hide_locked_analytic': True}"/>
                                     <field name="analytic_account_ids_level_3"
                                            context="{'hide_locked_analytic': True}"/>
+                                    <field name="name" string="Line Name (auto)"/>
                                     <field name="amount" sum="Total"/>
                                     <field name="reserved_amount" sum="Reserved"/>
                                     <field name="available_amount" sum="Available"/>
@@ -140,12 +143,12 @@
                   decoration-success="available_amount &gt;= amount * 0.2"
                   create="false">
                 <field name="version_id"/>
-                <field name="name"/>
                 <field name="gl_account_id" optional="show"/>
                 <field name="analytic_account_ids_level_1" optional="show"
                        context="{'hide_locked_analytic': True}"/>
                 <field name="analytic_account_ids_level_2" optional="show"
                        context="{'hide_locked_analytic': True}"/>
+                <field name="name" string="Line Name (auto)"/>
                 <field name="amount" sum="Total"/>
                 <field name="reserved_amount" sum="Reserved"/>
                 <field name="available_amount" sum="Available"/>
@@ -446,9 +449,18 @@
                         reservation.
                     </div>
                 </group>
-                <group string="Eligible Lines — transparent match score (internal mode)"
+                <group string="Eligible Lines — full matches scored, partial matches shown (internal mode)"
                        attrs="{'invisible': [('mode', '!=', 'internal')]}">
-                    <field name="candidate_summary" nolabel="1" readonly="1"/>
+                    <field name="recommended_line_id" invisible="1"/>
+                    <field name="candidate_summary" nolabel="1" readonly="1"
+                           widget="html"/>
+                    <div colspan="2">
+                        <button name="action_open_transfer" type="object"
+                                string="Transfer Budget Into the Target Line…"
+                                icon="fa-exchange" class="btn-secondary"
+                                groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                                help="Partial coverage? Move FREE budget from another line into the recommended (or overridden) line — governed, audited — then clear again."/>
+                    </div>
                     <field name="override_line_id"/>
                     <field name="override_reason"
                            attrs="{'required': [('override_line_id', '!=', False)],
@@ -499,6 +511,109 @@
         </field>
     </record>
 
+    <!-- ============ Budget transfers (line to line) ============ -->
+    <record id="view_beast_budget_transfer_tree" model="ir.ui.view">
+        <field name="name">beast.budget.transfer.tree</field>
+        <field name="model">beast.budget.transfer</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="state == 'done'"
+                  decoration-muted="state == 'cancelled'">
+                <field name="reference"/>
+                <field name="version_id"/>
+                <field name="source_line_id"/>
+                <field name="dest_line_id"/>
+                <field name="amount"/>
+                <field name="state"/>
+                <field name="executed_by_id" optional="show"/>
+                <field name="executed_at" optional="hide"/>
+                <field name="currency_id" invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_budget_transfer_form" model="ir.ui.view">
+        <field name="name">beast.budget.transfer.form</field>
+        <field name="model">beast.budget.transfer</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_execute" type="object"
+                            string="Execute Transfer" class="oe_highlight"
+                            states="draft"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                            confirm="Move the amount between the two budget lines? Only FREE budget moves — reservations stay where they are. The transfer is audited on both lines."/>
+                    <button name="action_cancel" type="object" string="Cancel"
+                            states="draft"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="reference"/></h1></div>
+                    <div class="alert alert-info" role="alert"
+                         attrs="{'invisible': [('state', '!=', 'draft')]}">
+                        Moving budget line-to-line is the answer when a request's
+                        coordinates only PARTIALLY match the funded line: fund the
+                        matching line from a line with free budget, then clear
+                        again. Committed reservations never move.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="version_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="source_line_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="source_available"/>
+                        </group>
+                        <group>
+                            <field name="amount"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="dest_line_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="dest_available"/>
+                        </group>
+                    </group>
+                    <group string="Reason (mandatory — audited)">
+                        <field name="reason" nolabel="1"
+                               attrs="{'readonly': [('state', '!=', 'draft')]}"
+                               placeholder="Why the budget moves between these lines..."/>
+                    </group>
+                    <group attrs="{'invisible': [('state', '!=', 'done')]}">
+                        <field name="executed_by_id"/>
+                        <field name="executed_at"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_budget_transfer" model="ir.actions.act_window">
+        <field name="name">Budget Transfers</field>
+        <field name="res_model">beast.budget.transfer</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Move budget between lines</p>
+            <p>A governed, audited line-to-line move inside the active budget
+               version — the escape hatch when a request only partially matches
+               the funded line. Only free budget moves; reservations stay.</p>
+        </field>
+    </record>
+
+    <!-- ============ Budget verdict dialog (readable popup) ============ -->
+    <record id="view_beast_budget_verdict_dialog_form" model="ir.ui.view">
+        <field name="name">beast.budget.verdict.dialog.form</field>
+        <field name="model">beast.budget.verdict.dialog</field>
+        <field name="arch" type="xml">
+            <form>
+                <field name="status" invisible="1"/>
+                <field name="verdict_html" nolabel="1" readonly="1"
+                       widget="html"/>
+                <footer>
+                    <button string="Close" class="btn-primary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
     <menuitem id="menu_beast_budget_root" name="Budget"
               parent="beast_proc_core.menu_beast_root" sequence="30"/>
     <!-- new period/version = a configuration event: ZBUD01 lives in the
@@ -517,6 +632,9 @@
               parent="menu_beast_budget_root" sequence="30"/>
     <menuitem id="menu_beast_budget_reservations" action="action_beast_budget_reservation_all"
               parent="menu_beast_budget_root" sequence="40"/>
+    <menuitem id="menu_beast_budget_transfers" action="action_beast_budget_transfer"
+              parent="menu_beast_budget_root" sequence="45"
+              groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"/>
     <menuitem id="menu_beast_budget_external_confirmations"
               action="action_beast_external_budget_confirmation"
               parent="menu_beast_budget_root" sequence="50"/>

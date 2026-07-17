@@ -137,7 +137,11 @@ class BeastBudgetLine(models.Model):
     company_id = fields.Many2one(related='version_id.company_id', store=True, readonly=True)
     currency_id = fields.Many2one(
         related='version_id.currency_id', string='Currency', readonly=True)
-    name = fields.Char(required=True)
+    name = fields.Char(
+        compute='_compute_name', store=True, readonly=True,
+        help="ALWAYS composed from the coordinates (naming convention: "
+             "budgetary position or GL / analytic codes / org unit / FY) — "
+             "fill the fields, the final string writes itself.")
     gl_account_id = fields.Many2one(
         'account.account', string='GL Account',
         help="Empty = wildcard: the line matches any GL account.")
@@ -164,6 +168,40 @@ class BeastBudgetLine(models.Model):
         help="Budget amount minus active reservations.")
     reservation_ids = fields.One2many(
         'beast.budget.reservation', 'budget_line_id', string='Reservations')
+
+    @api.depends('version_id.fiscal_year', 'gl_account_id', 'org_unit_ref',
+                 'analytic_account_ids_level_1',
+                 'analytic_account_ids_level_2',
+                 'analytic_account_ids_level_3')
+    def _compute_name(self):
+        """The naming convention is AUTOMATED — the visible string is always
+        composed from the filled coordinate fields, never hand-typed:
+        <budgetary position or GL code> / <AA codes L1..L3> / <org unit> /
+        FY<year>."""
+        for line in self:
+            line.name = line._compose_name()
+
+    def _compose_name(self):
+        parts = []
+        if self.gl_account_id:
+            position = None
+            if 'account.budget.post' in self.env:
+                position = self.env['account.budget.post'].search(
+                    [('account_ids', 'in', self.gl_account_id.ids)], limit=1)
+            parts.append(position and position.name
+                         or self.gl_account_id.code
+                         or self.gl_account_id.display_name)
+        for level in (1, 2, 3):
+            aa = getattr(self, 'analytic_account_ids_level_%d' % level)
+            if aa:
+                parts.append(aa.code or aa.name)
+        if self.org_unit_ref:
+            parts.append(self.org_unit_ref)
+        if not parts:
+            parts.append(_('General'))
+        if self.version_id.fiscal_year:
+            parts.append('FY%s' % self.version_id.fiscal_year)
+        return ' / '.join(parts)
 
     @api.depends('amount', 'reservation_ids', 'reservation_ids.state',
                  'reservation_ids.amount')
@@ -211,6 +249,74 @@ class BeastBudgetLine(models.Model):
                 score += 35; notes.append(_('covers amount'))
             results.append((line, score, ', '.join(notes)))
         return sorted(results, key=lambda r: (-r[1], r[0].id))
+
+    @api.model
+    def rank_with_partials(self, version, gl_account=None, org_unit_ref=None,
+                           level_values=None, amount=0.0, limit_partial=5):
+        """The finder the FP&A reviewer actually needs: the FULL matches
+        (same scores as ``rank_candidates``) PLUS the near-misses — lines
+        that mismatch on one or more coordinates but match at least one
+        EXACTLY. A near-miss is never clearable, but it IS the natural
+        source/target of a budget TRANSFER (move budget line-to-line when
+        only some of the AAs line up).
+
+        Returns a list of dicts sorted best-first:
+        ``{'line', 'kind': 'full'|'partial', 'score', 'covers',
+        'detail': [(label, 'exact'|'wildcard'|'mismatch'|'open')],
+        'exact': n, 'mismatch': n}``
+        """
+        level_values = level_values or {}
+
+        def _rid(value):
+            return value.id if hasattr(value, 'id') else value
+
+        full = {line.id: (score, note) for line, score, note
+                in self.rank_candidates(
+                    version, gl_account=gl_account,
+                    org_unit_ref=org_unit_ref,
+                    level_values=level_values, amount=amount)}
+        out = []
+        for line in version.line_ids:
+            detail, exact, mismatch = [], 0, 0
+
+            def _judge(label, line_value, given):
+                nonlocal exact, mismatch
+                if not line_value:
+                    detail.append((label, 'wildcard'))
+                elif given is None:
+                    detail.append((label, 'open'))
+                elif _rid(line_value) == _rid(given) or line_value == given:
+                    detail.append((label, 'exact'))
+                    exact += 1
+                else:
+                    detail.append((label, 'mismatch'))
+                    mismatch += 1
+
+            _judge(_('GL'), line.gl_account_id, gl_account or None)
+            for level in self._get_key_levels():
+                _judge(_('L%d') % level,
+                       getattr(line, 'analytic_account_ids_level_%d' % level),
+                       level_values.get(level, level_values.get(str(level))))
+            _judge(_('Org'), line.org_unit_ref, org_unit_ref or None)
+
+            covers = line.available_amount >= (amount or 0.0)
+            if line.id in full:
+                out.append({'line': line, 'kind': 'full',
+                            'score': full[line.id][0], 'covers': covers,
+                            'detail': detail, 'exact': exact,
+                            'mismatch': mismatch})
+            elif exact and mismatch:
+                out.append({'line': line, 'kind': 'partial',
+                            'score': exact * 10.0, 'covers': covers,
+                            'detail': detail, 'exact': exact,
+                            'mismatch': mismatch})
+        fulls = sorted([e for e in out if e['kind'] == 'full'],
+                       key=lambda e: (-e['score'], e['line'].id))
+        partials = sorted([e for e in out if e['kind'] == 'partial'],
+                          key=lambda e: (-e['exact'],
+                                         -e['line'].available_amount,
+                                         e['line'].id))[:limit_partial]
+        return fulls + partials
 
     @api.model
     def _get_key_levels(self):
@@ -362,17 +468,10 @@ class BeastBudgetLine(models.Model):
                                   'attestation path (ZFUND01).'),
                 owner=_('FP&A Reviewer / Budget Approver'))
 
-        # 4. materialize — name composed from the coordinates
-        parts = []
-        if positions:
-            parts.append(positions[0].name)
-        elif gl_account:
-            parts.append(gl_account.code or gl_account.display_name)
-        parts += [a.code or a.display_name for a in (aa1, aa2) if a]
-        parts.append('FY%s' % fiscal_year)
+        # 4. materialize — the name composes ITSELF from the coordinates
+        #    (the automated naming convention on beast.budget.line)
         line = self.create({
             'version_id': version.id,
-            'name': ' / '.join(parts),
             'gl_account_id': gl_account and gl_account.id or False,
             'analytic_account_ids_level_1': aa1 and aa1.id or False,
             'analytic_account_ids_level_2': aa2 and aa2.id or False,

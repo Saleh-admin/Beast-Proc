@@ -783,32 +783,10 @@ class BeastProcRequest(models.Model):
         self.ensure_one()
         result = self.env['beast.budget.validation'].validate(
             self, checkpoint='pr')
-        problems = [c for c in result['checks']
-                    if c['status'] not in ('pass', 'skipped')]
-        if problems:
-            message = '\n'.join(
-                '%s — %s' % (c['name'], c['message']) for c in problems[:5])
-            if len(problems) > 5:
-                message += _('\n(+%d more — see the Budget Validation tab)'
-                             ) % (len(problems) - 5)
-        else:
-            message = _('All checks passed: %s %.2f validated against the '
-                        'located budget.') % (result['currency'],
-                                              result['amount'])
-        notification_type = {
-            'pass': 'success', 'info': 'info', 'warning': 'warning',
-            'rebudget': 'danger', 'fail': 'danger'}[result['status']]
-        return {
-            'type': 'ir.actions.client',
-            'tag': 'display_notification',
-            'params': {
-                'title': _('Budget Validation — %s')
-                % result['status'].upper(),
-                'message': message,
-                'type': notification_type,
-                'sticky': result['status'] != 'pass',
-            },
-        }
+        # readable modal (color-coded banner + one row per check) instead
+        # of the old text toast; machine detail stays on the tab
+        return self.env['beast.budget.verdict.dialog'].open_for(
+            result, reference=self.reference)
 
     def _compute_budget_reservation_count(self):
         # beast_proc_budget is not a dependency — count only when installed

@@ -66,11 +66,15 @@ class BeastBudgetClearWizard(models.TransientModel):
              "coordinates — an explicit FP&A entry, never the request "
              "amount by default.")
     line_notes = fields.Text(readonly=True)
-    candidate_summary = fields.Text(
-        readonly=True, string='Eligible Lines (scored)',
-        help="Transparent match ranking (F.11): the top line is the "
-             "recommendation; picking another one is a logged override "
-             "with a mandatory reason.")
+    candidate_summary = fields.Html(
+        readonly=True, sanitize=False, string='Eligible Lines (scored)',
+        help="Transparent match ranking (F.11): full matches scored best "
+             "first, then PARTIAL matches (some AAs matched) — those are "
+             "the budget-transfer targets, never directly clearable.")
+    recommended_line_id = fields.Many2one(
+        'beast.budget.line', readonly=True,
+        help="The top-ranked full match — the transfer helper prefills "
+             "from it.")
     override_line_id = fields.Many2one(
         'beast.budget.line', string='Select Another Line',
         help="Overrides the recommended line — requires a reason; the "
@@ -82,6 +86,7 @@ class BeastBudgetClearWizard(models.TransientModel):
     def _onchange_rank_candidates(self):
         for wizard in self:
             wizard.candidate_summary = False
+            wizard.recommended_line_id = False
             if wizard.mode != 'internal':
                 continue
             company = self.env.company
@@ -89,28 +94,143 @@ class BeastBudgetClearWizard(models.TransientModel):
                 ('company_id', '=', company.id),
                 ('state', '=', 'active')], limit=1)
             if not version:
-                wizard.candidate_summary = _(
-                    'No ACTIVE budget version — activate one (ZBUD01).')
+                wizard.candidate_summary = (
+                    '<div style="padding:10px 12px;background:#fff3cd;'
+                    'color:#856404;border-radius:4px;">%s</div>'
+                    % _('No ACTIVE budget version — activate one (ZBUD01).'))
                 continue
-            level_values = {}
-            if wizard.analytic_account_ids_level_1:
-                level_values[1] = wizard.analytic_account_ids_level_1
-            if wizard.analytic_account_ids_level_2:
-                level_values[2] = wizard.analytic_account_ids_level_2
-            ranked = self.env['beast.budget.line'].rank_candidates(
+            entries = self.env['beast.budget.line'].rank_with_partials(
                 version, gl_account=wizard.gl_account_id or None,
-                level_values=level_values or None,
+                level_values=wizard._level_values() or None,
                 amount=wizard.amount or 0.0)
-            if not ranked:
-                wizard.candidate_summary = _(
-                    'No eligible budget line matches these coordinates.')
-                continue
-            lines = [_('RECOMMENDED: %s — score %.0f (%s)')
-                     % (ranked[0][0].name, ranked[0][1], ranked[0][2])]
-            for line, score, note in ranked[1:5]:
-                lines.append('%s — score %.0f (%s)' % (line.name, score,
-                                                       note))
-            wizard.candidate_summary = chr(10).join(lines)
+            fulls = [e for e in entries if e['kind'] == 'full']
+            wizard.recommended_line_id = fulls and fulls[0]['line'] or False
+            wizard.candidate_summary = wizard._render_candidates(
+                entries, wizard.amount or 0.0,
+                version.currency_id)
+
+    def _level_values(self):
+        level_values = {}
+        if self.analytic_account_ids_level_1:
+            level_values[1] = self.analytic_account_ids_level_1
+        if self.analytic_account_ids_level_2:
+            level_values[2] = self.analytic_account_ids_level_2
+        return level_values
+
+    @api.model
+    def _render_candidates(self, entries, amount, currency):
+        """Readable suggester: one row per candidate line — coordinate
+        chips (exact / wildcard / MISMATCH / open), live availability
+        color-coded against the requested amount, score, and the verdict.
+        Partial matches render greyed with the transfer hint."""
+        from odoo.tools import html_escape as esc
+        if not entries:
+            return ('<div style="padding:10px 12px;background:#f8d7da;'
+                    'color:#721c24;border-radius:4px;">%s</div>'
+                    % esc(_('No budget line matches these coordinates — '
+                            'not even partially. Correct the coordinates '
+                            'or add a budget line.')))
+        chip_style = {
+            'exact': ('#d4edda', '#155724'),
+            'wildcard': ('#e2e3e5', '#41464b'),
+            'mismatch': ('#f8d7da', '#721c24'),
+            'open': ('#eef2f7', '#6b7280'),
+        }
+        chip_text = {
+            'exact': '%s ✓', 'wildcard': '%s *',
+            'mismatch': '%s ✗', 'open': '%s ·',
+        }
+        rows = []
+        for index, entry in enumerate(entries):
+            line = entry['line']
+            chips = []
+            for label, status in entry['detail']:
+                bg, fg = chip_style[status]
+                chips.append(
+                    '<span style="display:inline-block;margin:1px 3px 1px 0;'
+                    'padding:0 7px;border-radius:9px;font-size:11px;'
+                    'background:%s;color:%s;white-space:nowrap;">%s</span>'
+                    % (bg, fg, esc(chip_text[status] % label)))
+            avail = line.available_amount
+            avail_color = ('#155724' if entry['covers']
+                           else '#856404' if avail > 0 else '#721c24')
+            if entry['kind'] == 'partial':
+                shortfall = max(0.0, amount - avail)
+                verdict = (
+                    '<span style="color:#6b7280;">%s</span>'
+                    % esc(_('PARTIAL — %d matched, %d mismatched; '
+                            'transfer target')
+                          % (entry['exact'], entry['mismatch'])))
+            elif index == 0:
+                verdict = ('<span style="color:#155724;font-weight:700;">%s'
+                           '</span>' % esc(_('RECOMMENDED')))
+            elif entry['covers']:
+                verdict = esc(_('eligible'))
+            else:
+                verdict = ('<span style="color:#856404;">%s</span>'
+                           % esc(_('eligible — short by %s')
+                                 % '{:,.2f}'.format(amount - avail)))
+            row_bg = ('#f9fafb' if entry['kind'] == 'partial'
+                      else index == 0 and '#f3fbf5' or '#fff')
+            rows.append(
+                '<tr style="background:%s;border-top:1px solid #e5e7eb;">'
+                '<td style="padding:7px 10px;vertical-align:top;">'
+                '<div style="font-weight:600;color:#111827;">%s</div>'
+                '<div style="margin-top:2px;">%s</div></td>'
+                '<td style="padding:7px 10px;text-align:right;'
+                'vertical-align:top;white-space:nowrap;color:%s;'
+                'font-weight:600;">%s %s</td>'
+                '<td style="padding:7px 10px;text-align:right;'
+                'vertical-align:top;color:#6b7280;">%s</td>'
+                '<td style="padding:7px 10px;vertical-align:top;">%s</td>'
+                '</tr>'
+                % (row_bg, esc(line.name), ''.join(chips), avail_color,
+                   esc(currency.name or ''), '{:,.2f}'.format(avail),
+                   '%.0f' % entry['score'], verdict))
+        legend = esc(_('✓ exact · * wildcard · ✗ mismatch · '
+                       '· not on the request'))
+        header = (
+            '<tr style="color:#6b7280;font-size:11px;'
+            'text-transform:uppercase;letter-spacing:.4px;">'
+            '<th style="padding:4px 10px;text-align:left;">%s</th>'
+            '<th style="padding:4px 10px;text-align:right;">%s</th>'
+            '<th style="padding:4px 10px;text-align:right;">%s</th>'
+            '<th style="padding:4px 10px;text-align:left;">%s</th></tr>'
+            % (esc(_('Budget line / coordinates')), esc(_('Available')),
+               esc(_('Score')), esc(_('Verdict'))))
+        return (
+            '<table style="width:100%%;border-collapse:collapse;'
+            'background:#fff;border:1px solid #e5e7eb;border-radius:4px;">'
+            '<thead>%s</thead><tbody>%s</tbody></table>'
+            '<div style="margin-top:4px;color:#9ca3af;font-size:11px;">%s'
+            '</div>' % (header, ''.join(rows), legend))
+
+    def action_open_transfer(self):
+        """Move budget INTO the recommended line (or the override) when it
+        cannot cover the amount — prefilled governed transfer, then clear
+        again. This is the partial-match escape hatch."""
+        self.ensure_one()
+        dest = self.override_line_id or self.recommended_line_id
+        shortfall = 0.0
+        if dest:
+            shortfall = max(0.0, (self.amount or 0.0)
+                            - dest.available_amount)
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Transfer Budget'),
+            'res_model': 'beast.budget.transfer',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {
+                'default_version_id': dest and dest.version_id.id or False,
+                'default_dest_line_id': dest and dest.id or False,
+                'default_amount': shortfall or (self.amount or 0.0),
+                'default_reason': _('Cover clearance of %s %.2f for %s,%s '
+                                    '(coordinates partially funded).')
+                % (self.currency_id.name, self.amount or 0.0,
+                   self.model_name, self.res_id),
+            },
+        }
 
     @api.model
     def default_get(self, fields_list):

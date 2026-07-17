@@ -13,8 +13,7 @@ from odoo.tests.common import TransactionCase, tagged
 from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
 
 
-@tagged('post_install', '-at_install', 'beast_proc')
-class TestBudgetClearance(TransactionCase):
+class TestBudgetBase(TransactionCase):
 
     def setUp(self):
         super().setUp()
@@ -53,6 +52,10 @@ class TestBudgetClearance(TransactionCase):
 
     def _set_mode(self, mode):
         self.Param.set_param('beast_budget.mode', mode)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestBudgetClearance(TestBudgetBase):
 
     # ------------------------------------------------------------------
     # Internal mode
@@ -223,7 +226,7 @@ class TestBudgetClearance(TransactionCase):
             version, gl_account=self.gl_account,
             org_unit_ref='OU-EVENTS', amount=1000.0)
         self.assertEqual(len(ranked), 2)
-        self.assertEqual(ranked[0][0].name, 'Line V-RANK')   # exact beats
+        self.assertEqual(ranked[0][0], version.line_ids - wildcard)  # exact beats
         self.assertGreater(ranked[0][1], ranked[1][1])       # wildcard
         # override without a reason → THR-001
         Reservation = self.env['beast.budget.reservation']
@@ -271,3 +274,139 @@ class TestBudgetClearance(TransactionCase):
         self.assertEqual(reservation.state, 'consumed')
         # consumed budget stays committed (freed only at closure via release)
         self.assertAlmostEqual(line.available_amount, 8500.0)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestBudgetNamingPartialsTransfers(TestBudgetBase):
+    """Automated line naming, partial-match ranking, governed line-to-line
+    transfers, and the readable verdict dialog."""
+
+    def test_line_name_composes_from_fields(self):
+        """Fill the fields first — the visible name string is ALWAYS the
+        automated naming convention, and recomputes when fields change."""
+        version = self._make_version('V-NAME', activate=False)
+        line = version.line_ids
+        self.assertEqual(
+            line.name,
+            '%s / OU-EVENTS / FY%s' % (self.gl_account.code, self.fy))
+        aa = self.env['account.analytic.account'].create(
+            {'name': 'Name AA', 'code': 'NAME-AA'})
+        line.write({'analytic_account_ids_level_1': aa.id})
+        self.assertEqual(
+            line.name,
+            '%s / NAME-AA / OU-EVENTS / FY%s'
+            % (self.gl_account.code, self.fy))
+        bare = self.env['beast.budget.line'].create(
+            {'version_id': version.id, 'amount': 1.0})
+        self.assertEqual(bare.name, 'General / FY%s' % self.fy)
+
+    def test_rank_with_partials_shows_near_misses(self):
+        """A line mismatching one AA but matching another EXACTLY is no
+        longer invisible: it ranks as a PARTIAL (transfer target) below
+        the full matches."""
+        version = self._make_version('V-PART')
+        aa_match = self.env['account.analytic.account'].create(
+            {'name': 'Part Match', 'code': 'PART-M'})
+        aa_other = self.env['account.analytic.account'].create(
+            {'name': 'Part Other', 'code': 'PART-O'})
+        partial = self.env['beast.budget.line'].create({
+            'version_id': version.id,
+            'analytic_account_ids_level_1': aa_match.id,
+            'analytic_account_ids_level_2': aa_other.id,
+            'amount': 99000.0,
+        })
+        aa_requested = self.env['account.analytic.account'].create(
+            {'name': 'Part Requested', 'code': 'PART-R'})
+        entries = self.env['beast.budget.line'].rank_with_partials(
+            version, gl_account=self.gl_account, org_unit_ref='OU-EVENTS',
+            level_values={1: aa_match, 2: aa_requested}, amount=1000.0)
+        kinds = {e['line'].id: e for e in entries}
+        self.assertEqual(kinds[partial.id]['kind'], 'partial')
+        self.assertEqual(kinds[partial.id]['exact'], 1)
+        self.assertEqual(kinds[partial.id]['mismatch'], 1)
+        # full matches always rank before partials
+        self.assertEqual(entries[-1]['line'], partial)
+        self.assertTrue(all(e['kind'] == 'full' for e in entries[:-1]))
+        detail = dict(kinds[partial.id]['detail'])
+        self.assertEqual(detail['L1'], 'exact')
+        self.assertEqual(detail['L2'], 'mismatch')
+
+    def test_transfer_moves_free_budget_with_guards(self):
+        """Line-to-line transfer: FP&A/admin only, same version, positive
+        amount, reason mandatory, only FREE budget moves; both lines
+        audited."""
+        self._set_mode('internal')
+        version = self._make_version('V-TRF')
+        source = version.line_ids
+        dest = self.env['beast.budget.line'].create(
+            {'version_id': version.id, 'amount': 500.0})
+        # commit part of the source: 10000 - 7000 = 3000 free
+        self.Reservation.clear_for(
+            self.rec_a, 7000.0,
+            gl_account=self.gl_account, org_unit_ref='OU-EVENTS')
+        admin = self.env.ref('base.user_admin')
+        Transfer = self.env['beast.budget.transfer'].with_user(admin)
+        transfer = Transfer.create({
+            'version_id': version.id,
+            'source_line_id': source.id,
+            'dest_line_id': dest.id,
+            'amount': 4000.0,
+            'reason': 'Cover the partially matched line.',
+        })
+        self.assertNotEqual(transfer.reference, 'New')
+        # free budget is only 3000 — committed funds never move
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            transfer.action_execute()
+        transfer.write({'amount': 2000.0})
+        transfer.action_execute()
+        self.assertEqual(transfer.state, 'done')
+        self.assertAlmostEqual(source.amount, 8000.0)
+        self.assertAlmostEqual(source.available_amount, 1000.0)
+        self.assertAlmostEqual(dest.amount, 2500.0)
+        audits = self.env['beast.audit.event'].sudo().search([
+            ('action_code', 'in',
+             ('BUD-TRANSFER', 'BUD-TRANSFER-OUT', 'BUD-TRANSFER-IN')),
+            ('evidence_ref', '=', transfer.reference)])
+        self.assertEqual(len(audits), 3)
+        # executed transfers reverse by a NEW transfer, never cancel
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            transfer.action_cancel()
+        # a plain BEAST user has no transfer authority
+        plain = self.env['res.users'].create({
+            'name': 'TRF Plain', 'login': 'beast_trf_plain',
+            'email': 'beast_trf_plain@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id])],
+        })
+        blocked = Transfer.create({
+            'version_id': version.id,
+            'source_line_id': source.id,
+            'dest_line_id': dest.id,
+            'amount': 100.0,
+            'reason': 'Should not run.',
+        })
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            blocked.with_user(plain).action_execute()
+
+    def test_verdict_dialog_renders(self):
+        """The verdict popup is a readable modal: colored banner + one row
+        per check."""
+        action = self.env['beast.budget.verdict.dialog'].open_for({
+            'status': 'warning',
+            'amount': 123456.78,
+            'currency': 'SAR',
+            'checks': [
+                {'name': 'Availability', 'status': 'pass',
+                 'message': 'Line covers the amount.'},
+                {'name': 'Dimension completeness', 'status': 'warning',
+                 'message': 'Level 3 missing.'},
+            ],
+        }, reference='PR/TEST/1')
+        self.assertEqual(action['res_model'], 'beast.budget.verdict.dialog')
+        dialog = self.env['beast.budget.verdict.dialog'].browse(
+            action['res_id'])
+        self.assertEqual(dialog.status, 'warning')
+        for token in ('Budget Validation', 'PR/TEST/1', '123,456.78',
+                      'Availability', 'Dimension completeness', 'WARNING'):
+            self.assertIn(token, dialog.verdict_html)
