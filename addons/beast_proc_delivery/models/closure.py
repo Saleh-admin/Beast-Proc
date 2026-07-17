@@ -33,6 +33,8 @@ CHECK_LABELS = {
     'performance_done': 'Vendor performance scorecard approved',
     'invoice_ok': 'Odoo invoice status resolved per closure rule',
     'contract_obligations_done': 'Contract obligations complete',
+    'no_open_tasks': 'No open worklist tasks on the file',
+    'no_open_changes': 'No pending PO change/amendment',
 }
 
 
@@ -81,6 +83,20 @@ class BeastProcurementClosure(models.Model):
         compute='_compute_checklist',
         help="No open contract work item for the control's award "
              "(defensive read — beast_proc_contract may be absent).")
+    no_open_tasks = fields.Boolean(
+        compute='_compute_checklist',
+        help="No open/overdue worklist task on the PR or the PO control "
+             "(merge plan 5.5).")
+    no_open_changes = fields.Boolean(
+        compute='_compute_checklist',
+        help="No draft/assessed PO change-control record on the control "
+             "(merge plan 5.5).")
+    active = fields.Boolean(
+        default=True,
+        help="Archived on close (merge plan 5.5) — closed files stay "
+             "retrievable through the Archived filter / the list's "
+             "active_test context.")
+    archived_at = fields.Datetime(readonly=True, copy=False)
     company_id = fields.Many2one(
         related='po_control_id.company_id', store=True, readonly=True)
 
@@ -155,6 +171,23 @@ class BeastProcurementClosure(models.Model):
                 control._linked_invoices())
             # contract obligations — defensive read
             rec.contract_obligations_done = rec._contract_obligations_done()
+            # open worklist tasks on the file (merge plan 5.5)
+            Task = self.env['beast.task'].sudo()
+            rec.no_open_tasks = not Task.search_count([
+                ('status', 'in', ('open', 'in_progress', 'overdue')),
+                '|',
+                '&', ('model_name', '=', rec.pr_id._name),
+                     ('res_id', '=', rec.pr_id.id),
+                '&', ('model_name', '=', control._name),
+                     ('res_id', '=', control.id)])
+            # pending change-control records (merge plan 5.5)
+            if 'beast.po.change' in self.env:
+                rec.no_open_changes = not self.env[
+                    'beast.po.change'].sudo().search_count([
+                        ('control_id', '=', control.id),
+                        ('state', 'in', ('draft', 'assessed'))])
+            else:
+                rec.no_open_changes = True
 
     def _contract_obligations_done(self):
         self.ensure_one()
@@ -187,7 +220,8 @@ class BeastProcurementClosure(models.Model):
             failures = [_(CHECK_LABELS[field])
                         for field in ('deliveries_complete', 'no_open_ncr',
                                       'performance_done', 'invoice_ok',
-                                      'contract_obligations_done')
+                                      'contract_obligations_done',
+                                      'no_open_tasks', 'no_open_changes')
                         if not rec[field]]
             note = failures and _('Closure blocked by: %s') \
                 % '; '.join(failures) or False
@@ -210,7 +244,8 @@ class BeastProcurementClosure(models.Model):
     # ------------------------------------------------------------------
     def action_close(self):
         """Close a READY procurement file: frozen closure pack, PO control
-        closed, reservations released, PR advanced (defensive). Audited
+        closed, reservations released, PR advanced (defensive), file
+        ARCHIVED. Closeout-approver authority (merge plan 5.5). Audited
         CLOSE-FINAL."""
         for rec in self:
             if rec.state != 'ready':
@@ -224,14 +259,33 @@ class BeastProcurementClosure(models.Model):
                     required_action=_('Resolve every blocker, re-evaluate, '
                                       'then close.'),
                     reference=rec.display_name)
+            # merge plan 5.5: THE closure authority
+            if not (self.env.user.has_group(
+                    'beast_proc_core.group_role_closeout_approver')
+                    or self.env.user.has_group(
+                        'beast_proc_core.group_beast_admin')):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('closing a procurement file is the CLOSEOUT '
+                             'APPROVER role decision.'),
+                    required_action=_('Route the closure to a Closeout '
+                                      'Approver (ZROL01 grants the '
+                                      'role).'),
+                    owner=_('Closeout Approver'),
+                    reference=rec.display_name)
             rec._generate_closure_pack()
             control = rec.po_control_id
+            # downstream teardown runs as ENGINE (sudo): the closeout
+            # authority was just verified — the approver needs no write
+            # rights on every downstream model
             if control.state in ('issued', 'acknowledged'):
-                control.with_context(
+                control.sudo().with_context(
                     beast_closure_close=True).action_close()
-            rec._release_reservations()
-            rec._advance_pr_defensive()
-            rec.write({'state': 'closed'})
+            rec.sudo()._release_reservations()
+            rec.sudo()._advance_pr_defensive()
+            rec.write({'state': 'closed',
+                       'archived_at': fields.Datetime.now(),
+                       'active': False})
             rec.beast_audit(
                 'CLOSE-FINAL', new_value='closed',
                 reason=_('Procurement file %s closed: closure pack frozen, '

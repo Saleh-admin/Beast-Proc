@@ -86,6 +86,13 @@ class TestDelivery(TransactionCase):
             'name': 'DEL Buyer', 'login': 'del_buyer', 'email': 'del_buyer@beast.test',
             'groups_id': [(6, 0, [group_user.id, beast_user.id,
                                   buyer_grp.id])]})
+        closeout_grp = env.ref(
+            'beast_proc_core.group_role_closeout_approver')
+        self.closeout = env['res.users'].create({
+            'name': 'DEL Closeout', 'login': 'del_closeout',
+            'email': 'del_closeout@beast.test',
+            'groups_id': [(6, 0, [group_user.id, beast_user.id,
+                                  closeout_grp.id])]})
 
     def _filtered_create(self, model, vals):
         """Create honoring the §6 interface contract: only fields the
@@ -445,8 +452,14 @@ class TestDelivery(TransactionCase):
             'po_control_id': self.control.id})
         closure.action_evaluate()
         self.assertEqual(closure.state, 'ready')
-        closure.action_close()
+        # merge plan 5.5: the closure is the CLOSEOUT APPROVER's decision
+        with self.assertRaises(BeastProcError) as ctx:
+            closure.with_user(self.buyer).action_close()
+        self.assertIn('CLOSEOUT', str(ctx.exception))
+        closure.with_user(self.closeout).action_close()
         self.assertEqual(closure.state, 'closed')
+        self.assertFalse(closure.active)        # archived on close
+        self.assertTrue(closure.archived_at)
         self.assertTrue(self._audits(closure, 'CLOSE-FINAL'))
         # frozen confidential pack
         pack = self.env['beast.document'].search([

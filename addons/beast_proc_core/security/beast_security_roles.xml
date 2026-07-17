@@ -110,6 +110,12 @@
             <field name="comment">Independent oversight (max 3 named users per rule).
 Alerted on every Fast Track/override; performs post-use reviews.</field>
         </record>
+        <record id="group_role_closeout_approver" model="res.groups">
+            <field name="name">Closeout Approver</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+            <field name="implied_ids" eval="[(4, ref('group_beast_user'))]"/>
+            <field name="comment">Final closure authority (merge plan 5.5): only this role closes a procurement file.</field>
+        </record>
         <record id="group_role_auditor" model="res.groups">
             <field name="name">Auditor</field>
             <field name="category_id" ref="module_category_beast_proc"/>
