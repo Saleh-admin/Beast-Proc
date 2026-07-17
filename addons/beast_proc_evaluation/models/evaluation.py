@@ -28,6 +28,7 @@ PROTECTED INVARIANTS (hard-coded — no configuration or Fast Track bypass)
 import json
 
 from odoo import api, fields, models, _
+from odoo.tools import html_escape
 
 from .common import assert_group
 
@@ -75,6 +76,22 @@ class BeastEvaluation(models.Model):
         help="Technical scoring is complete and frozen — the precondition "
              "for any commercial opening (protected invariant).")
     technical_locked_at = fields.Datetime(readonly=True, copy=False)
+    reopen_reason = fields.Text(
+        copy=False, string='Reopen Reason',
+        help="Documented correction reason — mandatory for the "
+             "approved-correction reopen of a locked technical stage "
+             "(merge plan 4.4).")
+    evaluation_currency_id = fields.Many2one(
+        'res.currency', string='Evaluation Currency',
+        default=lambda self: self.env.company.currency_id,
+        help="Commercial figures convert INTO this currency for the "
+             "ranking/comparison (merge plan 4.4); conversions are "
+             "audited (EVA-FX-CONVERT).")
+    commercial_comparison_html = fields.Html(
+        compute='_compute_commercial_comparison', sanitize=False,
+        string='Commercial Comparison',
+        help="Commercial line × vendor grid over the OPENED envelopes "
+             "(merge plan 4.4).")
     opening_authorized_by_id = fields.Many2one(
         'res.users', readonly=True, copy=False,
         string='Opening Authorized By',
@@ -332,6 +349,22 @@ class BeastEvaluation(models.Model):
                     _('Every assigned evaluator submits every missing '
                       'score (with its mandatory reason) before the lock.'),
                     _('Committee Chairperson'))
+            # merge plan 4.4: evaluator spread beyond the configured
+            # tolerance auto-opens moderation on the outlier scores —
+            # the lock waits until the ORIGINAL evaluators resolve them
+            flagged = rec._auto_flag_variance_moderations()
+            if flagged:
+                rec._raise(
+                    'TND-001',
+                    _('%d score(s) were AUTO-FLAGGED for moderation: the '
+                      'evaluator spread exceeds the configured tolerance '
+                      '(%.0f points, beast_evaluation.variance_tolerance). '
+                      'Flagged: %s.')
+                    % (len(flagged), rec._variance_tolerance(),
+                       '; '.join(m.score_id.display_name for m in flagged)),
+                    _('The original evaluators resolve the auto-opened '
+                      'moderations (revision + reason), then lock again.'),
+                    _('Committee Chairperson'))
             qualified = rec._get_qualified_invitations()
             rec.write({
                 'technical_locked': True,
@@ -350,6 +383,150 @@ class BeastEvaluation(models.Model):
                           ', '.join((rec._eligible_invitations() - qualified)
                                     .mapped('vendor_profile_id.partner_id'
                                             '.name')) or _('none')))
+        return True
+
+    def _variance_tolerance(self):
+        return float(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_evaluation.variance_tolerance', '25'))
+
+    def _auto_flag_variance_moderations(self):
+        """Merge plan 4.4: for every (technical criterion × vendor) scored
+        by 2+ evaluators, a spread beyond the configured tolerance
+        auto-opens a moderation on the OUTLIER score (max deviation from
+        the mean). A score that already carries a moderation — open or
+        resolved — is never re-flagged (the chair's judgement stands)."""
+        self.ensure_one()
+        tolerance = self._variance_tolerance()
+        Moderation = self.env['beast.moderation.record']
+        if tolerance <= 0:
+            return Moderation
+        created = Moderation
+        for criterion in self.tender_id.criteria_ids.filtered(
+                lambda c: c.kind == 'technical'):
+            for invitation in self._eligible_invitations():
+                originals = self._original_scores(invitation, criterion)
+                if len(originals) < 2:
+                    continue
+                effs = {o: o.effective().score for o in originals}
+                spread = max(effs.values()) - min(effs.values())
+                if spread <= tolerance:
+                    continue
+                mean = sum(effs.values()) / len(effs)
+                outlier = max(originals,
+                              key=lambda o: abs(effs[o] - mean))
+                if self.moderation_ids.filtered(
+                        lambda m: m.score_id == outlier):
+                    continue
+                created |= Moderation.sudo().create({
+                    'evaluation_id': self.id,
+                    'score_id': outlier.id,
+                    'requested_by_id': self.env.uid,
+                    'reason': _(
+                        'AUTO-FLAGGED at technical lock: evaluator spread '
+                        '%.1f on "%s" / %s exceeds the configured '
+                        'tolerance %.1f — outlier %.1f vs mean %.1f.')
+                    % (spread, criterion.name,
+                       invitation.vendor_profile_id.partner_id.name,
+                       tolerance, effs[outlier], mean),
+                })
+        if created:
+            self.beast_audit(
+                'EVA-VARIANCE-FLAG',
+                new_value='%d auto-moderation(s)' % len(created),
+                reason=_('Variance beyond tolerance %.1f auto-flagged %d '
+                         'score(s) for moderation at technical lock.')
+                       % (tolerance, len(created)))
+        return created
+
+    @api.depends('commercial_opened')
+    def _compute_commercial_comparison(self):
+        for rec in self:
+            if not rec.commercial_opened:
+                rec.commercial_comparison_html = False
+                continue
+            template_fields = rec.tender_id.template_id.field_ids.filtered(
+                lambda f: f.envelope == 'commercial').sorted(
+                key=lambda f: (f.sequence, f.id))
+            subs = rec.tender_id.submission_ids.filtered(
+                lambda s: s.envelope == 'commercial' and not s.superseded
+                and s.opened)
+            if not (template_fields and subs):
+                rec.commercial_comparison_html =                     '<p class="text-muted">%s</p>' % _(
+                        'Nothing opened to compare yet.')
+                continue
+            vendors = subs.mapped('invitation_id')
+            data = {}
+            for sub in subs:
+                try:
+                    data[sub.invitation_id] = json.loads(
+                        sub.response_json or '{}')
+                except ValueError:
+                    data[sub.invitation_id] = {}
+            head = ''.join(
+                '<th>%s</th>' % html_escape(
+                    v.vendor_profile_id.partner_id.name or '?')
+                for v in vendors)
+            rows = []
+            for field in template_fields:
+                cells = ''.join(
+                    '<td>%s</td>' % html_escape(str(
+                        data.get(v, {}).get(field.name, '—')))
+                    for v in vendors)
+                rows.append('<tr><td><b>%s</b></td>%s</tr>'
+                            % (html_escape(field.name), cells))
+            rec.commercial_comparison_html = (
+                '<table class="table table-sm table-striped">'
+                '<thead><tr><th>%s</th>%s</tr></thead>'
+                '<tbody>%s</tbody></table>'
+                % (_('Commercial Line'), head, ''.join(rows)))
+
+    def action_reopen_technical(self):
+        """Merge plan 4.4: APPROVED-CORRECTION reopen — the chair unlocks
+        a locked technical stage BEFORE any commercial opening, with a
+        documented correction reason; guardian-flagged (the lock is a
+        protected event)."""
+        for rec in self:
+            if not rec.technical_locked:
+                rec._raise('TND-001',
+                           _('the technical stage is not locked.'),
+                           _('No action needed.'),
+                           _('Committee Chairperson'))
+            if rec.commercial_opened or rec.opening_authorized_by_id:
+                rec._raise(
+                    'TND-001',
+                    _('the bid-opening ceremony already started — the '
+                      'technical stage can no longer reopen.'),
+                    _('Corrections after opening require a new evaluation '
+                      'cycle with its own governance.'),
+                    _('Committee Chairperson'))
+            chair = rec.committee_id.member_ids.filtered(
+                lambda m: m.role == 'chair' and m.active)
+            if not self.env.su \
+                    and self.env.user not in chair.mapped('user_id') \
+                    and not self.env.user.has_group(
+                        'beast_proc_core.group_beast_admin'):
+                rec._raise(
+                    'APR-001',
+                    _('reopening the locked technical stage is the '
+                      'committee chairperson\'s decision.'),
+                    _('Route the correction to the chair.'),
+                    _('Committee Chairperson'))
+            reason = (rec.reopen_reason or '').strip()
+            if not reason:
+                rec._raise(
+                    'ATT-001',
+                    _('an approved correction requires a documented '
+                      'reason.'),
+                    _('Fill "Reopen Reason", then reopen.'),
+                    _('Committee Chairperson'))
+            rec.write({'technical_locked': False,
+                       'technical_locked_at': False})
+            rec.beast_audit(
+                'EVA-TECH-REOPEN', guardian_flag=True,
+                new_value='reopened',
+                reason=_('Locked technical stage REOPENED (approved '
+                         'correction) by %s: %s')
+                       % (self.env.user.name, reason))
         return True
 
     def action_authorize_opening(self):
@@ -566,6 +743,40 @@ class BeastEvaluation(models.Model):
                 _('Record a manual normalized price on the ranking line '
                   '(price notes mandatory), or fix the configured price '
                   'field.'), _('Commercial Evaluator'))
+        # merge plan 4.4: FX conversion into the evaluation currency —
+        # the bid's currency answer (configurable field) drives it
+        currency_field = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_evaluation.currency_field', 'Currency')
+        target = self.evaluation_currency_id             or self.tender_id.company_id.currency_id
+        code = str(json.loads(submission.response_json or '{}').get(
+            currency_field) or '').strip().upper()
+        if code and target and code != target.name:
+            source = self.env['res.currency'].with_context(
+                active_test=False).search([('name', '=', code)], limit=1)
+            if not source:
+                self._raise(
+                    'ATT-001',
+                    _('the commercial response of %s names an unknown '
+                      'currency "%s" — conversion into %s is impossible.')
+                    % (invitation.vendor_profile_id.partner_id.name,
+                       code, target.name),
+                    _('Fix the currency answer via moderation/manual '
+                      'normalization, or extend the currency list.'),
+                    _('Commercial Evaluator'))
+            original = price
+            rate_date = (submission.submitted_at
+                         or fields.Datetime.now()).date()
+            price = source._convert(
+                original, target,
+                self.tender_id.company_id or self.env.company, rate_date)
+            self.beast_audit(
+                'EVA-FX-CONVERT',
+                new_value='%.2f %s' % (price, target.name),
+                reason=_('Commercial figure of %s converted for '
+                         'comparison: %.2f %s -> %.2f %s (company rate of '
+                         '%s).')
+                       % (invitation.vendor_profile_id.partner_id.name,
+                          original, code, price, target.name, rate_date))
         return price, submission
 
     def action_compute_ranking(self):

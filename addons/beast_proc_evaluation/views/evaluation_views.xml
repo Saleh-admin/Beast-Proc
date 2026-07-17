@@ -57,6 +57,12 @@
                             groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_role_tender_admin"
                             attrs="{'invisible': ['|', ('state', '!=', 'in_progress'), ('technical_locked', '=', True)]}"
                             help="Validates that every technical assignment is fully scored; freezes the technical stage."/>
+                    <button name="action_reopen_technical" type="object"
+                            string="Reopen Technical (Approved Correction)"
+                            groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('technical_locked', '=', False), ('commercial_opened', '=', True)]}"
+                            confirm="Reopen the LOCKED technical stage? The correction reason is mandatory and the reopen is guardian-flagged."
+                            help="Approved correction (merge plan 4.4): chair-only, impossible once the opening ceremony started."/>
                     <button name="action_authorize_opening" type="object"
                             string="Authorize Opening"
                             groups="beast_proc_core.group_role_bid_opener"
@@ -115,6 +121,11 @@
                         <group string="Envelope Gates (protected invariants)">
                             <field name="technical_locked"/>
                             <field name="technical_locked_at"/>
+                            <field name="reopen_reason"
+                                   attrs="{'invisible': ['|', ('technical_locked', '=', False), ('commercial_opened', '=', True)]}"
+                                   placeholder="Approved-correction reason — mandatory before Reopen Technical; the reopen is guardian-flagged."/>
+                            <field name="opening_authorized_by_id"/>
+                            <field name="opening_authorized_at"/>
                             <field name="commercial_opened"/>
                             <field name="commercial_opened_at"/>
                             <field name="commercial_opened_by_id"/>
@@ -157,6 +168,12 @@
                         </page>
                         <page string="Commercial &amp; Ranking" name="commercial_ranking"
                               attrs="{'invisible': [('commercial_opened', '=', False)]}">
+                            <group string="Comparison Grid (commercial line × vendor — opened envelopes only)">
+                                <field name="evaluation_currency_id"
+                                       options="{'no_create': True}"/>
+                                <field name="commercial_comparison_html"
+                                       nolabel="1" colspan="2"/>
+                            </group>
                             <group>
                                 <field name="commercial_score_ids" nolabel="1">
                                     <tree decoration-muted="is_revision">

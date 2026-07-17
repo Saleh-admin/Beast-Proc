@@ -121,7 +121,7 @@ class TestEvaluation(TransactionCase):
         return template
 
     def _make_tender(self, released=True, closed=True, preparer=None,
-                     prices=None):
+                     prices=None, commercial_extra=None):
         """RFP tender with technical criteria Fit(60)/Team(40) and a
         commercial Price(100) criterion, three invited vendors A/B/C and
         sealed technical + commercial submissions."""
@@ -182,7 +182,9 @@ class TestEvaluation(TransactionCase):
                 {'Delivery Approach': 'Approach %s' % key})
             comm = self.Submission.create({
                 'invitation_id': invitation.id, 'envelope': 'commercial'})
-            comm.action_vendor_submit({PRICE_FIELD: str(prices[key])})
+            payload = {PRICE_FIELD: str(prices[key])}
+            payload.update((commercial_extra or {}).get(key, {}))
+            comm.action_vendor_submit(payload)
         if closed:
             # Test-only clock simulation through the sanctioned addendum
             # flag (the only path the freeze guard accepts).
@@ -256,11 +258,13 @@ class TestEvaluation(TransactionCase):
                     extra['evidence_ref'] = 'DOC/EVID/%s' % key
                 self._score(assignment, invitations[key], value, **extra)
 
-    def _full_technical(self, prices=None, matrix=None, preparer=None):
+    def _full_technical(self, prices=None, matrix=None, preparer=None,
+                        commercial_extra=None):
         """Closed tender + constituted committee + started evaluation with
         completed technical scoring."""
         tender, invitations = self._make_tender(
-            preparer=preparer, prices=prices)
+            preparer=preparer, prices=prices,
+            commercial_extra=commercial_extra)
         committee, members = self._make_committee(tender)
         evaluation, assignments = self._make_evaluation(tender, committee)
         evaluation.with_user(self.bid_opener).action_start()
@@ -607,6 +611,103 @@ class TestEvaluation(TransactionCase):
         self.assertTrue(evaluation.commercial_opened)
         self.assertNotEqual(evaluation.commercial_opened_by_id,
                             evaluation.tender_id.released_by_id)
+
+    def test_variance_beyond_tolerance_autoflags_moderation(self):
+        """Merge plan 4.4: evaluator spread beyond the configured
+        tolerance auto-opens moderation on the outlier — the lock waits
+        for the ORIGINAL evaluator's resolution."""
+        _t, invitations, _c, _m, evaluation, assignments = \
+            self._full_technical()
+        criteria = {c.name: c
+                    for c in evaluation.tender_id.criteria_ids}
+        extra = self.Assignment.create({
+            'evaluation_id': evaluation.id,
+            'evaluator_id': self.alt_user.id,
+            'criterion_id': criteria['Fit'].id})
+        # vendor A: 90 vs 30 → spread 60 (beyond tolerance 25);
+        # B/C stay inside the tolerance
+        for key, value in (('A', 30), ('B', 70), ('C', 45)):
+            self._score(extra, invitations[key], value)
+        # the auto-flag opens ONE moderation on the outlier (vendor A);
+        # note: odoo's assertRaises runs in a savepoint, so the flag is
+        # exercised directly and the blocked lock separately
+        flagged = evaluation.with_user(
+            self.chair_user)._auto_flag_variance_moderations()
+        self.assertEqual(len(flagged), 1)
+        self.assertIn('AUTO-FLAGGED', flagged.reason)
+        self.assertEqual(evaluation.state, 'moderation')
+        self.assertTrue(self._audit(evaluation, 'EVA-VARIANCE-FLAG'))
+        with self.assertRaises(BeastProcError):
+            evaluation.with_user(self.chair_user).action_lock_technical()
+        moderation = flagged
+        # the ORIGINAL evaluator resolves → the lock passes
+        moderation.with_user(
+            moderation.score_id.evaluator_id).action_resolve(
+            new_score=60, reason='Consensus reached in moderation.')
+        evaluation.with_user(self.chair_user).action_lock_technical()
+        self.assertTrue(evaluation.technical_locked)
+
+    def test_fx_conversion_and_comparison_grid(self):
+        """Merge plan 4.4: a bid answering in another currency converts
+        into the evaluation currency (audited); the comparison grid
+        renders line × vendor over the OPENED envelopes."""
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_evaluation.currency_field', 'Bid Currency')
+        # a synthetic currency: deterministic rate, no demo-data noise
+        bst = self.env['res.currency'].create(
+            {'name': 'BST', 'symbol': 'B'})
+        self.env['res.currency.rate'].create({
+            'currency_id': bst.id, 'rate': 4.0,
+            'name': '2026-01-01',
+            'company_id': self.env.company.id})
+        _t, invitations, _c, _m, evaluation, _a = self._full_technical(
+            prices={'A': 100000, 'B': 350000, 'C': 500000},
+            commercial_extra={'A': {'Bid Currency': 'BST'}})
+        evaluation.with_user(self.chair_user).action_lock_technical()
+        self._open_commercial(evaluation)
+        sub_a = evaluation.tender_id.submission_ids.filtered(
+            lambda s: s.invitation_id == invitations['A']
+            and s.envelope == 'commercial' and not s.superseded)
+        self.assertIn('Bid Currency', sub_a.response_json or '')
+        price, _sub = evaluation._commercial_price(
+            invitations['A'],
+            self.env['ir.config_parameter'].sudo().get_param(
+                'beast_evaluation.price_field'))
+        # 100000 BST at rate 4 (BST per evaluation-currency unit) → 25000
+        self.assertAlmostEqual(price, 25000.0, places=2)
+        self.assertTrue(self._audit(evaluation, 'EVA-FX-CONVERT'))
+        # the grid carries every opened vendor and the price line
+        html = evaluation.commercial_comparison_html
+        self.assertIn(PRICE_FIELD, html)
+        for key in ('A', 'B'):
+            self.assertIn(
+                invitations[key].vendor_profile_id.partner_id.name, html)
+
+    def test_approved_correction_reopens_technical(self):
+        """Merge plan 4.4: the chair reopens a LOCKED technical stage with
+        a documented reason (guardian-flagged) — impossible once the
+        opening ceremony started."""
+        _t, _inv, _c, _m, evaluation, _a = self._full_technical()
+        evaluation.with_user(self.chair_user).action_lock_technical()
+        # reason is mandatory
+        with self.assertRaises(BeastProcError):
+            evaluation.with_user(self.chair_user).action_reopen_technical()
+        evaluation.reopen_reason = 'Score of vendor B keyed against the ' \
+                                   'wrong criterion.'
+        # only the chair (tech1 is refused)
+        with self.assertRaises(BeastProcError):
+            evaluation.with_user(self.tech1).action_reopen_technical()
+        evaluation.with_user(self.chair_user).action_reopen_technical()
+        self.assertFalse(evaluation.technical_locked)
+        audit = self._audit(evaluation, 'EVA-TECH-REOPEN')
+        self.assertTrue(audit)
+        self.assertTrue(audit.guardian_flag)
+        # once the ceremony starts, the reopen door closes
+        evaluation.with_user(self.chair_user).action_lock_technical()
+        evaluation.with_user(self.bid_opener2).action_authorize_opening()
+        evaluation.reopen_reason = 'too late'
+        with self.assertRaises(BeastProcError):
+            evaluation.with_user(self.chair_user).action_reopen_technical()
 
     def test_dual_control_authorize_then_execute(self):
         """Merge plan 4.2: the ceremony needs TWO Bid Openers — one
