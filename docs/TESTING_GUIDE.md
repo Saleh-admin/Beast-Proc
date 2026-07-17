@@ -235,9 +235,17 @@ the single pool rule; at ≥500k it would be sequential.
 Case: intake → **Assess Route** (the seeded config rules band by value:
 direct_low / rfq / rfp / tender) → Confirm Route → Complete Strategy. For
 this scenario force the **tender** route (or use a high-value PR).
+Enforced: the PR cannot leave Sourcing until the strategy is APPROVED;
+approving a competitive strategy **auto-creates the draft tender event**
+on the case and opens the Tender Administrator's task.
 
 **A7. Tender** — as `tender.admin`, Tendering ▸ Tender Monitor (ZTND01).
-Create the tender event from the case. Before release you must: attach the
+Open the auto-created tender event (or create one from the case).
+Enforced: on rfq/rfp/tender routes the PR cannot leave Tendering until
+this tender's submissions are CLOSED and sealed, and cannot leave
+Evaluation until the evaluation completes AND the committee closes —
+trying to advance early shows the TND-001 refusal naming what's missing.
+Before release you must: attach the
 tender pack document (mandate), invite ≥ the minimum vendor count (Invite
 wizard — dedupes by email/VAT and auto-starts provisional onboarding for
 new vendors), set technical threshold/weights. Approve Release → **Release**
