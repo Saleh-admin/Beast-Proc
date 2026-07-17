@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_config_simulator_form" model="ir.ui.view">
+        <field name="name">beast.config.simulator.form</field>
+        <field name="model">beast.config.simulator</field>
+        <field name="arch" type="xml">
+            <form string="Configuration Simulator">
+                <p class="text-muted">
+                    READ-ONLY resolver: sample inputs resolve into the
+                    workflow stages/owners, matrix approvers, financial
+                    dimensions, SoD pairs, stage notifications and screen
+                    access — nothing is created or modified.
+                </p>
+                <group>
+                    <group>
+                        <field name="workflow_code"/>
+                        <field name="amount_sar"/>
+                        <field name="context_type"/>
+                        <field name="org_unit_ref"/>
+                    </group>
+                    <group>
+                        <field name="category"/>
+                        <field name="risk"/>
+                        <field name="user_id" options="{'no_create': True}"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                    </group>
+                </group>
+                <field name="result_html" nolabel="1"/>
+                <footer>
+                    <button name="action_simulate" type="object"
+                            string="Simulate" class="btn-primary"/>
+                    <button string="Close" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_config_simulator" model="ir.actions.act_window">
+        <field name="name">Configuration Simulator</field>
+        <field name="res_model">beast.config.simulator</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_beast_config_simulator" name="Configuration Simulator"
+              parent="menu_beast_configuration"
+              action="action_beast_config_simulator" sequence="5"/>
+
+    <record id="tcode_zsim01" model="beast.tcode">
+        <field name="code">ZSIM01</field>
+        <field name="name">Configuration Simulator</field>
+        <field name="sequence">48</field>
+        <field name="action_xmlid">beast_proc_core.action_beast_config_simulator</field>
+        <field name="description">Resolve sample inputs against the live configuration — read-only (merge plan 7.1).</field>
+        <field name="group_ids" eval="[(6, 0, [ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+</odoo>

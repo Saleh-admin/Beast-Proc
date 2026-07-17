@@ -348,6 +348,48 @@ class TestWorkflowEngine(TransactionCase):
         self.assertTrue(audit)
         self.assertTrue(audit.guardian_flag)
 
+    def test_config_simulator_resolves_read_only(self):
+        """Merge plan 7.1: the simulator resolves stages, matrix rows,
+        SoD pairs, notifications and screen access WITHOUT creating
+        anything — and audits the run."""
+        approver = self.env['res.users'].create({
+            'name': 'SIM Approver', 'login': 'sim_approver',
+            'email': 'sim_approver@beast.test',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id,
+                                  self.env.ref(
+                                      'beast_proc_core.group_beast_user'
+                                  ).id])]})
+        self.env['beast.approval.matrix'].create({
+            'stage_code': 'review', 'value_from': 0, 'value_to': 0,
+            'approver_user_id': approver.id})
+        self.env['beast.workflow.definition'].create({
+            'code': 'TEST.SIM', 'name': 'Sim Flow',
+            'model_name': 'res.partner',
+            'entry_state': 'draft', 'exit_state': 'closed',
+            'stage_ids': [
+                (0, 0, {'sequence': 1, 'code': 'submitted',
+                        'name': 'Submitted'}),
+                (0, 0, {'sequence': 2, 'code': 'review', 'name': 'Review',
+                        'is_approval': True}),
+            ],
+        })
+        before_partners = self.env['res.partner'].search_count([])
+        simulator = self.env['beast.config.simulator'].create({
+            'workflow_code': 'TEST.SIM',
+            'amount_sar': 50000.0,
+            'user_id': approver.id,
+        })
+        simulator.action_simulate()
+        html = simulator.result_html
+        self.assertIn('submitted', html)          # stage table
+        self.assertIn('sim_approver', html)       # matrix resolution
+        self.assertIn('Segregation', html)        # SoD section
+        self.assertEqual(self.env['res.partner'].search_count([]),
+                         before_partners)         # read-only
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'beast.config.simulator'),
+            ('action_code', '=', 'CONFIG-SIMULATE')]))
+
     def test_timeline_cycle_time_projection(self):
         """One-page flow item 12: the projection carries per-stage elapsed
         time and the SLA verdict for the cycle-time chips."""
