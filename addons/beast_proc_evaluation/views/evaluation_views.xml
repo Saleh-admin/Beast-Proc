@@ -545,7 +545,12 @@
                     <button name="action_open_document" type="object"
                             string="Open Pack Document"
                             attrs="{'invisible': [('document_id', '=', False)]}"
-                            help="Every open is a logged distribution event (document access log)."/>
+                            help="Every open is a logged distribution event (document access log + first-access stamp)."/>
+                    <button name="action_distribute" type="object"
+                            string="Distribute"
+                            groups="beast_proc_core.group_role_committee_secretary,beast_proc_core.group_role_committee_chair"
+                            attrs="{'invisible': [('state', '!=', 'frozen')]}"
+                            help="Distributes the FROZEN pack to the selected recipients — per-recipient sent/access/acknowledgement log."/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -558,6 +563,22 @@
                             <field name="generated_at"/>
                             <field name="generated_by_id"/>
                         </group>
+                    </group>
+                    <group string="Distribution (per-recipient chain of custody)">
+                        <field name="distribution_user_ids" widget="many2many_tags"
+                               attrs="{'invisible': [('state', '!=', 'frozen')]}"
+                               options="{'no_create': True}"/>
+                        <field name="recipient_ids" nolabel="1" readonly="1">
+                            <tree>
+                                <field name="user_id"/>
+                                <field name="sent_at"/>
+                                <field name="first_accessed_at"/>
+                                <field name="acknowledged_at"/>
+                                <button name="action_acknowledge" type="object"
+                                        string="Acknowledge" icon="fa-check"
+                                        attrs="{'invisible': [('acknowledged_at', '!=', False)]}"/>
+                            </tree>
+                        </field>
                     </group>
                     <group>
                         <field name="content_summary" readonly="1" nolabel="1"/>

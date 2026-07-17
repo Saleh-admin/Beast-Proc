@@ -35,6 +35,17 @@ class BeastClosurePack(models.Model):
         help="Auto-built pack content: members + COI status, effective "
              "scores with reasons, ranking with basis, votes with "
              "reasons, moderation history, endorsement.")
+    recipient_ids = fields.One2many(
+        'beast.closure.pack.recipient', 'pack_id',
+        string='Distribution Log',
+        help="Per-recipient distribution record (merge plan 4.5): sent, "
+             "first access, acknowledgement - the pack's chain of "
+             "custody.")
+    distribution_user_ids = fields.Many2many(
+        'res.users', 'closure_pack_distribution_rel', 'pack_id', 'user_id',
+        string='Distribute To',
+        help="Pick the recipients, then Distribute - each gets a logged "
+             "row and an activity; access and acknowledgement stamp it.")
     document_id = fields.Many2one(
         'beast.document', string='Pack Document', readonly=True, copy=False,
         help="Controlled document (report, confidential). Its access log "
@@ -156,6 +167,28 @@ class BeastClosurePack(models.Model):
             if vote.condition_note:
                 entry += _(' Conditions: %s') % vote.condition_note
             lines.append(entry)
+        lines += ['', _('== CRITERIA (frozen at release) ==')]
+        for criterion in tender.criteria_ids.sorted(
+                key=lambda c: (c.sequence, c.id)):
+            lines.append('- %s [%s] weight %.1f' % (
+                criterion.name, criterion.kind, criterion.weight or 0.0))
+        lines += ['', _('== FOLLOW-UP TASKS (conditions / returns) ==')]
+        tasks = self.env['beast.task'].sudo().search([
+            ('model_name', '=', committee._name),
+            ('res_id', '=', committee.id)], order='id')
+        for task in tasks:
+            lines.append('- [%s] %s (deadline %s; evidence: %s)' % (
+                task.status, task.name, task.deadline or '-',
+                task.evidence_ref or _('pending')))
+        if not tasks:
+            lines.append(_('none'))
+        lines += ['', _('== AUDIT TRAIL (committee chain) ==')]
+        for event in self.env['beast.audit.event'].sudo().search(
+                [('model_name', '=', committee._name),
+                 ('res_id', '=', committee.id)], order='id'):
+            lines.append('- %s %s: %s' % (
+                event.create_date, event.action_code,
+                (event.reason or '')[:160]))
         lines += ['', _('== CHAIR ENDORSEMENT ==')]
         if committee.endorsed_at:
             lines.append('%s — %s (%s)' % (
@@ -242,13 +275,67 @@ class BeastClosurePack(models.Model):
                          'its access log.'))
         return True
 
+    def action_distribute(self):
+        """Merge plan 4.5: distribute the FROZEN pack to the selected
+        recipients — one logged row each (sent / first access /
+        acknowledgement), an activity per recipient, audited."""
+        Recipient = self.env['beast.closure.pack.recipient'].sudo()
+        now = fields.Datetime.now()
+        for rec in self:
+            rec._assert_secretary_or_chair(_('Distributing the pack'))
+            if rec.state != 'frozen':
+                rec._raise(
+                    'TND-001',
+                    _('only a FROZEN pack is distributed — the recipients '
+                      'must all read the same final content.'),
+                    _('Freeze the pack first.'), _('Committee Secretary'))
+            if not rec.distribution_user_ids:
+                rec._raise(
+                    'ATT-001', _('no recipients are selected.'),
+                    _('Pick the recipients in "Distribute To".'),
+                    _('Committee Secretary'))
+            added = self.env['res.users']
+            for user in rec.distribution_user_ids:
+                if rec.recipient_ids.filtered(
+                        lambda r: r.user_id == user):
+                    continue
+                Recipient.create({'pack_id': rec.id, 'user_id': user.id,
+                                  'sent_at': now})
+                self.env['mail.activity'].sudo().create({
+                    'res_model_id': self.env['ir.model']._get_id(
+                        rec._name),
+                    'res_id': rec.id,
+                    'activity_type_id': self.env.ref(
+                        'mail.mail_activity_data_todo').id,
+                    'user_id': user.id,
+                    'summary': _('Closure pack %s distributed to you — '
+                                 'open and acknowledge')
+                    % rec.committee_id.tender_id.reference,
+                })
+                added |= user
+            rec.write({'distribution_user_ids': [(5, 0, 0)]})
+            if added:
+                rec.beast_audit(
+                    'COM-PACK-DISTRIBUTE',
+                    new_value='%d recipient(s)' % len(added),
+                    reason=_('Closure pack distributed by %s to: %s.')
+                           % (self.env.user.name,
+                              ', '.join(added.mapped('name'))))
+        return True
+
     def action_open_document(self):
         """Open the pack document — every open is a logged distribution
-        event (document access log)."""
+        event (document access log + the recipient row's first-access
+        stamp)."""
         self.ensure_one()
         if self.document_id:
             self.document_id.log_access(
                 'read', _('Closure pack opened by %s') % self.env.user.name)
+        mine = self.recipient_ids.filtered(
+            lambda r: r.user_id.id == self.env.uid
+            and not r.first_accessed_at)
+        if mine:
+            mine.sudo().write({'first_accessed_at': fields.Datetime.now()})
         return {
             'type': 'ir.actions.act_window',
             'name': _('Closure Pack Document'),
@@ -256,3 +343,44 @@ class BeastClosurePack(models.Model):
             'view_mode': 'form',
             'res_id': self.document_id.id,
         }
+
+
+class BeastClosurePackRecipient(models.Model):
+    _name = 'beast.closure.pack.recipient'
+    _description = 'BEAST PROC Closure Pack Recipient'
+    _order = 'id'
+
+    pack_id = fields.Many2one(
+        'beast.closure.pack', required=True, ondelete='cascade', index=True)
+    user_id = fields.Many2one('res.users', required=True, readonly=True)
+    sent_at = fields.Datetime(readonly=True)
+    first_accessed_at = fields.Datetime(readonly=True)
+    acknowledged_at = fields.Datetime(readonly=True)
+
+    _sql_constraints = [
+        ('pack_user_uniq', 'unique(pack_id, user_id)',
+         'One distribution row per recipient.'),
+    ]
+
+    def action_acknowledge(self):
+        """Acknowledgement is PERSONAL — only the recipient stamps it."""
+        for rec in self:
+            if self.env.uid != rec.user_id.id and not self.env.su:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('the acknowledgement belongs to %s — it is '
+                             'never stamped on their behalf.')
+                    % rec.user_id.name,
+                    required_action=_('Each recipient acknowledges from '
+                                      'their own session.'),
+                    owner=_('Recipient'))
+            if rec.acknowledged_at:
+                continue
+            rec.sudo().write(
+                {'acknowledged_at': fields.Datetime.now()})
+            rec.pack_id.beast_audit(
+                'COM-PACK-ACK',
+                new_value=rec.user_id.name,
+                reason=_('Closure pack acknowledged by %s.')
+                       % rec.user_id.name)
+        return True

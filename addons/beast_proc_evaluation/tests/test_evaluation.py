@@ -952,6 +952,94 @@ class TestEvaluation(TransactionCase):
         self.assertEqual(ctx.exception.beast_code, 'THR-001')
         self.assertIn('quorum', str(ctx.exception))
 
+    def test_condition_vote_spawns_blocking_task_and_attachment_mandate(self):
+        """Merge plan 4.5: a conditions/return vote opens an SLA'd,
+        evidence-blocked task; the configurable attachment mandate
+        requires a document reference on every vote."""
+        tender, _inv = self._make_tender(released=False)
+        committee, members = self._make_committee(tender)
+        vote = self.Vote.with_user(self.tech1).create({
+            'committee_id': committee.id,
+            'member_id': members['eva_tech1'].id,
+            'decision': 'approve_conditions',
+            'condition_note': 'Provide the updated insurance certificate.',
+            'reason': 'Approvable once the insurance gap closes.'})
+        task = self.env['beast.task'].sudo().search([
+            ('model_name', '=', committee._name),
+            ('res_id', '=', committee.id),
+            ('status', '=', 'open')])
+        self.assertEqual(len(task), 1)
+        self.assertTrue(task.evidence_required)
+        self.assertTrue(task.deadline)
+        self.assertIn('CONDITIONS', task.name)
+        # evidence-blocked: completion without evidence refuses
+        with self.assertRaises(BeastProcError):
+            task.action_complete()
+        task.action_complete(evidence_ref='DOC/2026/00042')
+        self.assertEqual(task.status, 'completed')
+        # attachment mandate (config): votes now need a document reference
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_evaluation.vote_attachment_required', 'True')
+        with self.assertRaises(BeastProcError) as ctx:
+            self.Vote.with_user(self.tech2).create({
+                'committee_id': committee.id,
+                'member_id': members['eva_tech2'].id,
+                'decision': 'approve', 'reason': 'All fine.'})
+        self.assertIn('attachment', str(ctx.exception).lower())
+        vote2 = self.Vote.with_user(self.com1).create({
+            'committee_id': committee.id,
+            'member_id': members['eva_com1'].id,
+            'decision': 'approve', 'reason': 'All fine.',
+            'evidence_ref': 'DOC/2026/00043'})
+        self.assertTrue(vote2.exists())
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_evaluation.vote_attachment_required', 'False')
+        self.assertTrue(vote.exists())
+
+    def test_closure_pack_distribution_and_ack_log(self):
+        """Merge plan 4.5: the FROZEN pack distributes to named
+        recipients; access and acknowledgement stamp the per-recipient
+        log; the pack content carries criteria/tasks/audit sections."""
+        tender, _inv = self._make_tender(released=False)
+        committee, members = self._make_committee(tender)
+        for login, user, decision in (
+                ('eva_chair', self.chair_user, 'approve'),
+                ('eva_tech1', self.tech1, 'approve'),
+                ('eva_tech2', self.tech2, 'approve'),
+                ('eva_com1', self.com1, 'approve')):
+            self.Vote.with_user(user).create({
+                'committee_id': committee.id,
+                'member_id': members[login].id,
+                'decision': decision,
+                'reason': 'Documented position of %s.' % login})
+        committee.with_user(self.chair_user).action_close_voting()
+        pack = self.Pack.create({'committee_id': committee.id})
+        pack.with_user(self.secretary_user).action_generate()
+        # merge plan 4.5 pack sections present
+        for section in ('== CRITERIA', '== FOLLOW-UP TASKS',
+                        '== AUDIT TRAIL'):
+            self.assertIn(section, pack.content_summary)
+        # distribution requires the freeze
+        pack.write({'distribution_user_ids': [(6, 0, self.tech1.ids)]})
+        with self.assertRaises(BeastProcError):
+            pack.with_user(self.secretary_user).action_distribute()
+        pack.with_user(self.secretary_user).action_freeze()
+        pack.write({'distribution_user_ids': [(6, 0, self.tech1.ids)]})
+        pack.with_user(self.secretary_user).action_distribute()
+        recipient = pack.recipient_ids
+        self.assertEqual(recipient.user_id, self.tech1)
+        self.assertTrue(recipient.sent_at)
+        self.assertTrue(self._audit(pack, 'COM-PACK-DISTRIBUTE'))
+        # first access stamps the log
+        pack.with_user(self.tech1).action_open_document()
+        self.assertTrue(recipient.first_accessed_at)
+        # acknowledgement is personal
+        with self.assertRaises(BeastProcError):
+            recipient.with_user(self.tech2).action_acknowledge()
+        recipient.with_user(self.tech1).action_acknowledge()
+        self.assertTrue(recipient.acknowledged_at)
+        self.assertTrue(self._audit(pack, 'COM-PACK-ACK'))
+
     def test_votes_immutable_single_and_endorsement(self):
         tender, _inv = self._make_tender(released=False)
         committee, members = self._make_committee(tender)

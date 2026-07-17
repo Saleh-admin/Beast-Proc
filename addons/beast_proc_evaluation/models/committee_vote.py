@@ -37,6 +37,11 @@ class BeastCommitteeVote(models.Model):
              "become tracked follow-up items.")
     cast_at = fields.Datetime(
         readonly=True, default=fields.Datetime.now, copy=False)
+    evidence_ref = fields.Char(
+        string='Attachment Reference',
+        help="Configurable mandate (merge plan 4.5, "
+             "beast_evaluation.vote_attachment_required): the controlled-"
+             "document reference supporting the vote.")
 
     _sql_constraints = [
         ('committee_member_uniq', 'unique(committee_id, member_id)',
@@ -50,9 +55,24 @@ class BeastCommitteeVote(models.Model):
             rec.member_id.user_id.name,
             decisions.get(rec.decision, rec.decision))) for rec in self]
 
-    @api.constrains('reason', 'decision', 'condition_note')
+    @api.constrains('reason', 'decision', 'condition_note',
+                    'evidence_ref')
     def _check_reason(self):
+        mandate = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_evaluation.vote_attachment_required', 'False') == 'True'
         for rec in self:
+            if mandate and not (rec.evidence_ref or '').strip():
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('the vote attachment mandate is ON '
+                             '(beast_evaluation.vote_attachment_required) '
+                             '— every vote carries a supporting document '
+                             'reference.'),
+                    required_action=_('Record the controlled-document '
+                                      'reference in "Attachment '
+                                      'Reference".'),
+                    owner=_('Committee Member'),
+                    reference=rec.committee_id.tender_id.reference)
             if not (rec.reason or '').strip():
                 self.env['beast.error.code'].raise_error(
                     'ATT-001',
@@ -134,7 +154,32 @@ class BeastCommitteeVote(models.Model):
                 reason=_('Vote cast by %s: %s (reason recorded on the '
                          'vote).') % (rec.member_id.user_id.name,
                                       rec.decision))
+            # merge plan 4.5: conditions / returns are TRACKED work, not
+            # meeting-minute prose — an SLA'd, evidence-blocked task
+            if rec.decision in ('approve_conditions', 'return'):
+                rec._spawn_followup_task()
         return records
+
+    def _spawn_followup_task(self):
+        self.ensure_one()
+        Task = self.env['beast.task'].sudo()
+        tender = self.committee_id.tender_id
+        sla = int(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_evaluation.condition_task_sla_hours', '24'))
+        buyer = self.env.ref('beast_proc_core.group_role_buyer',
+                             raise_if_not_found=False)
+        label = _('Discharge committee CONDITIONS')             if self.decision == 'approve_conditions'             else _('Action committee RETURN')
+        Task.create({
+            'name': '%s — %s (vote by %s)' % (
+                label, tender.reference, self.member_id.user_id.name),
+            'model_name': self.committee_id._name,
+            'res_id': self.committee_id.id,
+            'role_group_id': buyer and buyer.id or False,
+            'sla_hours': sla,
+            'deadline': Task.add_working_hours(fields.Datetime.now(), sla),
+            'evidence_required': True,
+            'description': self.condition_note or self.reason,
+        })
 
     def write(self, vals):
         for rec in self:
