@@ -125,6 +125,11 @@ def make_page(p, persona, login, password):
 
 def goto_wait(page, url, selector, settle=1800):
     for attempt in range(4):
+        if attempt:
+            # a hash-only goto is a SAME-DOCUMENT navigation: once the
+            # webclient swallowed the state (home menu race) re-goto with
+            # the identical URL is a no-op — force a full boot instead
+            page.goto('about:blank')
         page.goto(url)
         try:
             page.wait_for_selector(selector, timeout=60000)
