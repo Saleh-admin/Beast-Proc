@@ -141,6 +141,12 @@ class BeastEvaluation(models.Model):
         'beast.moderation.record', 'evaluation_id', string='Moderations')
     ranking_line_ids = fields.One2many(
         'beast.ranking.line', 'evaluation_id', string='Ranking')
+    score_breakdown_html = fields.Html(
+        compute='_compute_score_breakdown', sanitize=False,
+        string='Score Breakdown',
+        help="Fully transparent weighted-score hierarchy per ranked "
+             "vendor: criterion → section → committee → committee weight "
+             "→ overall. Every number reconciles by hand (req 14).")
     committee_vote_ids = fields.One2many(
         related='committee_id.vote_ids', string='Committee Votes',
         readonly=True)
@@ -487,6 +493,96 @@ class BeastEvaluation(models.Model):
                 '<tbody>%s</tbody></table>'
                 % (_('Commercial Line'), head, ''.join(rows)))
 
+    @api.depends('ranking_line_ids.combined_score',
+                 'ranking_line_ids.rank', 'committee_ids.weight',
+                 'score_ids.score')
+    def _compute_score_breakdown(self):
+        """Render the transparent weighted-score hierarchy (req 14): for
+        each ranked vendor, criterion → section → committee → committee
+        weight → overall. Every figure reconciles with the ranking line."""
+        from odoo.tools import html_escape as esc
+        for rec in self:
+            lines = rec.ranking_line_ids.filtered('qualified').sorted(
+                lambda l: (l.rank or 999, -l.combined_score))
+            if not lines:
+                rec.score_breakdown_html = (
+                    '<p class="text-muted">%s</p>'
+                    % esc(_('The breakdown appears once the ranking is '
+                            'computed.')))
+                continue
+            tech_w, comm_w = rec._combined_weights()
+            comms = rec.committee_ids.sorted(
+                lambda c: (rec._committee_kind(c) != 'technical', c.id))
+            blocks = []
+            for line in lines:
+                inv = line.invitation_id
+                # technical detail grouped by section
+                sections = {}
+                for crit in rec.tender_id.criteria_ids.filtered(
+                        lambda c: c.kind == 'technical'):
+                    originals = rec._original_scores(inv, crit)
+                    avg = (sum(o.effective().score for o in originals)
+                           / len(originals)) if originals else 0.0
+                    contrib = avg * (crit.weight or 0.0) / 100.0
+                    sec = crit.section or _('(unsectioned)')
+                    sections.setdefault(sec, {'rows': [], 'sub': 0.0})
+                    sections[sec]['rows'].append(
+                        '<tr><td style="padding-left:18px;">%s</td>'
+                        '<td class="text-right">%.2f</td>'
+                        '<td class="text-right">%g%%</td>'
+                        '<td class="text-right">%.2f</td></tr>'
+                        % (esc(crit.name), avg, crit.weight or 0.0, contrib))
+                    sections[sec]['sub'] += contrib
+                sec_html = ''
+                for sec, data in sections.items():
+                    sec_html += (
+                        '<tr class="table-active"><td colspan="3"><b>%s</b>'
+                        '</td><td class="text-right"><b>%.2f</b></td></tr>%s'
+                        % (esc(sec), data['sub'], ''.join(data['rows'])))
+                # committee weighting table
+                comm_rows = ''
+                for c in comms:
+                    kind = rec._committee_kind(c)
+                    bucket = (line.technical_score if kind == 'technical'
+                              else line.commercial_score)
+                    weight = c.weight or 0.0
+                    comm_rows += (
+                        '<tr><td>%s</td><td>%s</td>'
+                        '<td class="text-right">%g%%</td>'
+                        '<td class="text-right">%.2f</td></tr>'
+                        % (esc(c.name or c.committee_type or ''),
+                           esc(kind), weight, bucket))
+                blocks.append(
+                    '<div style="margin-bottom:16px;border:1px solid #e5e7eb;'
+                    'border-radius:6px;padding:10px;">'
+                    '<h4 style="margin:0 0 6px;">#%s &nbsp; %s '
+                    '&nbsp;—&nbsp; overall <b>%.2f</b> '
+                    '(technical %.2f × %g%% + commercial %.2f × %g%%)</h4>'
+                    '<table class="table table-sm">'
+                    '<thead><tr><th>%s</th><th class="text-right">%s</th>'
+                    '<th class="text-right">%s</th>'
+                    '<th class="text-right">%s</th></tr></thead>'
+                    '<tbody>%s</tbody></table>'
+                    '%s'
+                    '<p class="small text-muted">%s</p>'
+                    % (line.rank or '—', esc(line.vendor_name or ''),
+                       line.combined_score, line.technical_score, tech_w,
+                       line.commercial_score, comm_w,
+                       _('Technical criterion / section'), _('Avg'),
+                       _('Weight'), _('Contribution'), sec_html,
+                       ('<table class="table table-sm"><thead><tr>'
+                        '<th>%s</th><th>%s</th><th class="text-right">%s</th>'
+                        '<th class="text-right">%s</th></tr></thead>'
+                        '<tbody>%s</tbody></table>'
+                        % (_('Committee'), _('Bucket'), _('Weight'),
+                           _('Bucket score'), comm_rows)) if comm_rows
+                       else '',
+                       esc(_('Commercial score = lowest normalized price / '
+                             'this price × 100. Weights are committee-'
+                             'derived when committees exist, else the '
+                             'configured combined weighting.'))))
+            rec.score_breakdown_html = ''.join(blocks)
+
     def action_reopen_technical(self):
         """Merge plan 4.4: APPROVED-CORRECTION reopen — the chair unlocks
         a locked technical stage BEFORE any commercial opening, with a
@@ -707,7 +803,38 @@ class BeastEvaluation(models.Model):
     # ------------------------------------------------------------------
     # Combined ranking (flow 9.9 — no black-box scoring)
     # ------------------------------------------------------------------
+    @staticmethod
+    def _committee_kind(committee):
+        """Which score bucket a committee contributes to: 'commercial' when
+        its type says so, else 'technical' (Operations/Finance/Safety/… all
+        assess the technical envelope)."""
+        label = (committee.committee_type or committee.name or '').lower()
+        return 'commercial' if 'commercial' in label else 'technical'
+
+    def _committee_weight_split(self):
+        """When the evaluation has weighted committees (req 14), the
+        committee weights ARE the technical/commercial split — one
+        authoritative weighting, not a second system. Returns
+        (tech_w, comm_w) normalised to 100, or None when there are no
+        committees covering both buckets (then the configured
+        combined_weights applies)."""
+        self.ensure_one()
+        comms = self.committee_ids
+        if not comms:
+            return None
+        tech = sum(c.weight or 0.0 for c in comms
+                   if self._committee_kind(c) == 'technical')
+        comm = sum(c.weight or 0.0 for c in comms
+                   if self._committee_kind(c) == 'commercial')
+        total = tech + comm
+        if total <= 0 or tech <= 0 or comm <= 0:
+            return None  # not a clean tech+commercial split → use the param
+        return tech / total * 100.0, comm / total * 100.0
+
     def _combined_weights(self):
+        split = self._committee_weight_split()
+        if split:
+            return split
         raw = self.env['ir.config_parameter'].sudo().get_param(
             PARAM_COMBINED_WEIGHTS, '70,30')
         try:
@@ -897,13 +1024,20 @@ class BeastEvaluation(models.Model):
                       '= %.2f.') % (lowest, lowest, price, comm_score))
                 combined = (tech_score * tech_w / 100.0
                             + comm_score * comm_w / 100.0)
+                weight_source = (
+                    _('committee weights (%s) — the weighted-committee '
+                      'hierarchy is the authoritative split')
+                    % ', '.join('%s %g%%' % (c.name or c.committee_type,
+                                             c.weight)
+                                for c in rec.committee_ids)
+                    if rec._committee_weight_split()
+                    else _('configuration %s') % PARAM_COMBINED_WEIGHTS)
                 basis.append(
                     _('Combined = technical %.2f x %.1f%% + commercial '
-                      '%.2f x %.1f%% = %.2f (weights "%s,%s" from '
-                      'configuration %s — never hardcoded).')
+                      '%.2f x %.1f%% = %.2f (weights from %s — never '
+                      'hardcoded).')
                     % (tech_score, tech_w, comm_score, comm_w, combined,
-                       ('%g' % tech_w), ('%g' % comm_w),
-                       PARAM_COMBINED_WEIGHTS))
+                       weight_source))
                 line = upsert(invitation, {
                     'technical_score': tech_score,
                     'normalized_price': price,

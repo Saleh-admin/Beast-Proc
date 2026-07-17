@@ -2,3 +2,4 @@
 from . import test_evaluation
 from . import test_evaluation_template
 from . import test_auto_evaluation
+from . import test_weighted_scoring

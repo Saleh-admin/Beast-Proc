@@ -611,6 +611,9 @@ class BeastTenderCriterion(models.Model):
     name = fields.Char(required=True)
     kind = fields.Selection(CRITERION_KINDS, required=True,
                             default='technical')
+    section = fields.Char(
+        help="Optional grouping within a kind (feeds the section-weight "
+             "layer of the weighted-score hierarchy / drill-down).")
     weight = fields.Float(
         help="Percentage weight; weights must total 100 per kind at release "
              "(TND-001). Frozen after release.")

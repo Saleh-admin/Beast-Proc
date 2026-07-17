@@ -64,7 +64,7 @@ class BeastSourcingCaseEval(models.Model):
                 Criterion.create({
                     'tender_id': tender.id, 'name': crit.name,
                     'kind': crit.kind, 'weight': crit.weight,
-                    'sequence': crit.sequence,
+                    'section': crit.section, 'sequence': crit.sequence,
                 })
 
         eval_vals = {'tender_id': tender.id}

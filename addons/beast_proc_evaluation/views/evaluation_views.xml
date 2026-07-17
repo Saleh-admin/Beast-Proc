@@ -211,6 +211,9 @@
                                     <field name="currency_id" invisible="1"/>
                                 </tree>
                             </field>
+                            <separator string="Weighted-score breakdown (drill-down)"/>
+                            <field name="score_breakdown_html" nolabel="1"
+                                   widget="html" readonly="1"/>
                         </page>
                         <page string="Moderation" name="moderation">
                             <field name="moderation_ids">
