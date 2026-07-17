@@ -255,6 +255,74 @@ class TestPrSubmission(TransactionCase):
         pr.line_ids[0].write({'quantity': 3})
         self.assertEqual(pr.line_ids[0].quantity, 3)
 
+    def test_targeted_return_v2_flags_scope_and_resume(self):
+        """Merge plan batch 2.4: the refusal flags specific LINES — only
+        they reopen; the header and unrelated lines stay frozen; the
+        resubmission resumes the SAME workflow instance and clears the
+        scope."""
+        approver = self.env['res.users'].create({
+            'name': 'Return Approver', 'login': 'beast_return_appr',
+            'email': 'beast_return_appr@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('approvals.group_approval_user').id,
+                self.env.ref('purchase.group_purchase_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id])],
+        })
+        self.env['beast.approval.matrix'].create({
+            'stage_code': 'business_review',
+            'value_from': 0, 'value_to': 0,
+            'approver_user_id': approver.id,
+        })
+        pr = self._pr(lines=[
+            self._line_vals(),
+            self._line_vals(item=self.cleaning, price_estimate=100.0)])
+        pr.action_submit()
+        instance = pr.beast_instance_id
+        instance.advance(reason='to review')
+        self.assertEqual(pr.state, 'business_review')
+        request = instance.sudo().approval_request_ids
+        flagged, frozen = pr.line_ids[0], pr.line_ids[1]
+        submitted = instance.workflow_id.get_stage('submitted')
+        wizard = self.env['beast.approval.refuse.wizard'].with_user(
+            approver).create({
+                'request_id': request.id,
+                'return_stage_id': submitted.id,
+                'instruction': 'Fix the laptop quantity',
+                'flagged_line_ids': [(6, 0, flagged.ids)]})
+        self.assertIn(flagged, wizard.allowed_line_ids)
+        wizard.action_refuse()
+        # the record lands in the EDITABLE 'returned' state, scope stamped
+        self.assertEqual(pr.state, 'returned')
+        self.assertEqual(pr.return_flagged_line_ids, flagged)
+        self.assertIn('Fix the laptop quantity', pr.return_instruction)
+        self.assertIn('RETURNED', pr.next_action_hint)
+        # only the flagged line reopens
+        flagged.write({'quantity': 5})
+        with self.assertRaises(BeastProcError):
+            frozen.write({'quantity': 9})
+        with self.assertRaises(BeastProcError):
+            pr.write({'org_unit_ref': 'BU-OTHER'})
+        # resubmission RESUMES the same instance and clears the scope
+        pr.action_submit()
+        self.assertEqual(pr.beast_instance_id, instance)
+        self.assertEqual(pr.state, 'submitted')
+        self.assertFalse(pr.return_flagged_line_ids)
+        self.assertFalse(pr.return_instruction)
+
+    def test_plain_return_reopens_whole_record(self):
+        """A return WITHOUT flagged lines keeps the historical semantics:
+        the whole record (header + every line) reopens."""
+        pr = self._pr(lines=[self._line_vals(),
+                             self._line_vals(item=self.cleaning)])
+        pr.action_submit()
+        pr.beast_return_to('submitted', 'rework everything')
+        self.assertEqual(pr.state, 'returned')
+        pr.write({'org_unit_ref': 'BU-OTHER'})
+        pr.line_ids[1].write({'quantity': 4})
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+
     def test_copy_resets_reference_state_and_snapshots(self):
         pr = self._pr()
         pr.action_submit()

@@ -54,7 +54,12 @@ class BeastTransactionMixin(models.AbstractModel):
     # ------------------------------------------------------------------
     def beast_start_workflow(self, workflow_code):
         self.ensure_one()
-        return self.env['beast.workflow.instance'].start(self, workflow_code)
+        instance = self.env['beast.workflow.instance'].start(
+            self, workflow_code)
+        # beast_instance_id is a non-stored compute without depends: any
+        # value cached before the start would stay stale — drop it
+        self.invalidate_cache(fnames=['beast_instance_id'], ids=self.ids)
+        return instance
 
     def beast_advance(self, reason=None, fast_track=None):
         self.ensure_one()

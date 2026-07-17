@@ -153,6 +153,11 @@ class BeastWorkflowInstance(models.Model):
             return self.advance(
                 reason=_('%s — pass-through milestone, auto-advanced.')
                 % stage.name)
+        if self.env.context.get('beast_workflow_returning'):
+            # a targeted return: the record is with the requester for
+            # correction — the stage owner is (re)notified at
+            # resume_after_return(), not now; WF-RETURN already fired
+            return
         self._notify_stage_owner(stage)
         # V-2608 §14: the configurable notification catalogue fires on
         # every stage entry (rules match 'WF-ENTER:<stage code>')
@@ -234,10 +239,44 @@ class BeastWorkflowInstance(models.Model):
             self._set_timeline_status(self.current_stage_id, 'returned', reason)
             self._audit('WF-RETURN', self.current_stage_id, reason=reason)
             self._close_stage_tasks(self.current_stage_id, 'cancelled')
-        self._enter_stage(target, note=reason)
+        # beast_workflow_returning: the record is back in the REQUESTER's
+        # hands — stage side-effects that presume a decision-ready record
+        # (approval requests) hold off until resume_after_return()
+        self.with_context(
+            beast_workflow_returning=True)._enter_stage(target, note=reason)
+        if self._record_supports_returned_state():
+            # the record spends the correction window in its dedicated
+            # 'returned' state — that is what unlocks the (flagged) content
+            self._sync_record_state('returned')
         self.env['beast.notification.rule'].sudo().fire(
             'WF-RETURN', self._record(),
             body=_('Returned for correction: %s') % (reason or ''))
+        return True
+
+    def _record_supports_returned_state(self):
+        """True when the governed record's state machine has a dedicated
+        'returned' value (PRs do; technical hosts like res.partner don't)."""
+        self.ensure_one()
+        record = self._record()
+        field = record.exists() and record._fields.get('state')
+        selection = getattr(field, 'selection', None)
+        return (isinstance(selection, (list, tuple))
+                and any(value == 'returned' for value, _label in selection))
+
+    def resume_after_return(self, note=None):
+        """The corrected record was resubmitted: leave the 'returned' state,
+        restart the current stage's clock and (re)notify its owner. The
+        stage itself was already re-entered by return_to — this completes
+        the half-open re-entry once the requester hands the record back."""
+        self.ensure_one()
+        stage = self.current_stage_id
+        note = note or _('Resubmitted after correction.')
+        self._audit('WF-RESUME', stage, reason=note)
+        self._post_timeline(stage, 'current', note)
+        self._sync_record_state(stage.code)
+        self._notify_stage_owner(stage)
+        self.env['beast.notification.rule'].sudo().fire(
+            'WF-ENTER:%s' % stage.code, self._record())
         return True
 
     def reject(self, reason):

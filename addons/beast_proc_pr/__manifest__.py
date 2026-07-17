@@ -24,6 +24,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'data/ir_sequence_data.xml',
         'data/beast_pr_workflow.xml',
         'views/beast_pr_views.xml',
+        'views/refuse_wizard_ext_views.xml',
     ],
     'application': False,
     'installable': True,

@@ -23,8 +23,18 @@ class BeastWorkflowInstance(models.Model):
 
     def _enter_stage(self, stage, note=None, fast_track=None):
         res = super()._enter_stage(stage, note=note, fast_track=fast_track)
-        if stage.is_approval:
+        if stage.is_approval and not self.env.context.get(
+                'beast_workflow_returning'):
+            # a targeted return hands the record to the REQUESTER first —
+            # the fronting approval (re)opens at resume_after_return(),
+            # resolved against the CORRECTED amounts, not the stale ones
             self._open_stage_approval(stage)
+        return res
+
+    def resume_after_return(self, note=None):
+        res = super().resume_after_return(note=note)
+        if self.current_stage_id.is_approval:
+            self._open_stage_approval(self.current_stage_id)
         return res
 
     def _open_stage_approval(self, stage):

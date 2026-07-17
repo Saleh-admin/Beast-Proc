@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_refuse_wizard_form_pr_lines" model="ir.ui.view">
+        <field name="name">beast.approval.refuse.wizard.form.pr.lines</field>
+        <field name="model">beast.approval.refuse.wizard</field>
+        <field name="inherit_id" ref="beast_proc_approvals.view_beast_approval_refuse_wizard_form"/>
+        <field name="arch" type="xml">
+            <field name="return_stage_id" position="after">
+                <field name="allowed_line_ids" invisible="1"/>
+                <field name="flagged_line_ids" widget="many2many_tags"
+                       options="{'no_create': True}"
+                       attrs="{'invisible': [('allowed_line_ids', '=', [])]}"/>
+            </field>
+        </field>
+    </record>
+</odoo>

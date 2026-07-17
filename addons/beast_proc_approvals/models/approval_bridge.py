@@ -315,6 +315,14 @@ class ApprovalRequest(models.Model):
             if instruction:
                 reason = _('Approval refused: %s — CORRECTION REQUIRED: '
                            '%s') % (self.name, instruction)
+            flagged_ids = self.env.context.get(
+                'beast_refusal_flagged_line_ids') or []
+            if (record._name == 'beast.proc.request'
+                    and 'return_flagged_line_ids' in record._fields):
+                record.sudo().write({
+                    'return_flagged_line_ids': [(6, 0, flagged_ids)],
+                    'return_instruction': instruction or reason,
+                })
             self.env['beast.notification.rule'].sudo().fire(
                 'APR-REFUSED', record, body=reason)
             instance.return_to(target.code, reason)

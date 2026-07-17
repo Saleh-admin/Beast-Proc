@@ -159,6 +159,17 @@ class BeastProcRequest(models.Model):
         string='My Pending Approval',
         help="The open approval request of this PR awaiting the CURRENT "
              "user's decision — approve/refuse without leaving the page.")
+    return_flagged_line_ids = fields.Many2many(
+        'beast.proc.request.line', 'beast_pr_return_line_rel',
+        'request_id', 'line_id', string='Flagged for Correction',
+        copy=False, readonly=True,
+        help="Targeted return v2 (Ticket 9.2): ONLY these lines reopen on "
+             "a return — unrelated content stays frozen. Empty = the whole "
+             "record reopens (historical behavior).")
+    return_instruction = fields.Text(
+        readonly=True, copy=False, string='Correction Instruction',
+        help="What the approver flagged for correction — shown until "
+             "resubmission.")
     my_claimable_approval_id = fields.Many2one(
         'approval.request', compute='_compute_approvals',
         string='My Claimable Approval',
@@ -407,7 +418,14 @@ class BeastProcRequest(models.Model):
     def _compute_next_action_hint(self):
         for rec in self:
             hint = False
-            if rec.state in ('draft', 'returned'):
+            if rec.state == 'returned' and rec.return_instruction:
+                hint = _('RETURNED for correction: %s%s Fix and resubmit.') % (
+                    rec.return_instruction,
+                    rec.return_flagged_line_ids and
+                    _(' (flagged: %s).') % ', '.join(
+                        rec.return_flagged_line_ids.mapped('display_name'))
+                    or ' ')
+            elif rec.state in ('draft', 'returned'):
                 hint = _('Draft — complete the request (department, '
                          'dimensions, lines, documents) and Submit.')
             elif rec.state == 'submitted':
@@ -810,6 +828,22 @@ class BeastProcRequest(models.Model):
                         required_action=_('Request a targeted return to reopen the '
                                           'content that must change.'),
                         reference=rec.reference)
+                if rec.state == 'returned' and rec.return_flagged_line_ids \
+                        and not self.env.context.get('beast_pr_resubmitting'):
+                    # targeted return v2: the return flagged specific
+                    # LINES — unrelated header content stays frozen
+                    self.env['beast.error.code'].raise_error(
+                        'APR-001',
+                        reason=_('This targeted return reopened only the '
+                                 'flagged line(s): %s. The header stays '
+                                 'frozen.') % ', '.join(
+                            rec.return_flagged_line_ids.mapped(
+                                'display_name')),
+                        required_action=_('Correct the flagged lines per '
+                                          'the instruction, then resubmit; '
+                                          'other changes need a full '
+                                          'return.'),
+                        reference=rec.reference)
         res = super().write(vals)
         # sourcing-pack uploads register as controlled documents IMMEDIATELY
         # (they tally into the Documents counter from the moment of upload,
@@ -869,6 +903,10 @@ class BeastProcRequest(models.Model):
     # ------------------------------------------------------------------
     def action_submit(self):
         self.ensure_one()
+        # the submission machinery's own writes (dimension defaults,
+        # snapshots, cost strings) are validated system behavior — the
+        # flagged-line scope guards target MANUAL edits only
+        self = self.with_context(beast_pr_resubmitting=True)
         Err = self.env['beast.error.code']
         today = fields.Date.context_today(self)
         ref = self.reference
@@ -1096,12 +1134,31 @@ class BeastProcRequest(models.Model):
             reason=_('PR submitted — snapshot frozen (%s line(s), total %s %s)')
             % (len(self.line_ids), self.amount_total, self.currency_id.name),
             config_version_ref=self.config_snapshot)
+        was_returned = self.state == 'returned'
+        if self.return_flagged_line_ids or self.return_instruction:
+            self.sudo().write({'return_flagged_line_ids': [(5, 0, 0)],
+                               'return_instruction': False})
         self.env['beast.notification.rule'].sudo().fire(
             'PR-SUBMIT', self,
             body=_('Purchase request %s submitted (%d line(s), total '
                    '%s %s).') % (self.reference, len(self.line_ids),
                                  self.amount_total, self.currency_id.name))
-        self.beast_start_workflow('BEAST.PR')
+        # direct search, NOT the beast_instance_id compute: reading the
+        # non-stored compute before start() would cache it EMPTY for the
+        # whole transaction (it has no depends to invalidate it)
+        instance = self.env['beast.workflow.instance'].search(
+            [('model_name', '=', self._name), ('res_id', '=', self.id)],
+            order='id desc', limit=1)
+        if was_returned and instance and instance.status == 'running' \
+                and instance.current_stage_id:
+            # resubmission after a targeted return: the SAME instance
+            # resumes at the return-target stage — history stays on one
+            # timeline, the fronting approval reopens against the
+            # corrected content
+            instance.resume_after_return(
+                note=_('Resubmitted after correction.'))
+        else:
+            self.beast_start_workflow('BEAST.PR')
         return True
 
     def action_cancel(self):
@@ -1279,6 +1336,19 @@ class BeastProcRequestLine(models.Model):
                     reason=_('Submitted content is frozen (version preservation).'),
                     required_action=_('Request a targeted return to reopen the '
                                       'content that must change.'),
+                    reference=line.request_id.reference)
+            flagged = line.request_id.return_flagged_line_ids
+            if (line.request_id.state == 'returned' and flagged
+                    and line not in flagged
+                    and not self.env.context.get('beast_pr_resubmitting')):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('This targeted return reopened only line(s) '
+                             '%s — "%s" stays frozen.')
+                    % (', '.join(flagged.mapped('display_name')),
+                       line.display_name),
+                    required_action=_('Correct the flagged lines per the '
+                                      'instruction, then resubmit.'),
                     reference=line.request_id.reference)
 
     @api.model_create_multi

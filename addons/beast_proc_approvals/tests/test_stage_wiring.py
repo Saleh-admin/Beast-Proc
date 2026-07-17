@@ -159,6 +159,29 @@ class TestApprovalStageWiring(TransactionCase):
         self.assertIn('CORRECTION REQUIRED', note or '')
         self.assertIn('line 2', note or '')
 
+    def test_return_defers_approval_reopen_until_resume(self):
+        """Targeted return v2: returning INTO an approval stage does not
+        reopen the fronting request while the requester corrects — it
+        reopens at resume_after_return(), resolved against the corrected
+        content."""
+        instance = self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.WIRE')
+        instance.advance(reason='to review')
+        request = instance.sudo().approval_request_ids
+        request.with_user(self.approver).action_approve()
+        self.assertEqual(instance.current_stage_id.code, 'approved')
+        instance.return_to('business_review', 'unit price wrong')
+        live = instance.sudo().approval_request_ids.filtered(
+            lambda r: r.request_status in ('new', 'pending',
+                                           'under_approval'))
+        self.assertFalse(live)   # correction window: nobody is asked yet
+        instance.resume_after_return()
+        live = instance.sudo().approval_request_ids.filtered(
+            lambda r: r.request_status in ('new', 'pending',
+                                           'under_approval'))
+        self.assertEqual(len(live), 1)
+        self.assertEqual(live.beast_stage_code, 'business_review')
+
     def test_non_approver_decision_raises_clearly(self):
         """The legacy app silently no-ops when a non-approver clicks
         Approve — on BEAST requests that must be a loud, named refusal."""

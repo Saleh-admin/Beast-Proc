@@ -45,10 +45,15 @@ class BeastApprovalRefuseWizard(models.TransientModel):
                 wizard.return_stage_id = wizard.allowed_stage_ids.sorted(
                     'sequence')[:1]
 
+    def _refusal_context(self):
+        self.ensure_one()
+        return {
+            'beast_return_stage_code': self.return_stage_id.code,
+            'beast_refusal_instruction': self.instruction,
+        }
+
     def action_refuse(self):
         self.ensure_one()
         self.request_id.with_context(
-            beast_return_stage_code=self.return_stage_id.code,
-            beast_refusal_instruction=self.instruction,
-        ).action_refuse()
+            **self._refusal_context()).action_refuse()
         return {'type': 'ir.actions.act_window_close'}
