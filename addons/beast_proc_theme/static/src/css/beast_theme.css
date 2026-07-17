@@ -111,15 +111,19 @@
    SAP-ECC-flavoured density on a coherent modern Odoo base.
    ========================================================================== */
 :root {
-    --beast-ink: #14141a;          /* brand near-black */
+    --beast-ink: #14141a;          /* brand near-black (shell + text) */
     --beast-ink-soft: #23232e;
-    --beast-gold: #d4af37;         /* brand accent */
-    --beast-paper: #f7f7f9;
-    --beast-border: #d8dade;
+    --beast-primary: #0f766e;      /* teal — the single primary action */
+    --beast-primary-soft: #0b5d57; /* teal hover / active */
+    --beast-accent: #6d5a8c;       /* muted purple — accents/identity */
+    --beast-accent-soft: #efeaf6;  /* muted purple wash */
+    --beast-gold: #6d5a8c;         /* legacy alias → accent (compat) */
+    --beast-paper: #f6f7f8;        /* light gray workspace */
+    --beast-border: #dcdfe4;       /* thin borders */
     --beast-pass: #1f7a4d;
     --beast-warn: #b8860b;
     --beast-fail: #b02a37;
-    --beast-info: #2c6aa0;
+    --beast-info: #0f766e;
     --beast-radius: 3px;
     --beast-density-row: 4px;      /* list row vertical padding */
     --beast-density-cell: 8px;     /* list cell horizontal padding */
@@ -128,12 +132,21 @@
 /* ---- application shell: BEAST identity ---------------------------------- */
 .o_web_client .o_main_navbar {
     background-color: var(--beast-ink);
-    border-bottom: 2px solid var(--beast-gold);
+    border-bottom: 2px solid var(--beast-accent);
 }
 .o_web_client .o_main_navbar .o_menu_brand {
-    color: var(--beast-gold);
+    color: #fff;
     font-weight: 700;
     letter-spacing: 0.04em;
+}
+.o_web_client .o_main_navbar .o_menu_brand::after {
+    content: "";
+    display: inline-block;
+    width: 6px; height: 6px;
+    margin-left: 6px;
+    border-radius: 50%;
+    background: var(--beast-accent);
+    vertical-align: middle;
 }
 
 /* ---- dense but readable lists ------------------------------------------- */
@@ -186,20 +199,38 @@
     padding: 2px 8px;
 }
 .o_web_client .o_arrow_button_current {
-    background-color: var(--beast-ink) !important;
+    background-color: var(--beast-accent) !important;
     color: #fff !important;
 }
 
-/* ---- button hierarchy: one primary, calm secondaries, loud destructive -- */
+/* ---- button hierarchy: one TEAL primary, calm secondaries, loud danger -- */
 .o_web_client .o_form_statusbar .btn-primary,
-.o_web_client .o_list_buttons .btn-primary {
-    background-color: var(--beast-ink);
-    border-color: var(--beast-ink);
+.o_web_client .o_list_buttons .btn-primary,
+.o_web_client .o_statusbar_buttons .btn-primary,
+.o_web_client .modal-footer .btn-primary {
+    background-color: var(--beast-primary);
+    border-color: var(--beast-primary);
 }
 .o_web_client .o_form_statusbar .btn-primary:hover,
-.o_web_client .o_list_buttons .btn-primary:hover {
-    background-color: var(--beast-ink-soft);
-    border-color: var(--beast-ink-soft);
+.o_web_client .o_list_buttons .btn-primary:hover,
+.o_web_client .o_statusbar_buttons .btn-primary:hover,
+.o_web_client .modal-footer .btn-primary:hover {
+    background-color: var(--beast-primary-soft);
+    border-color: var(--beast-primary-soft);
+}
+/* secondary actions: white, thin border, calm */
+.o_web_client .o_form_statusbar .btn-secondary,
+.o_web_client .o_statusbar_buttons .btn-secondary {
+    background-color: #fff;
+    border-color: var(--beast-border);
+    color: var(--beast-ink-soft);
+}
+/* stat buttons + section separators take the muted-purple accent */
+.o_web_client .oe_button_box .oe_stat_button:hover {
+    border-left-color: var(--beast-accent) !important;
+}
+.o_web_client .o_form_view .o_horizontal_separator {
+    color: var(--beast-accent);
 }
 .o_web_client .o_form_statusbar button[name="action_refuse_request"],
 .o_web_client .o_form_statusbar button[name="action_reject"] {
