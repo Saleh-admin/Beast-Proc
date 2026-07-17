@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_pr_amend_wizard_form" model="ir.ui.view">
+        <field name="name">beast.pr.amend.wizard.form</field>
+        <field name="model">beast.pr.amend.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Controlled Amendment">
+                <p class="text-muted">
+                    The request returns to Business Review and the WHOLE
+                    approval chain re-runs on the amended content.
+                    Re-approvers see a field-by-field comparison of what
+                    changed. The amendment reason is audited.
+                </p>
+                <group>
+                    <field name="request_id" invisible="1"/>
+                    <field name="reason"
+                           placeholder="What must change on the approved content, and why."/>
+                </group>
+                <footer>
+                    <button name="action_amend" type="object"
+                            string="Open Amendment" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"
+                            class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_pr_amend_wizard" model="ir.actions.act_window">
+        <field name="name">Controlled Amendment</field>
+        <field name="res_model">beast.pr.amend.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

@@ -170,6 +170,13 @@ class BeastProcRequest(models.Model):
         readonly=True, copy=False, string='Correction Instruction',
         help="What the approver flagged for correction — shown until "
              "resubmission.")
+    split_origin_id = fields.Many2one(
+        'beast.proc.request', string='Split From', readonly=True,
+        copy=False, index=True,
+        help="Governed split lineage: the request these lines were carved "
+             "out of.")
+    split_child_ids = fields.One2many(
+        'beast.proc.request', 'split_origin_id', string='Split Into')
     my_claimable_approval_id = fields.Many2one(
         'approval.request', compute='_compute_approvals',
         string='My Claimable Approval',
@@ -210,6 +217,22 @@ class BeastProcRequest(models.Model):
             if rec.department_id:
                 rec.org_unit_ref = (rec.department_id.complete_name
                                     or rec.department_id.name)
+
+    @api.onchange('context_type')
+    def _onchange_context_type(self):
+        """Flipping Corporate ↔ Event clears the now-incompatible keys
+        (merge plan 2.4): a Corporate request carries no event identity;
+        an Event request is scoped by its event, not a business
+        department — stale keys would leak into matrix scoping."""
+        for rec in self:
+            if rec.context_type == 'corporate':
+                rec.event_ref = False
+                event_dim = rec._event_dimension()
+                if event_dim and event_dim.field_name in rec._fields:
+                    rec[event_dim.field_name] = False
+            elif rec.context_type == 'event':
+                rec.department_id = False
+                rec.org_unit_ref = False
 
     def _event_dimension(self):
         """The financial dimension that IS the event identity: the enabled
@@ -1135,9 +1158,16 @@ class BeastProcRequest(models.Model):
             % (len(self.line_ids), self.amount_total, self.currency_id.name),
             config_version_ref=self.config_snapshot)
         was_returned = self.state == 'returned'
+        correction = self.return_instruction
         if self.return_flagged_line_ids or self.return_instruction:
             self.sudo().write({'return_flagged_line_ids': [(5, 0, 0)],
                                'return_instruction': False})
+        # immutable content version (v1 = original submission, v2+ =
+        # resubmissions) — re-approvers decide on the version DIFF
+        self._record_submitted_version(
+            _('Resubmission — %s') % correction if correction
+            else (_('Resubmission after correction.') if was_returned
+                  else _('Initial submission.')))
         self.env['beast.notification.rule'].sudo().fire(
             'PR-SUBMIT', self,
             body=_('Purchase request %s submitted (%d line(s), total '

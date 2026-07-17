@@ -323,6 +323,164 @@ class TestPrSubmission(TransactionCase):
         pr.action_submit()
         self.assertEqual(pr.state, 'submitted')
 
+    # ------------------------------------------------------------------
+    # Merge plan 2.4: context flip hygiene + apply-common-details wizard
+    # ------------------------------------------------------------------
+    def test_context_flip_clears_incompatible_keys(self):
+        dim, account = self._enable_event_dimension()
+        dept = self.env['hr.department'].create({'name': 'Flip Dept'})
+        pr = self._pr(org_unit_ref=False, department_id=dept.id)
+        # corporate → event: business-org keys drop
+        pr.context_type = 'event'
+        pr._onchange_context_type()
+        self.assertFalse(pr.department_id)
+        self.assertFalse(pr.org_unit_ref)
+        # event (with identity set) → corporate: event keys drop
+        pr.write({dim.field_name: account.id, 'event_ref': 'SS27'})
+        pr.context_type = 'corporate'
+        pr._onchange_context_type()
+        self.assertFalse(pr.event_ref)
+        self.assertFalse(pr[dim.field_name])
+
+    def test_apply_common_details_wizard(self):
+        common = self.env['account.analytic.account'].create(
+            {'name': 'PRT-COMMON', 'code': 'PRTCMN'})
+        pr = self._pr(lines=[
+            self._line_vals(),
+            self._line_vals(item=self.cleaning,
+                            analytic_account_ids_level_1=False)])
+        wizard = self.env['beast.pr.apply.common.wizard'].create({
+            'request_id': pr.id,
+            'analytic_account_ids_level_1': common.id})
+        wizard.action_apply()   # fill-gaps mode (default)
+        self.assertEqual(pr.line_ids[0].analytic_account_ids_level_1,
+                         self.aa[1])   # existing value kept
+        self.assertEqual(pr.line_ids[1].analytic_account_ids_level_1,
+                         common)       # gap filled
+        # overwrite mode, scoped to line 1 only
+        wizard2 = self.env['beast.pr.apply.common.wizard'].create({
+            'request_id': pr.id,
+            'line_ids': [(6, 0, pr.line_ids[0].ids)],
+            'analytic_account_ids_level_1': common.id,
+            'only_empty': False})
+        wizard2.action_apply()
+        self.assertEqual(pr.line_ids[0].analytic_account_ids_level_1, common)
+        # governance intact: frozen lines refuse the stamp like any edit
+        pr.action_submit()
+        wizard3 = self.env['beast.pr.apply.common.wizard'].create({
+            'request_id': pr.id,
+            'analytic_account_ids_level_1': self.aa[2].id,
+            'only_empty': False})
+        with self.assertRaises(BeastProcError):
+            wizard3.action_apply()
+
+    def test_governed_split_moves_lines_to_new_pr(self):
+        pr = self._pr(lines=[
+            self._line_vals(),
+            self._line_vals(item=self.cleaning),
+            self._line_vals(item=self.generator)])
+        carve = pr.line_ids[2]
+        wizard = self.env['beast.pr.split.wizard'].create({
+            'request_id': pr.id,
+            'line_ids': [(6, 0, carve.ids)],
+            'reason': 'Budget covers only the first two lines.'})
+        action = wizard.action_split()
+        new_pr = self.env['beast.proc.request'].browse(action['res_id'])
+        self.assertEqual(new_pr.state, 'draft')
+        self.assertEqual(new_pr.split_origin_id, pr)
+        self.assertEqual(new_pr.line_ids, carve)
+        self.assertEqual(len(pr.line_ids), 2)
+        self.assertIn(new_pr, pr.split_child_ids)
+        Audit = self.env['beast.audit.event']
+        for rec in (pr, new_pr):
+            self.assertTrue(Audit.search([
+                ('model_name', '=', rec._name), ('res_id', '=', rec.id),
+                ('action_code', '=', 'PR-SPLIT')]))
+        # both sides remain independently submittable
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+
+    def test_split_blocked_when_frozen_scoped_or_total(self):
+        pr = self._pr(lines=[self._line_vals(),
+                             self._line_vals(item=self.cleaning)])
+        Wizard = self.env['beast.pr.split.wizard']
+        # frozen content: no split after submission
+        pr.action_submit()
+        wizard = Wizard.create({
+            'request_id': pr.id,
+            'line_ids': [(6, 0, pr.line_ids[0].ids)],
+            'reason': 'x'})
+        with self.assertRaises(BeastProcError):
+            wizard.action_split()
+        # scoped targeted return: only flagged lines reopened → no split
+        pr.sudo().write({
+            'return_flagged_line_ids': [(6, 0, pr.line_ids[0].ids)]})
+        pr.with_context(beast_workflow_engine=True).write(
+            {'state': 'returned'})
+        with self.assertRaises(BeastProcError):
+            wizard.action_split()
+        # moving EVERY line is not a split
+        pr2 = self._pr(lines=[self._line_vals()])
+        wizard2 = Wizard.create({
+            'request_id': pr2.id,
+            'line_ids': [(6, 0, pr2.line_ids.ids)],
+            'reason': 'x'})
+        with self.assertRaises(BeastProcError):
+            wizard2.action_split()
+
+    def test_version_snapshots_and_controlled_amendment(self):
+        approver = self.env['res.users'].create({
+            'name': 'Amend Approver', 'login': 'beast_amend_appr',
+            'email': 'beast_amend_appr@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('approvals.group_approval_user').id,
+                self.env.ref('purchase.group_purchase_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id])],
+        })
+        self.env['beast.approval.matrix'].create({
+            'stage_code': 'business_review',
+            'value_from': 0, 'value_to': 0,
+            'approver_user_id': approver.id,
+        })
+        pr = self._pr(lines=[self._line_vals(),
+                             self._line_vals(item=self.cleaning)])
+        pr.action_submit()
+        # v1 recorded at first submission; no diff yet
+        self.assertEqual(pr.version_count, 1)
+        self.assertEqual(pr.version_ids.version_no, 1)
+        self.assertFalse(pr.version_diff_html)
+        # snapshots are append-only evidence
+        with self.assertRaises(BeastProcError):
+            pr.version_ids.write({'reason': 'tampered'})
+        with self.assertRaises(BeastProcError):
+            pr.version_ids.unlink()
+        # amendment refuses pre-approval states
+        wizard = self.env['beast.pr.amend.wizard'].create({
+            'request_id': pr.id, 'reason': 'Need seven units, not two.'})
+        with self.assertRaises(BeastProcError):
+            wizard.action_amend()
+        # approved content (engine-placed in sourcing) → amendment opens
+        pr.with_context(beast_workflow_engine=True).write(
+            {'state': 'sourcing'})
+        wizard.action_amend()
+        self.assertEqual(pr.state, 'returned')
+        self.assertIn('seven units', pr.return_instruction)
+        pr.line_ids[0].write({'quantity': 7})
+        # resubmission: v2 recorded, chain re-runs from Business Review,
+        # and the diff shows exactly what the re-approval decides on
+        pr.action_submit()
+        self.assertEqual(pr.state, 'business_review')
+        self.assertEqual(pr.version_count, 2)
+        self.assertIn('7', pr.version_diff_html)
+        request = pr.beast_instance_id.sudo().approval_request_ids.filtered(
+            lambda r: r.request_status in ('new', 'pending',
+                                           'under_approval'))
+        self.assertEqual(request.beast_stage_code, 'business_review')
+        self.assertTrue(self.env['beast.audit.event'].search([
+            ('model_name', '=', pr._name), ('res_id', '=', pr.id),
+            ('action_code', '=', 'PR-AMEND')]))
+
     def test_copy_resets_reference_state_and_snapshots(self):
         pr = self._pr()
         pr.action_submit()

@@ -3,3 +3,8 @@ access_beast_proc_request_user,beast.proc.request user,model_beast_proc_request,
 access_beast_proc_request_admin,beast.proc.request admin,model_beast_proc_request,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_proc_request_line_user,beast.proc.request.line user,model_beast_proc_request_line,beast_proc_core.group_beast_user,1,1,1,1
 access_beast_proc_request_line_admin,beast.proc.request.line admin,model_beast_proc_request_line,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_pr_apply_common_wizard_user,beast.pr.apply.common.wizard user,model_beast_pr_apply_common_wizard,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_pr_split_wizard_user,beast.pr.split.wizard user,model_beast_pr_split_wizard,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_pr_version_user,beast.pr.version user,model_beast_pr_version,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_pr_version_admin,beast.pr.version admin,model_beast_pr_version,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_pr_amend_wizard_user,beast.pr.amend.wizard user,model_beast_pr_amend_wizard,beast_proc_core.group_beast_user,1,1,1,1

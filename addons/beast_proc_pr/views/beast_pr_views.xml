@@ -35,6 +35,10 @@
                     <button name="action_validate_budget" type="object"
                             string="Validate Budget"
                             attrs="{'invisible': [('state', 'in', ('draft', 'closed', 'rejected', 'cancelled'))]}"/>
+                    <button name="%(action_beast_pr_amend_wizard)d" type="action"
+                            string="Request Amendment"
+                            states="sourcing,tendering,evaluation"
+                            help="Controlled post-approval amendment: the request returns to Business Review and the whole approval chain re-runs on the amended content."/>
                     <button name="action_cancel" type="object" string="Cancel"
                             states="draft"
                             confirm="Cancel this purchase request? The record and its audit trail are preserved."/>
@@ -171,6 +175,23 @@
                                  (open the row) — header dimensions inherit
                                  into lines anyway (precedence line →
                                  header → rule default). -->
+                            <div class="mb-2"
+                                 attrs="{'invisible': [('state', 'not in', ('draft', 'returned'))]}">
+                                <button name="%(action_beast_pr_apply_common_wizard)d"
+                                        type="action" string="Apply Common Details"
+                                        icon="fa-magic" class="btn-secondary"
+                                        help="Stamp shared GL / financial dimensions across the lines in one step."/>
+                                <button name="%(action_beast_pr_split_wizard)d"
+                                        type="action" string="Split Request"
+                                        icon="fa-scissors" class="btn-secondary"
+                                        help="Carve lines out into their own governed request — the audited alternative to partial budget clearance."/>
+                            </div>
+                            <group attrs="{'invisible': [('split_origin_id', '=', False), ('split_child_ids', '=', [])]}">
+                                <field name="split_origin_id" readonly="1"
+                                       attrs="{'invisible': [('split_origin_id', '=', False)]}"/>
+                                <field name="split_child_ids" widget="many2many_tags"
+                                       attrs="{'invisible': [('split_child_ids', '=', [])]}"/>
+                            </group>
                             <field name="line_ids"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}">
                                 <tree editable="bottom"
@@ -288,6 +309,22 @@
                                 <field name="description" nolabel="1"
                                        attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                             </group>
+                        </page>
+                        <page string="Versions" name="page_versions"
+                              attrs="{'invisible': [('version_count', '=', 0)]}">
+                            <field name="version_count" invisible="1"/>
+                            <group string="What changed (latest two versions)"
+                                   attrs="{'invisible': [('version_count', '&lt;', 2)]}">
+                                <field name="version_diff_html" nolabel="1"/>
+                            </group>
+                            <field name="version_ids" readonly="1">
+                                <tree>
+                                    <field name="version_no"/>
+                                    <field name="create_date" string="Submitted At"/>
+                                    <field name="created_by_id"/>
+                                    <field name="reason"/>
+                                </tree>
+                            </field>
                         </page>
                     </notebook>
                     </div>
