@@ -38,3 +38,5 @@ access_beast_integration_event_admin,beast.integration.event admin,model_beast_i
 access_beast_config_simulator_admin,beast.config.simulator admin,model_beast_config_simulator,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_comment_user,beast.comment user,model_beast_comment,beast_proc_core.group_beast_user,1,1,1,0
 access_beast_comment_admin,beast.comment admin,model_beast_comment,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_spend_pool_user,beast.spend.pool user,model_beast_spend_pool,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_spend_pool_admin,beast.spend.pool admin,model_beast_spend_pool,beast_proc_core.group_beast_admin,1,1,1,1

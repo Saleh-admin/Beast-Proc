@@ -109,6 +109,18 @@ class BeastProcRequest(models.Model):
         help="Technical event key — auto-filled from the Event financial "
              "dimension at submission (the event IS a dimension value; "
              "there is no separate event field).")
+    spend_pool_id = fields.Many2one(
+        'beast.spend.pool', string='Spend Pool', tracking=True,
+        help="Procurement-strategy classification: drives the route, "
+             "evaluation template, survey, committee, required documents "
+             "and approval scope. Suggested from the catalogue / amount; "
+             "the requester or buyer may override.")
+    suggested_spend_pool_id = fields.Many2one(
+        'beast.spend.pool', string='Suggested Spend Pool',
+        compute='_compute_suggested_spend_pool',
+        help="System suggestion from the catalogue lines (an item's "
+             "suggested pool) or, failing that, the estimated amount band. "
+             "Used by routing when no pool is set explicitly.")
     # sourcing-pack document slots (see SUBMISSION_DOC_SLOTS)
     scope_of_work_file = fields.Binary(string='Scope of Work', copy=False,
                                        attachment=True)
@@ -332,6 +344,24 @@ class BeastProcRequest(models.Model):
     def _compute_amount_total(self):
         for rec in self:
             rec.amount_total = sum(rec.line_ids.mapped('subtotal'))
+
+    @api.depends('line_ids.catalogue_item_id', 'amount_total', 'company_id')
+    def _compute_suggested_spend_pool(self):
+        """Suggest a spend pool: first a catalogue line item's own
+        suggestion, else the amount band (beast.spend.pool.suggest_for)."""
+        Pool = self.env['beast.spend.pool']
+        for rec in self:
+            suggestion = Pool.browse()
+            for line in rec.line_ids:
+                item = line.catalogue_item_id
+                if item and item.suggested_spend_pool_id:
+                    suggestion = item.suggested_spend_pool_id
+                    break
+            if not suggestion:
+                suggestion = Pool.suggest_for(
+                    amount=rec.amount_total or 0.0,
+                    company=rec.company_id or self.env.company)
+            rec.suggested_spend_pool_id = suggestion.id or False
 
     #: stages a user advances from the PR form. Approval stages complete
     #: through the approval decision; 'sourcing' completes through the

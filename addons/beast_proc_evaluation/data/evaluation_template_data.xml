@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Example methodologies (configurable). Codes match the spend-pool
+             evaluation_template_code soft links seeded in core. -->
+
+        <record id="evt_low" model="beast.evaluation.template">
+            <field name="code">EVT-LOW</field>
+            <field name="name">Low Value Procurement</field>
+            <field name="methodology">Low Value Procurement</field>
+            <field name="spend_pool_code">LOW</field>
+            <field name="technical_pass_threshold">60</field>
+            <field name="combined_weights">50,50</field>
+            <field name="response_template_code">RT-STANDARD</field>
+        </record>
+        <record id="evt_low_c1" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="evt_low"/>
+            <field name="kind">technical</field><field name="section">Capability</field>
+            <field name="name">Compliance with requirement</field><field name="weight">100</field>
+        </record>
+        <record id="evt_low_c2" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="evt_low"/>
+            <field name="kind">commercial</field><field name="section">Price</field>
+            <field name="name">Total price</field><field name="weight">100</field>
+        </record>
+
+        <record id="evt_medium" model="beast.evaluation.template">
+            <field name="code">EVT-MEDIUM</field>
+            <field name="name">Medium Value Procurement</field>
+            <field name="methodology">Medium Value Procurement</field>
+            <field name="spend_pool_code">MEDIUM</field>
+            <field name="technical_pass_threshold">70</field>
+            <field name="combined_weights">70,30</field>
+            <field name="response_template_code">RT-STANDARD</field>
+        </record>
+        <record id="evt_medium_c1" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="evt_medium"/>
+            <field name="kind">technical</field><field name="section">Methodology</field>
+            <field name="name">Technical approach</field><field name="weight">60</field>
+        </record>
+        <record id="evt_medium_c2" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="evt_medium"/>
+            <field name="kind">technical</field><field name="section">Experience</field>
+            <field name="name">Relevant experience</field><field name="weight">40</field>
+        </record>
+        <record id="evt_medium_c3" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="evt_medium"/>
+            <field name="kind">commercial</field><field name="section">Price</field>
+            <field name="name">Total price</field><field name="weight">100</field>
+        </record>
+        <record id="evt_medium_com1" model="beast.evaluation.template.committee">
+            <field name="template_id" ref="evt_medium"/>
+            <field name="name">Evaluation Committee</field>
+            <field name="committee_type">Technical</field>
+            <field name="weight">100</field><field name="quorum_count">3</field>
+            <field name="reviewer_role_xmlid">beast_proc_core.group_role_technical_evaluator</field>
+        </record>
+
+        <record id="evt_high" model="beast.evaluation.template">
+            <field name="code">EVT-HIGH</field>
+            <field name="name">High Value Procurement</field>
+            <field name="methodology">High Value Procurement</field>
+            <field name="spend_pool_code">HIGH</field>
+            <field name="technical_pass_threshold">75</field>
+            <field name="min_score">70</field>
+            <field name="combined_weights">70,30</field>
+            <field name="response_template_code">RT-STANDARD</field>
+        </record>
+        <record id="evt_high_c1" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="evt_high"/>
+            <field name="kind">technical</field><field name="section">Methodology</field>
+            <field name="name">Technical approach &amp; methodology</field><field name="weight">40</field>
+        </record>
+        <record id="evt_high_c2" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="evt_high"/>
+            <field name="kind">technical</field><field name="section">Experience</field>
+            <field name="name">Track record &amp; references</field><field name="weight">35</field>
+        </record>
+        <record id="evt_high_c3" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="evt_high"/>
+            <field name="kind">technical</field><field name="section">HSE</field>
+            <field name="name">HSE &amp; compliance</field><field name="weight">25</field>
+        </record>
+        <record id="evt_high_c4" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="evt_high"/>
+            <field name="kind">commercial</field><field name="section">Price</field>
+            <field name="name">Total evaluated price</field><field name="weight">100</field>
+        </record>
+        <record id="evt_high_com1" model="beast.evaluation.template.committee">
+            <field name="template_id" ref="evt_high"/>
+            <field name="name">Technical Committee</field>
+            <field name="committee_type">Technical</field>
+            <field name="weight">60</field><field name="quorum_count">3</field>
+            <field name="reviewer_role_xmlid">beast_proc_core.group_role_technical_evaluator</field>
+        </record>
+        <record id="evt_high_com2" model="beast.evaluation.template.committee">
+            <field name="template_id" ref="evt_high"/>
+            <field name="name">Commercial Committee</field>
+            <field name="committee_type">Commercial</field>
+            <field name="weight">40</field><field name="quorum_count">3</field>
+            <field name="reviewer_role_xmlid">beast_proc_core.group_role_commercial_evaluator</field>
+        </record>
+    </data>
+</odoo>

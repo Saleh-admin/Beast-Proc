@@ -51,6 +51,11 @@ class BeastCatalogueItem(models.Model):
         ('published', 'Published'),
         ('archived', 'Archived'),
     ], default='draft', required=True, index=True, copy=False)
+    suggested_spend_pool_id = fields.Many2one(
+        'beast.spend.pool', string='Suggested Spend Pool',
+        help="The procurement spend pool this item typically belongs to. "
+             "Pre-fills the request's spend pool so routing, evaluation and "
+             "governance resolve automatically from the catalogue.")
     gl_account_id = fields.Many2one(
         'account.account', string='GL Account',
         help="Source of the derived financial mapping proposal on PR lines "

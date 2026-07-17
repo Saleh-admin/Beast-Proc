@@ -47,6 +47,7 @@
                         <group string="Classification">
                             <field name="item_type"/>
                             <field name="category"/>
+                            <field name="suggested_spend_pool_id"/>
                             <field name="uom_id"/>
                             <field name="version"/>
                         </group>

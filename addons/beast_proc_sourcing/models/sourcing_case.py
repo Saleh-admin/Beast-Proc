@@ -390,6 +390,22 @@ class BeastSourcingCase(models.Model):
         threshold = policy['min_qualified_vendors']
         band, band_idx = self._band_for_amount(policy, amount)
         basis_lines = []
+
+        # Spend Pool — a routing INPUT (fit report §A.6). Only an EXPLICITLY
+        # selected pool drives strategy (pins the route / raises the vendor
+        # floor); a system suggestion is advisory and never silently
+        # overrides the configured value bands. Framework coverage still
+        # wins over a pool.
+        pool = pr.spend_pool_id
+        if pool and pool.min_qualified_vendors:
+            threshold = pool.min_qualified_vendors
+        if pool:
+            basis_lines.append(_("Spend Pool: %s.") % pool.display_name)
+        elif pr.suggested_spend_pool_id:
+            basis_lines.append(_(
+                "Spend Pool (system-suggested, not yet selected): %s — "
+                "select it on the request to apply its strategy.")
+                % pr.suggested_spend_pool_id.display_name)
         if len(categories) > 1:
             basis_lines.append(_(
                 'Multi-category requirement (%s): every category is '
@@ -420,7 +436,24 @@ class BeastSourcingCase(models.Model):
                        ' Chosen over %d other covering framework(s) by '
                        'remaining headroom / expiry / vendor score.')
                    % (fw_candidates - 1) or ''))
+        elif pool and pool.default_route and pool.route_is_mandatory:
+            # a2. Spend Pool pins the route (config mandate) — documented,
+            #     overrides urgency/value-bands but never a framework call-off
+            recommended = pool.default_route
+            basis_lines.append(_(
+                "%s recommended: Spend Pool '%s' PINS this route "
+                "(route mandatory) for the requirement amount %s SAR; the "
+                "value bands are overridden by the pool's strategy.")
+                % (dict(ROUTES).get(recommended, recommended),
+                   pool.display_name, amount))
         else:
+            if pool and pool.default_route:
+                basis_lines.append(_(
+                    "Spend Pool '%s' suggests route %s (advisory — the "
+                    "framework / urgency / value-band engine decides below).")
+                    % (pool.display_name,
+                       dict(ROUTES).get(pool.default_route,
+                                        pool.default_route)))
             # b. Urgency: need date inside the configured lead time AND a
             #    qualified vendor available for the category
             days_to_need = (pr.need_date - today).days if pr.need_date else None

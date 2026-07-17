@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_beast_spend_pool_tree" model="ir.ui.view">
+        <field name="name">beast.spend.pool.tree</field>
+        <field name="model">beast.spend.pool</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="value_from" optional="show"/>
+                <field name="value_to" optional="show"/>
+                <field name="default_route"/>
+                <field name="route_is_mandatory" optional="show"/>
+                <field name="evaluation_template_code" optional="show"/>
+                <field name="committee_required" optional="hide"/>
+                <field name="active" optional="hide"/>
+                <field name="currency_id" invisible="1"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_spend_pool_form" model="ir.ui.view">
+        <field name="name">beast.spend.pool.form</field>
+        <field name="model">beast.spend.pool</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="code"/>
+                        <h1><field name="code" placeholder="e.g. HIGH"/></h1>
+                        <h2><field name="name" placeholder="High Value Procurement"/></h2>
+                    </div>
+                    <group>
+                        <group string="Applicability">
+                            <field name="sequence"/>
+                            <field name="active"/>
+                            <field name="company_ids" widget="many2many_tags"/>
+                        </group>
+                        <group string="Amount Band (auto-suggestion)">
+                            <field name="value_from"/>
+                            <field name="value_to"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <group string="Procurement Strategy (playbook-ready bundle)">
+                        <group>
+                            <field name="default_route"/>
+                            <field name="route_is_mandatory"/>
+                            <field name="min_qualified_vendors"/>
+                            <field name="committee_required"/>
+                        </group>
+                        <group>
+                            <field name="evaluation_template_code"/>
+                            <field name="response_template_code"/>
+                            <field name="approval_scope_tag"/>
+                            <field name="required_doc_types"
+                                   placeholder="specification,quotation,justification"/>
+                        </group>
+                    </group>
+                    <field name="description" placeholder="What this spend pool represents..."/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_spend_pool" model="ir.actions.act_window">
+        <field name="name">Spend Pools</field>
+        <field name="res_model">beast.spend.pool</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Define a spend pool</p>
+            <p>A spend pool classifies procurement strategy: it drives the
+               route, evaluation template, survey, committee, required
+               documents and approval scope. Catalogue items can suggest the
+               correct pool automatically. Values are configurable — Low /
+               Medium / High are only examples.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_spend_pool" name="Spend Pools"
+              parent="beast_proc_core.menu_beast_configuration"
+              action="action_beast_spend_pool" sequence="12"
+              groups="beast_proc_core.group_beast_admin"/>
+
+</odoo>

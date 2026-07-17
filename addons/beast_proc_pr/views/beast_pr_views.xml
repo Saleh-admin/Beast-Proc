@@ -120,6 +120,11 @@
                             <field name="currency_id" invisible="1"/>
                             <field name="amount_total"/>
                             <field name="cost_string" readonly="1"/>
+                            <field name="suggested_spend_pool_id" invisible="1"/>
+                            <field name="spend_pool_id"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"
+                                   placeholder="Suggested from the catalogue / amount"
+                                   help="Drives route, evaluation, committee and governance."/>
                         </group>
                     </group>
                     <group string="Financial Dimensions">

@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 from . import common
+from . import evaluation_template
 from . import committee
 from . import evaluation
 from . import evaluation_score

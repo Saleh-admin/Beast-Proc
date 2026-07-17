@@ -1,0 +1,162 @@
+# -*- coding: utf-8 -*-
+"""Evaluation Template — a configurable procurement methodology.
+
+Each template captures how a class of procurement is evaluated: the scored
+criteria (grouped into sections, per technical/commercial kind), the
+committee structure (with per-committee weight for the full weighted-score
+hierarchy), the response/survey template, the minimum score, the technical
+pass threshold, the mandatory reviewers and the approval requirement.
+
+Batch 1 delivers the CONFIG (models + seeds + resolution helpers). Batch 2
+consumes it: when a sourcing event is launched the routing engine resolves
+the template (via the Spend Pool's ``evaluation_template_code``) and
+auto-generates the evaluation, committees, survey and reviewer assignments.
+
+Section + per-committee weight are the layers the current evaluation lacks;
+they exist here now so Batch 3's weighted-score hierarchy has a config home.
+Soft ``*_code`` links avoid a dependency cycle with core's Spend Pool.
+"""
+from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
+
+CRITERION_KINDS = [('technical', 'Technical'), ('commercial', 'Commercial')]
+
+
+class BeastEvaluationTemplate(models.Model):
+    _name = 'beast.evaluation.template'
+    _description = 'BEAST PROC Evaluation Template'
+    _order = 'sequence, id'
+
+    code = fields.Char(required=True, index=True, copy=False)
+    name = fields.Char(required=True, translate=True)
+    methodology = fields.Char(
+        help="Human label for the procurement methodology, e.g. "
+             "'High Value Procurement', 'Creative Services'.")
+    sequence = fields.Integer(default=10)
+    active = fields.Boolean(default=True)
+    company_ids = fields.Many2many('res.company', string='Companies')
+    context_applicability = fields.Selection(
+        [('corporate', 'Corporate'), ('event', 'Events'), ('both', 'Both')],
+        default='both', required=True)
+    spend_pool_code = fields.Char(
+        string='Spend Pool Code',
+        help="Optional soft link to the beast.spend.pool this template "
+             "serves (mirror of the pool's evaluation_template_code).")
+
+    criterion_ids = fields.One2many(
+        'beast.evaluation.template.criterion', 'template_id',
+        string='Criteria', copy=True)
+    committee_ids = fields.One2many(
+        'beast.evaluation.template.committee', 'template_id',
+        string='Committees', copy=True)
+
+    technical_pass_threshold = fields.Float(
+        default=70.0,
+        help="Minimum technical score to qualify commercially.")
+    min_score = fields.Float(
+        string='Minimum Overall Score',
+        help="Minimum combined score for an award recommendation; "
+             "0 = no floor.")
+    combined_weights = fields.Char(
+        string='Technical/Commercial Weights', default='70,30',
+        help="Combined-score weighting 'tech,commercial' (must total 100).")
+    response_template_code = fields.Char(
+        string='Response / Survey Template Code',
+        help="Soft link to a beast.response.template (the survey).")
+    mandatory_reviewer_ids = fields.Many2many(
+        'res.users', 'beast_eval_template_reviewer_rel',
+        'template_id', 'user_id', string='Mandatory Reviewers')
+    approval_requirement = fields.Char(
+        help="Note describing the approval requirement (playbook-ready; the "
+             "matrix stays the approval engine).")
+    notes = fields.Text()
+
+    _sql_constraints = [
+        ('code_uniq', 'unique(code)',
+         'Evaluation Template code must be unique.'),
+    ]
+
+    def name_get(self):
+        return [(r.id, '[%s] %s' % (r.code, r.name)) for r in self]
+
+    @api.constrains('criterion_ids')
+    def _check_criteria_weights(self):
+        """Weights must total 100 per kind — same discipline as the tender
+        criteria (only enforced when criteria of that kind exist)."""
+        for tmpl in self:
+            for kind, _label in CRITERION_KINDS:
+                lines = tmpl.criterion_ids.filtered(
+                    lambda c: c.kind == kind)
+                if lines and abs(sum(lines.mapped('weight')) - 100.0) > 0.01:
+                    raise ValidationError(_(
+                        "Template '%s': %s criteria weights must total 100 "
+                        "(currently %.2f).")
+                        % (tmpl.code, dict(CRITERION_KINDS)[kind],
+                           sum(lines.mapped('weight'))))
+
+    @api.constrains('committee_ids')
+    def _check_committee_weights(self):
+        for tmpl in self:
+            comms = tmpl.committee_ids
+            if len(comms) > 1 and abs(
+                    sum(comms.mapped('weight')) - 100.0) > 0.01:
+                raise ValidationError(_(
+                    "Template '%s': committee weights must total 100 when "
+                    "more than one committee is defined (currently %.2f).")
+                    % (tmpl.code, sum(comms.mapped('weight'))))
+
+    @api.model
+    def resolve_for_pool(self, pool):
+        """Resolve the template a Spend Pool points at (by its
+        ``evaluation_template_code``), else empty recordset."""
+        if not pool or not pool.evaluation_template_code:
+            return self.browse()
+        return self.search(
+            [('code', '=', pool.evaluation_template_code)], limit=1)
+
+
+class BeastEvaluationTemplateCriterion(models.Model):
+    _name = 'beast.evaluation.template.criterion'
+    _description = 'BEAST PROC Evaluation Template Criterion'
+    _order = 'template_id, kind, section, sequence, id'
+
+    template_id = fields.Many2one(
+        'beast.evaluation.template', required=True, ondelete='cascade',
+        index=True)
+    sequence = fields.Integer(default=10)
+    name = fields.Char(required=True)
+    kind = fields.Selection(CRITERION_KINDS, required=True, default='technical')
+    section = fields.Char(
+        help="Optional grouping (feeds the section-weight layer of the "
+             "weighted-score hierarchy).")
+    weight = fields.Float(
+        required=True, default=0.0,
+        help="Percentage weight within its kind (kind weights total 100).")
+    description = fields.Text()
+
+
+class BeastEvaluationTemplateCommittee(models.Model):
+    _name = 'beast.evaluation.template.committee'
+    _description = 'BEAST PROC Evaluation Template Committee'
+    _order = 'template_id, sequence, id'
+
+    template_id = fields.Many2one(
+        'beast.evaluation.template', required=True, ondelete='cascade',
+        index=True)
+    sequence = fields.Integer(default=10)
+    name = fields.Char(required=True)
+    committee_type = fields.Char(
+        help="e.g. Technical, Commercial, Operations, Finance, Safety.")
+    weight = fields.Float(
+        default=100.0,
+        help="Committee weight in the overall supplier score (committee "
+             "weights total 100 when more than one committee is defined).")
+    quorum_count = fields.Integer(default=3)
+    reviewer_role_xmlid = fields.Char(
+        string='Reviewer Role',
+        help="Optional group xmlid whose members are candidate reviewers "
+             "(e.g. beast_proc_core.group_role_technical_evaluator).")
+    reviewer_user_ids = fields.Many2many(
+        'res.users', 'beast_eval_tmpl_committee_reviewer_rel',
+        'committee_id', 'user_id', string='Named Reviewers')
+    mandatory = fields.Boolean(default=True)

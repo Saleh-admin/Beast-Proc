@@ -5,6 +5,7 @@ from . import beast_config
 from . import beast_workflow
 from . import beast_role
 from . import beast_approval_matrix
+from . import beast_spend_pool
 from . import beast_task
 from . import beast_notification
 from . import beast_integration

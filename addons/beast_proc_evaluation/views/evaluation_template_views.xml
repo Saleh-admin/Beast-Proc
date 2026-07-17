@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_beast_evaluation_template_tree" model="ir.ui.view">
+        <field name="name">beast.evaluation.template.tree</field>
+        <field name="model">beast.evaluation.template</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="methodology"/>
+                <field name="context_applicability"/>
+                <field name="technical_pass_threshold" optional="show"/>
+                <field name="min_score" optional="hide"/>
+                <field name="spend_pool_code" optional="show"/>
+                <field name="active" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_evaluation_template_form" model="ir.ui.view">
+        <field name="name">beast.evaluation.template.form</field>
+        <field name="model">beast.evaluation.template</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="code"/>
+                        <h1><field name="code" placeholder="e.g. EVT-HIGH"/></h1>
+                        <h2><field name="name" placeholder="High Value Procurement"/></h2>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="methodology"/>
+                            <field name="context_applicability"/>
+                            <field name="sequence"/>
+                            <field name="active"/>
+                            <field name="company_ids" widget="many2many_tags"/>
+                        </group>
+                        <group>
+                            <field name="technical_pass_threshold"/>
+                            <field name="min_score"/>
+                            <field name="combined_weights"/>
+                            <field name="spend_pool_code"/>
+                            <field name="response_template_code"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Criteria" name="criteria">
+                            <field name="criterion_ids">
+                                <tree editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="kind"/>
+                                    <field name="section"/>
+                                    <field name="name"/>
+                                    <field name="weight" sum="Weight"/>
+                                </tree>
+                            </field>
+                            <p class="text-muted">Weights total 100 per kind (Technical / Commercial), mirroring the tender criteria discipline. Sections feed the weighted-score hierarchy.</p>
+                        </page>
+                        <page string="Committees" name="committees">
+                            <field name="committee_ids">
+                                <tree editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="committee_type"/>
+                                    <field name="weight" sum="Weight"/>
+                                    <field name="quorum_count"/>
+                                    <field name="reviewer_role_xmlid"/>
+                                    <field name="reviewer_user_ids" widget="many2many_tags"/>
+                                    <field name="mandatory"/>
+                                </tree>
+                            </field>
+                            <p class="text-muted">Committee weights total 100 when more than one committee is defined (the committee-weight layer of the overall supplier score).</p>
+                        </page>
+                        <page string="Reviewers &amp; Approval" name="governance">
+                            <group>
+                                <field name="mandatory_reviewer_ids" widget="many2many_tags"/>
+                                <field name="approval_requirement"/>
+                            </group>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_evaluation_template" model="ir.actions.act_window">
+        <field name="name">Evaluation Templates</field>
+        <field name="res_model">beast.evaluation.template</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Define an evaluation template</p>
+            <p>An evaluation template is a reusable procurement methodology:
+               criteria + weights, committee structure, survey, minimum score,
+               mandatory reviewers and approval requirement. Spend pools point
+               at a template so evaluations generate automatically.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_evaluation_template"
+              name="Evaluation Templates"
+              parent="beast_proc_core.menu_beast_configuration"
+              action="action_beast_evaluation_template" sequence="13"
+              groups="beast_proc_core.group_beast_admin"/>
+
+</odoo>
