@@ -243,6 +243,9 @@
                                     <field name="needs_cataloguing"
                                            string="To Catalogue" widget="boolean"
                                            optional="show"/>
+                                    <button name="action_open_catalogue_search" type="object"
+                                            string="Find / Add Item" icon="fa-search"
+                                            attrs="{'invisible': [('catalogue_item_id', '!=', False)]}"/>
                                     <button name="action_request_cataloguing" type="object"
                                             string="Request Cataloguing" icon="fa-plus-square"
                                             attrs="{'invisible': ['|', ('catalogue_item_id', '!=', False), ('pending_catalogue_request_id', '!=', False)]}"/>

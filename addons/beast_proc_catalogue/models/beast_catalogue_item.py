@@ -56,6 +56,18 @@ class BeastCatalogueItem(models.Model):
         help="The procurement spend pool this item typically belongs to. "
              "Pre-fills the request's spend pool so routing, evaluation and "
              "governance resolve automatically from the catalogue.")
+    item_class = fields.Selection([
+        ('standard', 'Standard catalogue item'),
+        ('provisional', 'Provisional — auto-created, pending review'),
+        ('one_time', 'One-time — one-off, not reused'),
+    ], default='standard', required=True, index=True, tracking=True,
+        help="A provisional item is auto-created inline when a requester "
+             "cannot find a match — usable immediately; the Category "
+             "Manager later reclassifies / adds it as standard / marks it "
+             "one-time (governance after the fact).")
+    provisional_origin = fields.Char(
+        readonly=True, copy=False,
+        help="Where the provisional item was created from (PR line ref).")
     gl_account_id = fields.Many2one(
         'account.account', string='GL Account',
         help="Source of the derived financial mapping proposal on PR lines "
@@ -194,6 +206,92 @@ class BeastCatalogueItem(models.Model):
             'item_id': self.id, 'name': text, 'source': source,
             'source_request_id': request.id if request else False,
         })
+
+    # ------------------------------------------------------------------
+    # Inline provisional create (requester never blocked) + CM classify
+    # ------------------------------------------------------------------
+    @api.model
+    def create_provisional(self, name, description=None, category=None,
+                           spend_pool=None, company=None, one_time=False,
+                           origin=None):
+        """Auto-create a usable catalogue item inline when a requester
+        can't find a match. Published immediately (so it works right now)
+        but flagged provisional / one-time for after-the-fact Category
+        Manager classification. The submitted wording becomes a searchable
+        keyword (keeps the keyword search rich)."""
+        name = (name or '').strip()
+        if not name:
+            self.env['beast.error.code'].raise_error(
+                'ATT-001',
+                reason=_('A new item needs a name.'),
+                required_action=_('Type what you are looking for.'))
+        item = self.sudo().create({
+            'name': name,
+            'description': description or False,
+            'category': category or False,
+            'suggested_spend_pool_id': spend_pool and spend_pool.id or False,
+            'company_ids': [(6, 0, company.ids)] if company else False,
+            'item_class': 'one_time' if one_time else 'provisional',
+            'provisional_origin': origin or False,
+            'state': 'published',   # usable immediately
+        })
+        # the requester's own wording feeds the keyword/synonym search
+        item.sudo().add_synonym(name, source='keyword')
+        if description:
+            item.sudo().add_synonym(description, source='keyword')
+        self.env['beast.audit.event'].log(
+            item._name, item.id, 'CAT-PROVISIONAL',
+            new_value=item.item_class,
+            reason=_('Provisional catalogue item auto-created inline%s: %s')
+            % (origin and ' (%s)' % origin or '', name))
+        # a Category-Manager task to classify it after the fact
+        group = self.env.ref('beast_proc_core.group_role_category_manager',
+                             raise_if_not_found=False)
+        if group:
+            self.env['beast.task'].sudo().create({
+                'name': _('Classify provisional item: %s') % item.display_name,
+                'model_name': item._name, 'res_id': item.id,
+                'role_group_id': group.id,
+                'description': _('A requester auto-created this item inline. '
+                                 'Reclassify (fix category/pool), Add as a '
+                                 'standard catalogue item, or mark it '
+                                 'One-Time.'),
+            })
+        return item
+
+    def action_classify_standard(self):
+        """Category Manager: ADD / reclassify — the provisional item becomes
+        a permanent standard catalogue item (edit its category/pool first to
+        reclassify)."""
+        self._check_publisher_role()
+        for rec in self:
+            rec.write({'item_class': 'standard'})
+            self.env['beast.audit.event'].log(
+                rec._name, rec.id, 'CAT-CLASSIFY', new_value='standard',
+                reason=_('Provisional item classified as STANDARD (added to '
+                         'the catalogue) by %s.') % self.env.user.name)
+            rec._close_classify_task()
+        return True
+
+    def action_mark_one_time(self):
+        """Category Manager: this was a one-off — keep it usable on its
+        request but flag it not-reused (excluded from standard browse)."""
+        self._check_publisher_role()
+        for rec in self:
+            rec.write({'item_class': 'one_time'})
+            self.env['beast.audit.event'].log(
+                rec._name, rec.id, 'CAT-CLASSIFY', new_value='one_time',
+                reason=_('Item marked ONE-TIME (one-off, not reused) by %s.')
+                % self.env.user.name)
+            rec._close_classify_task()
+        return True
+
+    def _close_classify_task(self):
+        self.ensure_one()
+        self.env['beast.task'].sudo().search([
+            ('model_name', '=', self._name), ('res_id', '=', self.id),
+            ('status', 'not in', ('completed', 'cancelled'))]).write(
+            {'status': 'completed'})
 
     # ------------------------------------------------------------------
     # Lifecycle — explicit, role-gated actions (master data, no engine)

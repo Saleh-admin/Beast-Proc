@@ -28,6 +28,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/apply_common_wizard_views.xml',
         'views/split_wizard_views.xml',
         'views/amend_wizard_views.xml',
+        'views/catalogue_search_wizard_views.xml',
         'views/beast_pr_views.xml',
         'views/refuse_wizard_ext_views.xml',
         'data/scope_package_backfill.xml',
