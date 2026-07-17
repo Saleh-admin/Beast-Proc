@@ -251,6 +251,59 @@ class BeastFastTrack(models.Model):
             })
 
     # ------------------------------------------------------------------
+    # EPA recommendation (req 9): the routing engine also recommends
+    # Emergency Procurement automatically. Configurable, transparent —
+    # the requester may still raise it manually; Procurement approves.
+    # ------------------------------------------------------------------
+    @api.model
+    def recommend_for(self, record):
+        """Return {'recommended': bool, 'basis': str} for a transaction
+        (typically a PR). Reads generic attributes via getattr so this stays
+        free of an upward module dependency (fast-track targets records
+        generically)."""
+        icp = self.env['ir.config_parameter'].sudo()
+        lead_days = int(icp.get_param(
+            'beast_fasttrack.epa_lead_days', '7') or 0)
+        amount_threshold = float(icp.get_param(
+            'beast_fasttrack.epa_amount_threshold', '0') or 0)
+        critical = [c.strip().lower() for c in (icp.get_param(
+            'beast_fasttrack.epa_critical_categories', '') or '').split(',')
+            if c.strip()]
+        reasons = []
+        today = fields.Date.context_today(self)
+        need_date = getattr(record, 'need_date', False)
+        if need_date and lead_days and (need_date - today).days <= lead_days:
+            reasons.append(_(
+                'Need-by date %s is within the %s-day emergency lead '
+                'window.') % (need_date, lead_days))
+        event = getattr(record, 'event_id', False)
+        if event and getattr(event, 'state', False) == 'active':
+            reasons.append(_('The linked event %s is already active.')
+                           % event.display_name)
+        amount = getattr(record, 'amount_total', 0.0) or 0.0
+        if amount_threshold and amount >= amount_threshold:
+            reasons.append(_('Amount %.2f meets/exceeds the emergency '
+                             'threshold %.2f.') % (amount, amount_threshold))
+        if getattr(record, 'business_continuity', False):
+            reasons.append(_('Business-continuity-critical requirement '
+                             'flagged.'))
+        if critical:
+            cats = set()
+            for line in getattr(record, 'line_ids', []):
+                item = getattr(line, 'catalogue_item_id', False)
+                if item and item.category:
+                    cats.add(item.category.lower())
+            hit = cats & set(critical)
+            if hit:
+                reasons.append(_('Critical operational category: %s.')
+                               % ', '.join(sorted(hit)))
+        return {
+            'recommended': bool(reasons),
+            'basis': '\n'.join(reasons) if reasons else _(
+                'No emergency indicators — the standard route applies.'),
+        }
+
+    # ------------------------------------------------------------------
     # Lifecycle — submit
     # ------------------------------------------------------------------
     def action_submit(self):
@@ -513,6 +566,23 @@ class BeastFastTrack(models.Model):
                     required_action=_('Complete (and evidence) every residual action '
                                       'before closing the review.'),
                     owner=_('Emergency Fast Track User'),
+                    reference=rec.reference)
+            # req 10: an open Emergency Recovery Review (raised at event
+            # closure) must close before the EPA can fully close.
+            open_err = self.env['beast.err'].sudo().search(
+                [('fasttrack_ids', 'in', rec.id), ('state', '=', 'open')],
+                limit=1)
+            if open_err:
+                self.env['beast.error.code'].raise_error(
+                    'THR-001',
+                    reason=_('Emergency Recovery Review %s (event %s) is '
+                             'still open — the emergency procurement cannot '
+                             'fully close until the recovery review is '
+                             'completed.') % (open_err.reference,
+                                              open_err.event_id.code),
+                    required_action=_('Complete and close the Emergency '
+                                      'Recovery Review first.'),
+                    owner=_('BEAST PROC Guardian'),
                     reference=rec.reference)
             rec.write({'state': 'closed', 'review_outcome': rec_outcome})
             rec.beast_audit('GDN-REVIEW-CLOSE', reason=rec_outcome, guardian_flag=True)

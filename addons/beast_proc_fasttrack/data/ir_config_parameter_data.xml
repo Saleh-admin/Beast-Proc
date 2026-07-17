@@ -11,5 +11,18 @@
             <field name="key">beast_fasttrack.approval_sla_hours</field>
             <field name="value">8</field>
         </record>
+        <!-- EPA recommendation rules (req 9) — all configurable. -->
+        <record id="param_epa_lead_days" model="ir.config_parameter">
+            <field name="key">beast_fasttrack.epa_lead_days</field>
+            <field name="value">7</field>
+        </record>
+        <record id="param_epa_amount_threshold" model="ir.config_parameter">
+            <field name="key">beast_fasttrack.epa_amount_threshold</field>
+            <field name="value">0</field>
+        </record>
+        <record id="param_epa_critical_categories" model="ir.config_parameter">
+            <field name="key">beast_fasttrack.epa_critical_categories</field>
+            <field name="value"></field>
+        </record>
     </data>
 </odoo>

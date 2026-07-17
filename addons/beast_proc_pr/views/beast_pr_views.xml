@@ -71,6 +71,12 @@
                          attrs="{'invisible': [('next_action_hint', '=', False)]}">
                         <strong>Next: </strong><field name="next_action_hint" readonly="1" nolabel="1" class="oe_inline"/>
                     </div>
+                    <div class="alert alert-warning mb8 o_form_readonly" role="alert"
+                         attrs="{'invisible': [('epa_recommended', '=', False)]}">
+                        <strong>Emergency Procurement recommended. </strong>
+                        <field name="epa_recommendation_basis" readonly="1" nolabel="1" class="oe_inline"/>
+                    </div>
+                    <field name="epa_recommended" invisible="1"/>
                     <!-- live advisory mirror of the submit validations —
                          fix problems BEFORE the error roundtrip -->
                     <div class="alert alert-light border mb8" role="status"
@@ -95,6 +101,10 @@
                                    attrs="{'invisible': [('context_type', '=', 'event')],
                                            'required': [('context_type', '=', 'corporate')],
                                            'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="event_id"
+                                   attrs="{'invisible': [('context_type', '!=', 'event')],
+                                           'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <field name="business_continuity"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                             <!-- F.2: master-data gaps are filed, not worked
                                  around — the pickers stay closed lists -->

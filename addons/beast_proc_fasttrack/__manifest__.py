@@ -27,6 +27,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/beast_fasttrack_views.xml',
         'views/beast_guardian_views.xml',
         'views/beast_register_views.xml',
+        'views/beast_err_views.xml',
         'views/menu.xml',
     ],
     'application': False,

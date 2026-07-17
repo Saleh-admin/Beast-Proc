@@ -107,8 +107,38 @@ class BeastProcRequest(models.Model):
     event_ref = fields.Char(
         string='Event Ref',
         help="Technical event key — auto-filled from the Event financial "
-             "dimension at submission (the event IS a dimension value; "
-             "there is no separate event field).")
+             "dimension at submission (also mirrors the linked Event's key).")
+    event_id = fields.Many2one(
+        'beast.event', string='Event', tracking=True,
+        help="The operational Event this request serves (a first-class "
+             "model, distinct from the analytic dimension). Closing the "
+             "Event triggers outstanding governance such as the Emergency "
+             "Recovery Review.")
+    business_continuity = fields.Boolean(
+        string='Business Continuity',
+        help="Flags a business-continuity-critical requirement — a signal "
+             "the routing engine weighs when recommending Emergency "
+             "Procurement.")
+    epa_recommended = fields.Boolean(
+        compute='_compute_epa_recommendation', string='EPA Recommended')
+    epa_recommendation_basis = fields.Text(
+        compute='_compute_epa_recommendation',
+        string='Why Emergency Procurement?',
+        help="The routing engine's transparent explanation of whether "
+             "Emergency Procurement is recommended for this request.")
+
+    @api.depends('need_date', 'amount_total', 'business_continuity',
+                 'event_id', 'event_id.state')
+    def _compute_epa_recommendation(self):
+        has_ft = 'beast.fasttrack' in self.env
+        for rec in self:
+            if not has_ft or not rec.id:
+                rec.epa_recommended = False
+                rec.epa_recommendation_basis = False
+                continue
+            result = self.env['beast.fasttrack'].recommend_for(rec)
+            rec.epa_recommended = result.get('recommended', False)
+            rec.epa_recommendation_basis = result.get('basis', False)
     spend_pool_id = fields.Many2one(
         'beast.spend.pool', string='Spend Pool', tracking=True,
         help="Procurement-strategy classification: drives the route, "
@@ -223,6 +253,10 @@ class BeastProcRequest(models.Model):
         if vals.get('department_id') and not vals.get('org_unit_ref'):
             dept = self.env['hr.department'].browse(vals['department_id'])
             vals['org_unit_ref'] = dept.complete_name or dept.name
+        if vals.get('event_id') and not vals.get('event_ref'):
+            event = self.env['beast.event'].browse(vals['event_id'])
+            if event.event_ref:
+                vals['event_ref'] = event.event_ref
         return vals
 
     @api.onchange('department_id')
@@ -841,7 +875,7 @@ class BeastProcRequest(models.Model):
         }
 
     def write(self, vals):
-        if 'department_id' in vals:
+        if 'department_id' in vals or 'event_id' in vals:
             vals = self._sync_org_refs(dict(vals))
         # State is the engine's alone (directive 6).
         if 'state' in vals and not self.env.context.get('beast_workflow_engine'):

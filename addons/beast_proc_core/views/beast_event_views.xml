@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_beast_event_tree" model="ir.ui.view">
+        <field name="name">beast.event.tree</field>
+        <field name="model">beast.event</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="state == 'active'"
+                  decoration-muted="state == 'closed'">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="date_start"/>
+                <field name="date_end"/>
+                <field name="analytic_account_id" optional="show"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_event_form" model="ir.ui.view">
+        <field name="name">beast.event.form</field>
+        <field name="model">beast.event</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_activate" type="object"
+                            string="Activate" class="oe_highlight"
+                            states="draft"/>
+                    <button name="action_close" type="object"
+                            string="Close Event" states="active"
+                            confirm="Closing the event runs any outstanding governance (e.g. an Emergency Recovery Review when the event carried active Emergency Procurement). Continue?"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,active,closed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <label for="code"/>
+                        <h1><field name="code" readonly="1"/></h1>
+                        <h2><field name="name" placeholder="Event name"/></h2>
+                    </div>
+                    <group>
+                        <group string="Operational">
+                            <field name="date_start"/>
+                            <field name="date_end"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="closed_at" attrs="{'invisible': [('state', '!=', 'closed')]}"/>
+                        </group>
+                        <group string="Financial link">
+                            <field name="analytic_account_id"/>
+                            <field name="event_ref"/>
+                        </group>
+                    </group>
+                    <field name="notes" placeholder="Notes..."/>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_ids" widget="mail_thread"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_event" model="ir.actions.act_window">
+        <field name="name">Events</field>
+        <field name="res_model">beast.event</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create an event</p>
+            <p>An event is the operational activity procurement serves
+               (festival, production, activation). It links to — but is not —
+               the analytic reporting dimension. Closing an event runs any
+               outstanding governance, such as an Emergency Recovery Review.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_event" name="Events"
+              parent="beast_proc_core.menu_beast_root"
+              action="action_beast_event" sequence="25"/>
+
+</odoo>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_beast_err_tree" model="ir.ui.view">
+        <field name="name">beast.err.tree</field>
+        <field name="model">beast.err</field>
+        <field name="arch" type="xml">
+            <tree decoration-warning="state == 'open'"
+                  decoration-muted="state == 'closed'">
+                <field name="reference"/>
+                <field name="event_id"/>
+                <field name="state"/>
+                <field name="reviewed_by_id" optional="show"/>
+                <field name="reviewed_at" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_err_form" model="ir.ui.view">
+        <field name="name">beast.err.form</field>
+        <field name="model">beast.err</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_close_review" type="object"
+                            string="Close Review" class="oe_highlight"
+                            states="open"
+                            groups="beast_proc_core.group_role_guardian,beast_proc_core.group_beast_admin"
+                            confirm="Close the Emergency Recovery Review? The linked emergency procurement(s) can then complete their post-use review."/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="reference"/></h1></div>
+                    <div class="alert alert-warning" role="alert"
+                         attrs="{'invisible': [('state', '!=', 'open')]}">
+                        This Emergency Recovery Review was raised automatically
+                        when the event closed with active Emergency Procurement.
+                        It is mandatory: the EPA(s) below cannot fully close
+                        until this review is completed.
+                    </div>
+                    <group>
+                        <field name="event_id"/>
+                        <field name="fasttrack_ids" widget="many2many_tags"/>
+                    </group>
+                    <group string="Recovery Review Outcome (mandatory)">
+                        <field name="review_outcome" nolabel="1"
+                               attrs="{'readonly': [('state', '=', 'closed')]}"
+                               placeholder="Findings of the emergency recovery review..."/>
+                    </group>
+                    <group attrs="{'invisible': [('state', '!=', 'closed')]}">
+                        <field name="reviewed_by_id"/>
+                        <field name="reviewed_at"/>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_ids" widget="mail_thread"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_err" model="ir.actions.act_window">
+        <field name="name">Emergency Recovery Reviews</field>
+        <field name="res_model">beast.err</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_beast_err" name="Emergency Recovery Reviews"
+              parent="beast_proc_fasttrack.menu_beast_fasttrack_root"
+              action="action_beast_err" sequence="35"/>
+
+</odoo>
