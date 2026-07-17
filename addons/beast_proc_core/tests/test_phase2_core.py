@@ -292,6 +292,62 @@ class TestWorkflowEngine(TransactionCase):
             ('trigger_code', '=', 'SLA-APPROACHING'),
             ('res_id', '=', task.id)]), 1)
 
+    def test_sla_company_calendar_and_holidays(self):
+        """Merge plan 1.4: a configured company SLA calendar (incl. its
+        public holidays) governs the deadline math; without one the D10
+        Sun-Thu constants stay in force."""
+        from datetime import datetime
+        Task = self.env['beast.task']
+        calendar = self.env['resource.calendar'].create(
+            {'name': 'SLA Test Calendar', 'tz': 'UTC'})  # Mon-Fri 8-17
+        self.env.company.beast_sla_calendar_id = calendar
+        start = datetime(2026, 7, 13, 9, 0)   # a Monday
+        base = Task.add_working_hours(start, 8)
+        self.assertGreater(base, start)
+        # a public holiday on the Tuesday pushes the same span later
+        self.env['resource.calendar.leaves'].create({
+            'name': 'Test Holiday', 'calendar_id': calendar.id,
+            'date_from': datetime(2026, 7, 14, 0, 0),
+            'date_to': datetime(2026, 7, 14, 23, 59, 59)})
+        with_holiday = Task.add_working_hours(start, 16)
+        self.assertGreaterEqual(with_holiday.date(),
+                                datetime(2026, 7, 15, 0, 0).date())
+        # unset → the built-in Sun-Thu fallback answers again
+        self.env.company.beast_sla_calendar_id = False
+        friday = datetime(2026, 7, 17, 12, 0)  # Friday is a weekend day
+        fallback = Task.add_working_hours(friday, 1)
+        self.assertEqual(fallback.weekday(), 6)  # lands on Sunday
+
+    def test_sla_escalation_ladder(self):
+        """Merge plan 1.4: breach -> level 1 (owner role alerted, priority
+        High); still open after the ladder delay -> level 2 (admin group,
+        guardian-flagged audit, priority Critical)."""
+        now = fields.Datetime.now()
+        task = self.env['beast.task'].sudo().create({
+            'name': 'Ladder task',
+            'role_group_id': self.env.ref(
+                'beast_proc_core.group_beast_admin').id,
+            'deadline': fields.Datetime.subtract(now, hours=1),
+        })
+        self.env['beast.task']._cron_check_sla()
+        self.assertEqual(task.status, 'overdue')
+        self.assertEqual(task.escalation_level, 1)
+        self.assertEqual(task.priority, '1')
+        # second run inside the delay window: no double escalation
+        self.env['beast.task']._cron_check_sla()
+        self.assertEqual(task.escalation_level, 1)
+        # ladder delay elapsed → level 2
+        task.sudo().write({'last_escalated_at':
+                           fields.Datetime.subtract(now, hours=48)})
+        self.env['beast.task']._cron_check_sla()
+        self.assertEqual(task.escalation_level, 2)
+        self.assertEqual(task.priority, '2')
+        audit = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'beast.task'), ('res_id', '=', task.id),
+            ('action_code', '=', 'TASK-SLA-ESCALATE-2')])
+        self.assertTrue(audit)
+        self.assertTrue(audit.guardian_flag)
+
     def test_timeline_cycle_time_projection(self):
         """One-page flow item 12: the projection carries per-stage elapsed
         time and the SLA verdict for the cycle-time chips."""

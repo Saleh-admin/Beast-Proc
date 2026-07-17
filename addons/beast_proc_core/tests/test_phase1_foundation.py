@@ -92,6 +92,17 @@ class TestTcodeRegistry(TransactionCase):
         result = self.env['beast.tcode'].with_user(self.beast_user).resolve_code('ZGATE99')
         self.assertIn('error', result)
         self.assertIn('not authorized', result['error'])
+        # merge plan 1.5: the refusal is a SECURITY EVENT — BP-SEC-001
+        # named in the message, guardian-flagged audit row written
+        self.assertIn('BP-SEC-001', result['error'])
+        gated = self.env['beast.tcode'].sudo().search(
+            [('code', '=', 'ZGATE99')], limit=1)
+        audit = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'beast.tcode'), ('res_id', '=', gated.id),
+            ('action_code', '=', 'BP-SEC-001')])
+        self.assertTrue(audit)
+        self.assertTrue(audit.guardian_flag)
+        self.assertIn(self.beast_user.name, audit.reason)
         # after granting the group, resolution proceeds past the gate
         self.beast_user.groups_id = [(4, gated_group.id)]
         result = self.env['beast.tcode'].with_user(self.beast_user).resolve_code('ZGATE99')

@@ -23,7 +23,7 @@ class BeastTask(models.Model):
     _name = 'beast.task'
     _description = 'BEAST PROC Task'
     _inherit = ['mail.thread']
-    _order = 'deadline asc, id desc'
+    _order = 'priority desc, deadline asc, id desc'
 
     name = fields.Char(required=True)
     model_name = fields.Char(index=True)
@@ -44,11 +44,24 @@ class BeastTask(models.Model):
     deadline = fields.Datetime(index=True)
     sla_hours = fields.Float()
     escalated = fields.Boolean(default=False, readonly=True)
+    escalation_level = fields.Integer(
+        default=0, readonly=True,
+        help="SLA escalation ladder (merge plan 1.4): 0 = on time, "
+             "1 = breached → owner role / Escalate-To alerted, "
+             "2 = still open after the ladder delay → the level-2 group "
+             "(beast_core.sla_escalation_l2_group, default BEAST admins) "
+             "alerted with a guardian-flagged audit.")
+    last_escalated_at = fields.Datetime(readonly=True)
     sla_reminded = fields.Boolean(
         default=False, readonly=True,
         help="A pre-breach SLA reminder was already sent (fires once when "
              "the deadline is within beast_core.sla_reminder_hours).")
     escalation_group_id = fields.Many2one('res.groups', string='Escalate To')
+    priority = fields.Selection(
+        [('0', 'Normal'), ('1', 'High'), ('2', 'Critical')],
+        default='0', index=True,
+        help="Worklist ordering. The SLA engine raises it automatically: "
+             "High on breach, Critical on second-level escalation.")
     evidence_required = fields.Boolean(default=False)
     evidence_ref = fields.Char(help="beast.document reference completing the evidence mandate.")
     description = fields.Text()
@@ -119,9 +132,20 @@ class BeastTask(models.Model):
     # Sun–Thu SLA calendar (D10)
     # ------------------------------------------------------------------
     @api.model
-    def add_working_hours(self, start_dt, hours):
-        """Add ``hours`` working hours to ``start_dt`` on the Sun–Thu calendar
-        (8h/day, 09:00 start). Fridays/Saturdays never consume SLA."""
+    def add_working_hours(self, start_dt, hours, company=None):
+        """Add ``hours`` working hours to ``start_dt``.
+
+        Merge plan 1.4: when the company configures a BEAST SLA calendar
+        (``res.company.beast_sla_calendar_id``), that resource calendar —
+        including its PUBLIC HOLIDAYS (global leaves) — governs the SLA
+        clock. Without one, the built-in Sun–Thu 8h/09:00 constants apply
+        (D10 default)."""
+        company = company or self.env.company
+        calendar = company.beast_sla_calendar_id
+        if calendar:
+            return calendar.plan_hours(
+                hours, fields.Datetime.to_datetime(start_dt),
+                compute_leaves=True)
         remaining = hours
         current = fields.Datetime.to_datetime(start_dt)
         # normalize into a working window
@@ -172,21 +196,72 @@ class BeastTask(models.Model):
             ('deadline', '<', now),
         ])
         overdue.write({'status': 'overdue'})
-        for task in overdue.filtered(lambda t: not t.escalated):
+        # ---- escalation ladder (merge plan 1.4) ----
+        # L1 on breach: the Escalate-To group (or owner role) is alerted.
+        for task in overdue.filtered(lambda t: t.escalation_level == 0):
             group = task.escalation_group_id or task.role_group_id
-            for user in (group.users if group else task.assignee_id):
-                self.env['mail.activity'].sudo().create({
-                    'res_model_id': self.env['ir.model']._get_id('beast.task'),
-                    'res_id': task.id,
-                    'activity_type_id': self.env.ref('mail.mail_activity_data_todo').id,
-                    'user_id': user.id,
-                    'summary': _('SLA BREACH: %s') % task.name,
-                    'note': _('Task passed its SLA deadline (%s).') % task.deadline,
-                })
-            task.escalated = True
+            self._notify_escalation(
+                task, group, _('SLA BREACH: %s') % task.name,
+                _('Task passed its SLA deadline (%s).') % task.deadline)
+            task.write({'escalated': True, 'escalation_level': 1,
+                        'last_escalated_at': now, 'priority': '1'})
             self.env['beast.audit.event'].log(
-                task.model_name or task._name, task.res_id or task.id, 'TASK-SLA-BREACH',
-                reason=task.name, guardian_flag=False)
+                task.model_name or task._name, task.res_id or task.id,
+                'TASK-SLA-BREACH', reason=task.name, guardian_flag=False)
+        # L2 after the ladder delay: the configured second-level group
+        # (default: BEAST admins) — guardian-flagged, priority Critical.
+        Param = self.env['ir.config_parameter'].sudo()
+        ladder_hours = float(Param.get_param(
+            'beast_core.sla_escalation_hours', '8') or 8)
+        l2_group = self.env.ref(
+            Param.get_param('beast_core.sla_escalation_l2_group',
+                            'beast_proc_core.group_beast_admin'),
+            raise_if_not_found=False)
+        stale = self.search([
+            ('status', '=', 'overdue'),
+            ('escalation_level', '=', 1),
+            ('last_escalated_at', '<=',
+             fields.Datetime.subtract(now, hours=int(ladder_hours))),
+        ])
+        for task in stale:
+            self._notify_escalation(
+                task, l2_group,
+                _('SLA ESCALATION (level 2): %s') % task.name,
+                _('Task is still open %s working hours after the SLA '
+                  'breach (deadline %s).') % (int(ladder_hours),
+                                              task.deadline))
+            task.write({'escalation_level': 2,
+                        'last_escalated_at': now, 'priority': '2'})
+            self.env['beast.audit.event'].log(
+                task.model_name or task._name, task.res_id or task.id,
+                'TASK-SLA-ESCALATE-2', reason=task.name, guardian_flag=True)
+            self.env['beast.notification.rule'].sudo().fire(
+                'SLA-ESCALATED', task,
+                body=_('Task "%s" escalated to level 2 — still open after '
+                       'the breach ladder delay.') % task.name)
+
+    @api.model
+    def _notify_escalation(self, task, group, summary, note):
+        for user in (group.users if group else task.assignee_id):
+            self.env['mail.activity'].sudo().create({
+                'res_model_id': self.env['ir.model']._get_id('beast.task'),
+                'res_id': task.id,
+                'activity_type_id': self.env.ref(
+                    'mail.mail_activity_data_todo').id,
+                'user_id': user.id,
+                'summary': summary,
+                'note': note,
+            })
+
+
+class ResCompany(models.Model):
+    _inherit = 'res.company'
+
+    beast_sla_calendar_id = fields.Many2one(
+        'resource.calendar', string='BEAST SLA Calendar',
+        help="Working calendar governing every BEAST SLA clock for this "
+             "company — including its public holidays (global leaves). "
+             "Empty = the built-in Sun–Thu 8h/09:00 default (D10).")
 
 
 class BeastNotificationRule(models.Model):

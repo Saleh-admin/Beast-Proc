@@ -78,5 +78,12 @@
             <field name="required_action">Follow the route/authority the thresholds require, or request a documented deviation with the configured approval.</field>
             <field name="owner_role">Procurement Buyer / Head of Procurement</field>
         </record>
+        <record id="error_bp_sec_001" model="beast.error.code">
+            <field name="code">BP-SEC-001</field>
+            <field name="name">Unauthorized screen access</field>
+            <field name="reason_template">Your roles do not grant the requested screen / transaction code. The refusal is security-audited.</field>
+            <field name="required_action">Ask an administrator for the role that grants this screen (ZROL01).</field>
+            <field name="owner_role">System Administrator</field>
+        </record>
     </data>
 </odoo>

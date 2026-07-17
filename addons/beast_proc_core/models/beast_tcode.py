@@ -70,12 +70,33 @@ class BeastTcode(models.Model):
         if not tcode:
             return {'error': _('Unknown T-code %s.') % code}
         if not tcode._user_allowed():
-            # Phase 2 will also write a SEC audit event for refused attempts.
-            return {'error': _('You are not authorized to execute %s — %s.') % (tcode.code, tcode.name)}
+            tcode._log_security_refusal()
+            return {'error': _(
+                'BEAST PROC Error BP-SEC-001 — you are not authorized to '
+                'execute %s — %s. The attempt has been security-audited. '
+                'Ask an administrator for the role that grants this screen '
+                '(ZROL01).') % (tcode.code, tcode.name)}
         action = tcode.action_xmlid and self.env.ref(tcode.action_xmlid, raise_if_not_found=False)
         if not action:
             return {'error': _('%s — %s is not yet available in this build.') % (tcode.code, tcode.name)}
         return {'action': action.sudo().read()[0]}
+
+    def _log_security_refusal(self):
+        """BP-SEC-001 (merge plan 1.5): every refused screen access leaves
+        a SEC audit event — savepoint-wrapped so the refusal message never
+        turns into a crash of its own."""
+        self.ensure_one()
+        try:
+            with self.env.cr.savepoint():
+                self.env['beast.audit.event'].sudo().log(
+                    self._name, self.id, 'BP-SEC-001',
+                    reason=_('Unauthorized access attempt: %s (%s) by %s '
+                             '[uid %s]') % (self.code, self.name,
+                                            self.env.user.name,
+                                            self.env.uid),
+                    guardian_flag=True)
+        except Exception:  # noqa: BLE001 — auditing must never mask the
+            pass           # refusal itself
 
     def action_open(self):
         """Launchpad card click: open the screen behind this T-code (same

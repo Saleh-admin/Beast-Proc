@@ -24,7 +24,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'author': 'MDLBEAST',
     'website': 'https://mdlbeast.com',
     'license': 'Other proprietary',
-    'depends': ['base', 'mail', 'web'],
+    'depends': ['base', 'mail', 'web', 'resource'],
     'data': [
         'security/beast_security.xml',
         'security/beast_security_roles.xml',
@@ -43,6 +43,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/beast_config_views.xml',
         'views/beast_role_views.xml',
         'views/beast_task_views.xml',
+        'views/res_company_views.xml',
         'views/beast_notification_views.xml',
         'views/beast_integration_views.xml',
         'views/beast_audit_views.xml',

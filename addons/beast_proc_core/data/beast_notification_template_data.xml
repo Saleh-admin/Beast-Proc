@@ -131,6 +131,14 @@
             <field name="channel">inapp</field>
             <field name="recipient_mode">followers</field>
         </record>
+        <record id="ntf_tpl_sla_escalated" model="beast.notification.rule">
+            <field name="code">NTF-121</field>
+            <field name="name">WARNING — SLA breach escalated to level 2</field>
+            <field name="model_name">beast.task</field>
+            <field name="trigger_code">SLA-ESCALATED</field>
+            <field name="channel">inapp</field>
+            <field name="recipient_mode">followers</field>
+        </record>
         <!-- exception class -->
         <record id="ntf_tpl_route_deviation" model="beast.notification.rule">
             <field name="code">NTF-130</field>
