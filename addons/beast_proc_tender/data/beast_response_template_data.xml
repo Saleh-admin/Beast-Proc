@@ -72,5 +72,29 @@
         <record id="response_tpl_calloff" model="beast.response.template">
             <field name="state">published</field>
         </record>
+        <!-- Coded, published template used by the auto-generation service
+             (spend-pool / evaluation-template response_template_code soft
+             link → this survey propagates onto the tender automatically). -->
+        <record id="response_tpl_standard" model="beast.response.template">
+            <field name="name">Standard Evaluation Response</field>
+            <field name="code">RT-STANDARD</field>
+            <field name="field_ids" eval="[
+                (0, 0, {'sequence': 10, 'name': 'Technical proposal', 'field_type': 'file', 'envelope': 'technical', 'mandatory': True}),
+                (0, 0, {'sequence': 20, 'name': 'Methodology &amp; work plan', 'field_type': 'text', 'envelope': 'technical', 'mandatory': True}),
+                (0, 0, {'sequence': 30, 'name': 'Relevant experience', 'field_type': 'text', 'envelope': 'technical', 'mandatory': True}),
+                (0, 0, {'sequence': 40, 'name': 'Commercial proposal', 'field_type': 'file', 'envelope': 'commercial', 'mandatory': True}),
+                (0, 0, {'sequence': 50, 'name': 'Total evaluated price (SAR)', 'field_type': 'number', 'envelope': 'commercial', 'mandatory': True}),
+            ]"/>
+        </record>
+    </data>
+    <!-- Updatable block (NOT noupdate): the publish flip must run on every
+         module upgrade, not only on first install. A bare state write is
+         allowed by the immutability guard; the fields are envelope-separated
+         by construction. -->
+    <data>
+        <function model="beast.response.template" name="write">
+            <value eval="[ref('response_tpl_standard')]"/>
+            <value eval="{'state': 'published'}"/>
+        </function>
     </data>
 </odoo>

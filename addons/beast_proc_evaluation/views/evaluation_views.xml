@@ -8,7 +8,7 @@
         <field name="name">beast.evaluation.tree</field>
         <field name="model">beast.evaluation</field>
         <field name="arch" type="xml">
-            <tree string="Evaluations"
+            <tree string="Evaluations" create="false"
                   decoration-info="state == 'in_progress'"
                   decoration-warning="state == 'moderation'"
                   decoration-success="state in ('completed', 'locked')">
@@ -117,6 +117,16 @@
                             <field name="technical_pass_threshold"
                                    attrs="{'readonly': [('technical_locked', '=', True)]}"/>
                             <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Committees (weighted)">
+                            <field name="committee_ids" nolabel="1" colspan="2">
+                                <tree>
+                                    <field name="name"/>
+                                    <field name="committee_type"/>
+                                    <field name="weight" sum="Weight"/>
+                                    <field name="state"/>
+                                </tree>
+                            </field>
                         </group>
                         <group string="Envelope Gates (protected invariants)">
                             <field name="technical_locked"/>
@@ -259,7 +269,7 @@
         <field name="res_model">beast.evaluation</field>
         <field name="view_mode">tree,form</field>
         <field name="search_view_id" ref="view_beast_evaluation_search"/>
-        <field name="context">{'search_default_group_state': 1}</field>
+        <field name="context">{'search_default_group_state': 1, 'create': False}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">No evaluations yet</p>
             <p>Create the evaluation control record for a closed tender:
@@ -431,11 +441,17 @@
                         </button>
                     </div>
                     <div class="oe_title">
-                        <h1><field name="display_name" readonly="1"/></h1>
+                        <h1><field name="name" placeholder="Committee name"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/></h1>
                     </div>
                     <group>
                         <group>
                             <field name="tender_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="evaluation_id" readonly="1"/>
+                            <field name="committee_type"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="weight"
                                    attrs="{'readonly': [('state', '!=', 'draft')]}"/>
                             <field name="quorum_count"
                                    attrs="{'readonly': [('state', '!=', 'draft')]}"/>

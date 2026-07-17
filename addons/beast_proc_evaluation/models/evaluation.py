@@ -63,8 +63,15 @@ class BeastEvaluation(models.Model):
         'beast.tender.event', string='Tender', required=True,
         ondelete='restrict', index=True)
     committee_id = fields.Many2one(
-        'beast.committee', string='Committee', ondelete='restrict',
-        tracking=True)
+        'beast.committee', string='Lead Committee', ondelete='restrict',
+        tracking=True,
+        help="The lead committee that endorses the overall recommendation "
+             "and owns the closure pack. Additional weighted committees are "
+             "in committee_ids.")
+    committee_ids = fields.One2many(
+        'beast.committee', 'evaluation_id', string='Committees',
+        help="All weighted committees serving this evaluation (Technical, "
+             "Commercial, ...). The lead committee is also listed here.")
     state = fields.Selection(
         EVALUATION_STATES, default='not_started', required=True, index=True,
         tracking=True, copy=False,

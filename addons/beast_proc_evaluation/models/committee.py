@@ -38,6 +38,22 @@ class BeastCommittee(models.Model):
     tender_id = fields.Many2one(
         'beast.tender.event', string='Tender', required=True,
         ondelete='restrict', index=True)
+    evaluation_id = fields.Many2one(
+        'beast.evaluation', string='Evaluation', ondelete='cascade',
+        index=True,
+        help="The evaluation this committee belongs to. An evaluation may "
+             "have several weighted committees (Technical, Commercial, "
+             "Operations, Finance, Safety).")
+    name = fields.Char(
+        help="Committee name (e.g. Technical Committee). Multiple "
+             "committees can serve one evaluation.")
+    committee_type = fields.Char(
+        help="e.g. Technical / Commercial / Operations / Finance / Safety.")
+    weight = fields.Float(
+        default=100.0,
+        help="This committee's weight in the overall supplier score "
+             "(committee weights total 100 across the evaluation; the "
+             "weighted aggregation is applied by the evaluation ranking).")
     state = fields.Selection(
         COMMITTEE_STATES, default='draft', required=True, index=True,
         tracking=True, copy=False)
@@ -68,14 +84,25 @@ class BeastCommittee(models.Model):
     company_id = fields.Many2one(
         related='tender_id.company_id', store=True, readonly=True)
 
-    _sql_constraints = [
-        ('tender_uniq', 'unique(tender_id)',
-         'A tender has exactly one evaluation committee.'),
-    ]
+    # Multiple committees per tender/evaluation are now supported (weighted
+    # committee-based evaluation, reqs 13-14) — the old unique(tender_id)
+    # constraint is intentionally removed.
+
+    def init(self):
+        """Drop the legacy one-committee-per-tender constraint (Odoo does
+        not always reconcile removed _sql_constraints); multiple weighted
+        committees per tender/evaluation are now the model."""
+        self.env.cr.execute(
+            "ALTER TABLE beast_committee DROP CONSTRAINT IF EXISTS "
+            "beast_committee_tender_uniq")
 
     def name_get(self):
-        return [(rec.id, _('Committee %s') % (rec.tender_id.reference or rec.id))
-                for rec in self]
+        result = []
+        for rec in self:
+            label = rec.name or _('Committee %s') % (
+                rec.tender_id.reference or rec.id)
+            result.append((rec.id, label))
+        return result
 
     @api.depends('quorum_count')
     def _compute_quorum_note(self):

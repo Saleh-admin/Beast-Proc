@@ -54,6 +54,11 @@ class BeastResponseTemplate(models.Model):
     _order = 'name, version desc'
 
     name = fields.Char(required=True, tracking=True)
+    code = fields.Char(
+        index=True, copy=False,
+        help="Stable code for configuration soft-links (a spend pool / "
+             "evaluation template references the template by this code so "
+             "the survey propagates automatically).")
     version = fields.Integer(
         default=1, readonly=True, copy=False,
         help="Read-only version counter — bumped exclusively by "
@@ -83,6 +88,16 @@ class BeastResponseTemplate(models.Model):
 
     def name_get(self):
         return [(rec.id, '%s (v%s)' % (rec.name, rec.version)) for rec in self]
+
+    @api.model
+    def resolve_by_code(self, code):
+        """The latest PUBLISHED template with this code (config soft-link
+        target). Empty recordset when the code is unset/unknown."""
+        if not code:
+            return self.browse()
+        return self.search(
+            [('code', '=', code), ('state', '=', 'published')],
+            order='version desc, id desc', limit=1)
 
     # ------------------------------------------------------------------
     # Immutability of published content
