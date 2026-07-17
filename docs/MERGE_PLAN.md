@@ -50,6 +50,17 @@ ticket mandates per flow.
 > Simulate Route, exception-register groups), 7.5 (FD router/crosswalk,
 > smart-question resolution, field-definition waiver B-2), and the B-10
 > XLSX round-trip decision.
+>
+> **UPDATE (2026-07-17, final):** 7.5 done (FD source router + crosswalk
+> COST-001 fallback, smart-question set resolution, config-fix request)
+> and 7.2 slice 2 done (guardian ack_mode any/lead/all + lead constraint
+> + per-rule ack SLA, FT `guardian_ack_satisfied`, original-route
+> snapshot frozen at approval, read-only Simulate Route + FT-SIMULATE
+> audit, exception-register category/root-cause/remediation group).
+> Suite 405 green; Playwright gate 14/14. **The merge plan's code work
+> is COMPLETE.** Outstanding items are the two user decisions only:
+> B-10 (offline XLSX round-trip for templates/bids: build or waive) and
+> B-2 (formal `beast.field.definition` model vs documented waiver).
 
 ### BATCH 1 — Platform backbone (prerequisite for many flows)
 1.1 **Make the notification engine LIVE** — `beast.notification.rule.fire()`
