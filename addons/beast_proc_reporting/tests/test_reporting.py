@@ -257,6 +257,8 @@ class TestHomeDashboard(TestReportingBase):
         'action_drill_active_tenders', 'action_drill_blocked_contracts',
         'action_drill_open_ncrs', 'action_drill_late_bids',
         'action_drill_active_fasttracks', 'action_drill_audit_today',
+        'action_drill_budget_pending', 'action_drill_open_pos',
+        'action_drill_active_contracts',
     ]
 
     def test_kpis_compute_and_drill(self):
@@ -266,8 +268,18 @@ class TestHomeDashboard(TestReportingBase):
                       'approval_pending_count', 'task_open_count',
                       'tender_active_count', 'contract_blocked_count',
                       'ncr_open_count', 'late_bid_count', 'ft_active_count',
-                      'audit_today_count'):
+                      'audit_today_count', 'budget_pending_count',
+                      'open_po_count', 'open_po_max_age',
+                      'active_contract_count'):
             self.assertIsInstance(dash[fname], int)
+        self.assertIsInstance(dash.committed_spend, float)
+        self.assertTrue(0.0 <= dash.sla_compliance_pct <= 100.0)
+        self.assertTrue(dash.refreshed_at)
+        # global search: no term -> False; nonsense term -> notification
+        self.assertFalse(dash.action_global_search())
+        dash.search_term = 'ZZZ-NOTHING-MATCHES-THIS-9Q'
+        result = dash.action_global_search()
+        self.assertEqual(result['type'], 'ir.actions.client')
         # audit events exist in any BEAST database ⇒ live number
         self.assertGreater(dash.audit_today_count + dash.all_pr_count + 1, 0)
         # every drill resolves to a real action

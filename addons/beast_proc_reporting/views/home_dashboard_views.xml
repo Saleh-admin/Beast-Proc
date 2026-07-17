@@ -28,6 +28,46 @@
                         </button>
                     </div>
                     <separator string="Procurement Pipeline"/>
+                    <group>
+                        <field name="search_term"
+                               placeholder="Global search: PR / PO / vendor / contract / tender / award reference"/>
+                        <button name="action_global_search" type="object"
+                                string="Search" class="btn-primary" icon="fa-search"/>
+                        <field name="refreshed_at" readonly="1"/>
+                    </group>
+                    <div class="oe_button_box" name="kpi_box_finance">
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_budget_pending" icon="fa-money">
+                            <field name="budget_pending_count" widget="statinfo"
+                                   string="Pending Budget"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_open_pos" icon="fa-shopping-cart">
+                            <field name="open_po_count" widget="statinfo"
+                                   string="Open POs"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_open_pos" icon="fa-clock-o">
+                            <field name="open_po_max_age" widget="statinfo"
+                                   string="Oldest PO (days)"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_open_pos" icon="fa-usd">
+                            <field name="committed_spend" widget="statinfo"
+                                   string="Committed Spend"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_open_tasks" icon="fa-tachometer">
+                            <field name="sla_compliance_pct" widget="statinfo"
+                                   string="SLA Compliance %"/>
+                        </button>
+                        <button class="oe_stat_button" type="object"
+                                name="action_drill_active_contracts" icon="fa-file-text">
+                            <field name="active_contract_count" widget="statinfo"
+                                   string="Active Contracts"/>
+                        </button>
+                        <field name="currency_id" invisible="1"/>
+                    </div>
                     <div class="oe_button_box" name="kpi_box_pipeline">
                         <button class="oe_stat_button" type="object"
                                 name="action_drill_all_prs" icon="fa-files-o">

@@ -45,6 +45,33 @@ class BeastHomeDashboard(models.TransientModel):
         string='Active Fast Tracks', compute='_compute_kpis')
     audit_today_count = fields.Integer(
         string='Audit Events Today', compute='_compute_kpis')
+    # merge plan 7.4 additions
+    budget_pending_count = fields.Integer(
+        string='Pending Budget Resolution', compute='_compute_kpis')
+    open_po_count = fields.Integer(
+        string='Open POs', compute='_compute_kpis')
+    open_po_max_age = fields.Integer(
+        string='Oldest Open PO (days)', compute='_compute_kpis')
+    committed_spend = fields.Monetary(
+        string='Committed Spend', compute='_compute_kpis',
+        currency_field='currency_id',
+        help="Issued/acknowledged/closed PO value (never draft or "
+             "cancelled) — the monetary rollup of executed commitments.")
+    currency_id = fields.Many2one(
+        'res.currency',
+        default=lambda self: self.env.company.currency_id)
+    sla_compliance_pct = fields.Float(
+        string='SLA Compliance %', compute='_compute_kpis',
+        help="Deadline-carrying worklist tasks that never breached "
+             "(escalation level 0) over all deadline-carrying tasks.")
+    active_contract_count = fields.Integer(
+        string='Active Contracts', compute='_compute_kpis')
+    refreshed_at = fields.Datetime(
+        compute='_compute_kpis', string='Refreshed At')
+    search_term = fields.Char(
+        string='Global Search',
+        help="Reference or name across PR / PO / vendor / contract / "
+             "tender / award.")
 
     # ------------------------------------------------------------------
     # KPI domains (single source for count AND drill — no dead numbers)
@@ -85,6 +112,15 @@ class BeastHomeDashboard(models.TransientModel):
     def _domain_active_fasttracks(self):
         return [('state', 'in', FT_ACTIVE_STATES)]
 
+    def _domain_budget_pending(self):
+        return [('state', '=', 'budget_check')]
+
+    def _domain_open_pos(self):
+        return [('state', 'in', ('issued', 'acknowledged'))]
+
+    def _domain_active_contracts(self):
+        return [('state', 'in', ('signed', 'active'))]
+
     def _domain_audit_today(self):
         today = fields.Date.context_today(self)
         start = fields.Datetime.to_datetime(fields.Date.to_string(today))
@@ -123,6 +159,45 @@ class BeastHomeDashboard(models.TransientModel):
                 'beast.fasttrack', rec._domain_active_fasttracks())
             rec.audit_today_count = rec._safe_count(
                 'beast.audit.event', rec._domain_audit_today())
+            # merge plan 7.4
+            rec.budget_pending_count = rec._safe_count(
+                'beast.proc.request', rec._domain_budget_pending())
+            rec.open_po_count = rec._safe_count(
+                'beast.po.control', rec._domain_open_pos())
+            rec.active_contract_count = rec._safe_count(
+                'beast.contract.index', rec._domain_active_contracts())
+            rec.refreshed_at = fields.Datetime.now()
+            age, spend = 0, 0.0
+            if 'beast.po.control' in self.env:
+                try:
+                    controls = self.env['beast.po.control'].search(
+                        rec._domain_open_pos())
+                    now = fields.Datetime.now()
+                    for control in controls:
+                        days = (now - control.create_date).days
+                        age = max(age, days)
+                    spent_states = ('issued', 'acknowledged', 'closed')
+                    for control in self.env['beast.po.control'].search(
+                            [('state', 'in', spent_states)]):
+                        spend += control.po_amount_total \
+                            or control.award_line_id.amount or 0.0
+                except Exception:
+                    pass
+            rec.open_po_max_age = age
+            rec.committed_spend = spend
+            compliant = total = 0
+            if 'beast.task' in self.env:
+                try:
+                    tasks = self.env['beast.task'].sudo().search(
+                        [('deadline', '!=', False)])
+                    total = len(tasks)
+                    compliant = len(tasks.filtered(
+                        lambda t: t.escalation_level == 0
+                        and t.status != 'overdue'))
+                except Exception:
+                    pass
+            rec.sla_compliance_pct = (compliant / total * 100.0
+                                      if total else 100.0)
 
     # ------------------------------------------------------------------
     # Drill-through actions
@@ -176,6 +251,76 @@ class BeastHomeDashboard(models.TransientModel):
         return self._drill('beast.contract.index',
                            self._domain_blocked_contracts(),
                            _('Gate-Blocked Contracts'))
+
+    def action_drill_budget_pending(self):
+        return self._drill('beast.proc.request',
+                           self._domain_budget_pending(),
+                           _('Pending Budget Resolution'))
+
+    def action_drill_open_pos(self):
+        return self._drill('beast.po.control', self._domain_open_pos(),
+                           _('Open POs (by state)'), groupby=['state'])
+
+    def action_drill_active_contracts(self):
+        return self._drill('beast.contract.index',
+                           self._domain_active_contracts(),
+                           _('Active Contracts'))
+
+    def action_global_search(self):
+        """Merge plan 7.4: one search box across PR / PO / vendor /
+        contract / tender / award — opens the model with hits (a single
+        hit opens the record itself)."""
+        self.ensure_one()
+        term = (self.search_term or '').strip()
+        if not term:
+            return False
+        targets = [
+            ('beast.proc.request', ['reference', 'description']),
+            ('beast.po.control', ['reference']),
+            ('beast.vendor.profile', ['partner_id.name']),
+            ('beast.contract.index', ['reference', 'juro_external_ref']),
+            ('beast.tender.event', ['reference', 'name']),
+            ('beast.award', ['reference']),
+        ]
+        hits = []
+        for model_name, fields_ in targets:
+            if model_name not in self.env:
+                continue
+            domain = ['|'] * (len(fields_) - 1) + [
+                (f, 'ilike', term) for f in fields_]
+            try:
+                records = self.env[model_name].search(domain, limit=80)
+            except Exception:
+                continue
+            if records:
+                hits.append((model_name, records))
+        if not hits:
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {'title': _('Global search'),
+                           'message': _('Nothing matches "%s" across '
+                                        'PR/PO/vendor/contract/tender/'
+                                        'award.') % term,
+                           'type': 'warning', 'sticky': False},
+            }
+        model_name, records = max(hits, key=lambda h: len(h[1]))
+        if len(hits) == 1 and len(records) == 1:
+            return {
+                'type': 'ir.actions.act_window',
+                'name': records.display_name,
+                'res_model': model_name,
+                'res_id': records.id,
+                'view_mode': 'form',
+            }
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Search "%s" (%d model(s) matched)') % (
+                term, len(hits)),
+            'res_model': model_name,
+            'view_mode': 'tree,form',
+            'domain': [('id', 'in', records.ids)],
+        }
 
     def action_drill_open_ncrs(self):
         return self._drill('beast.nonconformance', self._domain_open_ncrs(),
