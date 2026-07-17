@@ -144,6 +144,10 @@
                         </group>
                     </group>
                     <notebook>
+                        <page string="Command Centre" name="command_centre">
+                            <field name="dashboard_html" nolabel="1"
+                                   widget="html" readonly="1"/>
+                        </page>
                         <page string="Assignments" name="assignments">
                             <field name="assignment_ids">
                                 <tree editable="bottom">

@@ -147,6 +147,12 @@ class BeastEvaluation(models.Model):
         help="Fully transparent weighted-score hierarchy per ranked "
              "vendor: criterion → section → committee → committee weight "
              "→ overall. Every number reconciles by hand (req 14).")
+    dashboard_html = fields.Html(
+        compute='_compute_dashboard', sanitize=False,
+        string='Evaluation Command Centre',
+        help="Live evaluation dashboard (req 15): scoring progress, "
+             "committee & reviewer completion, outstanding reviews, "
+             "ranking, recommendation and committee comments.")
     committee_vote_ids = fields.One2many(
         related='committee_id.vote_ids', string='Committee Votes',
         readonly=True)
@@ -582,6 +588,199 @@ class BeastEvaluation(models.Model):
                              'derived when committees exist, else the '
                              'configured combined weighting.'))))
             rec.score_breakdown_html = ''.join(blocks)
+
+    @api.depends('state', 'technical_locked', 'commercial_opened',
+                 'assignment_ids', 'score_ids.score', 'score_ids.is_revision',
+                 'committee_ids.state', 'committee_ids.vote_ids',
+                 'ranking_line_ids.rank', 'ranking_line_ids.combined_score')
+    def _compute_dashboard(self):
+        """The evaluation command centre (req 15): a live operational
+        dashboard rather than a static report."""
+        from odoo.tools import html_escape as esc
+
+        def chip(label, tone):
+            colors = {'ok': ('#d4edda', '#155724'),
+                      'warn': ('#fff3cd', '#856404'),
+                      'bad': ('#f8d7da', '#721c24'),
+                      'muted': ('#e2e3e5', '#41464b')}
+            bg, fg = colors.get(tone, colors['muted'])
+            return ('<span style="display:inline-block;padding:1px 10px;'
+                    'border-radius:10px;font-size:11px;font-weight:600;'
+                    'background:%s;color:%s;">%s</span>'
+                    % (bg, fg, esc(label)))
+
+        def bar(done, total):
+            pct = int(round(100.0 * done / total)) if total else 0
+            tone = '#17a2b8' if pct < 100 else '#28a745'
+            return ('<div style="background:#eef2f7;border-radius:6px;'
+                    'height:16px;width:100%%;overflow:hidden;">'
+                    '<div style="width:%d%%;background:%s;height:16px;">'
+                    '</div></div>'
+                    '<div class="small text-muted">%d / %d (%d%%)</div>'
+                    % (pct, tone, done, total, pct))
+
+        for rec in self:
+            eligible = rec._eligible_invitations()
+            # scoring progress + per-reviewer completion
+            expected = 0
+            exp_by_rev, done_by_rev = {}, {}
+            for a in rec.assignment_ids:
+                targets = a.invitation_id or eligible
+                n = len(targets) or 0
+                expected += n
+                exp_by_rev[a.evaluator_id] = \
+                    exp_by_rev.get(a.evaluator_id, 0) + n
+            originals = rec.score_ids.filtered(lambda s: not s.is_revision)
+            done = len(originals)
+            for s in originals:
+                ev = s.evaluator_id
+                done_by_rev[ev] = done_by_rev.get(ev, 0) + 1
+
+            # committees
+            comm_rows = ''
+            for c in rec.committee_ids:
+                voting = c.voting_members()
+                voted = c.vote_ids.mapped('member_id')
+                cast = len(voting.filtered(lambda m: m in voted))
+                state_tone = {'draft': 'muted', 'constituted': 'warn',
+                              'closed': 'ok'}.get(c.state, 'muted')
+                comm_rows += (
+                    '<tr><td>%s</td><td>%s</td>'
+                    '<td class="text-right">%g%%</td><td>%s</td>'
+                    '<td class="text-right">%d / %d</td></tr>'
+                    % (esc(c.name or c.committee_type or ''),
+                       esc(c.committee_type or ''), c.weight or 0.0,
+                       chip(dict(c._fields['state'].selection).get(
+                           c.state, c.state), state_tone),
+                       cast, len(voting)))
+
+            # reviewers
+            rev_rows = ''
+            for ev in sorted(exp_by_rev, key=lambda u: u.name or ''):
+                exp = exp_by_rev[ev]
+                d = min(done_by_rev.get(ev, 0), exp)
+                rev_rows += (
+                    '<tr><td>%s</td><td class="text-right">%d / %d</td>'
+                    '<td>%s</td></tr>'
+                    % (esc(ev.name or ''), d, exp,
+                       chip(_('complete'), 'ok') if d >= exp and exp
+                       else chip(_('outstanding'), 'warn')))
+
+            # ranking + recommendation
+            ranked = rec.ranking_line_ids.filtered('qualified').sorted(
+                lambda l: (l.rank or 999, -l.combined_score))
+            rank_rows = ''
+            for l in ranked:
+                rank_rows += (
+                    '<tr%s><td class="text-right">%s</td><td>%s</td>'
+                    '<td class="text-right">%.2f</td>'
+                    '<td class="text-right">%.2f</td>'
+                    '<td class="text-right"><b>%.2f</b></td></tr>'
+                    % (' style="background:#f3fbf5;"' if l.rank == 1 else '',
+                       l.rank or '—', esc(l.vendor_name or ''),
+                       l.technical_score, l.commercial_score,
+                       l.combined_score))
+            top = ranked[:1]
+            if top:
+                rec_banner = (
+                    '<div style="border-left:5px solid #155724;'
+                    'background:#d4edda;padding:10px 14px;border-radius:4px;'
+                    'margin-bottom:12px;"><b>%s</b> %s — combined %.2f. %s'
+                    '</div>'
+                    % (_('Procurement recommendation:'),
+                       esc(top.vendor_name or ''), top.combined_score,
+                       esc(_('Subject to committee endorsement and award '
+                             'approval.'))))
+            else:
+                rec_banner = (
+                    '<div style="border-left:5px solid #856404;'
+                    'background:#fff3cd;padding:10px 14px;border-radius:4px;'
+                    'margin-bottom:12px;">%s</div>'
+                    % esc(_('No ranked recommendation yet — complete '
+                            'scoring and compute the ranking.')))
+
+            # committee comments (endorsements + vote reasons)
+            comments = []
+            for c in rec.committee_ids:
+                if c.endorsement:
+                    comments.append('<li><b>%s</b> (%s): %s</li>' % (
+                        esc(c.name or _('Committee')), esc(_('endorsement')),
+                        esc(c.endorsement)))
+                for v in c.vote_ids:
+                    if v.reason:
+                        comments.append('<li>%s — <i>%s</i>: %s</li>' % (
+                            esc(c.name or ''),
+                            esc(v.member_id.user_id.name or ''),
+                            esc(v.reason)))
+            comments_html = ('<ul>%s</ul>' % ''.join(comments)) if comments \
+                else ('<p class="text-muted">%s</p>'
+                      % esc(_('No committee comments yet.')))
+
+            state_label = dict(rec._fields['state'].selection).get(
+                rec.state, rec.state)
+            rec.dashboard_html = (
+                '%(rec_banner)s'
+                '<div style="display:flex;gap:10px;flex-wrap:wrap;'
+                'margin-bottom:12px;">%(kpis)s</div>'
+                '<div style="display:flex;gap:20px;flex-wrap:wrap;">'
+                '<div style="flex:1;min-width:280px;">'
+                '<h4>%(prog_t)s</h4>%(prog)s'
+                '<h4 style="margin-top:14px;">%(rev_t)s</h4>'
+                '<table class="table table-sm"><thead><tr><th>%(c_rev)s</th>'
+                '<th class="text-right">%(c_done)s</th><th></th></tr></thead>'
+                '<tbody>%(rev_rows)s</tbody></table></div>'
+                '<div style="flex:1;min-width:280px;">'
+                '<h4>%(comm_t)s</h4>'
+                '<table class="table table-sm"><thead><tr><th>%(c_comm)s</th>'
+                '<th>%(c_type)s</th><th class="text-right">%(c_w)s</th>'
+                '<th>%(c_state)s</th><th class="text-right">%(c_votes)s</th>'
+                '</tr></thead><tbody>%(comm_rows)s</tbody></table></div>'
+                '</div>'
+                '<h4 style="margin-top:14px;">%(rank_t)s</h4>'
+                '<table class="table table-sm"><thead><tr>'
+                '<th class="text-right">#</th><th>%(c_vendor)s</th>'
+                '<th class="text-right">%(c_tech)s</th>'
+                '<th class="text-right">%(c_com)s</th>'
+                '<th class="text-right">%(c_combined)s</th></tr></thead>'
+                '<tbody>%(rank_rows)s</tbody></table>'
+                '<h4 style="margin-top:14px;">%(comm_c_t)s</h4>%(comments)s'
+            ) % {
+                'rec_banner': rec_banner,
+                'kpis': ''.join([
+                    chip(_('State: %s') % state_label, 'muted'),
+                    chip(_('Technical locked')
+                         if rec.technical_locked
+                         else _('Technical open'),
+                         'ok' if rec.technical_locked else 'warn'),
+                    chip(_('Commercial opened')
+                         if rec.commercial_opened
+                         else _('Commercial sealed'),
+                         'ok' if rec.commercial_opened else 'muted'),
+                    chip(_('%d bidder(s)') % len(eligible), 'muted'),
+                    chip(_('%d qualified') % len(ranked), 'ok'),
+                ]),
+                'prog_t': _('Scoring progress'), 'prog': bar(done, expected),
+                'rev_t': _('Reviewer completion'),
+                'c_rev': _('Reviewer'), 'c_done': _('Scored'),
+                'rev_rows': rev_rows or (
+                    '<tr><td colspan="3" class="text-muted">%s</td></tr>'
+                    % esc(_('No assignments yet.'))),
+                'comm_t': _('Committees'),
+                'c_comm': _('Committee'), 'c_type': _('Type'),
+                'c_w': _('Weight'), 'c_state': _('State'),
+                'c_votes': _('Votes'),
+                'comm_rows': comm_rows or (
+                    '<tr><td colspan="5" class="text-muted">%s</td></tr>'
+                    % esc(_('No committees.'))),
+                'rank_t': _('Vendor ranking'),
+                'c_vendor': _('Vendor'), 'c_tech': _('Technical'),
+                'c_com': _('Commercial'), 'c_combined': _('Combined'),
+                'rank_rows': rank_rows or (
+                    '<tr><td colspan="5" class="text-muted">%s</td></tr>'
+                    % esc(_('No ranking computed yet.'))),
+                'comm_c_t': _('Committee comments'),
+                'comments': comments_html,
+            }
 
     def action_reopen_technical(self):
         """Merge plan 4.4: APPROVED-CORRECTION reopen — the chair unlocks

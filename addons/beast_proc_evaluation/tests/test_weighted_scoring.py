@@ -69,3 +69,13 @@ class TestWeightedScoring(TransactionCase):
         self.assertEqual(Ev._committee_kind(tech), 'technical')
         comm = self._committee('Commercial Panel', 'Commercial', 0)
         self.assertEqual(Ev._committee_kind(comm), 'commercial')
+
+    def test_command_centre_dashboard_renders(self):
+        self._committee('Technical Committee', 'Technical', 60)
+        self._committee('Commercial Committee', 'Commercial', 40)
+        self.evaluation.invalidate_cache()
+        html = self.evaluation.dashboard_html
+        for token in ('Scoring progress', 'Committees', 'Vendor ranking',
+                      'Technical Committee', 'Commercial Committee',
+                      'No ranked recommendation yet'):
+            self.assertIn(token, html)
