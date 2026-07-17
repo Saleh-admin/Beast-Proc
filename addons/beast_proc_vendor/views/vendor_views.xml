@@ -97,6 +97,12 @@
                             string="Mark Qualified" class="btn-primary"
                             groups="beast_proc_core.group_role_buyer"
                             attrs="{'invisible': [('qualification_status', '!=', 'in_progress')]}"/>
+                    <button name="action_renew_qualification" type="object"
+                            string="Renew Qualification"
+                            groups="beast_proc_core.group_role_vendor_performance_owner,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('qualification_status', 'not in', ('qualified', 'expired'))]}"
+                            confirm="Renew this vendor's qualification for the configured validity period? Audited VND-RENEW."
+                            help="Explicit renewal (merge plan 6.2) - never a silent rollover."/>
                     <button name="%(action_beast_vendor_restrict_wizard)d" type="action"
                             string="Restrict / Suspend"
                             context="{'default_profile_id': active_id, 'default_mode': 'restrict'}"
@@ -158,6 +164,7 @@
                         <group string="Classification &amp; Performance">
                             <field name="classification"/>
                             <field name="rolling_score"/>
+                            <field name="risk_rating"/>
                             <field name="last_scorecard_id"/>
                         </group>
                     </group>
@@ -238,6 +245,10 @@
         <field name="arch" type="xml">
             <form string="Vendor Scorecard">
                 <header>
+                    <button name="action_apply_template" type="object"
+                            string="Apply KPI Template"
+                            attrs="{'invisible': ['|', ('state', '!=', 'draft'), ('template_id', '=', False)]}"
+                            help="Copies the versioned template's criteria - the template locks the first time a scorecard approves against it."/>
                     <button name="action_submit" type="object" string="Submit"
                             class="btn-primary"
                             attrs="{'invisible': [('state', '!=', 'draft')]}"/>
@@ -269,7 +280,14 @@
                         <group>
                             <field name="trigger"
                                    attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="evaluator_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="template_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"
+                                   options="{'no_create': True}"/>
                             <field name="total_score"/>
+                            <field name="engagement_score"
+                                   attrs="{'readonly': [('state', '=', 'approved')]}"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>
@@ -327,4 +345,136 @@
     <menuitem id="menu_beast_vendor_scorecards" name="Vendor Scorecards"
               parent="menu_beast_vendor" action="action_zsco01" sequence="20"/>
 
+    <record id="view_beast_vendor_improvement_plan_form" model="ir.ui.view">
+        <field name="name">beast.vendor.improvement.plan.form</field>
+        <field name="model">beast.vendor.improvement.plan</field>
+        <field name="arch" type="xml">
+            <form string="Improvement Plan">
+                <header>
+                    <button name="action_activate" type="object" string="Activate"
+                            class="btn-primary" states="draft"
+                            groups="beast_proc_core.group_role_vendor_performance_owner,beast_proc_core.group_beast_admin"/>
+                    <button name="action_vendor_acknowledge" type="object"
+                            string="Record Vendor Acknowledgement" states="active"
+                            attrs="{'invisible': [('vendor_acknowledged', '=', True)]}"/>
+                    <button name="action_start_review" type="object"
+                            string="Start Review" states="active"
+                            groups="beast_proc_core.group_role_vendor_performance_owner,beast_proc_core.group_beast_admin"/>
+                    <button name="action_conclude_review" type="object"
+                            string="Conclude Review" class="btn-primary" states="review"
+                            groups="beast_proc_core.group_role_vendor_performance_owner,beast_proc_core.group_beast_admin"
+                            help="Resolved restores the vendor; extended keeps monitoring; escalate PROPOSES a restriction (Head of Procurement decides)."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,active,review,completed"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="vendor_profile_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="scorecard_id"/>
+                            <field name="vendor_acknowledged"/>
+                            <field name="vendor_acknowledged_at"/>
+                        </group>
+                        <group>
+                            <field name="review_outcome"
+                                   attrs="{'readonly': [('state', 'in', ('completed', 'failed'))]}"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group string="Performance Gap">
+                        <field name="reason" nolabel="1"
+                               attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                    </group>
+                    <group string="Improvement Actions (owner + milestone + completion evidence)">
+                        <field name="action_ids" nolabel="1"
+                               attrs="{'readonly': [('state', 'in', ('completed', 'failed'))]}">
+                            <tree editable="bottom" decoration-success="state == 'done'">
+                                <field name="name"/>
+                                <field name="owner_user_id"/>
+                                <field name="milestone_date"/>
+                                <field name="evidence_ref"/>
+                                <field name="state"/>
+                                <button name="action_mark_done" type="object"
+                                        string="Done" icon="fa-check"
+                                        attrs="{'invisible': [('state', '=', 'done')]}"/>
+                            </tree>
+                        </field>
+                    </group>
+                    <group string="Review Note / Vendor Note">
+                        <field name="review_note"/>
+                        <field name="vendor_ack_note"/>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_vendor_improvement_plan_tree" model="ir.ui.view">
+        <field name="name">beast.vendor.improvement.plan.tree</field>
+        <field name="model">beast.vendor.improvement.plan</field>
+        <field name="arch" type="xml">
+            <tree decoration-danger="state == 'failed'"
+                  decoration-success="state == 'completed'">
+                <field name="vendor_profile_id"/>
+                <field name="scorecard_id"/>
+                <field name="vendor_acknowledged"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_vendor_improvement_plan" model="ir.actions.act_window">
+        <field name="name">Improvement Plans</field>
+        <field name="res_model">beast.vendor.improvement.plan</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <record id="view_beast_vendor_kpi_template_form" model="ir.ui.view">
+        <field name="name">beast.vendor.kpi.template.form</field>
+        <field name="model">beast.vendor.kpi.template</field>
+        <field name="arch" type="xml">
+            <form string="KPI Template">
+                <header>
+                    <button name="action_publish" type="object" string="Publish"
+                            class="btn-primary" states="draft"
+                            groups="beast_proc_core.group_role_vendor_performance_owner,beast_proc_core.group_beast_admin"/>
+                    <button name="action_new_version" type="object" string="New Version"
+                            states="published,locked"
+                            groups="beast_proc_core.group_role_vendor_performance_owner,beast_proc_core.group_beast_admin"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name" attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                        <field name="version"/>
+                    </group>
+                    <field name="line_ids" attrs="{'readonly': [('state', '!=', 'draft')]}">
+                        <tree editable="bottom">
+                            <field name="criterion"/>
+                            <field name="weight" sum="Total"/>
+                        </tree>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_vendor_kpi_template" model="ir.actions.act_window">
+        <field name="name">Vendor KPI Templates</field>
+        <field name="res_model">beast.vendor.kpi.template</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_beast_vendor_improvement" name="Improvement Plans"
+              parent="menu_beast_vendor"
+              action="action_beast_vendor_improvement_plan" sequence="30"/>
+    <menuitem id="menu_beast_vendor_kpi_templates" name="KPI Templates"
+              parent="menu_beast_vendor"
+              action="action_beast_vendor_kpi_template" sequence="40"/>
 </odoo>

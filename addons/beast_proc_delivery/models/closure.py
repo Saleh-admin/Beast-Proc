@@ -105,6 +105,44 @@ class BeastProcurementClosure(models.Model):
          'One closure record per PO control.'),
     ]
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        # merge plan 6.2 trigger wiring: when the scorecard mandate is ON
+        # and no approved po_closure/manual card exists yet, the closure
+        # record itself opens the DRAFT scorecard + owner worklist task
+        require = self.env['ir.config_parameter'].sudo().get_param(
+            PARAM_REQUIRE_SCORECARD, 'True').lower() in ('true', '1', 'yes')
+        if require and 'beast.vendor.scorecard' in self.env:
+            Scorecard = self.env['beast.vendor.scorecard'].sudo()
+            Task = self.env['beast.task'].sudo()
+            owner = self.env.ref(
+                'beast_proc_core.group_role_vendor_performance_owner',
+                raise_if_not_found=False)
+            for rec in records:
+                vendor = rec.po_control_id.vendor_profile_id
+                if not vendor:
+                    continue
+                if Scorecard.search_count([
+                        ('vendor_profile_id', '=', vendor.id),
+                        ('trigger', 'in', ('po_closure', 'manual'))]):
+                    continue
+                scorecard = Scorecard.create({
+                    'vendor_profile_id': vendor.id,
+                    'trigger': 'po_closure',
+                })
+                Task.create({
+                    'name': _('Score vendor %s (PO closure review)')
+                            % vendor.partner_id.name,
+                    'model_name': scorecard._name,
+                    'res_id': scorecard.id,
+                    'role_group_id': owner and owner.id or False,
+                    'sla_hours': 40,
+                    'deadline': Task.add_working_hours(
+                        fields.Datetime.now(), 40),
+                })
+        return records
+
     def name_get(self):
         return [(rec.id, _('Closure %s')
                  % (rec.po_control_id.reference or rec.id)) for rec in self]

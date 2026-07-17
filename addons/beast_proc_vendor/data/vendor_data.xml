@@ -29,4 +29,16 @@
         </record>
 
     </data>
+    <data>
+        <record id="cron_scorecard_triggers" model="ir.cron">
+            <field name="name">BEAST PROC: vendor scorecard triggers (quarterly/anniversary)</field>
+            <field name="model_id" ref="model_beast_vendor_scorecard"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_scorecard_triggers()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="numbercall">-1</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
 </odoo>

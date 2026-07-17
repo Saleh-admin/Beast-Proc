@@ -64,6 +64,7 @@ class TestVendorCommon(TransactionCase):
         ]
 
 
+@tagged('post_install', '-at_install', 'beast_proc')
 class TestVendorProfile(TestVendorCommon):
 
     # -- portal identity chain (R-002 / D5) ----------------------------
@@ -222,6 +223,7 @@ class TestVendorProfile(TestVendorCommon):
         self.assertIn(profile, self.Profile.verify_partner_links())
 
 
+@tagged('post_install', '-at_install', 'beast_proc')
 class TestVendorScorecard(TestVendorCommon):
 
     def test_submit_blocks_weights_not_100(self):
@@ -279,6 +281,136 @@ class TestVendorScorecard(TestVendorCommon):
         self.assertAlmostEqual(profile.rolling_score, 70.0, places=2)
         self.assertEqual(profile.last_scorecard_id, card2)
 
+    # ------------------------------------------------------------------
+    # Merge plan Batch 6: improvement plans, KPI templates, evaluator
+    # restriction, extreme-score evidence, renewal, risk rating
+    # ------------------------------------------------------------------
+    def test_improvement_plan_lifecycle(self):
+        profile = self._profile('Plan Vendor')
+        card = self._scorecard(profile, self._good_lines(40.0, 40.0))
+        card.with_user(self.vpo_a).action_submit()
+        card.with_user(self.vpo_b).action_approve()
+        Plan = self.env['beast.vendor.improvement.plan']
+        plan = Plan.search([('vendor_profile_id', '=', profile.id)])
+        self.assertEqual(len(plan), 1)   # auto-opened by the soft flag
+        self.assertEqual(plan.state, 'draft')
+        with self.assertRaises(BeastProcError):
+            plan.with_user(self.vpo_a).action_activate()   # no actions
+        plan.write({'action_ids': [(0, 0, {
+            'name': 'Weekly delivery review',
+            'milestone_date': fields.Date.context_today(plan)})]})
+        plan.with_user(self.vpo_a).action_activate()
+        self.assertEqual(plan.state, 'active')
+        plan.action_vendor_acknowledge(note='Agreed with the plan.')
+        self.assertTrue(plan.vendor_acknowledged)
+        plan.with_user(self.vpo_a).action_start_review()
+        plan.write({'review_outcome': 'resolved',
+                    'review_note': 'Performance recovered.'})
+        # resolved refuses while actions stay open
+        with self.assertRaises(BeastProcError):
+            plan.with_user(self.vpo_a).action_conclude_review()
+        line = plan.action_ids
+        with self.assertRaises(BeastProcError):
+            line.action_mark_done()          # completion evidence mandated
+        line.write({'evidence_ref': 'DOC/2026/0777'})
+        line.action_mark_done()
+        plan.with_user(self.vpo_a).action_conclude_review()
+        self.assertEqual(plan.state, 'completed')
+        self.assertEqual(profile.classification, 'approved')   # restored
+
+    def test_improvement_plan_escalation_proposes_restriction(self):
+        profile = self._profile('Escalate Vendor')
+        plan = self.env['beast.vendor.improvement.plan'].create({
+            'vendor_profile_id': profile.id,
+            'reason': 'Chronic delivery delays.',
+            'action_ids': [(0, 0, {
+                'name': 'Recovery plan',
+                'milestone_date': fields.Date.context_today(profile)})]})
+        plan.with_user(self.vpo_a).action_activate()
+        plan.with_user(self.vpo_a).action_start_review()
+        plan.write({'review_outcome': 'escalate_restriction',
+                    'review_note': 'No measurable improvement.'})
+        plan.with_user(self.vpo_a).action_conclude_review()
+        self.assertEqual(plan.state, 'failed')
+        # NEVER auto-restrict — restriction is PROPOSED to the Head only
+        self.assertEqual(profile.restriction, 'none')
+        self.assertTrue(self.env['beast.task'].sudo().search([
+            ('model_name', '=', profile._name),
+            ('res_id', '=', profile.id), ('status', '=', 'open'),
+            ('evidence_required', '=', True)]))
+        escalate = self._audit_events(profile, 'VIP-ESCALATE')
+        self.assertTrue(escalate)
+        self.assertTrue(escalate.guardian_flag)
+
+    def test_kpi_template_versioned_and_locked(self):
+        Template = self.env['beast.vendor.kpi.template'].with_user(
+            self.vpo_a)
+        template = Template.create({
+            'name': 'Core KPI Set',
+            'line_ids': [(0, 0, {'criterion': 'Delivery', 'weight': 60.0}),
+                         (0, 0, {'criterion': 'HSE', 'weight': 40.0})]})
+        template.action_publish()
+        profile = self._profile('Template Vendor')
+        card = self.Scorecard.with_user(self.vpo_a).create({
+            'vendor_profile_id': profile.id,
+            'template_id': template.id})
+        card.with_user(self.vpo_a).action_apply_template()
+        self.assertEqual(len(card.line_ids), 2)
+        for line in card.line_ids:
+            line.write({'score': 80.0,
+                        'reason': 'Scored against the frozen KPI set.'})
+        card.with_user(self.vpo_a).action_submit()
+        card.with_user(self.vpo_b).action_approve()
+        self.assertEqual(template.state, 'locked')
+        with self.assertRaises(BeastProcError):
+            template.with_user(self.vpo_a).write({'name': 'Renamed'})
+
+    def test_evaluator_restriction_and_extreme_evidence(self):
+        profile = self._profile('Evaluator Vendor')
+        card = self._scorecard(profile, self._good_lines())
+        self.assertEqual(card.evaluator_id, self.vpo_a)
+        with self.assertRaises(BeastProcError):
+            card.with_user(self.buyer_user).action_submit()
+        # extreme scores are evidence-mandated
+        card2 = self._scorecard(profile, [
+            {'criterion': 'Delivery', 'weight': 60.0, 'score': 10.0,
+             'reason': 'Serious repeated delays.'},
+            {'criterion': 'HSE', 'weight': 40.0, 'score': 80.0,
+             'reason': 'No incidents.'}])
+        with self.assertRaises(BeastProcError) as cm:
+            card2.with_user(self.vpo_a).action_submit()
+        self.assertIn('EXTREME', str(cm.exception))
+        card2.line_ids[0].with_user(self.vpo_a).write(
+            {'evidence_ref': 'DOC/NCR/0009'})
+        card2.with_user(self.vpo_a).action_submit()
+        self.assertEqual(card2.state, 'submitted')
+
+    def test_renewal_and_risk_rating(self):
+        profile = self._profile('Renew Vendor')
+        with self.assertRaises(BeastProcError):
+            profile.with_user(self.buyer_user).action_renew_qualification()
+        with self.assertRaises(BeastProcError):
+            profile.with_user(self.vpo_a).action_renew_qualification()
+        profile.sudo().write({'qualification_status': 'qualified'})
+        profile.with_user(self.vpo_a).action_renew_qualification()
+        self.assertTrue(profile.qualification_expiry)
+        self.assertTrue(self._audit_events(profile, 'VND-RENEW'))
+        profile.sudo().write({'rolling_score': 85.0})
+        self.assertEqual(profile.risk_rating, 'low')
+        profile.sudo().write({'rolling_score': 65.0})
+        self.assertEqual(profile.risk_rating, 'medium')
+        profile.sudo().write({'rolling_score': 30.0})
+        self.assertEqual(profile.risk_rating, 'high')
+
+    def test_classification_role_gated(self):
+        profile = self._profile('Gate Vendor')
+        with self.assertRaises(BeastProcError):
+            profile.with_user(self.buyer_user).write(
+                {'classification': 'preferred'})
+        profile.with_user(self.vpo_a).write(
+            {'classification': 'preferred'})
+        self.assertEqual(profile.classification, 'preferred')
+
     def test_low_score_soft_flag_only(self):
         profile = self._profile('Low Score Vendor')
         self.assertEqual(profile.classification, 'approved')
@@ -296,7 +428,7 @@ class TestVendorScorecard(TestVendorCommon):
 
     def test_low_score_flag_only_when_plain_approved(self):
         profile = self._profile('Preferred Vendor')
-        profile.write({'classification': 'preferred'})
+        profile.sudo().write({'classification': 'preferred'})
         card = self._scorecard(profile, self._good_lines(30.0, 30.0))
         card.with_user(self.vpo_a).action_submit()
         card.with_user(self.vpo_b).action_approve()

@@ -58,7 +58,44 @@ class BeastVendorScorecard(models.Model):
         ('approved', 'Approved'),
     ], default='draft', required=True, tracking=True, index=True)
     notes = fields.Text()
+    evaluator_id = fields.Many2one(
+        'res.users', string='Assigned Evaluator', tracking=True,
+        default=lambda self: self.env.uid,
+        help="Merge plan 6.2: ONLY the assigned evaluator (or a Vendor "
+             "Performance Owner) submits this scorecard.")
+    template_id = fields.Many2one(
+        'beast.vendor.kpi.template', string='KPI Template',
+        domain="[('state', 'in', ('published', 'locked'))]",
+        help="Versioned, locked KPI set — Apply Template copies its "
+             "criteria; the template locks the first time a scorecard "
+             "approves against it.")
+    engagement_score = fields.Float(
+        digits=(6, 2),
+        help="Engagement metric (responsiveness/participation, 0-100) — "
+             "recorded alongside the weighted performance total.")
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company)
+
+    def action_apply_template(self):
+        for rec in self:
+            if rec.state != 'draft':
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('the KPI template applies to DRAFT '
+                             'scorecards only.'),
+                    required_action=_('No action needed.'),
+                    reference=rec.display_name)
+            if not rec.template_id:
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('no KPI template is selected.'),
+                    required_action=_('Pick a published template.'),
+                    reference=rec.display_name)
+            rec.line_ids.unlink()
+            rec.write({'line_ids': [(0, 0, {
+                'criterion': line.criterion,
+                'weight': line.weight,
+            }) for line in rec.template_id.line_ids]})
+        return True
 
     def name_get(self):
         return [(rec.id, '%s / %s' % (rec.partner_id.display_name or _('Vendor'),
@@ -86,7 +123,22 @@ class BeastVendorScorecard(models.Model):
                     required_action=_('Adjust the criterion weights so they '
                                       'sum to exactly 100.'),
                     reference=rec.display_name)
+            low = float(self.env['ir.config_parameter'].sudo().get_param(
+                'beast_vendor.extreme_low', '20'))
+            high = float(self.env['ir.config_parameter'].sudo().get_param(
+                'beast_vendor.extreme_high', '95'))
             for line in rec.line_ids:
+                if (line.score <= low or line.score >= high) \
+                        and not (line.evidence_ref or '').strip():
+                    self.env['beast.error.code'].raise_error(
+                        'ATT-001',
+                        reason=_('criterion "%s" carries an EXTREME score '
+                                 '(%.1f) without an evidence reference.')
+                               % (line.criterion, line.score),
+                        required_action=_('Extreme scores are evidence-'
+                                          'mandated — record the document '
+                                          'reference.'),
+                        reference=rec.display_name)
                 if not (line.reason and line.reason.strip()):
                     self.env['beast.error.code'].raise_error(
                         'ATT-001',
@@ -101,6 +153,24 @@ class BeastVendorScorecard(models.Model):
         for rec in self:
             if rec.state != 'draft':
                 continue
+            # merge plan 6.2: only the ASSIGNED evaluator (or the
+            # performance owner role) submits
+            if not self.env.su and rec.evaluator_id \
+                    and self.env.user != rec.evaluator_id \
+                    and not self.env.user.has_group(
+                        'beast_proc_core.'
+                        'group_role_vendor_performance_owner') \
+                    and not self.env.user.has_group(
+                        'beast_proc_core.group_beast_admin'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('this scorecard is assigned to evaluator %s '
+                             '— only they (or a Vendor Performance '
+                             'Owner) submit it.') % rec.evaluator_id.name,
+                    required_action=_('Route the scoring to the assigned '
+                                      'evaluator.'),
+                    owner=_('Assigned Evaluator'),
+                    reference=rec.display_name)
             rec._validate_scoring()
             rec.write({'state': 'submitted'})
             rec.beast_audit('PERF-SUBMIT', new_value='%.2f' % rec.total_score)
@@ -129,6 +199,8 @@ class BeastVendorScorecard(models.Model):
                 rec, rec.create_uid, 'SOD-VND', _('Scorecard approval'))
             rec._validate_scoring()
             rec.write({'state': 'approved'})
+            if rec.template_id and rec.template_id.state == 'published':
+                rec.template_id.sudo().write({'state': 'locked'})
             rec.beast_audit('PERF-APPROVE', new_value='%.2f' % rec.total_score)
             rec._apply_to_profile()
         return True
@@ -169,6 +241,72 @@ class BeastVendorScorecard(models.Model):
                          '(%.2f). Soft flag only — restriction requires an '
                          'independent Head of Procurement decision.') % threshold,
                 guardian_flag=False)
+            # merge plan 6.1: the soft flag opens the governed follow-
+            # through — one live improvement plan per vendor
+            Plan = self.env['beast.vendor.improvement.plan'].sudo()
+            if not Plan.search_count([
+                    ('vendor_profile_id', '=', profile.id),
+                    ('state', 'in', ('draft', 'active', 'review'))]):
+                Plan.create({
+                    'vendor_profile_id': profile.id,
+                    'scorecard_id': self.id,
+                    'reason': _('Scorecard %s total %.2f below threshold '
+                                '%.2f — improvement plan opened '
+                                'automatically (D10 soft flag).')
+                              % (self.display_name, self.total_score,
+                                 threshold),
+                })
+        return True
+
+    # ------------------------------------------------------------------
+    # Trigger cron (merge plan 6.2): quarterly + anniversary
+    # ------------------------------------------------------------------
+    @api.model
+    def _cron_scorecard_triggers(self):
+        from datetime import timedelta
+        today = fields.Date.context_today(self)
+        interval = int(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_vendor.scorecard_interval_days', '92'))
+        Profile = self.env['beast.vendor.profile'].sudo()
+        owner = self.env.ref(
+            'beast_proc_core.group_role_vendor_performance_owner',
+            raise_if_not_found=False)
+        Task = self.env['beast.task'].sudo()
+        for profile in Profile.search(
+                [('qualification_status', '=', 'qualified')]):
+            if self.sudo().search_count([
+                    ('vendor_profile_id', '=', profile.id),
+                    ('state', 'in', ('draft', 'submitted'))]):
+                continue   # a review is already in flight
+            last = self.sudo().search(
+                [('vendor_profile_id', '=', profile.id),
+                 ('state', '=', 'approved')],
+                order='date desc', limit=1)
+            trigger = False
+            if not last or (today - last.date).days >= interval:
+                trigger = 'quarterly'
+            elif profile.qualification_expiry and \
+                    (profile.qualification_expiry - today).days <= 30:
+                trigger = 'anniversary'
+            if not trigger:
+                continue
+            scorecard = self.sudo().create({
+                'vendor_profile_id': profile.id,
+                'trigger': trigger,
+            })
+            Task.create({
+                'name': _('Score vendor %s (%s review due)')
+                        % (profile.partner_id.name, trigger),
+                'model_name': scorecard._name, 'res_id': scorecard.id,
+                'role_group_id': owner and owner.id or False,
+                'sla_hours': 40,
+                'deadline': Task.add_working_hours(
+                    fields.Datetime.now(), 40),
+            })
+            profile.beast_audit(
+                'PERF-TRIGGER', new_value=trigger,
+                reason=_('%s scorecard auto-opened by the trigger cron.')
+                       % trigger)
         return True
 
 
@@ -196,3 +334,72 @@ class BeastVendorScorecardLine(models.Model):
                     reason=_('Criterion "%s": score %.2f is outside the 0–100 '
                              'range.') % (line.criterion, line.score),
                     required_action=_('Enter a score between 0 and 100.'))
+
+
+class BeastVendorKpiTemplate(models.Model):
+    """Versioned, LOCKED KPI set (merge plan 6.2): the criteria a
+    scorecard measures come from configuration, and a version that
+    scored a vendor never mutates — changes are a NEW version."""
+    _name = 'beast.vendor.kpi.template'
+    _description = 'BEAST PROC Vendor KPI Template'
+    _order = 'name, version desc'
+
+    name = fields.Char(required=True)
+    version = fields.Integer(default=1, readonly=True)
+    state = fields.Selection([
+        ('draft', 'Draft'),
+        ('published', 'Published'),
+        ('locked', 'Locked (in use)'),
+    ], default='draft', required=True, index=True)
+    line_ids = fields.One2many(
+        'beast.vendor.kpi.template.line', 'template_id', string='KPIs')
+
+    def name_get(self):
+        return [(t.id, '%s v%s' % (t.name, t.version)) for t in self]
+
+    def action_publish(self):
+        for rec in self:
+            total = sum(rec.line_ids.mapped('weight'))
+            if abs(total - 100.0) > 0.001:
+                self.env['beast.error.code'].raise_error(
+                    'THR-001',
+                    reason=_('KPI weights total %.2f — they must total '
+                             '100.') % total,
+                    required_action=_('Adjust the weights.'),
+                    reference=rec.display_name)
+            rec.write({'state': 'published'})
+        return True
+
+    def action_new_version(self):
+        self.ensure_one()
+        new = self.copy({'version': self.version + 1, 'state': 'draft'})
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': self._name, 'res_id': new.id,
+            'view_mode': 'form',
+        }
+
+    def write(self, vals):
+        blocked = {'line_ids', 'name'} & set(vals)
+        for rec in self:
+            if rec.state == 'locked' and blocked \
+                    and not self.env.context.get('beast_kpi_admin'):
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('template %s is LOCKED — scorecards were '
+                             'approved against it.') % rec.display_name,
+                    required_action=_('Create a NEW VERSION instead.'),
+                    reference=rec.display_name)
+        return super().write(vals)
+
+
+class BeastVendorKpiTemplateLine(models.Model):
+    _name = 'beast.vendor.kpi.template.line'
+    _description = 'BEAST PROC Vendor KPI Template Line'
+    _order = 'id'
+
+    template_id = fields.Many2one(
+        'beast.vendor.kpi.template', required=True, ondelete='cascade',
+        index=True)
+    criterion = fields.Char(required=True)
+    weight = fields.Float(required=True)

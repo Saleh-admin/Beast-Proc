@@ -101,6 +101,13 @@ class BeastVendorProfile(models.Model):
         CLASSIFICATIONS, default='approved', required=True, tracking=True,
         help="Vendor relationship classification. Low scorecard totals soft-flag "
              "to 'Approved with Improvement Plan' (D10) — never auto-restrict.")
+    risk_rating = fields.Selection([
+        ('low', 'Low'),
+        ('medium', 'Medium'),
+        ('high', 'High'),
+    ], compute='_compute_risk_rating', string='Risk Rating',
+        help="Merge plan 6.2: rolling score + restriction, live. "
+             ">=80 low, >=60 medium, else high; any restriction = high.")
     rolling_score = fields.Float(
         readonly=True, digits=(6, 2),
         help="Simple mean of approved scorecard totals (Phase 10 wires triggers).")
@@ -147,6 +154,18 @@ class BeastVendorProfile(models.Model):
                                   '(Head of Procurement) — direct edits are not '
                                   'permitted.'),
                 owner=_('Head of Procurement'))
+        if 'classification' in vals and not self.env.su                 and not (self.env.user.has_group(
+                    'beast_proc_core.group_role_vendor_performance_owner')
+                    or self.env.user.has_group(
+                        'beast_proc_core.group_beast_admin')):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('the vendor classification is the Vendor '
+                         'Performance Owner role decision (merge plan '
+                         '6.2).'),
+                required_action=_('Route the classification change to the '
+                                  'Vendor Performance Owner.'),
+                owner=_('Vendor Performance Owner'))
         audited = {'qualification_status', 'classification'} & set(vals)
         old = {rec.id: {f: rec[f] for f in audited} for rec in self} if audited else {}
         res = super().write(vals)
@@ -214,6 +233,57 @@ class BeastVendorProfile(models.Model):
             rec._create_qualification_task(
                 _('Complete vendor qualification assessment: %s')
                 % rec.partner_id.display_name)
+        return True
+
+    @api.depends('rolling_score', 'restriction')
+    def _compute_risk_rating(self):
+        for rec in self:
+            if rec.restriction and rec.restriction != 'none':
+                rec.risk_rating = 'high'
+            elif rec.rolling_score >= 80.0:
+                rec.risk_rating = 'low'
+            elif rec.rolling_score >= 60.0:
+                rec.risk_rating = 'medium'
+            else:
+                rec.risk_rating = 'high'
+
+    def action_renew_qualification(self):
+        """Merge plan 6.2: EXPLICIT renewal — never a silent rollover."""
+        from datetime import timedelta
+        if not (self.env.user.has_group(
+                'beast_proc_core.group_role_vendor_performance_owner')
+                or self.env.user.has_group(
+                    'beast_proc_core.group_beast_admin')):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('renewing a qualification is the Vendor '
+                         'Performance Owner role decision.'),
+                required_action=_('Route the renewal to the Vendor '
+                                  'Performance Owner.'),
+                owner=_('Vendor Performance Owner'))
+        validity = int(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_vendor.qualification_validity_days', '365'))
+        today = fields.Date.context_today(self)
+        for rec in self:
+            if rec.qualification_status not in ('qualified', 'expired'):
+                self.env['beast.error.code'].raise_error(
+                    'QUO-001',
+                    reason=_('only qualified/expired vendors renew '
+                             '(status: %s) — first-time qualification '
+                             'runs the full assessment.')
+                           % rec.qualification_status,
+                    required_action=_('Run the qualification flow.'),
+                    reference=rec.partner_id.name)
+            rec.sudo().write({
+                'qualification_status': 'qualified',
+                'qualification_expiry': today + timedelta(days=validity),
+            })
+            rec.beast_audit(
+                'VND-RENEW',
+                new_value=str(today + timedelta(days=validity)),
+                reason=_('Qualification RENEWED by %s until %s.')
+                       % (self.env.user.name,
+                          today + timedelta(days=validity)))
         return True
 
     def _create_qualification_task(self, name):
