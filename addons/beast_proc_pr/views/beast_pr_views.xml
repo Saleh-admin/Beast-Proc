@@ -96,6 +96,23 @@
                                            'required': [('context_type', '=', 'corporate')],
                                            'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                             <field name="company_id" groups="base.group_multi_company"/>
+                            <!-- F.2: master-data gaps are filed, not worked
+                                 around — the pickers stay closed lists -->
+                            <div colspan="2"
+                                 attrs="{'invisible': [('state', 'not in', ('draft', 'returned'))]}">
+                                <button name="%(action_beast_master_request)d" type="action"
+                                        string="Request New BU / Value" icon="fa-sitemap"
+                                        class="btn-link"
+                                        context="{'default_request_type': 'bu'}"/>
+                                <button name="%(action_beast_master_request)d" type="action"
+                                        string="Request New Event" icon="fa-calendar-plus-o"
+                                        class="btn-link"
+                                        context="{'default_request_type': 'event'}"/>
+                                <button name="%(action_beast_access_request)d" type="action"
+                                        string="Request Access" icon="fa-key"
+                                        class="btn-link"
+                                        context="{'default_department_id': department_id}"/>
+                            </div>
                         </group>
                         <group string="Request">
                             <field name="need_date"

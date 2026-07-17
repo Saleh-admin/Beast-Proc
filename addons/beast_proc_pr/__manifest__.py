@@ -23,6 +23,8 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'security/ir.model.access.csv',
         'data/ir_sequence_data.xml',
         'data/beast_pr_workflow.xml',
+        'views/master_request_views.xml',
+        'data/master_request_data.xml',
         'views/apply_common_wizard_views.xml',
         'views/split_wizard_views.xml',
         'views/amend_wizard_views.xml',

@@ -1,0 +1,212 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ============== beast.master.request ============== -->
+    <record id="view_beast_master_request_form" model="ir.ui.view">
+        <field name="name">beast.master.request.form</field>
+        <field name="model">beast.master.request</field>
+        <field name="arch" type="xml">
+            <form string="Master Data Request">
+                <header>
+                    <button name="action_submit" type="object" string="Submit"
+                            class="oe_highlight" states="draft"/>
+                    <button name="action_business_approve" type="object"
+                            string="Business Owner: Endorse" class="oe_highlight"
+                            states="business_owner"
+                            groups="beast_proc_core.group_role_business_approver,beast_proc_core.group_beast_admin"/>
+                    <button name="action_fpa_approve" type="object"
+                            string="FP&amp;A: Approve Mapping" class="oe_highlight"
+                            states="fpa_review"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"/>
+                    <button name="action_publish" type="object"
+                            string="Publish Value" class="oe_highlight"
+                            states="master_data"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                            confirm="Publish this value into the live master data?"/>
+                    <button name="action_reject" type="object" string="Reject"
+                            states="business_owner,fpa_review,master_data"
+                            groups="beast_proc_core.group_role_business_approver,beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,business_owner,fpa_review,master_data,published"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="What is requested">
+                            <field name="request_type"/>
+                            <field name="name"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="code"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'fpa_review'))]}"/>
+                            <field name="dimension_id"
+                                   attrs="{'invisible': [('request_type', 'not in', ('event', 'dimension_value'))],
+                                           'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="parent_department_id"
+                                   attrs="{'invisible': [('request_type', '!=', 'bu')],
+                                           'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="existing_value_id"
+                                   attrs="{'invisible': [('request_type', '!=', 'reactivation')],
+                                           'readonly': [('state', '!=', 'draft')]}"/>
+                        </group>
+                        <group string="Governance">
+                            <field name="requester_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="value_group_id"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'fpa_review'))]}"
+                                   help="FP&amp;A assigns/confirms this during review."/>
+                            <field name="duplicate_override"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="published_value_ref"
+                                   attrs="{'invisible': [('published_value_ref', '=', False)]}"/>
+                        </group>
+                    </group>
+                    <group string="Justification">
+                        <field name="justification" nolabel="1"
+                               attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                    </group>
+                    <group string="Duplicate Check"
+                           attrs="{'invisible': [('duplicate_note', '=', False)]}">
+                        <field name="duplicate_note" nolabel="1"/>
+                    </group>
+                    <group string="Rejection"
+                           attrs="{'invisible': [('state', 'in', ('draft', 'published'))]}">
+                        <field name="rejection_reason" nolabel="1"
+                               attrs="{'readonly': [('state', '=', 'rejected')]}"
+                               placeholder="Required before rejecting — the requester sees this verbatim."/>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_master_request_tree" model="ir.ui.view">
+        <field name="name">beast.master.request.tree</field>
+        <field name="model">beast.master.request</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="state == 'published'"
+                  decoration-danger="state == 'rejected'">
+                <field name="reference"/>
+                <field name="request_type"/>
+                <field name="name"/>
+                <field name="dimension_id"/>
+                <field name="requester_id"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_master_request" model="ir.actions.act_window">
+        <field name="name">Master Data Requests</field>
+        <field name="res_model">beast.master.request</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Request a new BU, Event or dimension value</p>
+            <p>Duplicate-checked at submission, endorsed by the business owner,
+               financially mapped by FP&amp;A, and published by finance master
+               data — the value appears in the pickers the moment it publishes.</p>
+        </field>
+    </record>
+
+    <!-- ============== beast.access.request ============== -->
+    <record id="view_beast_access_request_form" model="ir.ui.view">
+        <field name="name">beast.access.request.form</field>
+        <field name="model">beast.access.request</field>
+        <field name="arch" type="xml">
+            <form string="Access Request">
+                <header>
+                    <button name="action_submit" type="object" string="Submit"
+                            class="oe_highlight" states="draft"/>
+                    <button name="action_grant" type="object" string="Grant"
+                            class="oe_highlight" states="review"
+                            groups="beast_proc_core.group_role_business_approver,beast_proc_core.group_beast_admin"/>
+                    <button name="action_reject" type="object" string="Reject"
+                            states="review"
+                            groups="beast_proc_core.group_role_business_approver,beast_proc_core.group_beast_admin"/>
+                    <button name="action_revoke" type="object" string="Revoke"
+                            states="granted"
+                            groups="beast_proc_core.group_role_business_approver,beast_proc_core.group_beast_admin"
+                            confirm="Revoke this user's access to the BU/Event?"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,review,granted"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="user_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="target_kind"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="department_id"
+                                   attrs="{'invisible': [('target_kind', '!=', 'bu')],
+                                           'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="event_value_id"
+                                   attrs="{'invisible': [('target_kind', '!=', 'event')],
+                                           'readonly': [('state', '!=', 'draft')]}"/>
+                        </group>
+                        <group>
+                            <field name="decided_by_id"/>
+                            <field name="decided_at"/>
+                        </group>
+                    </group>
+                    <group string="Justification">
+                        <field name="justification" nolabel="1"
+                               attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                    </group>
+                    <group string="Rejection"
+                           attrs="{'invisible': [('state', 'not in', ('review', 'rejected'))]}">
+                        <field name="rejection_reason" nolabel="1"/>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="activity_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_access_request_tree" model="ir.ui.view">
+        <field name="name">beast.access.request.tree</field>
+        <field name="model">beast.access.request</field>
+        <field name="arch" type="xml">
+            <tree decoration-success="state == 'granted'"
+                  decoration-danger="state in ('rejected', 'revoked')">
+                <field name="reference"/>
+                <field name="user_id"/>
+                <field name="target_kind"/>
+                <field name="department_id"/>
+                <field name="event_value_id"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_access_request" model="ir.actions.act_window">
+        <field name="name">Access Requests</field>
+        <field name="res_model">beast.access.request</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Request access to a controlled BU or Event</p>
+            <p>A Business Approver grants or refuses; grants list you on the
+               target's access list and PR submission checks it.</p>
+        </field>
+    </record>
+
+    <!-- menus under the BEAST PROC root -->
+    <menuitem id="menu_beast_master_requests" name="Master Data Requests"
+              parent="beast_proc_core.menu_beast_root"
+              action="action_beast_master_request" sequence="62"/>
+    <menuitem id="menu_beast_access_requests" name="Access Requests"
+              parent="beast_proc_core.menu_beast_root"
+              action="action_beast_access_request" sequence="63"/>
+</odoo>

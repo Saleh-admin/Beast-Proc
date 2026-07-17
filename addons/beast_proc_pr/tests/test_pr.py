@@ -503,6 +503,45 @@ class TestPrSubmission(TransactionCase):
         pr2.action_submit()
         self.assertEqual(pr2.state, 'submitted')
 
+    def test_access_controlled_bu_gates_submission(self):
+        """Merge plan 3.2: a NON-EMPTY access list makes the BU controlled;
+        a grant through beast.access.request opens it."""
+        base = [self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id]
+        stranger = self.env['res.users'].create({
+            'name': 'ACC Stranger', 'login': 'beast_acc_stranger',
+            'email': 'beast_acc_stranger@beast.test',
+            'groups_id': [(6, 0, base)]})
+        approver = self.env['res.users'].create({
+            'name': 'ACC Approver', 'login': 'beast_acc_appr',
+            'email': 'beast_acc_appr@beast.test',
+            'groups_id': [(6, 0, base + [self.env.ref(
+                'beast_proc_core.group_role_business_approver').id])]})
+        member = self.env['res.users'].create({
+            'name': 'ACC Member', 'login': 'beast_acc_member',
+            'email': 'beast_acc_member@beast.test',
+            'groups_id': [(6, 0, base)]})
+        dept = self.env['hr.department'].create({'name': 'Controlled Dept'})
+        dept.write({'beast_allowed_user_ids': [(4, stranger.id)]})
+        pr = self._pr(org_unit_ref=False, department_id=dept.id,
+                      requester_id=member.id)
+        exc = self._assert_blocks(pr, 'DEPT-001')
+        self.assertIn('ACCESS-CONTROLLED', exc.args[0])
+        # grant through the governed access request
+        access = self.env['beast.access.request'].create({
+            'user_id': member.id, 'target_kind': 'bu',
+            'department_id': dept.id,
+            'justification': 'Runs procurement for this BU.'})
+        access.action_submit()
+        access.with_user(approver).action_grant()
+        self.assertEqual(access.state, 'granted')
+        self.assertIn(member, dept.beast_allowed_user_ids)
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+        # revoke pulls the grant back off the list
+        access.with_user(approver).action_revoke()
+        self.assertNotIn(member, dept.beast_allowed_user_ids)
+
     def test_copy_resets_reference_state_and_snapshots(self):
         pr = self._pr()
         pr.action_submit()

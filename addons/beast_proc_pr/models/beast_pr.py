@@ -978,6 +978,37 @@ class BeastProcRequest(models.Model):
             # event-context requests carry the event as their org key
             self.write({'org_unit_ref': self.event_ref})
 
+        # 2b. BU/Event access control (merge plan 3.2): a NON-EMPTY access
+        #     list makes the target controlled — the requester must hold a
+        #     grant (beast.access.request); empty list = open (default)
+        controlled = None
+        if self.context_type == 'corporate' and self.department_id:
+            # active_test=False: an archived grantee (e.g. a bot-created
+            # record) must not silently vanish from the list
+            allowed = self.department_id.sudo().with_context(
+                active_test=False).beast_allowed_user_ids
+            if allowed and self.requester_id not in allowed:
+                controlled = self.department_id.display_name
+        elif self.context_type == 'event':
+            event_dim = self._event_dimension()
+            value = event_dim and self[event_dim.field_name]
+            if value:
+                allowed = value.sudo().with_context(
+                    active_test=False).beast_allowed_user_ids
+                if allowed and self.requester_id not in allowed:
+                    controlled = value.display_name
+        if controlled:
+            Err.raise_error(
+                'DEPT-001',
+                reason=_('"%s" is ACCESS-CONTROLLED and %s holds no '
+                         'grant.') % (controlled, self.requester_id.name),
+                required_action=_('File an Access Request ("Request '
+                                  'Access" on this form) — a Business '
+                                  'Approver grants or refuses it; you are '
+                                  'notified either way.'),
+                owner=_('Business Approver'),
+                reference=ref)
+
         # 3. Lines, quantities, UoM, need date
         if not self.line_ids:
             Err.raise_error(
