@@ -66,6 +66,51 @@ class BeastBudgetClearWizard(models.TransientModel):
              "coordinates — an explicit FP&A entry, never the request "
              "amount by default.")
     line_notes = fields.Text(readonly=True)
+    candidate_summary = fields.Text(
+        readonly=True, string='Eligible Lines (scored)',
+        help="Transparent match ranking (F.11): the top line is the "
+             "recommendation; picking another one is a logged override "
+             "with a mandatory reason.")
+    override_line_id = fields.Many2one(
+        'beast.budget.line', string='Select Another Line',
+        help="Overrides the recommended line — requires a reason; the "
+             "override is audited (BUD-LINE-OVERRIDE).")
+    override_reason = fields.Text(string='Override Reason')
+
+    @api.onchange('gl_account_id', 'analytic_account_ids_level_1',
+                  'analytic_account_ids_level_2', 'amount')
+    def _onchange_rank_candidates(self):
+        for wizard in self:
+            wizard.candidate_summary = False
+            if wizard.mode != 'internal':
+                continue
+            company = self.env.company
+            version = self.env['beast.budget.version'].search([
+                ('company_id', '=', company.id),
+                ('state', '=', 'active')], limit=1)
+            if not version:
+                wizard.candidate_summary = _(
+                    'No ACTIVE budget version — activate one (ZBUD01).')
+                continue
+            level_values = {}
+            if wizard.analytic_account_ids_level_1:
+                level_values[1] = wizard.analytic_account_ids_level_1
+            if wizard.analytic_account_ids_level_2:
+                level_values[2] = wizard.analytic_account_ids_level_2
+            ranked = self.env['beast.budget.line'].rank_candidates(
+                version, gl_account=wizard.gl_account_id or None,
+                level_values=level_values or None,
+                amount=wizard.amount or 0.0)
+            if not ranked:
+                wizard.candidate_summary = _(
+                    'No eligible budget line matches these coordinates.')
+                continue
+            lines = [_('RECOMMENDED: %s — score %.0f (%s)')
+                     % (ranked[0][0].name, ranked[0][1], ranked[0][2])]
+            for line, score, note in ranked[1:5]:
+                lines.append('%s — score %.0f (%s)' % (line.name, score,
+                                                       note))
+            wizard.candidate_summary = chr(10).join(lines)
 
     @api.model
     def default_get(self, fields_list):
@@ -132,7 +177,12 @@ class BeastBudgetClearWizard(models.TransientModel):
                 'res_model': self.model_name,
                 'res_id': self.res_id,
             }).id
-        reservation = self.env['beast.budget.reservation'].clear_for(
+        Reservation = self.env['beast.budget.reservation']
+        if self.override_line_id:
+            Reservation = Reservation.with_context(
+                beast_budget_override_line_id=self.override_line_id.id,
+                beast_budget_override_reason=self.override_reason or '')
+        reservation = Reservation.clear_for(
             record, self.amount,
             gl_account=self.gl_account_id or None,
             level_values=level_values or None,

@@ -211,6 +211,40 @@ class TestBudgetClearance(TransactionCase):
         self.assertAlmostEqual(line.available_amount, 10000.0)
         self.assertAlmostEqual(line.reserved_amount, 0.0)
 
+    def test_rank_candidates_and_logged_override(self):
+        """Batch 2.3 (F.11/SA.30): transparent score ranking; picking a
+        non-recommended line needs a reason and is audited."""
+        self._set_mode('internal')
+        version = self._make_version('V-RANK')
+        wildcard = self.env['beast.budget.line'].create({
+            'version_id': version.id, 'name': 'Wildcard fallback',
+            'amount': 50000.0})
+        ranked = self.env['beast.budget.line'].rank_candidates(
+            version, gl_account=self.gl_account,
+            org_unit_ref='OU-EVENTS', amount=1000.0)
+        self.assertEqual(len(ranked), 2)
+        self.assertEqual(ranked[0][0].name, 'Line V-RANK')   # exact beats
+        self.assertGreater(ranked[0][1], ranked[1][1])       # wildcard
+        # override without a reason → THR-001
+        Reservation = self.env['beast.budget.reservation']
+        with self.assertRaises(BeastProcError) as cm,                 self.env.cr.savepoint():
+            Reservation.with_context(
+                beast_budget_override_line_id=wildcard.id).clear_for(
+                self.rec_a, 1000.0, gl_account=self.gl_account,
+                org_unit_ref='OU-EVENTS')
+        self.assertEqual(cm.exception.beast_code, 'THR-001')
+        # with a reason → clears on the override line, audited
+        reservation = Reservation.with_context(
+            beast_budget_override_line_id=wildcard.id,
+            beast_budget_override_reason='exact line reserved for opex'
+        ).clear_for(self.rec_a, 1000.0, gl_account=self.gl_account,
+                    org_unit_ref='OU-EVENTS')
+        self.assertEqual(reservation.budget_line_id, wildcard)
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', self.rec_a._name),
+            ('res_id', '=', self.rec_a.id),
+            ('action_code', '=', 'BUD-LINE-OVERRIDE')]))
+
     def test_reconcile_provisional_to_real_line(self):
         self._set_mode('external')
         reservation = self.Reservation.clear_for(

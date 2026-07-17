@@ -175,6 +175,44 @@ class BeastBudgetLine(models.Model):
             line.available_amount = (line.amount or 0.0) - reserved
 
     @api.model
+    def rank_candidates(self, version, gl_account=None, org_unit_ref=None,
+                        level_values=None, amount=0.0):
+        """Transparent eligibility SCORES for the clearance (F.11/SA.30):
+        exact GL +40, each matching key level +15, org unit +10, covering
+        availability +35; wildcards earn half credit. Only lines that
+        MATCH the coordinates rank. Returns [(line, score, note)] desc."""
+        results = []
+        level_values = level_values or {}
+        gl_id = gl_account.id if hasattr(gl_account, 'id') else gl_account
+        for line in version.line_ids:
+            if not line.matches(gl_account=gl_account,
+                                org_unit_ref=org_unit_ref,
+                                level_values=level_values):
+                continue
+            score, notes = 0.0, []
+            if line.gl_account_id and gl_id                     and line.gl_account_id.id == gl_id:
+                score += 40; notes.append(_('GL exact'))
+            elif not line.gl_account_id:
+                score += 20; notes.append(_('GL wildcard'))
+            for level in self._get_key_levels():
+                lv = getattr(line, 'analytic_account_ids_level_%d' % level)
+                given = level_values.get(level,
+                                         level_values.get(str(level)))
+                gid = given.id if hasattr(given, 'id') else given
+                if lv and gid and lv.id == gid:
+                    score += 15; notes.append(_('L%d exact') % level)
+                elif not lv:
+                    score += 7.5; notes.append(_('L%d wildcard') % level)
+            if line.org_unit_ref and org_unit_ref                     and line.org_unit_ref == org_unit_ref:
+                score += 10; notes.append(_('org exact'))
+            elif not line.org_unit_ref:
+                score += 5; notes.append(_('org wildcard'))
+            if line.available_amount >= (amount or 0.0):
+                score += 35; notes.append(_('covers amount'))
+            results.append((line, score, ', '.join(notes)))
+        return sorted(results, key=lambda r: (-r[1], r[0].id))
+
+    @api.model
     def _get_key_levels(self):
         """The configured dimension-subset key (D10/A9) — which analytic
         levels participate in budget matching. Registry-driven, never
@@ -530,6 +568,33 @@ class BeastBudgetReservation(models.Model):
             % (mode, reference, self.env.user.name))
         return reservation
 
+    @api.model
+    def _create_blocking_budget_task(self, record, description, name=None,
+                                     evidence_required=False):
+        """A block must leave a TASK behind (F.11 / 9.3 step 6) — created
+        on a separate cursor so it survives the blocking raise. Skipped in
+        test transactions (they assert the raise, not the side channel)."""
+        import threading
+        if getattr(threading.current_thread(), 'testing', False):
+            return
+        try:
+            group = self.env.ref(
+                'beast_proc_core.group_role_budget_approver',
+                raise_if_not_found=False)
+            with self.env.registry.cursor() as cr:
+                env = self.env(cr=cr)
+                env['beast.task'].sudo().create({
+                    'name': (name or description)[:120],
+                    'model_name': record._name,
+                    'res_id': record.id,
+                    'role_group_id': group.id if group else False,
+                    'evidence_required': evidence_required,
+                    'description': description,
+                })
+                cr.commit()
+        except Exception:  # noqa: BLE001 — the block itself still raises
+            pass
+
     def _stamp_expiry(self):
         days = int(self.env['ir.config_parameter'].sudo().get_param(
             'beast_budget.reservation_validity_days', '0') or 0)
@@ -594,6 +659,11 @@ class BeastBudgetReservation(models.Model):
             ('state', '=', 'active'),
         ], limit=1)
         if not version:
+            self._create_blocking_budget_task(
+                record,
+                _('Budget configuration required: no ACTIVE budget version '
+                  'exists for %s / FY %s — activate one (ZBUD01), then '
+                  'clear again.') % (company.name, fiscal_year))
             Error.raise_error(
                 'BUD-001',
                 reason=_('No active budget version exists for %s / FY %s. '
@@ -603,11 +673,40 @@ class BeastBudgetReservation(models.Model):
                 required_action=_('Activate the fiscal-year budget version or '
                                   'switch to external confirmation mode.'),
                 reference=reference)
-        line = next(
-            (l for l in version.line_ids
-             if l.matches(gl_account=gl_account, org_unit_ref=org_unit_ref,
-                          level_values=level_values)),
-            None)
+        Line = self.env['beast.budget.line']
+        ranked = Line.rank_candidates(
+            version, gl_account=gl_account, org_unit_ref=org_unit_ref,
+            level_values=level_values, amount=amount)
+        line = ranked[0][0] if ranked else None
+        override_id = self.env.context.get('beast_budget_override_line_id')
+        if override_id:
+            override = Line.browse(override_id).exists()
+            if not (override and override.matches(
+                    gl_account=gl_account, org_unit_ref=org_unit_ref,
+                    level_values=level_values)):
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('The overridden budget line does not match the '
+                             'request coordinates.'),
+                    required_action=_('Pick an eligible line from the '
+                                      'ranked candidates.'),
+                    reference=reference)
+            reason = self.env.context.get(
+                'beast_budget_override_reason') or ''
+            if not reason.strip():
+                Error.raise_error(
+                    'THR-001',
+                    reason=_('Selecting a NON-RECOMMENDED budget line '
+                             'requires a documented reason.'),
+                    required_action=_('State why the recommended line is '
+                                      'not used.'),
+                    reference=reference)
+            if line and override != line:
+                self.env['beast.audit.event'].log(
+                    record._name, record.id, 'BUD-LINE-OVERRIDE',
+                    old_value=line.name, new_value=override.name,
+                    reason=reason)
+            line = override
         if line is None:
             Error.raise_error(
                 'BUD-001',
@@ -755,6 +854,26 @@ class BeastBudgetReservation(models.Model):
         currency = budget_line.currency_id or reservation.currency_id
         if float_compare(budget_line.available_amount, reservation.amount,
                          precision_rounding=currency.rounding or 0.01) < 0:
+            # flow 9.3 step 6: the shortfall becomes a BLOCKING
+            # reconciliation task (evidence-required) — never a dead end
+            self._create_blocking_budget_task(
+                reservation,
+                _('Budget line "%s" covers %s %.2f of the %s %.2f '
+                  'provisional reservation — transfer budget or pick '
+                  'another line, then reconcile again.')
+                % (budget_line.name, currency.name,
+                   budget_line.available_amount, currency.name,
+                   reservation.amount),
+                name=_('Reconcile provisional %s — short by %.2f')
+                % (reservation.reference,
+                   reservation.amount - budget_line.available_amount),
+                evidence_required=True)
+            reservation._audit(
+                'BUD-RECONCILE-BLOCKED',
+                _('Reconciliation blocked: line "%s" available %.2f < '
+                  'required %.2f — blocking task created.')
+                % (budget_line.name, budget_line.available_amount,
+                   reservation.amount))
             Error.raise_error(
                 'BUD-001',
                 reason=_('Budget line "%s" cannot cover reservation %s in full: '

@@ -446,6 +446,15 @@
                         reservation.
                     </div>
                 </group>
+                <group string="Eligible Lines — transparent match score (internal mode)"
+                       attrs="{'invisible': [('mode', '!=', 'internal')]}">
+                    <field name="candidate_summary" nolabel="1" readonly="1"/>
+                    <field name="override_line_id"/>
+                    <field name="override_reason"
+                           attrs="{'required': [('override_line_id', '!=', False)],
+                                   'invisible': [('override_line_id', '=', False)]}"
+                           placeholder="Why the recommended line is not used — audited (BUD-LINE-OVERRIDE)."/>
+                </group>
                 <footer>
                     <button name="action_clear" type="object" string="Clear Full Amount"
                             class="btn-primary"/>
