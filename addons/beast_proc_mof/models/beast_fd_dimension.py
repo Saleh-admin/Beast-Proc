@@ -57,7 +57,105 @@ class BeastFdDimension(models.Model):
     effective_from = fields.Date()
     effective_to = fields.Date()
     version_id = fields.Many2one('beast.config.version', string='Configuration Version')
+    source_mode = fields.Selection([
+        ('odoo', 'Odoo Analytic (native)'),
+        ('fd_master', 'FD Master (external list)'),
+        ('crosswalk', 'Crosswalk (mapped codes)'),
+    ], default='odoo', required=True,
+        help="Merge plan 7.5: where this dimension's values COME FROM. "
+             "'odoo' = native analytic accounts; 'fd_master' = an external "
+             "master list mirrored into analytic accounts; 'crosswalk' = "
+             "external codes mapped through the crosswalk engine.")
+    crosswalk_ids = fields.One2many(
+        'beast.fd.crosswalk', 'dimension_id', string='Crosswalk')
+    rule_explanation_html = fields.Html(
+        compute='_compute_rule_explanation', sanitize=False,
+        string='Rule Explanation',
+        help="Plain-language, specificity-ordered explanation of every "
+             "rule touching this dimension (merge plan 7.5).")
     notes = fields.Text()
+
+    def _compute_rule_explanation(self):
+        from odoo.tools import html_escape as esc
+        Rule = self.env['beast.fd.rule'].sudo() \
+            if 'beast.fd.rule' in self.env else None
+        for rec in self:
+            if Rule is None:
+                rec.rule_explanation_html = False
+                continue
+            rules = Rule.search([('dimension_id', '=', rec.id)])
+            rows = []
+            for rule in rules.sorted(
+                    key=lambda r: -Rule._rule_specificity(r)):
+                scope = []
+                for field, label in (('context_applicability', 'context'),
+                                     ('department_id', 'department'),
+                                     ('category', 'category'),
+                                     ('company_id', 'company')):
+                    if field in rule._fields and rule[field]:
+                        value = rule[field]
+                        scope.append('%s=%s' % (
+                            label, getattr(value, 'display_name', value)))
+                spec = Rule._rule_specificity(rule)
+                rows.append(
+                    '<tr><td>%s</td><td>%s</td><td>%s</td></tr>'
+                    % (esc(rule.display_name), spec,
+                       esc(', '.join(scope) or 'global (matches '
+                                               'everything)')))
+            rec.rule_explanation_html = (
+                '<table class="table table-sm table-striped"><thead>'
+                '<tr><th>%s</th><th>%s</th><th>%s</th></tr></thead>'
+                '<tbody>%s</tbody></table>'
+                % ('Rule', 'Specificity (higher wins)', 'Scope',
+                   ''.join(rows)
+                   or '<tr><td colspan="3" class="text-muted">no rules'
+                      '</td></tr>'))
+
+    def resolve_crosswalk(self, external_code):
+        """Merge plan 7.5 crosswalk engine: external code -> internal
+        analytic account. Unknown codes raise FD guidance instead of
+        silently dropping the value."""
+        self.ensure_one()
+        code = (external_code or '').strip()
+        row = self.crosswalk_ids.filtered(
+            lambda c: c.external_code == code and c.active)[:1]
+        if not row:
+            self.env['beast.error.code'].raise_error(
+                'COST-001',
+                reason=_('external code "%s" has no crosswalk row on '
+                         'dimension %s.') % (code, self.name),
+                required_action=_('Add the crosswalk mapping (or use '
+                                  'Request Config Fix) before retrying '
+                                  'the integration.'),
+                owner=_('FP&A / Administrator'),
+                reference=self.name)
+        return row.analytic_account_id
+
+    def action_request_config_fix(self):
+        """Merge plan 7.5: anyone hitting a wrong/missing dimension
+        configuration files a FIX REQUEST — a worklist task for the
+        admins, audited FD-CONFIG-FIX."""
+        admin = self.env.ref('beast_proc_core.group_beast_admin',
+                             raise_if_not_found=False)
+        Task = self.env['beast.task'].sudo()
+        for rec in self:
+            Task.create({
+                'name': _('Config fix requested — dimension %s (L%d)')
+                        % (rec.name, rec.level_index),
+                'model_name': rec._name, 'res_id': rec.id,
+                'role_group_id': admin and admin.id or False,
+                'sla_hours': 16,
+                'deadline': Task.add_working_hours(
+                    fields.Datetime.now(), 16),
+                'description': _('Requested by %s — review the '
+                                 'dimension/rule configuration.')
+                               % self.env.user.name,
+            })
+            self.env['beast.audit.event'].sudo().log(
+                rec._name, rec.id, 'FD-CONFIG-FIX',
+                reason=_('Configuration fix requested by %s on dimension '
+                         '%s.') % (self.env.user.name, rec.name))
+        return True
 
     _sql_constraints = [
         ('level_uniq', 'unique(level_index)', 'One registry row per level.'),
@@ -153,3 +251,26 @@ class BeastFdDimension(models.Model):
                     dimension=rule.get('label', _('Level %s') % level),
                     reference=reference or line_record.display_name)
         return True
+
+
+class BeastFdCrosswalk(models.Model):
+    """External-code -> analytic-account mapping (merge plan 7.5): the
+    crosswalk engine integrations resolve through when a dimension's
+    source is an external coding scheme."""
+    _name = 'beast.fd.crosswalk'
+    _description = 'BEAST PROC FD Crosswalk Row'
+    _order = 'dimension_id, external_code'
+
+    dimension_id = fields.Many2one(
+        'beast.fd.dimension', required=True, ondelete='cascade',
+        index=True)
+    external_code = fields.Char(required=True, index=True)
+    external_label = fields.Char()
+    analytic_account_id = fields.Many2one(
+        'account.analytic.account', required=True, ondelete='restrict')
+    active = fields.Boolean(default=True)
+
+    _sql_constraints = [
+        ('dimension_code_uniq', 'unique(dimension_id, external_code)',
+         'One crosswalk row per external code and dimension.'),
+    ]

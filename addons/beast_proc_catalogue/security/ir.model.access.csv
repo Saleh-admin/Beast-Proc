@@ -8,3 +8,5 @@ access_beast_catalogue_request_fpa,beast.catalogue.request fpa mapping,model_bea
 access_beast_catalogue_request_admin,beast.catalogue.request admin,model_beast_catalogue_request,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_catalogue_request_reject_wizard_catman,beast.catalogue.request.reject.wizard category manager,model_beast_catalogue_request_reject_wizard,beast_proc_core.group_role_category_manager,1,1,1,1
 access_beast_catalogue_request_reject_wizard_admin,beast.catalogue.request.reject.wizard admin,model_beast_catalogue_request_reject_wizard,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_smart_question_set_user,beast.smart.question.set user,model_beast_smart_question_set,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_smart_question_set_admin,beast.smart.question.set admin,model_beast_smart_question_set,beast_proc_core.group_beast_admin,1,1,1,1

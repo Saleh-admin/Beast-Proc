@@ -142,3 +142,59 @@ class BeastCatalogueItem(models.Model):
         if context_type and self.context_applicability not in ('both', context_type):
             return False
         return True
+
+
+class BeastCatalogueItemSmartResolve(models.Model):
+    _inherit = 'beast.catalogue.item'
+
+    def resolve_smart_survey(self, context_type=None, company=None):
+        """The item's OWN question set wins; otherwise the configurable
+        smart-question sets resolve by category/context/company
+        (merge plan 7.5)."""
+        self.ensure_one()
+        if self.smart_question_survey_id:
+            return self.smart_question_survey_id
+        return self.env['beast.smart.question.set'].sudo().resolve(
+            category=self.category, context_type=context_type,
+            company=company or self.env.company)
+
+
+class BeastSmartQuestionSet(models.Model):
+    """Configurable smart-question resolution (merge plan 7.5): when an
+    item carries no question set of its own, the most specific matching
+    row (category + context + company beats category-only beats global)
+    supplies it."""
+    _name = 'beast.smart.question.set'
+    _description = 'BEAST PROC Smart Question Set'
+    _order = 'id'
+
+    name = fields.Char(required=True)
+    survey_id = fields.Many2one('survey.survey', required=True,
+                                ondelete='restrict')
+    category = fields.Char(
+        help="Catalogue category scope; empty = all categories.")
+    context_applicability = fields.Selection([
+        ('corporate', 'Corporate'), ('event', 'Events'), ('both', 'Both')],
+        default='both', required=True)
+    company_id = fields.Many2one(
+        'res.company', help="Empty = all companies.")
+    active = fields.Boolean(default=True)
+
+    @api.model
+    def resolve(self, category=None, context_type=None, company=None):
+        rows = self.search([])
+        if context_type:
+            rows = rows.filtered(
+                lambda r: r.context_applicability in ('both', context_type))
+        if company:
+            rows = rows.filtered(
+                lambda r: not r.company_id or r.company_id == company)
+        rows = rows.filtered(
+            lambda r: not r.category or r.category == (category or ''))
+
+        def specificity(row):
+            return ((2 if row.category else 0)
+                    + (1 if row.company_id else 0)
+                    + (1 if row.context_applicability != 'both' else 0))
+        rows = rows.sorted(key=specificity, reverse=True)
+        return rows[:1].survey_id

@@ -1142,7 +1142,11 @@ class BeastProcRequest(models.Model):
                                       'Category Manager to publish/extend this one.'),
                     owner=_('Category Manager'),
                     reference=lref)
-            if item.smart_question_survey_id and not line.smart_questions_done:
+            resolved_survey = item.resolve_smart_survey(
+                context_type=self.context_type, company=self.company_id) \
+                if hasattr(item, 'resolve_smart_survey') \
+                else item.smart_question_survey_id
+            if resolved_survey and not line.smart_questions_done:
                 Err.raise_error(
                     'ATT-001',
                     reason=_('Mandatory smart questions for item %s are '

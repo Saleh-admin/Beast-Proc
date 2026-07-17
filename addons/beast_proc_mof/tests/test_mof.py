@@ -162,6 +162,70 @@ class TestRuleResolution(TransactionCase):
                 'value_mode': 'static', 'value_group_id': group.id,
                 'static_account_id': outsider.id})
 
+    def test_crosswalk_engine_and_config_fix(self):
+        """Merge plan 7.5: external codes resolve through the crosswalk;
+        unknown codes raise guidance; the config-fix action opens an
+        admin task and audits."""
+        dimension = self.env.ref('beast_proc_mof.fd_dimension_1')
+        dimension.write({'source_mode': 'crosswalk'})
+        account = self.env['account.analytic.account'].create(
+            {'name': 'XW Target', 'code': 'XW1'})
+        self.env['beast.fd.crosswalk'].create({
+            'dimension_id': dimension.id,
+            'external_code': 'SAP-1000',
+            'external_label': 'External CC 1000',
+            'analytic_account_id': account.id,
+        })
+        self.assertEqual(dimension.resolve_crosswalk('SAP-1000'), account)
+        with self.assertRaises(BeastProcError) as ctx:
+            dimension.resolve_crosswalk('SAP-9999')
+        self.assertIn('crosswalk', str(ctx.exception))
+        dimension.action_request_config_fix()
+        self.assertTrue(self.env['beast.task'].sudo().search([
+            ('model_name', '=', dimension._name),
+            ('res_id', '=', dimension.id), ('status', '=', 'open')]))
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', dimension._name),
+            ('res_id', '=', dimension.id),
+            ('action_code', '=', 'FD-CONFIG-FIX')]))
+        # the explanation panel renders (rules or the empty-state row)
+        self.assertIn('<table', dimension.rule_explanation_html)
+
+    def test_smart_question_set_resolution(self):
+        """Merge plan 7.5: an item without its own question set resolves
+        the most specific configured set (category beats global)."""
+        survey_global = self.env['survey.survey'].create(
+            {'title': 'Global Qs'})
+        survey_cat = self.env['survey.survey'].create(
+            {'title': 'Rental Qs'})
+        Set = self.env['beast.smart.question.set']
+        Set.create({'name': 'Global', 'survey_id': survey_global.id})
+        Set.create({'name': 'Rental', 'survey_id': survey_cat.id,
+                    'category': 'rental'})
+        item = self.env.ref(
+            'beast_proc_catalogue.catalogue_item_sample_generator')
+        item_survey = item.smart_question_survey_id
+        try:
+            item.sudo().write({'smart_question_survey_id': False,
+                               'category': 'rental'})
+            self.assertEqual(
+                item.resolve_smart_survey(context_type='corporate'),
+                survey_cat)
+            item.sudo().write({'category': 'other-cat'})
+            self.assertEqual(
+                item.resolve_smart_survey(context_type='corporate'),
+                survey_global)
+            # the item's own set always wins
+            item.sudo().write(
+                {'smart_question_survey_id': survey_global.id})
+            self.assertEqual(
+                item.resolve_smart_survey(context_type='corporate'),
+                survey_global)
+        finally:
+            item.sudo().write(
+                {'smart_question_survey_id': item_survey.id
+                 if item_survey else False})
+
     def test_mandatory_hidden_is_config_error(self):
         """T-DIM-4: mandatory+hidden surfaces in Simulate as a config error."""
         rules = self.Rule.create([
