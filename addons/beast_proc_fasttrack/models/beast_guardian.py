@@ -26,7 +26,42 @@ class BeastGuardianRule(models.Model):
              "alerted simultaneously; each is tracked individually.")
     scope_note = fields.Text(
         help="What this Guardian assignment oversees (entity, category, value band...).")
+    ack_mode = fields.Selection([
+        ('any', 'Any one guardian'),
+        ('lead', 'Lead guardian'),
+        ('all', 'All guardians'),
+    ], default='any', required=True,
+        help="Merge plan 7.2: when the Fast Track's acknowledgement "
+             "obligation is SATISFIED — any single guardian, the "
+             "designated lead, or every alerted guardian.")
+    lead_guardian_id = fields.Many2one(
+        'res.users', string='Lead Guardian',
+        help="Mandatory when ack_mode = lead; must be one of the rule's "
+             "guardian users.")
+    ack_sla_hours = fields.Float(
+        help="Per-rule acknowledgement SLA override (hours); empty = the "
+             "global beast_fasttrack.guardian_ack_sla_hours.")
     active = fields.Boolean(default=True)
+
+    @api.constrains('ack_mode', 'lead_guardian_id', 'guardian_user_ids')
+    def _check_lead(self):
+        for rule in self:
+            if rule.ack_mode == 'lead':
+                if not rule.lead_guardian_id:
+                    self.env['beast.error.code'].raise_error(
+                        'APR-001',
+                        reason=_('ack mode LEAD requires a designated '
+                                 'lead guardian.'),
+                        required_action=_('Pick the lead guardian.'),
+                        reference=rule.name)
+                if rule.lead_guardian_id not in rule.guardian_user_ids:
+                    self.env['beast.error.code'].raise_error(
+                        'APR-001',
+                        reason=_('the lead guardian must be one of the '
+                                 'rule\'s guardian users.'),
+                        required_action=_('Pick a lead from the assigned '
+                                          'guardians.'),
+                        reference=rule.name)
 
     @api.constrains('guardian_user_ids')
     def _check_guardian_users(self):
@@ -99,7 +134,8 @@ class BeastGuardianAlert(models.Model):
         notification (warning activity), separate SLA task escalating to the
         BEAST administrators, and one GDN-ALERT audit event each."""
         Task = self.env['beast.task']
-        sla_hours = self._ack_sla_hours()
+        sla_hours = fasttrack.guardian_rule_id.ack_sla_hours \
+            or self._ack_sla_hours()
         admin_group = self.env.ref('beast_proc_core.group_beast_admin')
         warning_type = self.env.ref('mail.mail_activity_data_warning')
         ft_model_id = self.env['ir.model']._get_id('beast.fasttrack')

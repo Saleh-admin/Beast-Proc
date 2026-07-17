@@ -44,6 +44,9 @@
                     <button name="action_close_review" type="object" string="Close Review"
                             states="post_use_review"
                             groups="beast_proc_core.group_role_guardian"/>
+                    <button name="action_simulate_route" type="object"
+                            string="Simulate Route"
+                            help="READ-ONLY skip preview (merge plan 7.2): which stages the skip crosses, which are protected, what residuals the plan must cover."/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,pending_approval,active,post_use_review,closed"/>
                 </header>
@@ -121,6 +124,13 @@
                             <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>
                         </page>
                     </notebook>
+                <group string="Route Governance (merge plan 7.2)">
+                        <field name="guardian_ack_satisfied"/>
+                        <field name="original_route_snapshot"
+                               attrs="{'invisible': [('original_route_snapshot', '=', False)]}"/>
+                        <field name="route_simulation_html" nolabel="1"
+                               attrs="{'invisible': [('route_simulation_html', '=', False)]}"/>
+                    </group>
                 </sheet>
                 <div class="oe_chatter">
                     <field name="message_follower_ids"/>

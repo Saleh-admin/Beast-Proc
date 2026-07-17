@@ -81,11 +81,25 @@ class BeastRegisterMixin(models.AbstractModel):
 
 
 class BeastExceptionRegister(models.Model):
+    # merge plan 7.2: structured field groups appended below the kind
     _name = 'beast.exception.register'
     _description = 'BEAST PROC Exception Register (ZEXC01)'
     _inherit = 'beast.register.mixin'
     _order = 'id desc'
 
+    category = fields.Selection([
+        ('policy', 'Policy'),
+        ('process', 'Process'),
+        ('data', 'Data / Master Data'),
+        ('integration', 'Integration'),
+        ('authority', 'Authority / DoA'),
+    ], help="Structured classification of the exception (merge plan 7.2).")
+    root_cause = fields.Text(
+        help="What actually caused the exception — filled at review.")
+    remediation = fields.Text(
+        help="The corrective/preventive action agreed at review.")
+    remediation_target_date = fields.Date(
+        help="When the remediation must be demonstrably done.")
     kind = fields.Selection([
         ('fast_track', 'Fast Track'),
         ('override', 'Override'),

@@ -73,6 +73,107 @@ class BeastFastTrack(models.Model):
     approved_at = fields.Datetime(readonly=True)
     guardian_alert_ids = fields.One2many(
         'beast.guardian.alert', 'fasttrack_id', string='Guardian Alerts', readonly=True)
+    guardian_ack_satisfied = fields.Boolean(
+        compute='_compute_guardian_ack_satisfied',
+        help="Merge plan 7.2: the rule's ack_mode decides — any one / "
+             "the lead / all alerted guardians acknowledged.")
+    original_route_snapshot = fields.Text(
+        readonly=True, copy=False,
+        help="The governed record's FULL stage route (and the position "
+             "at approval) frozen when the Fast Track approves — the "
+             "restoration reference (merge plan 7.2).")
+    route_simulation_html = fields.Html(
+        readonly=True, copy=False, sanitize=False,
+        string='Route Simulation',
+        help="Simulate Route: which stages the requested skip crosses, "
+             "which are PROTECTED (the engine will refuse), and what "
+             "residual actions the plan must cover.")
+
+    @api.depends('guardian_alert_ids.state',
+                 'guardian_alert_ids.guardian_user_id')
+    def _compute_guardian_ack_satisfied(self):
+        for rec in self:
+            alerts = rec.guardian_alert_ids
+            acked = alerts.filtered(lambda a: a.state == 'acknowledged')
+            mode = rec.guardian_rule_id.ack_mode or 'any'
+            if not alerts:
+                rec.guardian_ack_satisfied = False
+            elif mode == 'all':
+                rec.guardian_ack_satisfied = len(acked) == len(alerts)
+            elif mode == 'lead':
+                lead = rec.guardian_rule_id.lead_guardian_id
+                rec.guardian_ack_satisfied = bool(acked.filtered(
+                    lambda a: a.guardian_user_id == lead))
+            else:
+                rec.guardian_ack_satisfied = bool(acked)
+
+    def action_simulate_route(self):
+        """Merge plan 7.2: READ-ONLY skip preview — nothing moves."""
+        from odoo.tools import html_escape as esc
+        for rec in self:
+            instance = rec.model_name in self.env \
+                and rec._target_instance()
+            if not instance:
+                rec.route_simulation_html = (
+                    '<p class="text-muted">%s</p>'
+                    % _('No running workflow instance — nothing to '
+                        'simulate.'))
+                continue
+            stages = instance.workflow_id.stage_ids.sorted('sequence')
+            current = instance.current_stage_id
+            target = stages.filtered(
+                lambda s: s.code == rec.target_stage_code)[:1]
+            rows = []
+            for stage in stages:
+                if current and stage.sequence <= current.sequence:
+                    status = _('done/current')
+                elif target and stage.sequence < target.sequence:
+                    status = _('PROTECTED — engine refuses') \
+                        if stage.protected else _('would be SKIPPED')
+                elif target and stage.sequence == target.sequence:
+                    status = _('TARGET')
+                else:
+                    status = _('unchanged')
+                rows.append('<tr><td>%s</td><td>%s</td><td>%s</td></tr>'
+                            % (stage.sequence, esc(stage.name),
+                               esc(status)))
+            blocked = target and any(
+                s.protected for s in stages.filtered(
+                    lambda s: current and target
+                    and s.sequence > current.sequence
+                    and s.sequence < target.sequence))
+            rec.route_simulation_html = (
+                '<p>%s</p><table class="table table-sm table-striped">'
+                '<thead><tr><th>%s</th><th>%s</th><th>%s</th></tr>'
+                '</thead><tbody>%s</tbody></table>'
+                % (blocked
+                   and _('<b>The requested skip crosses a PROTECTED '
+                         'stage — the engine will refuse it.</b>')
+                   or _('The requested skip is engine-admissible; every '
+                        'skipped control needs a residual action.'),
+                   _('Seq'), _('Stage'), _('Simulated outcome'),
+                   ''.join(rows)))
+            rec.beast_audit(
+                'FT-SIMULATE',
+                reason=_('Route simulated by %s (target %s) — read-only.')
+                       % (self.env.user.name, rec.target_stage_code))
+        return True
+
+    def _snapshot_original_route(self):
+        import json as json_lib
+        for rec in self:
+            instance = rec.model_name in self.env \
+                and rec._target_instance()
+            if not instance:
+                continue
+            rec.write({'original_route_snapshot': json_lib.dumps({
+                'workflow': instance.workflow_id.code,
+                'current': instance.current_stage_id.code,
+                'stages': [{'sequence': s.sequence, 'code': s.code,
+                            'protected': s.protected}
+                           for s in instance.workflow_id.stage_ids.sorted(
+                               'sequence')],
+            })})
     reject_reason = fields.Text(
         help="Mandatory reason recorded when the approver rejects the Fast Track.")
     review_outcome = fields.Text(
@@ -249,6 +350,8 @@ class BeastFastTrack(models.Model):
             rec.beast_audit('FT-ACTIVATE', reason=rec.justification,
                             new_value=rec.target_stage_code,
                             fast_track=True, guardian_flag=True)
+            # merge plan 7.2: the ORIGINAL route freezes before any skip
+            rec._snapshot_original_route()
             # Guardians: all alerted simultaneously, tracked individually
             self.env['beast.guardian.alert'].fire_for(rec)
             # Exception register: FT activation is always an exception entry

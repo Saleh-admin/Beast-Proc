@@ -199,6 +199,60 @@ class TestFastTrackApprove(TestFastTrackBase):
         self.assertEqual(entry.severity, 'high')
         self.assertEqual(entry.state, 'open')
 
+    def test_ack_modes_and_route_snapshot(self):
+        """Merge plan 7.2: ack_mode any/lead/all satisfaction; the
+        original route freezes at approval; Simulate Route renders the
+        read-only preview."""
+        ft = self._make_ft()
+        self._activate(ft)
+        # the original route was frozen at approval
+        self.assertTrue(ft.original_route_snapshot)
+        self.assertIn('TEST.FTFLOW', ft.original_route_snapshot)
+        # any-mode: one acknowledgement satisfies
+        self.assertFalse(ft.guardian_ack_satisfied)
+        first = ft.guardian_alert_ids[0]
+        first.with_user(first.guardian_user_id).action_acknowledge()
+        self.assertTrue(ft.guardian_ack_satisfied)
+        # all-mode: every alert must acknowledge
+        self.guardian_rule.write({'ack_mode': 'all'})
+        ft.invalidate_cache(['guardian_ack_satisfied'], ft.ids)
+        self.assertFalse(ft.guardian_ack_satisfied)
+        second = ft.guardian_alert_ids - first
+        second.with_user(second.guardian_user_id).action_acknowledge()
+        ft.invalidate_cache(['guardian_ack_satisfied'], ft.ids)
+        self.assertTrue(ft.guardian_ack_satisfied)
+        # lead-mode: lead must be one of the rule's guardians
+        with self.assertRaises(BeastProcError):
+            self.guardian_rule.write({'ack_mode': 'lead',
+                                      'lead_guardian_id': self.head.id})
+        self.guardian_rule.write({'ack_mode': 'lead',
+                                  'lead_guardian_id': self.guardian1.id})
+        ft.invalidate_cache(['guardian_ack_satisfied'], ft.ids)
+        self.assertEqual(
+            ft.guardian_ack_satisfied,
+            self.guardian1 in ft.guardian_alert_ids.filtered(
+                lambda a: a.state == 'acknowledged'
+            ).mapped('guardian_user_id'))
+        # simulate route renders (read-only)
+        ft.action_simulate_route()
+        self.assertIn('<table', ft.route_simulation_html)
+        self.assertTrue(self._audits(ft, 'FT-SIMULATE'))
+
+    def test_exception_register_structured_fields(self):
+        """Merge plan 7.2: the exception register carries the structured
+        category / root-cause / remediation group."""
+        ft = self._make_ft()
+        self._activate(ft)
+        entry = self.env['beast.exception.register'].sudo().search([
+            ('kind', '=', 'fast_track'),
+            ('res_id', '=', self.record.id)])
+        entry.write({'category': 'authority',
+                     'root_cause': 'Genuine emergency — venue change.',
+                     'remediation': 'Residual actions tracked on the FT.',
+                     'remediation_target_date':
+                         fields.Date.context_today(entry)})
+        self.assertEqual(entry.category, 'authority')
+
     def test_reject_requires_reason(self):
         ft = self._make_ft()
         ft.with_user(self.requester).action_submit()

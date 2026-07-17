@@ -105,6 +105,11 @@
                     <div class="oe_title"><h1><field name="name"/></h1></div>
                     <group>
                         <field name="guardian_user_ids" widget="many2many_tags"/>
+                        <field name="ack_mode"/>
+                        <field name="lead_guardian_id"
+                               attrs="{'invisible': [('ack_mode', '!=', 'lead')], 'required': [('ack_mode', '=', 'lead')]}"
+                               options="{'no_create': True}"/>
+                        <field name="ack_sla_hours"/>
                         <field name="active"/>
                     </group>
                     <group string="Scope">
