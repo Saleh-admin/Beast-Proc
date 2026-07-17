@@ -63,6 +63,11 @@
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
                             attrs="{'invisible': [('state', '!=', 'draft')]}"
                             help="The SYSTEM PROPOSES (rank 1 by combined score, basis shown) — it NEVER auto-awards; you confirm via Recommend."/>
+                    <button name="action_propose_lowest" type="object"
+                            string="Propose (Lowest Compliant)" class="btn-secondary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"
+                            help="Alternative basis (merge plan 4.6): the best commercial (price) score among QUALIFIED vendors — proposal only, you confirm via Recommend."/>
                     <button name="action_recommend" type="object"
                             string="Recommend" class="btn-primary"
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
@@ -78,6 +83,22 @@
                             groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"
                             attrs="{'invisible': [('state', '!=', 'recommended')]}"
                             help="Committee Chair endorsement (flow 9.11 step 6)."/>
+                    <button name="action_endorse_return" type="object"
+                            string="Return to Buyer"
+                            groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', '!=', 'recommended')]}"
+                            help="Returns the recommendation with a mandatory correction note (fill 'Endorsement Return Note' first)."/>
+                    <button name="action_no_award" type="object"
+                            string="No Award"
+                            groups="beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('draft', 'recommended', 'endorsed'))]}"
+                            confirm="Conclude this tender with NO AWARD? Guardian-flagged; the reason field is mandatory."
+                            help="First-class no-award (merge plan 4.6) — fill 'No-Award Reason' first; a re-award starts a fresh record."/>
+                    <button name="action_reaward" type="object"
+                            string="Re-Award"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('no_award', 'cancelled'))]}"
+                            help="Starts a NEW draft award on the same tender/evaluation; this record stays as evidence."/>
                     <button name="action_submit_for_approval" type="object"
                             string="Submit for DoA Approval" class="btn-primary"
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"
@@ -156,6 +177,10 @@
                                 <field name="recommendation_note"
                                        placeholder="Rule basis and calculation of the recommendation (shown, never opaque)…"/>
                                 <field name="non_lowest_applicable" invisible="1"/>
+                                <field name="no_award_reason"
+                                       attrs="{'invisible': [('state', 'not in', ('draft', 'recommended', 'endorsed', 'no_award'))]}"/>
+                                <field name="endorse_return_note"
+                                       attrs="{'invisible': [('state', 'not in', ('recommended', 'draft'))]}"/>
                                 <field name="non_lowest_justification"
                                        attrs="{'invisible': [('non_lowest_applicable', '=', False), ('non_lowest_justification', '=', False)],
                                                'required': [('non_lowest_applicable', '=', True)]}"

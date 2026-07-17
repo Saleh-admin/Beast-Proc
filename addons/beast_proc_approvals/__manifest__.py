@@ -22,6 +22,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'data': [
         'security/ir.model.access.csv',
         'security/approval_rules.xml',
+        'views/delegate_wizard_views.xml',
         'views/approvals_views.xml',
         'views/refuse_wizard_views.xml',
     ],

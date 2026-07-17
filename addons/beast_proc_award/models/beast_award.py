@@ -45,6 +45,7 @@ AWARD_STATES = [
     ('recommended', 'Recommended'),
     ('endorsed', 'Endorsed'),
     ('approved', 'Approved'),
+    ('no_award', 'No Award (Closed)'),
     ('cancelled', 'Cancelled'),
 ]
 
@@ -101,6 +102,15 @@ class BeastAward(models.Model):
     recommendation_note = fields.Text(
         help="Rule basis / calculation shown for the recommendation — no "
              "opaque automation (Ticket §2).")
+    no_award_reason = fields.Text(
+        copy=False, string='No-Award Reason',
+        help="First-class NO-AWARD decision (merge plan 4.6): why no "
+             "vendor is awarded — mandatory, guardian-flagged; a re-award "
+             "starts a NEW award record on the same tender.")
+    endorse_return_note = fields.Text(
+        copy=False, string='Endorsement Return Note',
+        help="The chair's correction note when RETURNING a recommendation "
+             "to the buyer instead of endorsing it (merge plan 4.6).")
     non_lowest_justification = fields.Text(
         string='Non-Lowest Justification',
         help="MANDATORY (THR-001) whenever a recommended line's vendor is "
@@ -129,11 +139,18 @@ class BeastAward(models.Model):
              "PR 'awarded'-stage approval request at decision time.")
     cancel_reason = fields.Text(readonly=True, copy=False)
 
-    _sql_constraints = [
-        ('tender_uniq', 'unique(tender_id)',
-         'One award record per tender event: amend the existing award '
-         'instead of creating a second one.'),
-    ]
+    def init(self):
+        """One LIVE award per tender: the absolute unique(tender_id)
+        constraint is replaced by a partial unique index so a RE-AWARD
+        (merge plan 4.6) can follow a no-award/cancellation — the closed
+        record stays as evidence."""
+        self.env.cr.execute(
+            "ALTER TABLE beast_award DROP CONSTRAINT IF EXISTS "
+            "beast_award_tender_uniq")
+        self.env.cr.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS "
+            "beast_award_live_tender_uniq ON beast_award (tender_id) "
+            "WHERE state NOT IN ('no_award', 'cancelled')")
 
     # ------------------------------------------------------------------
     # ORM
@@ -424,6 +441,27 @@ class BeastAward(models.Model):
                                       'justification (side-by-side basis) '
                                       'on the award, then recommend again.'),
                     reference=rec.reference)
+            # merge plan 4.6: open blocking follow-up tasks (committee
+            # conditions / returns) must be discharged BEFORE the buyer
+            # confirms a recommendation
+            committee = rec.evaluation_id.sudo().committee_id
+            open_blockers = self.env['beast.task'].sudo().search([
+                ('model_name', '=', 'beast.committee'),
+                ('res_id', '=', committee.id if committee else 0),
+                ('status', 'in', ('open', 'in_progress', 'overdue')),
+                ('evidence_required', '=', True),
+            ])
+            if open_blockers:
+                Error.raise_error(
+                    'THR-001',
+                    reason=_('%d open committee condition/return task(s) '
+                             'block the recommendation: %s.')
+                           % (len(open_blockers),
+                              ', '.join(open_blockers.mapped('name'))),
+                    required_action=_('Discharge each task with its '
+                                      'evidence, then recommend.'),
+                    owner=_('Procurement Buyer'),
+                    reference=rec.reference)
             rec.with_context(beast_award_lock=True).write(
                 {'state': 'recommended'})
             rec.beast_audit(
@@ -435,6 +473,143 @@ class BeastAward(models.Model):
                           reservation.reference,
                           non_lowest and _(' Non-lowest justification '
                                            'recorded.') or ''))
+        return True
+
+    def action_propose_lowest(self):
+        """Merge plan 4.6: propose per LOWEST-COMPLIANT basis — the
+        qualified vendor with the best commercial (price) score. Proposal
+        only; the buyer confirms via Recommend."""
+        self._assert_group('beast_proc_core.group_role_buyer',
+                           _('Proposing an award basis'),
+                           _('Procurement Buyer'))
+        for rec in self:
+            rec._assert_state(('draft',), _('Proposing'))
+            rec._assert_evaluation_ready()
+            qualified = rec.evaluation_id.sudo().qualified_invitation_ids
+            ranking = rec.evaluation_id.sudo().ranking_line_ids.filtered(
+                lambda r: r.invitation_id in qualified).sorted(
+                key=lambda r: -(r.commercial_score or 0.0))
+            if not ranking:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('no qualified ranking line exists — there is '
+                             'nothing to propose from.'),
+                    required_action=_('Complete the combined ranking '
+                                      'first.'),
+                    owner=_('Commercial Evaluator'),
+                    reference=rec.reference)
+            top = ranking[:1]
+            rec.line_ids.unlink()
+            rec.write({
+                'basis_type': 'lowest_compliant',
+                'line_ids': [(0, 0, {
+                    'invitation_id': top.invitation_id.id,
+                    'ranking_line_id': top.id,
+                    'allocation_pct': 100.0,
+                })],
+                'recommendation_note': _(
+                    'SYSTEM PROPOSAL (lowest compliant — never '
+                    'auto-awarded): best commercial score %.2f among the '
+                    'QUALIFIED vendors. Vendor: %s (combined %.2f, '
+                    'technical %.2f). Calculation basis: %s')
+                % (top.commercial_score or 0.0,
+                   top.invitation_id.vendor_profile_id.partner_id
+                   .display_name,
+                   top.combined_score or 0.0, top.technical_score or 0.0,
+                   top.calculation_basis or _('see evaluation record')),
+            })
+            rec.beast_audit(
+                'AWD-PROPOSE', new_value='lowest_compliant',
+                reason=_('System proposed the LOWEST-COMPLIANT basis from '
+                         'locked evaluation %s (proposal only — no '
+                         'award).') % rec.evaluation_id.display_name)
+        return True
+
+    def action_no_award(self):
+        """Merge plan 4.6: first-class NO-AWARD — the tender concludes
+        without a winner, guardian-flagged, reason mandatory; a RE-AWARD
+        starts a fresh award record on the same tender."""
+        self._assert_group('beast_proc_core.group_role_head_procurement',
+                           _('Concluding with NO AWARD'),
+                           _('Head of Procurement'))
+        for rec in self:
+            rec._assert_state(('draft', 'recommended', 'endorsed'),
+                              _('No-award'))
+            if not (rec.no_award_reason or '').strip():
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('a NO-AWARD decision carries a mandatory '
+                             'documented reason.'),
+                    required_action=_('Fill "No-Award Reason", then '
+                                      'conclude.'),
+                    owner=_('Head of Procurement'),
+                    reference=rec.reference)
+            rec.with_context(beast_award_lock=True).write(
+                {'state': 'no_award'})
+            rec.beast_audit(
+                'AWD-NO-AWARD', new_value='no_award', guardian_flag=True,
+                reason=_('NO AWARD concluded by %s: %s')
+                       % (self.env.user.name, rec.no_award_reason))
+            self.env['beast.notification.rule'].sudo().fire(
+                'AWD-NO-AWARD', rec.pr_id,
+                body=_('Tender %s concluded with NO AWARD: %s')
+                % (rec.tender_id.reference, rec.no_award_reason))
+        return True
+
+    def action_reaward(self):
+        """Merge plan 4.6: RE-AWARD after a no-award/cancellation — a
+        NEW draft award on the same tender/evaluation; the closed record
+        stays untouched as evidence."""
+        self.ensure_one()
+        self._assert_group('beast_proc_core.group_role_buyer',
+                           _('Starting a re-award'),
+                           _('Procurement Buyer'))
+        self._assert_state(('no_award', 'cancelled'), _('Re-awarding'))
+        # the closed state must hit the DB before the partial unique index
+        # evaluates the new LIVE row (Odoo 14 delays field writes)
+        self.flush(['state'])
+        new_award = self.create({
+            'tender_id': self.tender_id.id,
+            'evaluation_id': self.evaluation_id.id,
+        })
+        for rec in (self, new_award):
+            rec.beast_audit(
+                'AWD-REAWARD',
+                new_value=new_award.reference or str(new_award.id),
+                reason=_('Re-award started by %s: %s -> %s.')
+                       % (self.env.user.name, self.reference or self.id,
+                          new_award.reference or new_award.id))
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Re-Award'),
+            'res_model': 'beast.award',
+            'res_id': new_award.id,
+            'view_mode': 'form',
+        }
+
+    def action_endorse_return(self):
+        """Merge plan 4.6: the chair RETURNS the recommendation to the
+        buyer with a correction note instead of endorsing."""
+        self._assert_group('beast_proc_core.group_role_committee_chair',
+                           _('Returning an award recommendation'),
+                           _('Committee Chairperson'))
+        for rec in self:
+            rec._assert_state(('recommended',), _('Returning'))
+            if not (rec.endorse_return_note or '').strip():
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('the endorsement return carries a mandatory '
+                             'correction note for the buyer.'),
+                    required_action=_('Fill "Endorsement Return Note", '
+                                      'then return.'),
+                    owner=_('Committee Chairperson'),
+                    reference=rec.reference)
+            rec.with_context(beast_award_lock=True).write(
+                {'state': 'draft'})
+            rec.beast_audit(
+                'AWD-ENDORSE-RETURN', new_value='draft',
+                reason=_('Recommendation RETURNED to the buyer by %s: %s')
+                       % (self.env.user.name, rec.endorse_return_note))
         return True
 
     # ------------------------------------------------------------------
@@ -536,7 +711,8 @@ class BeastAward(models.Model):
             self.env['beast.budget.validation'].adjust_after_award(
                 self.pr_id, self.amount_total)
         self.beast_audit(
-            'AWD-APPROVED', new_value='approved', guardian_flag=False,
+            'AWD-APPROVED', new_value='approved',
+            guardian_flag=bool(self.non_lowest_applicable),
             reason=_('Award approved per DoA through approval request %s '
                      '(approvers: %s). The award record is now immutable.')
                    % (request.display_name, ', '.join(approvers)),

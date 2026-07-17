@@ -110,6 +110,10 @@
             <xpath expr="//header/button[@name='action_refuse']" position="after">
                 <button name="action_open_refuse_wizard" type="object" string="Refuse"
                         attrs="{'invisible': ['|', '|', ('user_status', '!=', 'pending'), ('beast_requires_claim', '=', True), ('beast_instance_id', '=', False)]}"/>
+                <button name="%(action_beast_approval_delegate_wizard)d" type="action"
+                        string="Delegate"
+                        attrs="{'invisible': ['|', ('user_status', '!=', 'pending'), ('beast_instance_id', '=', False)]}"
+                        help="Per-decision delegation (merge plan 4.6): hand THIS decision to another user — audited on the governed record."/>
             </xpath>
             <xpath expr="//sheet" position="inside">
                 <group attrs="{'invisible': [('beast_instance_id', '=', False)]}"

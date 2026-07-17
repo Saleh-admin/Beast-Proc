@@ -36,6 +36,11 @@ class ApprovalRequest(models.Model):
     beast_matrix_row_ids = fields.Many2many(
         'beast.approval.matrix', string='Matrix Rows',
         help="The matrix rows that resolved this request's approvers (rule authority).")
+    beast_delegation_ids = fields.One2many(
+        'beast.approval.delegation', 'request_id',
+        string='Delegations',
+        help="Documented per-decision delegations (merge plan 4.6) — the "
+             "matrix-authority check honors them.")
     claimed_by_id = fields.Many2one(
         'res.users', string='Claimed By', readonly=True, copy=False,
         help="Role-resolved single-mode tickets can be claimed: the claimer "
@@ -364,6 +369,11 @@ class ApprovalRequest(models.Model):
         allowed = self.env['res.users']
         for row in self.beast_matrix_row_ids:
             allowed |= row.get_approver_users()
+        # documented per-decision delegations transfer the authority
+        # (merge plan 4.6) — the delegation record is the evidence
+        for delegation in self.beast_delegation_ids:
+            if delegation.delegator_id in allowed:
+                allowed |= delegation.delegate_id
         acted = self.approver_ids.filtered(
             lambda a: a.status == 'approved').mapped('user_id')
         rogue = acted - allowed

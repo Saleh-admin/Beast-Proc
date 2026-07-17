@@ -275,13 +275,24 @@ class BeastPoControl(models.Model):
             or _('All snapshotted mandatory dimensions are set on every '
                  'PR line.')))
 
-        # NO_BLOCKERS — no open blocking (evidence-mandated) task on the PR
-        blockers = self.env['beast.task'].sudo().search([
-            ('model_name', '=', pr._name),
-            ('res_id', '=', pr.id),
-            ('status', 'in', ('open', 'in_progress', 'overdue')),
-            ('evidence_required', '=', True),
-        ])
+        # NO_BLOCKERS — no open blocking (evidence-mandated) task on the
+        # PR, the AWARD, or its committee (merge plan 4.6: the conditions
+        # tracker gates contract/PO — undischarged committee/DoA
+        # conditions block issuance)
+        pairs = [(pr._name, pr.id), ('beast.award', self.award_id.id)]
+        committee = self.award_id.evaluation_id.sudo().committee_id
+        if committee:
+            pairs.append((committee._name, committee.id))
+        domain = [('status', 'in', ('open', 'in_progress', 'overdue')),
+                  ('evidence_required', '=', True)]
+        pair_domain = []
+        for model_name, res_id in pairs:
+            clause = ['&', ('model_name', '=', model_name),
+                      ('res_id', '=', res_id)]
+            pair_domain = (['|'] + pair_domain + clause) if pair_domain \
+                else clause
+        blockers = self.env['beast.task'].sudo().search(
+            domain + pair_domain)
         results.append((
             'NO_BLOCKERS', dict(READINESS_CODES)['NO_BLOCKERS'],
             not blockers,

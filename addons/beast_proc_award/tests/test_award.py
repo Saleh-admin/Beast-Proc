@@ -266,6 +266,82 @@ class TestAward(TransactionCase):
         self.assertEqual(award.state, 'recommended')
 
     # ------------------------------------------------------------------
+    # Merge plan 4.6: no-award/re-award, endorsement return, blocker
+    # guard, lowest-compliant proposal
+    # ------------------------------------------------------------------
+    def _make_head(self):
+        group = lambda x: self.env.ref(x).id  # noqa: E731
+        return self.env['res.users'].create({
+            'name': 'AWD Head', 'login': 'awd_head',
+            'email': 'awd_head@beast.test',
+            'groups_id': [(6, 0, [
+                group('base.group_user'),
+                group('beast_proc_core.group_beast_user'),
+                group('beast_proc_core.group_role_head_procurement')])],
+        })
+
+    def test_no_award_then_reaward(self):
+        head = self._make_head()
+        award = self._recommendable_award()
+        with self.assertRaises(BeastProcError):
+            award.with_user(self.buyer).action_no_award()   # role gate
+        with self.assertRaises(BeastProcError):
+            award.with_user(head).action_no_award()         # reason gate
+        award.write({'no_award_reason':
+                     'Every offer exceeded the budget envelope.'})
+        award.with_user(head).action_no_award()
+        self.assertEqual(award.state, 'no_award')
+        audit = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', award._name), ('res_id', '=', award.id),
+            ('action_code', '=', 'AWD-NO-AWARD')])
+        self.assertTrue(audit)
+        self.assertTrue(audit.guardian_flag)
+        # re-award: a NEW draft record on the same tender/evaluation
+        action = award.with_user(self.buyer).action_reaward()
+        new_award = self.env['beast.award'].browse(action['res_id'])
+        self.assertEqual(new_award.state, 'draft')
+        self.assertEqual(new_award.tender_id, award.tender_id)
+        self.assertEqual(new_award.evaluation_id, award.evaluation_id)
+        self.assertEqual(award.state, 'no_award')   # evidence untouched
+
+    def test_endorse_return_to_buyer(self):
+        award = self._recommendable_award()
+        award.with_user(self.buyer).action_recommend()
+        with self.assertRaises(BeastProcError):
+            award.with_user(self.chair).action_endorse_return()
+        award.write({'endorse_return_note':
+                     'Rework the allocation between the two lots.'})
+        award.with_user(self.chair).action_endorse_return()
+        self.assertEqual(award.state, 'draft')
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', award._name), ('res_id', '=', award.id),
+            ('action_code', '=', 'AWD-ENDORSE-RETURN')]))
+
+    def test_open_committee_condition_blocks_recommend(self):
+        award = self._recommendable_award()
+        Task = self.env['beast.task'].sudo()
+        blocker = Task.create({
+            'name': 'Discharge committee CONDITIONS — insurance gap',
+            'model_name': 'beast.committee',
+            'res_id': self.committee.id,
+            'evidence_required': True,
+        })
+        with self.assertRaises(BeastProcError) as err:
+            award.with_user(self.buyer).action_recommend()
+        self.assertIn('condition', str(err.exception).lower())
+        blocker.with_user(self.buyer).action_complete(
+            evidence_ref='DOC/2026/00099')
+        award.with_user(self.buyer).action_recommend()
+        self.assertEqual(award.state, 'recommended')
+
+    def test_propose_lowest_compliant_basis(self):
+        self._lock_evaluation()
+        self.award.with_user(self.buyer).action_propose_lowest()
+        self.assertEqual(self.award.basis_type, 'lowest_compliant')
+        self.assertEqual(len(self.award.line_ids), 1)
+        self.assertIn('LOWEST', self.award.recommendation_note.upper())
+
+    # ------------------------------------------------------------------
     # Endorse — Committee Chair only
     # ------------------------------------------------------------------
     def test_endorse_chair_only(self):

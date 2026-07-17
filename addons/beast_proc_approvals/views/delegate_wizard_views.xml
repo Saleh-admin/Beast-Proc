@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_approval_delegate_wizard_form" model="ir.ui.view">
+        <field name="name">beast.approval.delegate.wizard.form</field>
+        <field name="model">beast.approval.delegate.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Delegate this decision">
+                <p class="text-muted">
+                    Hands THIS decision — and only this decision — to
+                    another user. Audited on the governed record; not a
+                    standing out-of-office rule.
+                </p>
+                <group>
+                    <field name="request_id" invisible="1"/>
+                    <field name="delegate_to_id" options="{'no_create': True}"/>
+                    <field name="reason"
+                           placeholder="Why this decision is delegated — audited."/>
+                </group>
+                <footer>
+                    <button name="action_delegate" type="object"
+                            string="Delegate" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_approval_delegate_wizard" model="ir.actions.act_window">
+        <field name="name">Delegate Decision</field>
+        <field name="res_model">beast.approval.delegate.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

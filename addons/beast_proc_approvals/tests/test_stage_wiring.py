@@ -159,6 +159,39 @@ class TestApprovalStageWiring(TransactionCase):
         self.assertIn('CORRECTION REQUIRED', note or '')
         self.assertIn('line 2', note or '')
 
+    def test_per_decision_delegation(self):
+        """Merge plan 4.6: the assigned approver hands THIS decision to
+        another user — audited; non-holders are refused."""
+        from odoo.addons.beast_proc_core.models.beast_error_code import (
+            BeastProcError)
+        delegate = self._second_approver()
+        instance = self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.WIRE')
+        instance.advance(reason='to review')
+        request = instance.sudo().approval_request_ids
+        Wizard = self.env['beast.approval.delegate.wizard']
+        # a non-holder cannot delegate someone else's decision
+        with self.assertRaises(BeastProcError):
+            Wizard.with_user(delegate).create({
+                'request_id': request.id,
+                'delegate_to_id': self.approver.id,
+                'reason': 'not mine to give'}).action_delegate()
+        Wizard.with_user(self.approver).create({
+            'request_id': request.id,
+            'delegate_to_id': delegate.id,
+            'reason': 'On leave — handing this decision over.'
+        }).action_delegate()
+        self.assertIn(delegate, request.approver_ids.mapped('user_id'))
+        self.assertNotIn(self.approver,
+                         request.approver_ids.mapped('user_id'))
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'res.partner'),
+            ('res_id', '=', self.record.id),
+            ('action_code', '=', 'APR-DELEGATE')]))
+        # the delegate decides and the engine advances
+        request.with_user(delegate).action_approve()
+        self.assertEqual(instance.current_stage_id.code, 'approved')
+
     def test_return_defers_approval_reopen_until_resume(self):
         """Targeted return v2: returning INTO an approval stage does not
         reopen the fronting request while the requester corrects — it
