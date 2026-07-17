@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="assets_backend" name="beast_proc_workflow_designer assets"
+              inherit_id="web.assets_backend">
+        <xpath expr="." position="inside">
+            <script type="text/javascript"
+                    src="/beast_proc_workflow_designer/static/src/js/workflow_designer.js"/>
+            <link rel="stylesheet" type="text/css"
+                  href="/beast_proc_workflow_designer/static/src/css/workflow_designer.css"/>
+        </xpath>
+    </template>
+</odoo>

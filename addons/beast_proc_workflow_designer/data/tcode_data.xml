@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="tcode_zwfd01" model="beast.tcode">
+            <field name="code">ZWFD01</field><field name="sequence">3</field>
+            <field name="name">Visual Workflow Designer</field>
+            <field name="action_xmlid">beast_proc_workflow_designer.action_workflow_designer</field>
+            <field name="group_ids"
+                   eval="[(6, 0, [ref('beast_proc_core.group_beast_admin')])]"/>
+        </record>
+    </data>
+</odoo>

@@ -269,6 +269,26 @@ def main():
                   'button[name="action_open_record"]').count() > 0)
         shot(appr1, 's6_workspace')
 
+        # ---- S7: visual workflow designer renders BEAST.PR as cards
+        act = rpc(admin, 'ir.model.data', 'search_read',
+                  [[['module', '=', 'beast_proc_workflow_designer'],
+                    ['name', '=', 'action_workflow_designer']],
+                   ['res_id']])
+        if act:
+            wf = rpc(admin, 'beast.workflow.definition', 'search_read',
+                     [[['code', '=', 'BEAST.PR']], ['id']])[0]['id']
+            goto_wait(apage, '%s/web#action=%s' % (BASE, act[0]['res_id']),
+                      '.o_wfd_lane', settle=1500)
+            apage.select_option('.o_wfd_selector', str(wf))
+            apage.wait_for_selector('.o_wfd_stage_card', timeout=30000)
+            cards = apage.locator('.o_wfd_stage_card')
+            check('S7 workflow designer renders stage cards',
+                  cards.count() >= 10, '%d cards' % cards.count())
+            shot(apage, 's7_workflow_designer')
+        else:
+            check('S7 workflow designer renders stage cards', False,
+                  'module not installed')
+
         actx.close(); c1.close(); c2.close()
 
     failed = [r for r in RESULTS if not r[1]]

@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+<t t-name="beast_wfd.Designer">
+    <div class="o_wfd">
+        <div class="o_wfd_toolbar">
+            <span class="o_wfd_title"><i class="fa fa-sitemap mr8"/>Workflow Designer</span>
+            <select class="o_wfd_selector">
+                <option value="">— pick a workflow —</option>
+                <t t-foreach="w.state.workflows" t-as="wf">
+                    <option t-att-value="wf.id"
+                            t-att-selected="w.state.workflow.id == wf.id ? 'selected' : undefined">
+                        <t t-esc="wf.code"/> — <t t-esc="wf.name"/>
+                    </option>
+                </t>
+            </select>
+            <button class="btn btn-secondary btn-sm o_wfd_new" type="button">
+                <i class="fa fa-plus mr4"/>New Workflow</button>
+            <button class="btn btn-secondary btn-sm o_wfd_edit_wf" type="button">
+                <i class="fa fa-cog mr4"/>Workflow Settings</button>
+            <span class="o_wfd_spacer"/>
+            <span t-if="w.state.dirty" class="o_wfd_dirty">
+                <i class="fa fa-circle mr4"/>unsaved changes</span>
+            <button class="btn btn-secondary btn-sm o_wfd_reload" type="button">
+                <i class="fa fa-refresh mr4"/>Discard</button>
+            <button class="btn btn-primary btn-sm o_wfd_save" type="button">
+                <i class="fa fa-check mr4"/>Save</button>
+        </div>
+        <div class="o_wfd_body">
+            <div class="o_wfd_canvas">
+                <div class="o_wfd_lane">
+                    <t t-foreach="w.state.stages" t-as="st">
+                        <div t-attf-class="o_wfd_stage_card #{st.is_approval ? 'o_wfd_approval' : ''} #{st.protected ? 'o_wfd_protected' : ''} #{w.isSelectedStage(st) ? 'o_wfd_selected' : ''}"
+                             t-att-data-uid="st._uid">
+                            <div class="o_wfd_card_head">
+                                <i class="fa fa-bars o_wfd_drag" title="Drag to reorder"/>
+                                <span class="o_wfd_seq" t-esc="st_index + 1"/>
+                                <span class="o_wfd_stage_name" t-esc="st.name or '(unnamed)'"/>
+                                <i class="fa fa-trash-o o_wfd_del_stage" title="Remove stage"/>
+                            </div>
+                            <div class="o_wfd_code"><code t-esc="st.code or '?'"/></div>
+                            <div class="o_wfd_badges">
+                                <span t-if="st.is_approval" class="badge badge-info"
+                                      title="Approval stage — the matrix opens tickets here">approval</span>
+                                <span t-if="st.protected" class="badge badge-danger"
+                                      title="Protected — never skippable, not even by Fast Track">
+                                    <i class="fa fa-lock"/> protected</span>
+                                <span t-if="st.auto_advance" class="badge badge-secondary">auto</span>
+                                <span t-if="st.sla_hours" class="badge badge-light">
+                                    <i class="fa fa-clock-o"/> <t t-esc="st.sla_hours"/>h</span>
+                            </div>
+                            <div class="o_wfd_owner" t-if="st.owner_group_xmlid">
+                                <i class="fa fa-user-o mr4"/><t t-esc="w.groupLabel(st.owner_group_xmlid)"/>
+                            </div>
+                            <div t-if="st.is_approval" class="o_wfd_rules">
+                                <t t-foreach="w.stageRules(st.code)" t-as="r">
+                                    <div t-attf-class="o_wfd_rule_chip #{w.isSelectedRule(r) ? 'o_wfd_selected' : ''}"
+                                         t-att-data-ruid="r._uid">
+                                        <span t-esc="w.ruleLabel(r)"/>
+                                        <i class="fa fa-times o_wfd_del_rule" title="Remove approver rule"/>
+                                    </div>
+                                </t>
+                                <button class="btn btn-link btn-sm o_wfd_add_rule" type="button">
+                                    <i class="fa fa-plus mr4"/>approver</button>
+                            </div>
+                            <div class="o_wfd_move">
+                                <i class="fa fa-chevron-left o_wfd_move_left" title="Move earlier"/>
+                                <i class="fa fa-chevron-right o_wfd_move_right" title="Move later"/>
+                            </div>
+                        </div>
+                    </t>
+                    <div class="o_wfd_add_tile">
+                        <button class="btn btn-secondary o_wfd_add_stage" type="button">
+                            <i class="fa fa-plus mr4"/>Stage</button>
+                        <button class="btn btn-info o_wfd_add_approval" type="button">
+                            <i class="fa fa-check-circle mr4"/>Approval Stage</button>
+                    </div>
+                </div>
+            </div>
+            <div class="o_wfd_editor">
+                <t t-call="beast_wfd.Editor"/>
+            </div>
+        </div>
+    </div>
+</t>
+
+<t t-name="beast_wfd.Editor">
+    <t t-set="sel" t-value="w.state.sel"/>
+    <t t-if="sel.type == 'workflow'">
+        <h4><i class="fa fa-cog mr8"/>Workflow Settings</h4>
+        <div class="form-group"><label>Code</label>
+            <input class="form-control" data-field="code" t-att-value="w.state.workflow.code"/></div>
+        <div class="form-group"><label>Name</label>
+            <input class="form-control" data-field="name" t-att-value="w.state.workflow.name"/></div>
+        <div class="form-group"><label>Governed Model</label>
+            <input class="form-control" data-field="model_name"
+                   t-att-value="w.state.workflow.model_name"
+                   placeholder="e.g. beast.proc.request"/></div>
+        <div class="form-group"><label>Entry State</label>
+            <input class="form-control" data-field="entry_state"
+                   t-att-value="w.state.workflow.entry_state"/></div>
+        <div class="form-group"><label>Exit State</label>
+            <input class="form-control" data-field="exit_state"
+                   t-att-value="w.state.workflow.exit_state"/></div>
+        <p class="text-muted small">Stages: click a card to edit it, drag the
+            <i class="fa fa-bars"/> handle to reorder. Approval stages carry
+            their approver rules as chips.</p>
+    </t>
+    <t t-if="sel.type == 'stage'">
+        <t t-set="st" t-value="w.selStage()"/>
+        <t t-if="st">
+            <h4><i class="fa fa-square-o mr8"/>Stage</h4>
+            <div class="form-group"><label>Name</label>
+                <input class="form-control" data-field="name" t-att-value="st.name"/></div>
+            <div class="form-group"><label>Technical Code</label>
+                <input class="form-control" data-field="code" t-att-value="st.code"
+                       placeholder="matches the transaction state"/></div>
+            <div class="form-group"><label>Stage Owner (role)</label>
+                <select class="form-control" data-field="owner_group_xmlid">
+                    <option value="">—</option>
+                    <t t-foreach="w.state.groups" t-as="g">
+                        <option t-att-value="g.xmlid"
+                                t-att-selected="st.owner_group_xmlid == g.xmlid ? 'selected' : undefined">
+                            <t t-esc="g.name"/></option>
+                    </t>
+                </select></div>
+            <div class="form-check mb8">
+                <input type="checkbox" class="form-check-input" data-field="is_approval"
+                       id="wfd_is_approval" t-att-checked="st.is_approval ? 'checked' : undefined"/>
+                <label class="form-check-label" for="wfd_is_approval">
+                    Approval stage (matrix opens tickets here)</label></div>
+            <div class="form-check mb8">
+                <input type="checkbox" class="form-check-input" data-field="protected"
+                       id="wfd_protected" t-att-checked="st.protected ? 'checked' : undefined"/>
+                <label class="form-check-label" for="wfd_protected">
+                    Protected (never skippable — not even by Fast Track)</label></div>
+            <div class="form-check mb8">
+                <input type="checkbox" class="form-check-input" data-field="auto_advance"
+                       id="wfd_auto" t-att-checked="st.auto_advance ? 'checked' : undefined"/>
+                <label class="form-check-label" for="wfd_auto">Auto-advance</label></div>
+            <div class="form-group"><label>SLA (working hours)</label>
+                <input type="number" step="0.5" class="form-control" data-field="sla_hours"
+                       t-att-value="st.sla_hours"/></div>
+            <div class="form-group"><label>Parallel Group</label>
+                <input class="form-control" data-field="parallel_group"
+                       t-att-value="st.parallel_group"/></div>
+            <div class="form-group"><label>Description</label>
+                <textarea class="form-control" data-field="description" rows="3"><t t-esc="st.description"/></textarea></div>
+        </t>
+    </t>
+    <t t-if="sel.type == 'rule'">
+        <t t-set="r" t-value="w.selRule()"/>
+        <t t-if="r">
+            <h4><i class="fa fa-user-circle-o mr8"/>Approver Rule
+                <small class="text-muted">on <code t-esc="r.stage_code"/></small></h4>
+            <div class="form-row-2">
+                <div class="form-group"><label>Band From (SAR)</label>
+                    <input type="number" class="form-control" data-field="value_from"
+                           t-att-value="r.value_from"/></div>
+                <div class="form-group"><label>Band To (0 = no cap)</label>
+                    <input type="number" class="form-control" data-field="value_to"
+                           t-att-value="r.value_to"/></div>
+            </div>
+            <div class="form-group"><label>Mode</label>
+                <select class="form-control" data-field="mode">
+                    <option value="single" t-att-selected="r.mode == 'single' ? 'selected' : undefined">Single — any listed approver (pools are claimable)</option>
+                    <option value="sequential" t-att-selected="r.mode == 'sequential' ? 'selected' : undefined">Sequential — every approver, in order</option>
+                    <option value="parallel" t-att-selected="r.mode == 'parallel' ? 'selected' : undefined">Parallel — every approver, any order</option>
+                    <option value="quorum" t-att-selected="r.mode == 'quorum' ? 'selected' : undefined">Quorum</option>
+                </select></div>
+            <div class="form-group" t-if="r.mode == 'quorum'"><label>Quorum Count</label>
+                <input type="number" class="form-control" data-field="quorum_count"
+                       t-att-value="r.quorum_count"/></div>
+            <div class="form-group"><label>Sequence (order in a chain)</label>
+                <input type="number" class="form-control" data-field="sequence"
+                       t-att-value="r.sequence"/></div>
+            <div class="form-group"><label>Approver Role (pool)</label>
+                <select class="form-control" data-field="approver_group_id">
+                    <option value="">—</option>
+                    <t t-foreach="w.state.groups" t-as="g">
+                        <option t-att-value="g.id"
+                                t-att-selected="r.approver_group_id == g.id ? 'selected' : undefined">
+                            <t t-esc="g.name"/></option>
+                    </t>
+                </select></div>
+            <div class="form-group"><label>OR Named Approver</label>
+                <select class="form-control" data-field="approver_user_id">
+                    <option value="">—</option>
+                    <t t-foreach="w.state.users" t-as="u">
+                        <option t-att-value="u.id"
+                                t-att-selected="r.approver_user_id == u.id ? 'selected' : undefined">
+                            <t t-esc="u.name"/></option>
+                    </t>
+                </select></div>
+            <div class="form-group"><label>Context</label>
+                <select class="form-control" data-field="context_applicability">
+                    <option value="both" t-att-selected="r.context_applicability == 'both' ? 'selected' : undefined">Both</option>
+                    <option value="corporate" t-att-selected="r.context_applicability == 'corporate' ? 'selected' : undefined">Corporate</option>
+                    <option value="event" t-att-selected="r.context_applicability == 'event' ? 'selected' : undefined">Events</option>
+                </select></div>
+            <div class="form-group"><label>Risk</label>
+                <select class="form-control" data-field="risk">
+                    <option value="">—</option>
+                    <option value="low" t-att-selected="r.risk == 'low' ? 'selected' : undefined">Low</option>
+                    <option value="medium" t-att-selected="r.risk == 'medium' ? 'selected' : undefined">Medium</option>
+                    <option value="high" t-att-selected="r.risk == 'high' ? 'selected' : undefined">High</option>
+                </select></div>
+            <p class="text-muted small">Pick a role for a claimable pool OR a
+                named user. Advanced options (alternates, categories, org
+                units) live in the Approval Matrix screen (ZAPR01) — this
+                rule is the same record.</p>
+        </t>
+    </t>
+</t>
+
+</templates>

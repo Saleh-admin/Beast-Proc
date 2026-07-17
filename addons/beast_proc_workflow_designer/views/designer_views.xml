@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="action_workflow_designer" model="ir.actions.client">
+        <field name="name">Workflow Designer (ZWFD01)</field>
+        <field name="tag">beast_workflow_designer</field>
+    </record>
+
+    <menuitem id="menu_beast_workflow_designer" name="Workflow Designer"
+              parent="beast_proc_core.menu_beast_configuration"
+              action="action_workflow_designer" sequence="2"
+              groups="beast_proc_core.group_beast_admin"/>
+
+    <!-- jump from the classic ZWF01 form straight onto the canvas -->
+    <record id="view_beast_workflow_definition_form_designer" model="ir.ui.view">
+        <field name="name">beast.workflow.definition.form.designer</field>
+        <field name="model">beast.workflow.definition</field>
+        <field name="inherit_id"
+               ref="beast_proc_core.view_beast_workflow_definition_form"/>
+        <field name="arch" type="xml">
+            <sheet position="before">
+                <header>
+                    <button name="%(action_workflow_designer)d" type="action"
+                            string="Open in Designer" class="btn-primary"
+                            context="{'designer_workflow_id': active_id}"
+                            groups="beast_proc_core.group_beast_admin"/>
+                </header>
+            </sheet>
+        </field>
+    </record>
+
+</odoo>
