@@ -70,6 +70,9 @@ class TestEvaluation(TransactionCase):
         self.bid_opener = make_user(
             'EVA Bid Opener', 'eva_bid_opener',
             'beast_proc_core.group_role_bid_opener')
+        self.bid_opener2 = make_user(
+            'EVA Bid Opener Two', 'eva_bid_opener2',
+            'beast_proc_core.group_role_bid_opener')
         self.chair_user = make_user(
             'EVA Chair', 'eva_chair',
             'beast_proc_core.group_role_committee_chair')
@@ -166,6 +169,10 @@ class TestEvaluation(TransactionCase):
                 'tender_id': tender.id, 'vendor_profile_id': profile.id})
         if not released:
             return tender, invitations
+        attachment = self.env['ir.attachment'].create({
+            'name': 'tender_pack.pdf', 'datas': b'dGVuZGVyIHBhY2s=',
+            'res_model': 'beast.tender.event', 'res_id': tender.id})
+        tender.beast_attach_document(attachment, doc_type='specification')
         tender.with_user(preparer).action_approve_release()
         tender.with_user(preparer).action_release()
         for key, invitation in invitations.items():
@@ -556,6 +563,13 @@ class TestEvaluation(TransactionCase):
         with self.assertRaises(BeastProcError):
             assignments['fit'].write({'evaluator_id': self.tech2.id})
 
+    def _open_commercial(self, evaluation):
+        """Dual-control ceremony (merge plan 4.2): opener TWO authorizes,
+        opener ONE executes."""
+        evaluation.with_user(self.bid_opener2).action_authorize_opening()
+        return evaluation.with_user(
+            self.bid_opener).action_open_commercial()
+
     # ------------------------------------------------------------------
     # Commercial opening (protected invariants)
     # ------------------------------------------------------------------
@@ -563,7 +577,7 @@ class TestEvaluation(TransactionCase):
         _t, invitations, _c, _m, evaluation, _a = self._full_technical()
         # before technical lock -> TND-001
         with self.assertRaises(BeastProcError) as ctx:
-            evaluation.with_user(self.bid_opener).action_open_commercial()
+            self._open_commercial(evaluation)
         self.assertEqual(ctx.exception.beast_code, 'TND-001')
         self.assertIn('technical lock', str(ctx.exception))
         evaluation.with_user(self.chair_user).action_lock_technical()
@@ -589,10 +603,47 @@ class TestEvaluation(TransactionCase):
         self.assertTrue(self._audit(evaluation.tender_id, 'SEC-SOD-HIT'))
         self.assertFalse(evaluation.commercial_opened)
         # an independent Bid Opener passes
-        evaluation.with_user(self.bid_opener).action_open_commercial()
+        self._open_commercial(evaluation)
         self.assertTrue(evaluation.commercial_opened)
         self.assertNotEqual(evaluation.commercial_opened_by_id,
                             evaluation.tender_id.released_by_id)
+
+    def test_dual_control_authorize_then_execute(self):
+        """Merge plan 4.2: the ceremony needs TWO Bid Openers — one
+        authorizes, a different one executes."""
+        _t, _inv, _c, _m, evaluation, _a = self._full_technical()
+        evaluation.with_user(self.chair_user).action_lock_technical()
+        with self.assertRaises(BeastProcError) as ctx:
+            evaluation.with_user(self.bid_opener).action_open_commercial()
+        self.assertIn('dual control', str(ctx.exception))
+        evaluation.with_user(self.bid_opener2).action_authorize_opening()
+        self.assertEqual(evaluation.opening_authorized_by_id,
+                         self.bid_opener2)
+        self.assertTrue(self._audit(evaluation, 'EVA-OPEN-AUTH'))
+        # the authorizer cannot also execute
+        with self.assertRaises(BeastProcError) as ctx:
+            evaluation.with_user(self.bid_opener2).action_open_commercial()
+        self.assertIn('dual control', str(ctx.exception))
+        evaluation.with_user(self.bid_opener).action_open_commercial()
+        self.assertTrue(evaluation.commercial_opened)
+
+    def test_checksum_mismatch_aborts_opening(self):
+        """Merge plan 4.2: tampered stored content NEVER opens — the
+        ceremony aborts with a guardian-flagged integrity audit."""
+        _t, invitations, _c, _m, evaluation, _a = self._full_technical()
+        evaluation.with_user(self.chair_user).action_lock_technical()
+        sub = evaluation.tender_id.submission_ids.filtered(
+            lambda s: s.invitation_id == invitations['A']
+            and s.envelope == 'commercial' and not s.superseded)
+        sub.sudo().with_context(beast_bid_opening=True).write(
+            {'response_json': '{"total_price": 1}'})
+        evaluation.with_user(self.bid_opener2).action_authorize_opening()
+        with self.assertRaises(BeastProcError) as ctx:
+            evaluation.with_user(self.bid_opener).action_open_commercial()
+        self.assertIn('checksum mismatch', str(ctx.exception))
+        self.assertTrue(self._audit(sub, 'SUB-SEAL-MISMATCH'))
+        self.assertFalse(sub.opened)
+        self.assertFalse(evaluation.commercial_opened)
 
     def test_only_qualified_commercial_envelopes_open(self):
         _t, invitations, _c, _m, evaluation, _a = self._full_technical()
@@ -601,7 +652,7 @@ class TestEvaluation(TransactionCase):
         self.assertEqual(
             set(evaluation.qualified_invitation_ids.ids),
             {invitations['A'].id, invitations['B'].id})
-        evaluation.with_user(self.bid_opener).action_open_commercial()
+        self._open_commercial(evaluation)
         self.assertTrue(evaluation.commercial_opened)
         self.assertEqual(evaluation.commercial_opened_by_id,
                          self.bid_opener)
@@ -626,7 +677,7 @@ class TestEvaluation(TransactionCase):
         self.assertFalse(self._audit(sub_c, 'OPEN-BID'))
         # the opening event is immutable: reopening raises
         with self.assertRaises(BeastProcError):
-            evaluation.with_user(self.bid_opener).action_open_commercial()
+            self._open_commercial(evaluation)
 
     def test_disqualifying_score_excludes_vendor(self):
         _t, invitations, _c, _m, evaluation, assignments = \
@@ -639,7 +690,7 @@ class TestEvaluation(TransactionCase):
         evaluation.with_user(self.chair_user).action_lock_technical()
         self.assertNotIn(invitations['C'].id,
                          evaluation.qualified_invitation_ids.ids)
-        evaluation.with_user(self.bid_opener).action_open_commercial()
+        self._open_commercial(evaluation)
         sub_c = evaluation.tender_id.submission_ids.filtered(
             lambda s: s.invitation_id == invitations['C']
             and s.envelope == 'commercial')
@@ -652,7 +703,7 @@ class TestEvaluation(TransactionCase):
     def test_ranking_arithmetic_and_basis(self):
         _t, invitations, _c, _m, evaluation, _a = self._full_technical()
         evaluation.with_user(self.chair_user).action_lock_technical()
-        evaluation.with_user(self.bid_opener).action_open_commercial()
+        self._open_commercial(evaluation)
         evaluation.with_user(self.chair_user).action_compute_ranking()
         self.assertTrue(self._audit(evaluation, 'EVA-RANKING'))
         lines = {l.invitation_id: l for l in evaluation.ranking_line_ids}
@@ -687,7 +738,7 @@ class TestEvaluation(TransactionCase):
     def test_normalization_override_requires_notes(self):
         _t, invitations, _c, _m, evaluation, _a = self._full_technical()
         evaluation.with_user(self.chair_user).action_lock_technical()
-        evaluation.with_user(self.bid_opener).action_open_commercial()
+        self._open_commercial(evaluation)
         evaluation.with_user(self.chair_user).action_compute_ranking()
         line_b = evaluation.ranking_line_ids.filtered(
             lambda l: l.invitation_id == invitations['B'])
@@ -715,7 +766,7 @@ class TestEvaluation(TransactionCase):
     def test_complete_and_lock(self):
         _t, _inv, _c, _m, evaluation, _a = self._full_technical()
         evaluation.with_user(self.chair_user).action_lock_technical()
-        evaluation.with_user(self.bid_opener).action_open_commercial()
+        self._open_commercial(evaluation)
         # completion requires the ranking
         with self.assertRaises(BeastProcError) as ctx:
             evaluation.with_user(self.chair_user).action_complete()
@@ -871,7 +922,7 @@ class TestEvaluation(TransactionCase):
         moderation.with_user(self.tech1).action_resolve(
             85, 'Aligned after moderation.')
         evaluation.with_user(self.chair_user).action_lock_technical()
-        evaluation.with_user(self.bid_opener).action_open_commercial()
+        self._open_commercial(evaluation)
         evaluation.with_user(self.chair_user).action_compute_ranking()
         evaluation.with_user(self.chair_user).action_complete()
         for login, user in (('eva_chair', self.chair_user),

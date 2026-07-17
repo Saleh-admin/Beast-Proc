@@ -280,6 +280,9 @@
                             <field name="clarification_deadline"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'approved_release'))]}"/>
                             <field name="min_invitations"/>
+                            <field name="min_invitation_exception"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'approved_release'))]}"
+                                   placeholder="Documented ONLY when releasing below the configured minimum — the release is guardian-flagged."/>
                         </group>
                     </group>
                     <group>
@@ -287,6 +290,8 @@
                             <field name="release_datetime"/>
                             <field name="released_by_id"/>
                             <field name="content_hash"/>
+                            <field name="technical_pass_threshold"/>
+                            <field name="combined_weights"/>
                         </group>
                         <group string="Cancellation">
                             <field name="cancel_reason"

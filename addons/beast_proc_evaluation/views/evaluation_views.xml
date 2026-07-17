@@ -57,11 +57,17 @@
                             groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_role_tender_admin"
                             attrs="{'invisible': ['|', ('state', '!=', 'in_progress'), ('technical_locked', '=', True)]}"
                             help="Validates that every technical assignment is fully scored; freezes the technical stage."/>
+                    <button name="action_authorize_opening" type="object"
+                            string="Authorize Opening"
+                            groups="beast_proc_core.group_role_bid_opener"
+                            attrs="{'invisible': ['|', '|', ('technical_locked', '=', False), ('commercial_opened', '=', True), ('opening_authorized_by_id', '!=', False)]}"
+                            help="Dual control step 1 of 2: a Bid Opener AUTHORIZES the ceremony; a DIFFERENT Bid Opener executes it."/>
+                    <field name="opening_authorized_by_id" invisible="1"/>
                     <button name="action_open_commercial" type="object"
                             string="Open Commercial Envelopes"
                             groups="beast_proc_core.group_role_bid_opener"
-                            attrs="{'invisible': ['|', ('technical_locked', '=', False), ('commercial_opened', '=', True)]}"
-                            help="Bid Opener ceremony (never the tender preparer — SoD-02). Opens ONLY technically qualified vendors; the rest stay sealed forever."/>
+                            attrs="{'invisible': ['|', '|', ('technical_locked', '=', False), ('commercial_opened', '=', True), ('opening_authorized_by_id', '=', False)]}"
+                            help="Dual control step 2 of 2 — executed by a DIFFERENT Bid Opener than the authorizer (and never the tender preparer, SoD-02). Every checksum is reconciled against the seal; only technically qualified vendors open, the rest stay sealed forever."/>
                     <button name="action_compute_ranking" type="object"
                             string="Compute Ranking"
                             groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_role_tender_admin,beast_proc_core.group_role_commercial_evaluator"

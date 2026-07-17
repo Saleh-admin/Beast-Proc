@@ -309,6 +309,19 @@ class BeastBidSubmission(models.Model):
                          'reconciled at the bid-opening ceremony.'))
         return True
 
+    def verify_seal(self):
+        """Merge plan 4.2: recompute the checksum from the STORED content
+        (response JSON + attachment binary) and reconcile it against the
+        hash sealed at close. The opening ceremony aborts on a mismatch."""
+        self.ensure_one()
+        binary = b''
+        if self.attachment_id:
+            binary = base64.b64decode(
+                self.attachment_id.sudo().datas or b'')
+        recomputed = hashlib.sha256(
+            (self.response_json or '').encode('utf-8') + binary).hexdigest()
+        return recomputed == self.payload_hash
+
     def action_withdraw(self):
         """Vendor withdrawal before close (Ticket §18.2 'Withdrawn')."""
         for rec in self:

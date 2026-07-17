@@ -75,6 +75,12 @@ class BeastEvaluation(models.Model):
         help="Technical scoring is complete and frozen — the precondition "
              "for any commercial opening (protected invariant).")
     technical_locked_at = fields.Datetime(readonly=True, copy=False)
+    opening_authorized_by_id = fields.Many2one(
+        'res.users', readonly=True, copy=False,
+        string='Opening Authorized By',
+        help="Dual control (merge plan 4.2): a FIRST Bid Opener authorizes "
+             "the ceremony; a DIFFERENT Bid Opener executes it.")
+    opening_authorized_at = fields.Datetime(readonly=True, copy=False)
     commercial_opened = fields.Boolean(readonly=True, copy=False,
                                        tracking=True)
     commercial_opened_at = fields.Datetime(readonly=True, copy=False)
@@ -346,6 +352,49 @@ class BeastEvaluation(models.Model):
                                             '.name')) or _('none')))
         return True
 
+    def action_authorize_opening(self):
+        """Dual control step 1 (merge plan 4.2): a Bid Opener AUTHORIZES
+        the ceremony; a DIFFERENT Bid Opener executes it. SoD-02 applies
+        to the authorizer too."""
+        now = fields.Datetime.now()
+        for rec in self:
+            if not rec.technical_locked:
+                rec._raise(
+                    'TND-001',
+                    _('commercial opening before technical lock is '
+                      'forbidden — the technical stage of %s is not '
+                      'locked.') % rec.tender_id.reference,
+                    _('Complete and lock the technical evaluation first.'),
+                    _('Bid Opener'))
+            if rec.commercial_opened:
+                rec._raise(
+                    'TND-001',
+                    _('the commercial envelopes were already opened.'),
+                    _('No action needed.'), _('Bid Opener'))
+            if rec.opening_authorized_by_id:
+                rec._raise(
+                    'TND-001',
+                    _('the opening is already authorized by %s — a '
+                      'DIFFERENT Bid Opener now executes it.')
+                    % rec.opening_authorized_by_id.name,
+                    _('Run "Open Commercial Envelopes" as another Bid '
+                      'Opener.'), _('Bid Opener'))
+            assert_group(
+                self.env, 'beast_proc_core.group_role_bid_opener',
+                _('Authorizing the bid opening'), _('Bid Opener'),
+                reference=rec.tender_id.reference)
+            self.env['beast.sod.rule'].assert_different_user(
+                rec.tender_id, rec.tender_id.released_by_id, 'SOD-02',
+                _('Authorizing the bid-opening ceremony'))
+            rec.write({'opening_authorized_by_id': self.env.uid,
+                       'opening_authorized_at': now})
+            rec.beast_audit(
+                'EVA-OPEN-AUTH',
+                reason=_('Bid-opening ceremony AUTHORIZED by %s (dual '
+                         'control step 1 of 2) — a different Bid Opener '
+                         'executes the opening.') % self.env.user.name)
+        return True
+
     def action_open_commercial(self):
         """The Bid Opener ceremony (flow 9.9 step 1) — protected invariants:
 
@@ -387,6 +436,22 @@ class BeastEvaluation(models.Model):
             self.env['beast.sod.rule'].assert_different_user(
                 rec.tender_id, rec.tender_id.released_by_id, 'SOD-02',
                 _('Opening the sealed commercial envelopes'))
+            # dual control (merge plan 4.2): authorized first, executed by
+            # a DIFFERENT Bid Opener
+            if not rec.opening_authorized_by_id:
+                rec._raise(
+                    'TND-001',
+                    _('dual control: the ceremony requires a PRIOR '
+                      'authorization by a Bid Opener.'),
+                    _('Use "Authorize Opening" first — a DIFFERENT Bid '
+                      'Opener then executes.'), _('Bid Opener'))
+            if rec.opening_authorized_by_id.id == self.env.uid:
+                rec._raise(
+                    'TND-001',
+                    _('dual control: %s authorized the ceremony and cannot '
+                      'also execute it.') % self.env.user.name,
+                    _('A DIFFERENT Bid Opener executes the opening.'),
+                    _('Bid Opener'))
             qualified = rec._get_qualified_invitations()
             opened_subs = self.env['beast.bid.submission']
             for invitation in qualified:
@@ -395,8 +460,27 @@ class BeastEvaluation(models.Model):
                     and s.envelope == 'commercial' and not s.superseded
                     and s.state == 'sealed')
                 for submission in submissions:
-                    # The ONLY sanctioned path through the sealed-write
-                    # guard: the bid-opening context hook.
+                    # checksum reconciliation against the seal (4.2):
+                    # tampered content NEVER opens silently
+                    if not submission.verify_seal():
+                        Audit.log(
+                            submission._name, submission.id,
+                            'SUB-SEAL-MISMATCH', guardian_flag=True,
+                            new_value=submission.payload_hash,
+                            reason=_('CHECKSUM MISMATCH at opening: the '
+                                     'stored content of %s no longer '
+                                     'matches the sealed hash — opening '
+                                     'aborted, Guardian alerted.')
+                                   % submission.display_name)
+                        rec._raise(
+                            'TND-001',
+                            _('checksum mismatch on %s — the stored '
+                              'content does not match the hash sealed at '
+                              'close. The opening is aborted and the '
+                              'incident is guardian-flagged.')
+                            % submission.display_name,
+                            _('Investigate the integrity incident before '
+                              'any envelope opens.'), _('Bid Opener'))
                     submission.with_context(beast_bid_opening=True).write({
                         'opened': True,
                         'opened_at': now,

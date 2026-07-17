@@ -79,7 +79,7 @@ class TestTender(TransactionCase):
             })],
         })
         case = self.env['beast.sourcing.case'].create({'pr_id': pr.id})
-        case.write({'selected_route': route, 'min_vendor_threshold': 3})
+        case.write({'selected_route': route, 'min_vendor_threshold': 1})
         return case
 
     def _make_template(self, publish=True, extra_fields=None):
@@ -135,6 +135,10 @@ class TestTender(TransactionCase):
         return tender
 
     def _release(self, tender):
+        attachment = self.env['ir.attachment'].create({
+            'name': 'tender_pack.pdf', 'datas': b'dGVuZGVyIHBhY2s=',
+            'res_model': 'beast.tender.event', 'res_id': tender.id})
+        tender.beast_attach_document(attachment, doc_type='specification')
         tender.with_user(self.tender_admin).action_approve_release()
         tender.with_user(self.tender_admin).action_release()
         return tender
@@ -259,6 +263,51 @@ class TestTender(TransactionCase):
         self.assertEqual(ctx.exception.beast_code, 'TND-001')
         self.assertIn('future', str(ctx.exception))
 
+    def test_release_min_invitations_gate_and_exception(self):
+        """Merge plan 4.1: fewer invitations than the configured minimum
+        blocks the release unless a documented exception is recorded —
+        the exceptional release is guardian-flagged."""
+        tender = self._make_tender(invite=1)
+        tender.sourcing_case_id.write({'min_vendor_threshold': 3})
+        with self.assertRaises(BeastProcError) as ctx:
+            tender.with_user(self.tender_admin).action_approve_release()
+        self.assertEqual(ctx.exception.beast_code, 'TND-001')
+        self.assertIn('minimum', str(ctx.exception))
+        tender.write({'min_invitation_exception':
+                      'Single-source market — documented in the case.'})
+        self._release(tender)
+        self.assertEqual(tender.state, 'released')
+        flagged = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', tender._name), ('res_id', '=', tender.id),
+            ('action_code', '=', 'TND-MIN-INV-EXCEPTION')])
+        self.assertTrue(flagged)
+        self.assertTrue(flagged.guardian_flag)
+
+    def test_release_requires_tender_document(self):
+        """Merge plan 4.1: the released tender pack is evidence — no
+        controlled document, no release."""
+        tender = self._make_tender(invite=1)
+        with self.assertRaises(BeastProcError) as ctx:
+            tender.with_user(self.tender_admin).action_approve_release()
+        self.assertEqual(ctx.exception.beast_code, 'TND-001')
+        self.assertIn('controlled document', str(ctx.exception))
+
+    def test_release_hash_freezes_scoring_scale(self):
+        """Merge plan 4.1: the technical threshold + combined weights are
+        stamped at release approval and enter the release hash — moving
+        the goalposts after release changes the hash."""
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_evaluation.tech_pass_threshold', '75')
+        tender = self._make_tender(invite=1)
+        self._release(tender)
+        self.assertEqual(tender.technical_pass_threshold, 75.0)
+        self.assertTrue(tender.combined_weights)
+        recomputed = tender._compute_release_hash()
+        self.assertEqual(recomputed, tender.content_hash)
+        tender.sudo().write({'technical_pass_threshold': 60.0})
+        self.assertNotEqual(tender._compute_release_hash(),
+                            tender.content_hash)
+
     def test_release_requires_published_template(self):
         draft_template = self._make_template(publish=False)
         tender = self._make_tender(template=draft_template)
@@ -273,7 +322,7 @@ class TestTender(TransactionCase):
         self.assertTrue(tender.content_hash)
         self.assertEqual(tender.released_by_id, self.tender_admin)
         self.assertTrue(tender.release_datetime)
-        self.assertEqual(tender.min_invitations, 3)
+        self.assertEqual(tender.min_invitations, 1)
         # hash is stable and recorded in the TND-RELEASE audit event
         self.assertEqual(tender._compute_release_hash(), tender.content_hash)
         release_audit = self._audit(tender, 'TND-RELEASE')

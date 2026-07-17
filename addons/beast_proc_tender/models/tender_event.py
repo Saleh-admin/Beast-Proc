@@ -121,6 +121,21 @@ class BeastTenderEvent(models.Model):
         readonly=True, copy=False, string='Configured Minimum Invitations',
         help="Snapshot of the sourcing case's configured minimum "
              "qualified-vendor count, taken at release approval.")
+    min_invitation_exception = fields.Text(
+        copy=False, string='Below-Minimum Exception',
+        help="Documented exception authorizing a release BELOW the "
+             "configured minimum invitations — guardian-flagged at "
+             "release (merge plan 4.1).")
+    technical_pass_threshold = fields.Float(
+        readonly=True, copy=False,
+        help="Technical pass threshold FROZEN at release approval "
+             "(beast_evaluation.tech_pass_threshold) — part of the "
+             "release hash: the goalposts cannot move after release.")
+    combined_weights = fields.Char(
+        readonly=True, copy=False, string='Combined Weights (T,C)',
+        help="Technical,commercial weighting frozen at release approval "
+             "(beast_evaluation.combined_weights) — part of the release "
+             "hash.")
     invitation_ids = fields.One2many(
         'beast.vendor.invitation', 'tender_id', string='Invitations')
     clarification_ids = fields.One2many(
@@ -205,6 +220,8 @@ class BeastTenderEvent(models.Model):
                 key=lambda c: (c.sequence, c.id))],
             'submission_deadline': str(self.submission_deadline or ''),
             'clarification_deadline': str(self.clarification_deadline or ''),
+            'technical_pass_threshold': self.technical_pass_threshold or 0.0,
+            'combined_weights': self.combined_weights or '',
         }
         canonical = json.dumps(payload, sort_keys=True, ensure_ascii=False)
         return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
@@ -258,6 +275,30 @@ class BeastTenderEvent(models.Model):
                                   'every invitation).'),
                 owner=_('Tender Administrator'), reference=self.reference)
         self._check_criteria_weights()
+        # merge plan 4.1: minimum-invitations gate vs the snapshot taken at
+        # release approval (falls back to the case's live config pre-stamp)
+        minimum = self.min_invitations             or self.sourcing_case_id.min_vendor_threshold or 0
+        if minimum and len(self.invitation_ids) < minimum                 and not (self.min_invitation_exception or '').strip():
+            self.env['beast.error.code'].raise_error(
+                'TND-001',
+                reason=_('%d vendor(s) are invited but the configured '
+                         'minimum for this case is %d.')
+                       % (len(self.invitation_ids), minimum),
+                required_action=_('Invite more qualified vendors, or '
+                                  'record a documented exception in '
+                                  '"Below-Minimum Exception" — the release '
+                                  'is then guardian-flagged.'),
+                owner=_('Tender Administrator'), reference=self.reference)
+        # merge plan 4.1: the released tender pack is EVIDENCE — at least
+        # one controlled document must be attached before release
+        if not self.beast_document_count:
+            self.env['beast.error.code'].raise_error(
+                'TND-001',
+                reason=_('no controlled document is attached — the tender '
+                         'pack (scope/instructions) is released evidence.'),
+                required_action=_('Attach the tender pack as a controlled '
+                                  'document, then release.'),
+                owner=_('Tender Administrator'), reference=self.reference)
         return True
 
     def _check_criteria_weights(self):
@@ -336,6 +377,12 @@ class BeastTenderEvent(models.Model):
             rec.write({
                 'state': 'approved_release',
                 'min_invitations': rec.sourcing_case_id.min_vendor_threshold,
+                'technical_pass_threshold': float(
+                    self.env['ir.config_parameter'].sudo().get_param(
+                        'beast_evaluation.tech_pass_threshold', '70')),
+                'combined_weights':
+                    self.env['ir.config_parameter'].sudo().get_param(
+                        'beast_evaluation.combined_weights', '70,30'),
             })
             rec.beast_audit(
                 'TND-APPROVE',
@@ -368,6 +415,14 @@ class BeastTenderEvent(models.Model):
                 'release_datetime': fields.Datetime.now(),
                 'released_by_id': self.env.uid,
             })
+            if rec.min_invitations                     and len(rec.invitation_ids) < rec.min_invitations:
+                rec.beast_audit(
+                    'TND-MIN-INV-EXCEPTION', guardian_flag=True,
+                    reason=_('Released BELOW the configured minimum '
+                             'invitations (%d < %d) on a documented '
+                             'exception: %s')
+                           % (len(rec.invitation_ids), rec.min_invitations,
+                              rec.min_invitation_exception))
             # Equal notification: EVERY invitation is invited + portal-visible
             rec.invitation_ids.filtered(
                 lambda i: i.state == 'draft')._send_invite()

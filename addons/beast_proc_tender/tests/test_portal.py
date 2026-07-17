@@ -56,7 +56,7 @@ class TestTenderPortal(HttpCase):
             })],
         })
         case = env['beast.sourcing.case'].create({'pr_id': pr.id})
-        case.write({'selected_route': 'rfq', 'min_vendor_threshold': 3})
+        case.write({'selected_route': 'rfq', 'min_vendor_threshold': 1})
         template = env['beast.response.template'].create({
             'name': 'Portal Smoke Template',
             'field_ids': [(0, 0, {
@@ -90,6 +90,10 @@ class TestTenderPortal(HttpCase):
             'vendor_profile_id': self.profile.id,
         })
         self.assertEqual(self.invitation.portal_user_id, self.vendor_user)
+        pack = env['ir.attachment'].create({
+            'name': 'tender_pack.pdf', 'datas': b'dGVuZGVyIHBhY2s=',
+            'res_model': 'beast.tender.event', 'res_id': self.tender.id})
+        self.tender.beast_attach_document(pack, doc_type='specification')
         self.tender.with_user(tender_admin).action_approve_release()
         self.tender.with_user(tender_admin).action_release()
         self.assertEqual(self.invitation.state, 'invited')
