@@ -108,6 +108,44 @@ class TestConfigLifecycle(TransactionCase):
         v2.with_user(self.checker).action_publish()
         self.assertEqual(version.status, 'superseded')
 
+    def test_compare_export_and_sensitive_access(self):
+        """Merge plan 7.2: rule diff vs the previous version, transport
+        package with checksum, and the sensitive-config access audit."""
+        version = self._make_version()
+        version.with_user(self.maker).action_validate()
+        version.with_user(self.maker).action_simulate()
+        version.with_user(self.maker).action_submit_review()
+        version.with_user(self.checker).action_approve()
+        version.with_user(self.checker).action_publish()
+        action = version.with_user(self.maker).action_new_version()
+        v2 = self.env['beast.config.version'].browse(action['res_id'])
+        band = v2.rule_ids.filtered(lambda r: r.name == 'band')
+        if band:
+            band.write({'outcome': '250000'})
+        else:
+            v2.write({'rule_ids': [(0, 0, {'name': 'band',
+                                           'outcome': '250000'})]})
+        v2.write({'rule_ids': [(0, 0, {'name': 'ceiling',
+                                       'outcome': '900000'})]})
+        v2.action_compare_previous()
+        self.assertIn('CHANGED', v2.compare_html)
+        self.assertIn('ADDED', v2.compare_html)
+        self.assertIn('250000', v2.compare_html)
+        # transport package: JSON controlled document with a checksum
+        v2.with_user(self.checker).action_export_package()
+        doc = self.env['beast.document'].search([
+            ('res_model', '=', v2._name), ('res_id', '=', v2.id)])
+        self.assertTrue(doc)
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', v2._name), ('res_id', '=', v2.id),
+            ('action_code', '=', 'CFG-EXPORT')]))
+        # sensitive access audit fires on a wide (form) read
+        v2.write({'sensitive': True})
+        v2.with_user(self.maker).read()
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', v2._name), ('res_id', '=', v2.id),
+            ('action_code', '=', 'CFG-ACCESS')]))
+
     def test_snapshot_refs(self):
         """T-VER-1: transactions can capture the published set in force."""
         version = self._make_version()

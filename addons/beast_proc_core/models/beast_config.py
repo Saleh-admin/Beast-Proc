@@ -59,7 +59,34 @@ class BeastConfigVersion(models.Model):
     checksum = fields.Char(readonly=True, help="SHA-256 over the rule content at publication.")
     rule_ids = fields.One2many('beast.config.rule', 'version_id')
     notes = fields.Text()
+    sensitive = fields.Boolean(
+        help="Merge plan 7.2: opening a SENSITIVE configuration is itself "
+             "audited (CFG-ACCESS).")
+    compare_html = fields.Html(
+        readonly=True, copy=False, sanitize=False,
+        string='Diff vs Previous Version',
+        help="Side-by-side rule diff against the previous version of the "
+             "same code (Compare with Previous).")
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company)
+
+    def read(self, fields=None, load='_classic_read'):
+        result = super().read(fields=fields, load=load)
+        # sensitive-config ACCESS audit (merge plan 7.2): a full form read
+        # (no explicit field list or a wide one) of a flagged version is
+        # recorded — list views read narrow field sets and stay quiet
+        if not self.env.su and (fields is None or len(fields) > 6):
+            for rec in self.filtered('sensitive'):
+                try:
+                    with self.env.cr.savepoint():
+                        self.env['beast.audit.event'].sudo().log(
+                            rec._name, rec.id, 'CFG-ACCESS',
+                            reason=_('Sensitive configuration %s v%s '
+                                     'opened by %s.')
+                                   % (rec.code, rec.version,
+                                      self.env.user.name))
+                except Exception:  # noqa: BLE001 — auditing never breaks reads
+                    pass
+        return result
 
     _sql_constraints = [
         ('code_version_uniq', 'unique(code, version)',
@@ -144,6 +171,119 @@ class BeastConfigVersion(models.Model):
         self._assert_status({'validated', 'simulated', 'under_review'}, _('Return to draft'))
         self.write({'status': 'draft'})
         self._log('CFG-DRAFT')
+
+    def _previous_version(self):
+        self.ensure_one()
+        return self.search([
+            ('code', '=', self.code),
+            ('version', '<', self.version)], order='version desc', limit=1)
+
+    def action_compare_previous(self):
+        """Merge plan 7.2: side-by-side rule diff against the previous
+        version of the same code — added / removed / changed rules keyed
+        by rule name."""
+        from odoo.tools import html_escape as esc
+        for rec in self:
+            previous = rec._previous_version()
+            if not previous:
+                rec.compare_html = '<p class="text-muted">%s</p>' % _(
+                    'No previous version of code %s exists.') % esc(
+                    rec.code)
+                continue
+            old_rules = {r.name: r for r in previous.rule_ids}
+            new_rules = {r.name: r for r in rec.rule_ids}
+            rows = []
+            for name in sorted(set(old_rules) | set(new_rules)):
+                old_rule, new_rule = old_rules.get(name), new_rules.get(name)
+
+                def render(rule):
+                    if not rule:
+                        return '—'
+                    return '%s | %s | %s' % (
+                        rule.condition_domain or '-',
+                        rule.action_type or '-',
+                        (rule.outcome or '-')[:120])
+                if old_rule and not new_rule:
+                    kind = _('REMOVED')
+                elif new_rule and not old_rule:
+                    kind = _('ADDED')
+                elif render(old_rule) != render(new_rule):
+                    kind = _('CHANGED')
+                else:
+                    continue
+                rows.append(
+                    '<tr><td>%s</td><td><b>%s</b></td>'
+                    '<td class="text-danger">%s</td>'
+                    '<td class="text-success">%s</td></tr>'
+                    % (esc(kind), esc(name),
+                       esc(render(old_rule)), esc(render(new_rule))))
+            rec.compare_html = (
+                '<table class="table table-sm table-striped">'
+                '<thead><tr><th>%s</th><th>%s</th><th>v%s</th>'
+                '<th>v%s</th></tr></thead><tbody>%s</tbody></table>'
+                % (_('Change'), _('Rule'), previous.version, rec.version,
+                   ''.join(rows)
+                   or '<tr><td colspan="4" class="text-muted">%s</td></tr>'
+                   % _('No rule differences.')))
+            rec._log('CFG-COMPARE',
+                     reason=_('Compared v%s against v%s (%d difference '
+                              'row(s)).') % (rec.version, previous.version,
+                                             rec.compare_html.count('<tr>')
+                                             - 1))
+        return True
+
+    def action_export_package(self):
+        """Merge plan 7.2: TRANSPORT package — ids, dependencies and
+        checksums as a JSON attachment wrapped in a controlled document;
+        the receiving system verifies the checksum before applying."""
+        import base64
+        import hashlib
+        import json as json_lib
+        for rec in self:
+            rules = [{
+                'sequence': r.sequence,
+                'name': r.name,
+                'condition_domain': r.condition_domain or '',
+                'action_type': r.action_type or '',
+                'outcome': r.outcome or '',
+                'active': r.active,
+            } for r in rec.rule_ids.sorted(
+                key=lambda r: (r.sequence, r.id))]
+            payload = {
+                'package_format': 'beast.config.transport/1',
+                'code': rec.code,
+                'name': rec.name,
+                'domain': rec.domain,
+                'version': rec.version,
+                'status': rec.status,
+                'depends': [],
+                'rules': rules,
+            }
+            canonical = json_lib.dumps(payload, sort_keys=True,
+                                       ensure_ascii=False)
+            payload['checksum'] = hashlib.sha256(
+                canonical.encode('utf-8')).hexdigest()
+            data = json_lib.dumps(payload, indent=2, ensure_ascii=False)
+            attachment = self.env['ir.attachment'].create({
+                'name': 'config_%s_v%s.json' % (rec.code, rec.version),
+                'datas': base64.b64encode(data.encode('utf-8')),
+                'res_model': rec._name,
+                'res_id': rec.id,
+                'mimetype': 'application/json',
+            })
+            self.env['beast.document'].create({
+                'name': _('Config transport %s v%s')
+                        % (rec.code, rec.version),
+                'attachment_id': attachment.id,
+                'res_model': rec._name,
+                'res_id': rec.id,
+                'doc_type': 'report',
+            })
+            rec._log('CFG-EXPORT',
+                     reason=_('Transport package exported by %s (checksum '
+                              '%s).') % (self.env.user.name,
+                                         payload['checksum'][:16]))
+        return True
 
     def action_new_version(self):
         """Published config is immutable — changes happen in a new version."""

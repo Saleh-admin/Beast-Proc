@@ -44,6 +44,13 @@
                             attrs="{'invisible': [('status', 'not in', ('validated', 'simulated', 'under_review'))]}"/>
                     <button name="action_new_version" type="object" string="New Version"
                             attrs="{'invisible': [('status', 'not in', ('published', 'superseded'))]}"/>
+                    <button name="action_compare_previous" type="object"
+                            string="Compare with Previous"
+                            help="Side-by-side rule diff against the previous version of this code (merge plan 7.2)."/>
+                    <button name="action_export_package" type="object"
+                            string="Export Transport Package"
+                            groups="beast_proc_core.group_beast_admin"
+                            help="JSON transport package (rules + checksum) as a controlled document. Audited CFG-EXPORT."/>
                     <field name="status" widget="statusbar"
                            statusbar_visible="draft,validated,simulated,under_review,approved,published"/>
                 </header>
@@ -79,8 +86,13 @@
                         </page>
                         <page string="Notes">
                             <field name="notes"/>
+                            <field name="sensitive"/>
                         </page>
                     </notebook>
+                <group string="Diff vs Previous Version"
+                           attrs="{'invisible': [('compare_html', '=', False)]}">
+                        <field name="compare_html" nolabel="1"/>
+                    </group>
                 </sheet>
                 <div class="oe_chatter">
                     <field name="message_follower_ids"/>
