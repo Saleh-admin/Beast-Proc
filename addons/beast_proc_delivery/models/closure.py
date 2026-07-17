@@ -227,7 +227,8 @@ class BeastProcurementClosure(models.Model):
             rec._generate_closure_pack()
             control = rec.po_control_id
             if control.state in ('issued', 'acknowledged'):
-                control.action_close()
+                control.with_context(
+                    beast_closure_close=True).action_close()
             rec._release_reservations()
             rec._advance_pr_defensive()
             rec.write({'state': 'closed'})

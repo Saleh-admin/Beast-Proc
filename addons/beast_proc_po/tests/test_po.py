@@ -20,6 +20,8 @@ issuer role; the legacy ``purchase_approvals_flow`` requirement stays
 byte-identical while ``beast_po.disable_legacy_approval`` is OFF and is
 neutralized (for BEAST POs ONLY) by the pre-approved shim when ON.
 """
+from datetime import timedelta
+
 from odoo import fields
 from odoo.exceptions import UserError
 from odoo.tests.common import TransactionCase, tagged
@@ -48,7 +50,8 @@ class TestPoControl(TransactionCase):
         self.department = env['hr.department'].create({'name': 'OU-PO-01'})
 
         # Qualified, unrestricted vendor
-        partner = env['res.partner'].create({'name': 'PO Vendor LLC'})
+        partner = env['res.partner'].create(
+            {'name': 'PO Vendor LLC', 'vat': 'SA300012345600003'})
         self.profile = env['beast.vendor.profile'].create(
             {'partner_id': partner.id})
         self.profile.write({'qualification_status': 'qualified'})
@@ -168,7 +171,7 @@ class TestPoControl(TransactionCase):
     def test_readiness_all_pass_ready(self):
         self.control.action_run_readiness()
         self.assertEqual(self.control.state, 'ready')
-        self.assertEqual(len(self.control.readiness_check_ids), 6)
+        self.assertEqual(len(self.control.readiness_check_ids), 10)
         self.assertTrue(all(i.state == 'pass'
                             for i in self.control.readiness_check_ids))
         self.assertTrue(self._audits(self.control, 'PO-READINESS'))
@@ -333,6 +336,64 @@ class TestPoControl(TransactionCase):
         # idempotent
         control.action_acknowledge(portal_identity='portal.vendor,4242')
         self.assertEqual(len(self._audits(control, 'PO-ACK')), 1)
+
+    def test_ack_decisions_and_completion_gate(self):
+        """Merge plan 5.3: accept records the mobilization date; clarify/
+        reject keep the PO issued and open a buyer task; the close waits
+        for the business-owner completion confirmation."""
+        control = self._issued_control()
+        # clarify: note mandatory, state stays issued, buyer task opens
+        with self.assertRaises(BeastProcError):
+            control.action_ack_clarify(note='  ')
+        control.action_ack_clarify(
+            note='Which site is the delivery point?',
+            portal_identity='portal.vendor,77')
+        self.assertEqual(control.state, 'issued')
+        self.assertEqual(control.ack_decision, 'clarify')
+        self.assertTrue(self._audits(control, 'PO-ACK-CLARIFY'))
+        self.assertTrue(self.env['beast.task'].sudo().search([
+            ('model_name', '=', control._name),
+            ('res_id', '=', control.id), ('status', '=', 'open')]))
+        # accept: mobilization date recorded, PO acknowledged
+        mob = fields.Date.context_today(control) + timedelta(days=14)
+        control.action_ack_accept(
+            portal_identity='portal.vendor,77', mobilization_date=mob)
+        self.assertEqual(control.state, 'acknowledged')
+        self.assertEqual(control.ack_decision, 'accept')
+        self.assertEqual(control.mobilization_date, mob)
+        # close refuses without the business-owner confirmation
+        with self.assertRaises(BeastProcError) as ctx:
+            control.action_close()
+        self.assertIn('completion', str(ctx.exception).lower())
+        control.action_confirm_completion()   # test env = admin → allowed
+        self.assertTrue(control.completion_confirmed_by_id)
+        self.assertTrue(self._audits(control, 'PO-COMPLETION-CONFIRM'))
+        control.action_close()
+        self.assertEqual(control.state, 'closed')
+
+    def test_ack_reject_opens_buyer_task(self):
+        control = self._issued_control()
+        control.action_ack_reject(
+            note='Prices differ from the agreed quote.',
+            portal_identity='portal.vendor,78')
+        self.assertEqual(control.state, 'issued')
+        self.assertEqual(control.ack_decision, 'reject')
+        self.assertTrue(self._audits(control, 'PO-ACK-REJECT'))
+
+    def test_open_balances_persist_from_receipts(self):
+        control = self._issued_control()
+        if 'beast.receipt' not in self.env:
+            return
+        receipt = self.env['beast.receipt'].sudo().create({
+            'po_control_id': control.id,
+            'line_ids': [(0, 0, {
+                'po_line_ref': 'Line A', 'qty_ordered': 10.0,
+                'qty_received': 4.0, 'qty_accepted': 4.0})],
+        })
+        receipt.write({'certified_by_id': self.env.uid})
+        control._update_open_balances()
+        self.assertAlmostEqual(control.open_qty_balance, 6.0)
+        self.assertGreater(control.open_value_balance, 0.0)
 
     def test_acknowledge_before_issue_blocked(self):
         with self.assertRaises(BeastProcError):

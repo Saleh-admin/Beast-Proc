@@ -62,6 +62,10 @@ READINESS_CODES = [
     ('BUDGET', 'Budget reservation active'),
     ('VENDOR', 'Active qualified vendor'),
     ('DIMENSIONS', 'Financial dimensions complete'),
+    ('PRICE', 'PO amount aligns award'),
+    ('DATES', 'Need date valid'),
+    ('TAX', 'Vendor tax id present'),
+    ('CAPEX', 'Capex asset details complete'),
     ('NO_BLOCKERS', 'No blocking tasks'),
 ]
 
@@ -109,6 +113,37 @@ class BeastPoControl(models.Model):
     po_amount_total = fields.Monetary(
         related='purchase_order_id.amount_total', readonly=True,
         currency_field='currency_id', string='PO Amount')
+
+    # --- ack decision + open balances + completion (merge plan 5.3) ---
+    ack_decision = fields.Selection([
+        ('accept', 'Accepted'),
+        ('clarify', 'Clarification Requested'),
+        ('reject', 'Rejected'),
+    ], readonly=True, copy=False, tracking=True,
+        help="The vendor's acknowledgement DECISION (merge plan 5.3) — "
+             "clarify/reject keep the PO at Issued and open a buyer "
+             "worklist task.")
+    ack_note = fields.Text(
+        readonly=True, copy=False,
+        help="The vendor's clarification question / rejection reason.")
+    mobilization_date = fields.Date(
+        readonly=True, copy=False, tracking=True,
+        help="The vendor's committed mobilization/start date, recorded "
+             "at acceptance.")
+    open_qty_balance = fields.Float(
+        readonly=True, copy=False,
+        help="PERSISTED open quantity (ordered - accepted over certified "
+             "receipts) — refreshed at every receipt certification.")
+    open_value_balance = fields.Monetary(
+        readonly=True, copy=False, currency_field='currency_id',
+        help="PERSISTED open value: the PO amount minus the accepted "
+             "share of certified receipts.")
+    completion_confirmed_by_id = fields.Many2one(
+        'res.users', readonly=True, copy=False,
+        string='Completion Confirmed By',
+        help="The BUSINESS OWNER's completion confirmation — required "
+             "before the PO control closes (merge plan 5.3).")
+    completion_confirmed_at = fields.Datetime(readonly=True, copy=False)
 
     # --- acknowledgement (flow 9.13 step 6) ---
     ack_token = fields.Char(
@@ -274,6 +309,55 @@ class BeastPoControl(models.Model):
             missing and '; '.join(missing)
             or _('All snapshotted mandatory dimensions are set on every '
                  'PR line.')))
+
+        # PRICE — the PO amount aligns with the award line (tolerance %)
+        tolerance = float(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_po.price_tolerance_pct', '0'))
+        awarded = self.award_line_id.amount or 0.0
+        po_amount = self.po_amount_total or 0.0
+        if not self.purchase_order_id or not awarded:
+            results.append((
+                'PRICE', dict(READINESS_CODES)['PRICE'], True,
+                _('No PO/award value to align yet — checked again at '
+                  'confirmation.')))
+        else:
+            drift = abs(po_amount - awarded) / awarded * 100.0
+            results.append((
+                'PRICE', dict(READINESS_CODES)['PRICE'],
+                drift <= tolerance + 1e-9,
+                _('PO %s vs award %s (drift %.2f%%, tolerance %.2f%%).')
+                % (po_amount, awarded, drift, tolerance)))
+
+        # DATES — the PR need date exists and is not in the past
+        today = fields.Date.context_today(self)
+        need = getattr(pr, 'need_date', False)
+        results.append((
+            'DATES', dict(READINESS_CODES)['DATES'],
+            bool(need and need >= today),
+            need and (_('Need date %s.') % need)
+            or _('The PR carries no need date.')))
+
+        # TAX — the vendor carries a tax id
+        vendor = self.vendor_profile_id.partner_id
+        results.append((
+            'TAX', dict(READINESS_CODES)['TAX'],
+            bool((vendor.vat or '').strip()),
+            (vendor.vat and _('Vendor tax id %s.') % vendor.vat)
+            or _('Vendor %s carries no tax id.') % vendor.name))
+
+        # CAPEX — asset-account lines carry their capex sub-form
+        capex_missing = []
+        for line in pr.line_ids:
+            if 'is_capex' in line._fields and line.is_capex \
+                    and not ((line.asset_class or '').strip()
+                             and line.asset_useful_life_months > 0):
+                capex_missing.append(line.display_name)
+        results.append((
+            'CAPEX', dict(READINESS_CODES)['CAPEX'], not capex_missing,
+            capex_missing
+            and _('Capex details incomplete on: %s.')
+            % ', '.join(capex_missing)
+            or _('No capex line, or every capex line is complete.')))
 
         # NO_BLOCKERS — no open blocking (evidence-mandated) task on the
         # PR, the AWARD, or its committee (merge plan 4.6: the conditions
@@ -533,12 +617,148 @@ class BeastPoControl(models.Model):
                        % (rec.purchase_order_id.name or rec.reference))
         return True
 
+    def action_ack_accept(self, portal_identity=None,
+                          mobilization_date=None):
+        """Merge plan 5.3: the vendor ACCEPTS — records the decision and
+        the committed mobilization date, then acknowledges."""
+        for rec in self:
+            rec.write({'ack_decision': 'accept',
+                       'mobilization_date': mobilization_date or False})
+        return self.action_acknowledge(portal_identity=portal_identity)
+
+    def _ack_exception(self, decision, note, portal_identity=None):
+        self.ensure_one()
+        if rec_state := (self.state != 'issued' and self.state):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('the acknowledgement decision applies to ISSUED '
+                         'purchase orders (state: %s).') % rec_state,
+                required_action=_('Wait for Procurement to issue the '
+                                  'PO.'),
+                owner=_('Vendor'), reference=self.reference)
+        if not (note or '').strip():
+            self.env['beast.error.code'].raise_error(
+                'ATT-001',
+                reason=_('a %s decision carries a mandatory note.')
+                       % decision,
+                required_action=_('State the question / rejection '
+                                  'reason.'),
+                owner=_('Vendor'), reference=self.reference)
+        identity = portal_identity or self._portal_identity()
+        self.write({'ack_decision': decision, 'ack_note': note})
+        buyer = self.env.ref('beast_proc_core.group_role_buyer',
+                             raise_if_not_found=False)
+        Task = self.env['beast.task'].sudo()
+        Task.create({
+            'name': _('PO %s: vendor %s — %s')
+                    % (self.reference,
+                       dict(self._fields['ack_decision'].selection)
+                       [decision], (note or '')[:80]),
+            'model_name': self._name, 'res_id': self.id,
+            'role_group_id': buyer and buyer.id or False,
+            'sla_hours': 16,
+            'deadline': Task.add_working_hours(fields.Datetime.now(), 16),
+            'description': note,
+        })
+        self.beast_audit(
+            'PO-ACK-%s' % decision.upper(), new_value=decision,
+            portal_identity=identity,
+            reason=_('Vendor %s decision on PO %s: %s')
+                   % (decision, self.reference, note))
+        self.env['beast.notification.rule'].sudo().fire(
+            'PO-ACK-EXCEPTION', self.pr_id,
+            body=_('Vendor %s on PO %s: %s')
+            % (decision.upper(), self.reference, note))
+        return True
+
+    def action_ack_clarify(self, note=None, portal_identity=None):
+        for rec in self:
+            rec._ack_exception('clarify', note or rec.ack_note,
+                               portal_identity=portal_identity)
+        return True
+
+    def action_ack_reject(self, note=None, portal_identity=None):
+        for rec in self:
+            rec._ack_exception('reject', note or rec.ack_note,
+                               portal_identity=portal_identity)
+        return True
+
+    def _update_open_balances(self):
+        """Merge plan 5.3: PERSIST the open qty/value balances from the
+        certified receipts — called at every certification."""
+        Receipt = self.env['beast.receipt'].sudo() \
+            if 'beast.receipt' in self.env else None
+        for rec in self:
+            if Receipt is None:
+                continue
+            receipts = Receipt.search([
+                ('po_control_id', '=', rec.id),
+                ('certified_by_id', '!=', False)])
+            lines = receipts.mapped('line_ids')
+            ordered = {}
+            accepted = {}
+            for line in lines:
+                key = line.po_line_ref or '?'
+                ordered[key] = max(ordered.get(key, 0.0),
+                                   line.qty_ordered or 0.0)
+                accepted[key] = accepted.get(key, 0.0) \
+                    + (line.qty_accepted or 0.0)
+            total_ordered = sum(ordered.values())
+            total_accepted = sum(accepted.values())
+            open_qty = max(0.0, total_ordered - total_accepted)
+            share = (total_accepted / total_ordered) \
+                if total_ordered else 0.0
+            rec.write({
+                'open_qty_balance': open_qty,
+                'open_value_balance': max(
+                    0.0, (rec.po_amount_total or 0.0) * (1.0 - share)),
+            })
+        return True
+
+    def action_confirm_completion(self):
+        """Merge plan 5.3: the BUSINESS OWNER confirms completion —
+        required before close."""
+        for rec in self:
+            requester = rec.pr_id.requester_id
+            allowed = (self.env.user == requester
+                       or self.env.user.has_group(
+                           'beast_proc_core.group_role_business_approver')
+                       or self.env.user.has_group(
+                           'beast_proc_core.group_beast_admin'))
+            if not allowed:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('the completion confirmation belongs to the '
+                             'business owner (requester %s or a Business '
+                             'Approver).') % (requester.name or '-'),
+                    required_action=_('Route the confirmation to the '
+                                      'business owner.'),
+                    owner=_('Business Owner'),
+                    reference=rec.reference)
+            rec.write({'completion_confirmed_by_id': self.env.uid,
+                       'completion_confirmed_at': fields.Datetime.now()})
+            rec.beast_audit(
+                'PO-COMPLETION-CONFIRM',
+                reason=_('Business-owner completion confirmed by %s.')
+                       % self.env.user.name)
+        return True
+
     # ------------------------------------------------------------------
     # Close / cancel
     # ------------------------------------------------------------------
     def action_close(self):
         for rec in self:
             rec._assert_state(('issued', 'acknowledged'), _('Closing'))
+            if not rec.completion_confirmed_by_id                     and not self.env.context.get('beast_closure_close'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('the business owner has not confirmed '
+                             'completion — the PO control cannot close.'),
+                    required_action=_('The requester / a Business '
+                                      'Approver runs "Confirm '
+                                      'Completion" first.'),
+                    owner=_('Business Owner'),
+                    reference=rec.reference)
             rec.write({'state': 'closed'})
             rec.beast_audit(
                 'PO-CLOSE', new_value='closed',
