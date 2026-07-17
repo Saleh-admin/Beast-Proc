@@ -6,6 +6,9 @@ sub-transaction's real milestones; approving a competitive strategy spawns
 the draft tender + the Tender Administrator's task automatically. Direct
 routes stay ungated hand-offs.
 """
+from datetime import timedelta
+
+from odoo import fields
 from odoo.tests.common import TransactionCase, tagged
 
 from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
@@ -67,6 +70,22 @@ class TestTenderRouteGates(TransactionCase):
         instance.advance(reason='test: direct route passes tendering')
         instance.advance(reason='test: direct route passes evaluation')
         self.assertEqual(pr.state, 'contracted')
+
+    def test_close_submissions_auto_advances_to_evaluation(self):
+        """Phase 2B: closing submissions completes Tendering, so the PR
+        auto-advances to Evaluation with no manual 'Advance Stage'."""
+        pr, instance, case = self._pr_with_instance()
+        case.sudo().write({'state': 'completed', 'selected_route': 'tender'})
+        instance.advance(reason='test: to tendering')
+        self.assertEqual(pr.state, 'tendering')
+        tender = self.env['beast.tender.event'].sudo().create({
+            'name': 'AA Tender', 'sourcing_case_id': case.id,
+            'submission_deadline': fields.Datetime.now()
+            - timedelta(hours=1)})   # deadline passed → close needs no role
+        tender.sudo().write({'state': 'released'})
+        tender.action_close_submissions()
+        self.assertEqual(tender.state, 'submission_closed')
+        self.assertEqual(pr.state, 'evaluation')   # auto-advanced
 
     def test_competitive_route_gates_tendering_and_evaluation(self):
         pr, instance, case = self._pr_with_instance()

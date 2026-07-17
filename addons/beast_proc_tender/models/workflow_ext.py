@@ -174,3 +174,25 @@ class BeastSourcingCase(models.Model):
                          'Administrator task opened.')
                 % (case.selected_route, tender.reference))
         return res
+
+class BeastTenderEventAutoAdvance(models.Model):
+    _inherit = 'beast.tender.event'
+
+    def action_close_submissions(self):
+        """Auto-advance (phase 2B): closing the submission window completes
+        the Tendering stage, so the PR moves itself on to Evaluation — the
+        buyer never clicks 'Advance Stage' for a completion the system can
+        detect. The tendering-exit gate now passes (submissions closed)."""
+        res = super().action_close_submissions()
+        for tender in self:
+            pr = tender.pr_id
+            if not pr:
+                continue
+            instance = pr.beast_instance_id
+            if (instance and instance.status == 'running'
+                    and instance.current_stage_id.code == 'tendering'):
+                pr.beast_advance(
+                    reason=_('Submissions closed on tender %s — Tendering '
+                             'stage complete; auto-advanced to Evaluation.')
+                    % tender.reference)
+        return res
