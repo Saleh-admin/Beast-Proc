@@ -331,6 +331,88 @@ class TestContract(TransactionCase):
         self.assertIn('JURO', str(ctx.exception).upper())
 
     # ------------------------------------------------------------------
+    # Merge plan 5.2: review gate, lifecycle actions, expiry/notice cron
+    # ------------------------------------------------------------------
+    def test_open_reviews_gate_signature(self):
+        legal = self._make_legal_user()
+        self.index.write({
+            'operating_mode': 'external',
+            'external_signed_ref': 'EXT-REV-1',
+            'signed_doc_file': b'c2lnbmVk',
+            'signed_doc_filename': 's.pdf'})
+        review = self.env['beast.contract.work.item'].create({
+            'contract_id': self.index.id,
+            'name': 'Tax structure review',
+            'kind': 'review_tax'})
+        with self.assertRaises(BeastProcError) as ctx:
+            self.index.with_user(legal).action_confirm_external_signature()
+        self.assertIn('review', str(ctx.exception).lower())
+        review.action_mark_done()
+        self.index.with_user(legal).action_confirm_external_signature()
+        self.assertTrue(self.index.external_signed_confirmed)
+
+    def test_lifecycle_cron_expiry_and_notice(self):
+        today = fields.Date.context_today(self.index)
+        self.index.write({'state': 'active',
+                          'date_from': today - timedelta(days=700),
+                          'date_to': today - timedelta(days=1)})
+        expiring = self.env['beast.contract.index'].create({
+            'award_id': self.award.id,
+            'vendor_profile_id': self.profile.id,
+            'kind': 'renewal', 'parent_contract_id': self.index.id,
+            'renewal_notice_days': 90})
+        expiring.write({'state': 'active',
+                        'date_from': today - timedelta(days=300),
+                        'date_to': today + timedelta(days=30)})
+        self.env['beast.contract.index']._cron_contract_lifecycle()
+        self.assertEqual(self.index.state, 'expired')
+        self.assertTrue(self._audits(self.index, 'CTR-EXPIRED'))
+        # inside the 90-day notice window → ONE legal worklist task
+        self.assertTrue(expiring.notice_reminded)
+        self.assertTrue(self._audits(expiring, 'CTR-NOTICE-DUE'))
+        task = self.env['beast.task'].sudo().search([
+            ('model_name', '=', expiring._name),
+            ('res_id', '=', expiring.id),
+            ('status', '=', 'open')])
+        self.assertEqual(len(task), 1)
+        # second run does not duplicate
+        self.env['beast.contract.index']._cron_contract_lifecycle()
+        self.assertEqual(self.env['beast.task'].sudo().search_count([
+            ('model_name', '=', expiring._name),
+            ('res_id', '=', expiring.id)]), 1)
+
+    def test_notice_renewal_terminate(self):
+        legal = self._make_legal_user()
+        today = fields.Date.context_today(self.index)
+        self.index.write({'state': 'active',
+                          'date_from': today - timedelta(days=100),
+                          'date_to': today + timedelta(days=100)})
+        # notice needs a note
+        with self.assertRaises(BeastProcError):
+            self.index.with_user(legal).action_record_notice()
+        self.index.write({'notice_note': 'Renew for 12 months.'})
+        self.index.with_user(legal).action_record_notice()
+        self.assertTrue(self.index.notice_given)
+        self.assertTrue(self._audits(self.index, 'CTR-NOTICE'))
+        # renewal spawns a linked child
+        action = self.index.with_user(legal).action_start_renewal()
+        renewal = self.env['beast.contract.index'].browse(
+            action['res_id'])
+        self.assertEqual(renewal.kind, 'renewal')
+        self.assertEqual(renewal.parent_contract_id, self.index)
+        self.assertTrue(self._audits(self.index, 'CTR-RENEWAL'))
+        # termination: legal-only + mandatory reason + guardian flag
+        with self.assertRaises(BeastProcError):
+            self.index.with_user(legal).action_terminate()
+        self.index.write({'termination_reason':
+                          'Vendor exited the market.'})
+        self.index.with_user(legal).action_terminate()
+        self.assertEqual(self.index.state, 'terminated')
+        audit = self._audits(self.index, 'CTR-TERMINATE')
+        self.assertTrue(audit)
+        self.assertTrue(audit.guardian_flag)
+
+    # ------------------------------------------------------------------
     # SIMULATED mode (directive 9)
     # ------------------------------------------------------------------
     def test_simulated_signature_signs_and_gate_passes(self):

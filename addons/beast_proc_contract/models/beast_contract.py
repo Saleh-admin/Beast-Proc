@@ -18,6 +18,7 @@ workflow ENGINE remains the sole state mutator of the PR itself.
 """
 import json
 import logging
+from datetime import timedelta
 
 from odoo import api, fields, models, _
 
@@ -46,8 +47,16 @@ WORK_ITEM_KINDS = [
     ('sow', 'Statement of Work'),
     ('review_legal', 'Legal Review'),
     ('review_insurance', 'Insurance Review'),
+    ('review_finance', 'Finance Review'),
+    ('review_tax', 'Tax Review'),
+    ('review_hse', 'HSE Review'),
+    ('review_infosec', 'InfoSec Review'),
     ('signature', 'Signature'),
 ]
+
+#: work-item kinds that GATE the signature (merge plan 5.2)
+REVIEW_KINDS = ('review_legal', 'review_insurance', 'review_finance',
+                'review_tax', 'review_hse', 'review_infosec')
 
 
 class BeastContractIndex(models.Model):
@@ -96,7 +105,43 @@ class BeastContractIndex(models.Model):
     kind = fields.Selection([
         ('original', 'Original'),
         ('amendment', 'Amendment'),
+        ('renewal', 'Renewal'),
     ], default='original', required=True, index=True)
+    renewal_notice_days = fields.Integer(
+        default=lambda self: int(self.env['ir.config_parameter'].sudo()
+                                 .get_param(
+                                     'beast_contract.notice_days', '90')),
+        help="Days BEFORE expiry the notice decision is due (merge plan "
+             "5.2) — the daily cron reminds Legal once inside the "
+             "window.")
+    notice_given = fields.Boolean(
+        readonly=True, copy=False, tracking=True,
+        help="The renewal/termination NOTICE decision was recorded.")
+    notice_note = fields.Text(copy=False)
+    notice_reminded = fields.Boolean(readonly=True, copy=False)
+    termination_reason = fields.Text(copy=False)
+    ceiling_used_amount = fields.Monetary(
+        compute='_compute_ceiling_usage', currency_field='currency_id',
+        help="Issued/confirmed PO value drawn against this contract's PR "
+             "(merge plan 5.2 ceiling usage).")
+    ceiling_usage_pct = fields.Float(
+        compute='_compute_ceiling_usage', string='Ceiling Used %')
+
+    def _compute_ceiling_usage(self):
+        has_po = 'beast.po.control' in self.env
+        for rec in self:
+            used = 0.0
+            if has_po and rec.pr_id:
+                controls = self.env['beast.po.control'].sudo().search([
+                    ('pr_id', '=', rec.pr_id.id),
+                    ('state', 'not in', ('draft', 'cancelled'))])
+                for control in controls:
+                    used += (control.po_amount_total
+                             or control.award_line_id.amount or 0.0)
+            rec.ceiling_used_amount = used
+            rec.ceiling_usage_pct = (
+                used / rec.ceiling_amount * 100.0
+                if rec.ceiling_amount else 0.0)
     parent_contract_id = fields.Many2one(
         'beast.contract.index', string='Parent Contract', ondelete='restrict',
         index=True,
@@ -401,13 +446,178 @@ class BeastContractIndex(models.Model):
         return self._set_state('internal_approval',
                                _('Internal approval started (manual).'))
 
+    def _assert_reviews_done(self):
+        """Merge plan 5.2: open REVIEW work items (finance/tax/HSE/
+        infosec/legal/insurance) gate the signature step."""
+        self.ensure_one()
+        open_reviews = self.work_item_ids.filtered(
+            lambda i: i.kind in REVIEW_KINDS and i.state == 'open')
+        if open_reviews:
+            self.env['beast.error.code'].raise_error(
+                'CTR-001',
+                reason=_('%d review work item(s) are still OPEN: %s.')
+                       % (len(open_reviews),
+                          ', '.join('%s (%s)' % (i.name, i.kind)
+                                    for i in open_reviews)),
+                required_action=_('Each reviewer completes their item '
+                                  '(with evidence) before the signature '
+                                  'step.'),
+                owner=_('Legal / Contract Manager'),
+                reference=self.reference)
+
     def action_mark_signature(self):
+        for rec in self:
+            rec._assert_reviews_done()   # merge plan 5.2 review gate
         return self._set_state('signature',
                                _('Sent for signature (manual).'))
 
     # ------------------------------------------------------------------
     # Amendments — NEW index rows linked to the parent (history preserved)
     # ------------------------------------------------------------------
+    def action_record_notice(self):
+        """Merge plan 5.2: record the renewal/termination NOTICE
+        decision before the notice deadline (audited CTR-NOTICE)."""
+        for rec in self:
+            if not (rec.notice_note or '').strip():
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('the notice decision carries a mandatory '
+                             'note (renew / do not renew / renegotiate).'),
+                    required_action=_('Fill "Notice Note", then record.'),
+                    reference=rec.reference)
+            rec.write({'notice_given': True})
+            rec.beast_audit(
+                'CTR-NOTICE', new_value='notice recorded',
+                reason=_('Notice decision recorded by %s: %s')
+                       % (self.env.user.name, rec.notice_note))
+        return True
+
+    def action_start_renewal(self):
+        """Merge plan 5.2: a RENEWAL is a NEW index row linked to the
+        parent — history preserved, the renewal runs its own reviews and
+        signature."""
+        self.ensure_one()
+        if self.state not in ('signed', 'active', 'expired'):
+            self.env['beast.error.code'].raise_error(
+                'CTR-001',
+                reason=_('only a signed/active/expired contract renews '
+                         '(state: %s).') % self.state,
+                required_action=_('Renewals extend an executed contract.'),
+                reference=self.reference)
+        renewal = self.create({
+            'award_id': self.award_id.id,
+            'vendor_profile_id': self.vendor_profile_id.id,
+            'kind': 'renewal',
+            'parent_contract_id': self.id,
+            'operating_mode': self.operating_mode,
+            'legal_entity_id': self.legal_entity_id.id,
+        })
+        for rec in (self, renewal):
+            rec.beast_audit(
+                'CTR-RENEWAL', new_value=renewal.reference or '',
+                reason=_('Renewal %s started from %s by %s.')
+                       % (renewal.reference or renewal.id,
+                          self.reference, self.env.user.name))
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Renewal'),
+            'res_model': 'beast.contract.index',
+            'res_id': renewal.id,
+            'view_mode': 'form',
+        }
+
+    def action_terminate(self):
+        """Merge plan 5.2: termination is a LEGAL decision with a
+        mandatory reason — guardian-flagged."""
+        for rec in self:
+            if not (self.env.user.has_group(
+                    'beast_proc_core.group_role_legal_contract_manager')
+                    or self.env.user.has_group(
+                        'beast_proc_core.group_beast_admin')):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('terminating a contract is the Legal / '
+                             'Contract Manager decision.'),
+                    required_action=_('Route the termination to Legal.'),
+                    owner=_('Legal / Contract Manager'),
+                    reference=rec.reference)
+            if rec.state not in ('signed', 'active'):
+                self.env['beast.error.code'].raise_error(
+                    'CTR-001',
+                    reason=_('only an executed contract terminates '
+                             '(state: %s).') % rec.state,
+                    required_action=_('Cancel pre-signature work through '
+                                      'the normal lifecycle.'),
+                    reference=rec.reference)
+            if not (rec.termination_reason or '').strip():
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('termination carries a mandatory documented '
+                             'reason.'),
+                    required_action=_('Fill "Termination Reason", then '
+                                      'terminate.'),
+                    reference=rec.reference)
+            rec.write({'state': 'terminated'})
+            rec.beast_audit(
+                'CTR-TERMINATE', new_value='terminated',
+                guardian_flag=True,
+                reason=_('Contract TERMINATED by %s: %s')
+                       % (self.env.user.name, rec.termination_reason))
+        return True
+
+    @api.model
+    def _cron_contract_lifecycle(self):
+        """Daily (merge plan 5.2): expire past-date contracts; remind
+        Legal ONCE inside each contract's notice window."""
+        today = fields.Date.context_today(self)
+        expired = self.sudo().search([
+            ('state', 'in', ('signed', 'active')),
+            ('date_to', '!=', False), ('date_to', '<', today)])
+        for rec in expired:
+            rec.write({'state': 'expired'})
+            rec.beast_audit(
+                'CTR-EXPIRED', new_value='expired',
+                reason=_('Contract expired on %s (daily lifecycle cron).')
+                       % rec.date_to)
+            self.env['beast.notification.rule'].sudo().fire(
+                'CTR-EXPIRED', rec,
+                body=_('Contract %s EXPIRED on %s.')
+                % (rec.reference, rec.date_to))
+        legal = self.env.ref(
+            'beast_proc_core.group_role_legal_contract_manager',
+            raise_if_not_found=False)
+        Task = self.env['beast.task'].sudo()
+        due = self.sudo().search([
+            ('state', 'in', ('signed', 'active')),
+            ('date_to', '!=', False),
+            ('notice_given', '=', False),
+            ('notice_reminded', '=', False)])
+        for rec in due:
+            window_start = rec.date_to - timedelta(
+                days=rec.renewal_notice_days or 0)
+            if today < window_start:
+                continue
+            Task.create({
+                'name': _('Notice decision due — contract %s expires %s')
+                        % (rec.reference, rec.date_to),
+                'model_name': rec._name, 'res_id': rec.id,
+                'role_group_id': legal and legal.id or False,
+                'sla_hours': 40,
+                'deadline': Task.add_working_hours(
+                    fields.Datetime.now(), 40),
+                'description': _('Record the renewal/termination notice '
+                                 'decision (Notice Note + Record Notice) '
+                                 'before the contractual notice '
+                                 'deadline.'),
+            })
+            rec.write({'notice_reminded': True})
+            rec.beast_audit(
+                'CTR-NOTICE-DUE',
+                reason=_('Notice window open (expiry %s, notice days %s) '
+                         '— Legal worklist task created.')
+                       % (rec.date_to, rec.renewal_notice_days))
+        return True
+
     def action_create_amendment(self):
         self.ensure_one()
         amendment = self.create({
@@ -534,7 +744,7 @@ class BeastContractIndex(models.Model):
             self.env['beast.error.code'].raise_error(
                 'CTR-001',
                 reason=_('the contracting legal entity "%s" does not '
-                         'EXACTLY match the PR\'s company "%s".')
+                         'EXACTLY match the PR company "%s".')
                        % (self.legal_entity_id.name, pr_company.name),
                 required_action=_('Contract with the correct legal entity '
                                   'or correct the field — near-matches '
@@ -555,7 +765,7 @@ class BeastContractIndex(models.Model):
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
                     reason=_('confirming an externally signed contract is '
-                             'the Legal / Contract Manager\'s decision.'),
+                             'the Legal / Contract Manager decision.'),
                     required_action=_('Route the confirmation to Legal.'),
                     owner=_('Legal / Contract Manager'),
                     reference=rec.reference)
@@ -570,6 +780,7 @@ class BeastContractIndex(models.Model):
                     reference=rec.reference)
             if rec.external_signed_confirmed:
                 continue
+            rec._assert_reviews_done()   # merge plan 5.2 review gate
             if not (rec.external_signed_ref or '').strip():
                 self.env['beast.error.code'].raise_error(
                     'ATT-001',

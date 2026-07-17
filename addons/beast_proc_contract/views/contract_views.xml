@@ -97,6 +97,22 @@
                             attrs="{'invisible': ['|', '|', ('operating_mode', '=', 'juro'), ('external_signed_confirmed', '=', True), ('state', 'in', ('signed', 'active', 'expired', 'terminated'))]}"
                             confirm="Confirm the NON-Juro contract as SIGNED? Evidence (signed copy) and the external reference are mandatory; the exact legal entity is validated. Audited CTR-EXT-SIGNED."
                             help="Merge plan 5.1: internal/external operating modes pass the PO gate through this evidence-mandated confirmation."/>
+                    <button name="action_record_notice" type="object"
+                            string="Record Notice"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('notice_given', '=', True), ('state', 'not in', ('signed', 'active'))]}"
+                            help="Records the renewal/termination notice decision (fill 'Notice Note' first). Audited CTR-NOTICE."/>
+                    <button name="action_start_renewal" type="object"
+                            string="Start Renewal"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('signed', 'active', 'expired'))]}"
+                            help="A renewal is a NEW index row linked to this parent — it runs its own reviews and signature."/>
+                    <button name="action_terminate" type="object"
+                            string="Terminate"
+                            groups="beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('signed', 'active'))]}"
+                            confirm="Terminate this contract? Guardian-flagged; the reason field is mandatory."
+                            help="Legal-only, mandatory documented reason (fill 'Termination Reason' first)."/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -146,6 +162,21 @@
                                    attrs="{'readonly': [('external_signed_confirmed', '=', True)]}"/>
                             <field name="signed_doc_filename" invisible="1"/>
                             <field name="signed_document_id"/>
+                        </group>
+                    </group>
+                    <group string="Lifecycle (merge plan 5.2)">
+                        <group>
+                            <field name="renewal_notice_days"/>
+                            <field name="notice_given"/>
+                            <field name="notice_note"
+                                   attrs="{'readonly': [('notice_given', '=', True)]}"/>
+                        </group>
+                        <group>
+                            <field name="ceiling_used_amount"/>
+                            <field name="ceiling_usage_pct" widget="progressbar"/>
+                            <field name="termination_reason"
+                                   attrs="{'invisible': [('state', 'in', ('assessment', 'drafting'))],
+                                           'readonly': [('state', '=', 'terminated')]}"/>
                         </group>
                     </group>
                     <group string="Scope &amp; Rates (as contracted)">
