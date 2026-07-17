@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_comment_tree" model="ir.ui.view">
+        <field name="name">beast.comment.tree</field>
+        <field name="model">beast.comment</field>
+        <field name="arch" type="xml">
+            <tree decoration-info="vendor_visible">
+                <field name="create_date"/>
+                <field name="author_id"/>
+                <field name="model_name"/>
+                <field name="res_id"/>
+                <field name="body"/>
+                <field name="mention_ids" widget="many2many_tags"/>
+                <field name="vendor_visible"/>
+                <field name="task_id"/>
+                <button name="action_convert_to_task" type="object"
+                        string="To Task" icon="fa-tasks"
+                        attrs="{'invisible': [('task_id', '!=', False)]}"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_comment_form" model="ir.ui.view">
+        <field name="name">beast.comment.form</field>
+        <field name="model">beast.comment</field>
+        <field name="arch" type="xml">
+            <form string="Comment">
+                <header>
+                    <button name="action_convert_to_task" type="object"
+                            string="Convert to Task" class="btn-primary"
+                            attrs="{'invisible': [('task_id', '!=', False)]}"
+                            help="A comment that is actually WORK becomes a worklist task — linked both ways."/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="model_name"/>
+                            <field name="res_id"/>
+                            <field name="author_id"/>
+                        </group>
+                        <group>
+                            <field name="mention_ids" widget="many2many_tags"
+                                   options="{'no_create': True}"/>
+                            <field name="vendor_visible"/>
+                            <field name="task_id"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="body" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_comments" model="ir.actions.act_window">
+        <field name="name">Comments</field>
+        <field name="res_model">beast.comment</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_beast_comments" name="Comments"
+              parent="menu_beast_root"
+              action="action_beast_comments" sequence="64"/>
+</odoo>

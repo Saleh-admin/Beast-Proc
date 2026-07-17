@@ -45,6 +45,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/beast_task_views.xml',
         'views/res_company_views.xml',
         'views/config_simulator_views.xml',
+        'views/beast_comment_views.xml',
         'views/beast_notification_views.xml',
         'views/beast_integration_views.xml',
         'views/beast_audit_views.xml',

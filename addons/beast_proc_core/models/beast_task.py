@@ -62,14 +62,78 @@ class BeastTask(models.Model):
         default='0', index=True,
         help="Worklist ordering. The SLA engine raises it automatically: "
              "High on breach, Critical on second-level escalation.")
+    assignment_history = fields.Text(
+        readonly=True, copy=False,
+        help="Merge plan 8.2: every assignment change appends a line — "
+             "who, when, why.")
     evidence_required = fields.Boolean(default=False)
     evidence_ref = fields.Char(help="beast.document reference completing the evidence mandate.")
     description = fields.Text()
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company)
 
+    def _log_assignment(self, note):
+        for rec in self:
+            stamp = '%s | %s | %s' % (fields.Datetime.now(),
+                                      self.env.user.name, note)
+            rec.write({'assignment_history': '%s%s' % (
+                rec.assignment_history and rec.assignment_history + chr(10)
+                or '', stamp)})
+
     def action_claim(self):
         for rec in self:
             rec.write({'assignee_id': self.env.uid, 'status': 'in_progress'})
+            rec._log_assignment(_('claimed'))
+
+    def action_delegate_task(self, user_id, reason=None):
+        """Merge plan 8.2: hand THIS task to another user — history
+        appended, audited."""
+        user = self.env['res.users'].browse(int(user_id))
+        for rec in self:
+            if rec.status in ('completed', 'cancelled'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('a %s task cannot be delegated.') % rec.status,
+                    required_action=_('No action needed.'),
+                    reference=rec.name)
+            rec.write({'assignee_id': user.id})
+            rec._log_assignment(_('delegated to %s%s')
+                                % (user.name,
+                                   reason and ' — %s' % reason or ''))
+            self.env['beast.audit.event'].sudo().log(
+                rec.model_name or rec._name, rec.res_id or rec.id,
+                'TASK-DELEGATE', new_value=user.login,
+                reason=_('Task "%s" delegated to %s by %s.%s')
+                       % (rec.name, user.name, self.env.user.name,
+                          reason and ' %s' % reason or ''))
+        return True
+
+    def action_extend_deadline(self, hours, reason=None):
+        """Merge plan 8.2: extend the SLA deadline — never silently;
+        the extension resets the reminder, not the escalation history."""
+        hours = float(hours)
+        for rec in self:
+            if not (reason or '').strip():
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('a deadline extension carries a mandatory '
+                             'reason.'),
+                    required_action=_('State why the deadline moves.'),
+                    reference=rec.name)
+            old = rec.deadline
+            base = rec.deadline or fields.Datetime.now()
+            rec.write({'deadline': self.add_working_hours(base, hours),
+                       'sla_reminded': False})
+            if rec.status == 'overdue':
+                rec.write({'status': 'open'})
+            rec._log_assignment(_('deadline extended by %sh: %s')
+                                % (hours, reason))
+            self.env['beast.audit.event'].sudo().log(
+                rec.model_name or rec._name, rec.res_id or rec.id,
+                'TASK-EXTEND', old_value=str(old),
+                new_value=str(rec.deadline),
+                reason=_('Deadline of "%s" extended by %s (+%sh): %s')
+                       % (rec.name, self.env.user.name, hours, reason))
+        return True
 
     def action_open_record(self):
         """Deep-link into the governed record — the workspace is a WORKLIST,

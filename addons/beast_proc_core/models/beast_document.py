@@ -40,6 +40,20 @@ class BeastDocument(models.Model):
         ('report', 'Report'),
         ('other', 'Other'),
     ], default='general', required=True, tracking=True)
+    validation_status = fields.Selection([
+        ('pending', 'Pending Validation'),
+        ('validated', 'Validated'),
+        ('rejected', 'Rejected'),
+    ], default='pending', tracking=True,
+        help="Merge plan 8.2: human validation of the uploaded content "
+             "(completeness/legibility) — independent of the virus scan.")
+    virus_scan_status = fields.Selection([
+        ('pending', 'Scan Pending'),
+        ('clean', 'Clean'),
+        ('infected', 'INFECTED'),
+    ], default='pending', tracking=True,
+        help="Anti-virus verdict recorded by the scanning integration "
+             "(the scan itself is external; BEAST records the verdict).")
     envelope = fields.Selection([
         ('none', 'No Envelope'),
         ('technical', 'Technical Envelope'),
@@ -121,6 +135,37 @@ class BeastDocument(models.Model):
             'action': action,
             'detail': detail or False,
         } for rec in self])
+
+
+    def action_mark_validated(self):
+        for rec in self:
+            rec.write({'validation_status': 'validated'})
+            self.env['beast.audit.event'].sudo().log(
+                rec._name, rec.id, 'DOC-VALIDATED',
+                reason=_('Document %s validated by %s.')
+                       % (rec.display_name, self.env.user.name))
+        return True
+
+    def action_mark_rejected(self):
+        for rec in self:
+            rec.write({'validation_status': 'rejected'})
+            self.env['beast.audit.event'].sudo().log(
+                rec._name, rec.id, 'DOC-REJECTED',
+                reason=_('Document %s REJECTED at validation by %s.')
+                       % (rec.display_name, self.env.user.name))
+        return True
+
+    def record_scan_verdict(self, verdict):
+        """Integration entry point: the scanner posts its verdict."""
+        assert verdict in ('clean', 'infected')
+        for rec in self:
+            rec.sudo().write({'virus_scan_status': verdict})
+            self.env['beast.audit.event'].sudo().log(
+                rec._name, rec.id, 'DOC-SCAN',
+                guardian_flag=(verdict == 'infected'),
+                new_value=verdict,
+                reason=_('Virus-scan verdict recorded: %s.') % verdict)
+        return True
 
 
 class BeastDocumentAccess(models.Model):

@@ -10,4 +10,5 @@ from . import beast_notification
 from . import beast_integration
 from . import beast_tcode
 from . import beast_document
+from . import beast_comment
 from . import beast_mixins

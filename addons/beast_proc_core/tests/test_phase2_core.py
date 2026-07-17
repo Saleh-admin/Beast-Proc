@@ -386,6 +386,81 @@ class TestWorkflowEngine(TransactionCase):
         self.assertTrue(audit)
         self.assertTrue(audit.guardian_flag)
 
+    def test_comments_mentions_and_convert_to_task(self):
+        """Merge plan 8.1: append-only comments, mention activities,
+        convert-to-task linkage."""
+        colleague = self.env['res.users'].create({
+            'name': 'Comment Colleague', 'login': 'cmt_colleague',
+            'email': 'cmt_colleague@beast.test',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id])]})
+        comment = self.env['beast.comment'].create({
+            'model_name': 'res.partner', 'res_id': self.record.id,
+            'body': 'Please double-check the delivery window.',
+            'mention_ids': [(6, 0, colleague.ids)],
+        })
+        activity = self.env['mail.activity'].sudo().search([
+            ('res_model', '=', 'res.partner'),
+            ('res_id', '=', self.record.id),
+            ('user_id', '=', colleague.id)])
+        self.assertTrue(activity)
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'res.partner'),
+            ('res_id', '=', self.record.id),
+            ('action_code', '=', 'COMMENT')]))
+        with self.assertRaises(BeastProcError):
+            comment.write({'body': 'sneaky edit'})
+        comment.action_convert_to_task()
+        self.assertTrue(comment.task_id)
+        self.assertEqual(comment.task_id.assignee_id, colleague)
+        self.assertEqual(comment.task_id.model_name, 'res.partner')
+
+    def test_document_validation_and_scan_verdict(self):
+        """Merge plan 8.2: human validation status + recorded virus-scan
+        verdict (infected = guardian-flagged)."""
+        attachment = self.env['ir.attachment'].create({
+            'name': 'val.txt', 'datas': b'ZG9j',
+            'res_model': 'res.partner', 'res_id': self.record.id})
+        document = self.env['beast.document'].create({
+            'name': 'Validation target', 'attachment_id': attachment.id,
+            'res_model': 'res.partner', 'res_id': self.record.id})
+        self.assertEqual(document.validation_status, 'pending')
+        self.assertEqual(document.virus_scan_status, 'pending')
+        document.action_mark_validated()
+        self.assertEqual(document.validation_status, 'validated')
+        document.record_scan_verdict('infected')
+        self.assertEqual(document.virus_scan_status, 'infected')
+        scan = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', document._name),
+            ('res_id', '=', document.id),
+            ('action_code', '=', 'DOC-SCAN')])
+        self.assertTrue(scan)
+        self.assertTrue(scan.guardian_flag)
+
+    def test_task_delegate_and_extend(self):
+        """Merge plan 8.2: per-task delegation with history + audited
+        deadline extension resetting the reminder."""
+        target = self.env['res.users'].create({
+            'name': 'Task Delegate', 'login': 'task_delegate',
+            'email': 'task_delegate@beast.test',
+            'groups_id': [(6, 0, [self.env.ref('base.group_user').id])]})
+        task = self.env['beast.task'].sudo().create({
+            'name': 'Delegable task',
+            'deadline': fields.Datetime.now(),
+        })
+        task.action_delegate_task(target.id, reason='On leave.')
+        self.assertEqual(task.assignee_id, target)
+        self.assertIn('delegated to Task Delegate',
+                      task.assignment_history)
+        with self.assertRaises(BeastProcError):
+            task.action_extend_deadline(8, reason='  ')
+        old_deadline = task.deadline
+        task.action_extend_deadline(8, reason='Vendor slippage agreed.')
+        self.assertGreater(task.deadline, old_deadline)
+        self.assertFalse(task.sla_reminded)
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('action_code', '=', 'TASK-EXTEND'),
+            ('res_id', '=', task.id)]))
+
     def test_config_simulator_resolves_read_only(self):
         """Merge plan 7.1: the simulator resolves stages, matrix rows,
         SoD pairs, notifications and screen access WITHOUT creating
