@@ -18,6 +18,7 @@ INVITATION_STATES = [
     ('invited', 'Invited'),
     ('acknowledged', 'Acknowledged'),
     ('declined', 'Declined'),
+    ('cancelled', 'Cancelled'),
 ]
 
 
@@ -132,6 +133,75 @@ class BeastVendorInvitation(models.Model):
                      % (rec.tender_id.reference, rec.tender_id.name,
                         rec.tender_id.submission_deadline),
                 partner_ids=rec.vendor_profile_id.partner_id.ids)
+        return True
+
+    invite_preview_html = fields.Html(
+        compute='_compute_invite_preview', sanitize=False,
+        string='Invitation Preview',
+        help="Exactly what the vendor receives (merge plan 4.3) — review "
+             "BEFORE the release/resend sends it.")
+
+    def _compute_invite_preview(self):
+        for rec in self:
+            tender = rec.tender_id
+            rec.invite_preview_html = (
+                '<div class="o_mail_notification">'
+                '<p><b>%s</b></p><p>%s</p><ul><li>%s</li><li>%s</li>'
+                '<li>%s</li></ul></div>') % (
+                _('Invitation to tender %s — %s')
+                % (tender.reference, tender.name or ''),
+                _('You are invited to respond via the vendor portal.'),
+                _('Submission deadline: %s (BEAST server clock)')
+                % (tender.submission_deadline or _('not set')),
+                _('Clarification deadline: %s')
+                % (tender.clarification_deadline or _('none')),
+                _('Method: %s') % (tender.method or ''))
+
+    def action_resend_invite(self):
+        """Merge plan 4.3: re-notify an already invited vendor (bounced
+        mail, contact change) — audited, never silent."""
+        for rec in self:
+            if rec.state not in ('invited', 'acknowledged'):
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('only sent invitations can be re-sent '
+                             '(current state: %s).') % rec.state,
+                    required_action=_('Draft invitations are sent at '
+                                      'release (or via Send).'),
+                    reference=rec.tender_id.reference)
+            rec.message_post(
+                body=_('Invitation RE-SENT: tender %s (%s), submission '
+                       'deadline %s.')
+                     % (rec.tender_id.reference, rec.tender_id.name,
+                        rec.tender_id.submission_deadline),
+                partner_ids=rec.vendor_profile_id.partner_id.ids)
+            rec.beast_audit(
+                'VND-REINVITE',
+                new_value=rec.vendor_profile_id.partner_id.display_name,
+                reason=_('Invitation re-sent by %s.') % self.env.user.name)
+        return True
+
+    def action_cancel_invite(self):
+        """Merge plan 4.3: withdraw an invitation — refused once the
+        vendor has a live submission (their participation is real)."""
+        for rec in self:
+            live = rec.tender_id.submission_ids.filtered(
+                lambda s: s.invitation_id == rec and not s.superseded
+                and s.state in ('submitted', 'sealed', 'late'))
+            if live:
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('vendor %s already submitted — an invitation '
+                             'with a live submission cannot be cancelled.')
+                    % rec.vendor_profile_id.partner_id.name,
+                    required_action=_('The vendor may withdraw their own '
+                                      'submission before close.'),
+                    reference=rec.tender_id.reference)
+            rec.write({'state': 'cancelled'})
+            rec.beast_audit(
+                'VND-INVITE-CANCEL',
+                new_value=rec.vendor_profile_id.partner_id.display_name,
+                reason=_('Invitation cancelled by %s.') % self.env.user.name)
         return True
 
     def action_send_invite(self):

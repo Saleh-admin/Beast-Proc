@@ -53,3 +53,4 @@ access_beast_bid_submission_tech_eval,beast.bid.submission technical evaluator,m
 access_beast_bid_submission_com_eval,beast.bid.submission commercial evaluator,model_beast_bid_submission,beast_proc_core.group_role_commercial_evaluator,1,0,0,0
 access_beast_bid_submission_portal,beast.bid.submission portal,model_beast_bid_submission,base.group_portal,1,0,0,0
 access_beast_bid_submission_admin,beast.bid.submission admin,model_beast_bid_submission,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_invite_vendor_wizard_user,beast.invite.vendor.wizard user,model_beast_invite_vendor_wizard,beast_proc_core.group_beast_user,1,1,1,1

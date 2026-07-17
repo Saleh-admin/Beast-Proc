@@ -314,6 +314,12 @@
                             </div>
                         </page>
                         <page string="Invitations" name="invitations">
+                            <div class="mb-2">
+                                <button name="%(action_beast_invite_vendor_wizard)d"
+                                        type="action" string="Invite Vendor by E-mail"
+                                        icon="fa-envelope-o" class="btn-secondary"
+                                        help="Dedupe by e-mail/tax id; unknown vendors onboard PROVISIONALLY (QUO-001 stands: invited once qualified)."/>
+                            </div>
                             <field name="invitation_ids">
                                 <tree decoration-danger="vendor_restriction not in ('none', False)"
                                       decoration-muted="vendor_qualification != 'qualified'">
@@ -328,7 +334,30 @@
                                     <field name="state"/>
                                     <field name="acknowledged_at" optional="show"/>
                                     <field name="declined_reason" optional="hide"/>
+                                    <button name="action_resend_invite" type="object"
+                                            string="Resend" icon="fa-paper-plane"
+                                            attrs="{'invisible': [('state', 'not in', ('invited', 'acknowledged'))]}"/>
+                                    <button name="action_cancel_invite" type="object"
+                                            string="Cancel" icon="fa-ban"
+                                            attrs="{'invisible': [('state', 'in', ('cancelled', 'declined'))]}"
+                                            confirm="Withdraw this invitation? Refused if the vendor already submitted."/>
                                 </tree>
+                                <form string="Invitation">
+                                    <group>
+                                        <group>
+                                            <field name="vendor_profile_id"/>
+                                            <field name="state"/>
+                                            <field name="vendor_qualification"/>
+                                        </group>
+                                        <group>
+                                            <field name="acknowledged_at"/>
+                                            <field name="declined_reason"/>
+                                        </group>
+                                    </group>
+                                    <group string="Invitation Preview (what the vendor receives)">
+                                        <field name="invite_preview_html" nolabel="1"/>
+                                    </group>
+                                </form>
                             </field>
                         </page>
                         <page string="Clarifications" name="clarifications">

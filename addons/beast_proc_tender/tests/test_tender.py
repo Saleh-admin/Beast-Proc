@@ -308,6 +308,84 @@ class TestTender(TransactionCase):
         self.assertNotEqual(tender._compute_release_hash(),
                             tender.content_hash)
 
+    # ------------------------------------------------------------------
+    # Merge plan 4.3: submission validation report, invitation lifecycle,
+    # invite-by-email with provisional onboarding + dedupe
+    # ------------------------------------------------------------------
+    def test_submission_collects_all_violations_with_numeric_check(self):
+        tender = self._release(self._make_tender())
+        invitation = tender.invitation_ids[:1]
+        submission = self.Submission.create({
+            'invitation_id': invitation.id, 'envelope': 'commercial'})
+        with self.assertRaises(BeastProcError) as ctx:
+            submission.action_vendor_submit(
+                {'Total Bid Price (SAR)': 'three hundred'})
+        message = str(ctx.exception)
+        self.assertEqual(ctx.exception.beast_code, 'ATT-001')
+        self.assertIn('must be a NUMBER', message)
+        self.assertIn('validation(s)', message)
+        # a clean resubmission passes and clears nothing (report only
+        # persists outside tests — the message carried it here)
+        submission.action_vendor_submit({'Total Bid Price (SAR)': '350000'})
+        self.assertEqual(submission.state, 'submitted')
+
+    def test_invitation_resend_and_cancel(self):
+        tender = self._release(self._make_tender(invite=2))
+        first, second = tender.invitation_ids
+        first.with_user(self.tender_admin).action_resend_invite()
+        self.assertTrue(self._audit(first, 'VND-REINVITE'))
+        # a live submission blocks the cancel
+        self._submit(tender, invitation=first)
+        with self.assertRaises(BeastProcError) as ctx:
+            first.with_user(self.tender_admin).action_cancel_invite()
+        self.assertIn('already submitted', str(ctx.exception))
+        # a submission-free invitation cancels fine
+        second.with_user(self.tender_admin).action_cancel_invite()
+        self.assertEqual(second.state, 'cancelled')
+        self.assertTrue(self._audit(second, 'VND-INVITE-CANCEL'))
+
+    def test_invite_by_email_dedupe_and_provisional(self):
+        tender = self._make_tender(invite=1)
+        Wizard = self.env['beast.invite.vendor.wizard']
+        # dedupe: the existing QUALIFIED vendor is reused, invited at once
+        existing = tender.invitation_ids.vendor_profile_id
+        existing.partner_id.write({'email': 'known@vendor.test'})
+        result = Wizard.create({
+            'tender_id': tender.id,
+            'email': 'KNOWN@vendor.test'}).action_invite()
+        invitation = self.env['beast.vendor.invitation'].browse(
+            result['res_id'])
+        self.assertEqual(invitation.vendor_profile_id, existing)
+        profiles = self.env['beast.vendor.profile'].search(
+            [('partner_id.email', '=ilike', 'known@vendor.test')])
+        self.assertEqual(len(profiles), 1)   # no duplicate profile
+        # unknown e-mail without a company name → honest block
+        with self.assertRaises(BeastProcError):
+            Wizard.create({'tender_id': tender.id,
+                           'email': 'new@vendor.test'}).action_invite()
+        # unknown e-mail + name → PROVISIONAL onboarding, no invitation
+        result = Wizard.create({
+            'tender_id': tender.id, 'email': 'new@vendor.test',
+            'name': 'Brand New Trading Co',
+            'tax_id': 'TAX-9911'}).action_invite()
+        self.assertEqual(result['type'], 'ir.actions.client')
+        profile = self.env['beast.vendor.profile'].search(
+            [('partner_id.email', '=', 'new@vendor.test')])
+        self.assertEqual(profile.qualification_status, 'in_progress')
+        self.assertTrue(self.env['beast.task'].search([
+            ('model_name', '=', profile._name),
+            ('res_id', '=', profile.id),
+            ('status', '=', 'open')]))
+        self.assertFalse(tender.invitation_ids.filtered(
+            lambda i: i.vendor_profile_id == profile))
+        # tax-id dedupe: same tax id with a different e-mail reuses it
+        result2 = Wizard.create({
+            'tender_id': tender.id, 'email': 'other@vendor.test',
+            'name': 'Anything', 'tax_id': 'TAX-9911'}).action_invite()
+        self.assertEqual(result2['type'], 'ir.actions.client')
+        self.assertEqual(len(self.env['beast.vendor.profile'].search(
+            [('partner_id.vat', '=', 'TAX-9911')])), 1)
+
     def test_release_requires_published_template(self):
         draft_template = self._make_template(publish=False)
         tender = self._make_tender(template=draft_template)

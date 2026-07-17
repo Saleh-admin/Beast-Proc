@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_invite_vendor_wizard_form" model="ir.ui.view">
+        <field name="name">beast.invite.vendor.wizard.form</field>
+        <field name="model">beast.invite.vendor.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Invite Vendor by E-mail">
+                <p class="text-muted">
+                    An existing vendor (matched by e-mail or tax id) is
+                    reused — never duplicated. An unknown e-mail onboards a
+                    PROVISIONAL profile whose qualification runs first: the
+                    QUO-001 gate stands, only qualified vendors are invited.
+                </p>
+                <group>
+                    <field name="tender_id" invisible="1"/>
+                    <field name="email"/>
+                    <field name="name"/>
+                    <field name="tax_id"/>
+                </group>
+                <footer>
+                    <button name="action_invite" type="object"
+                            string="Invite / Onboard" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"
+                            class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_invite_vendor_wizard" model="ir.actions.act_window">
+        <field name="name">Invite Vendor by E-mail</field>
+        <field name="res_model">beast.invite.vendor.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

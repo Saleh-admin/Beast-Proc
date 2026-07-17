@@ -240,51 +240,81 @@ class BeastBidSubmission(models.Model):
                         'opening)') if is_late else ''))
         return self
 
+    validation_report = fields.Text(
+        readonly=True, copy=False,
+        help="Latest FAILED submission validation — every violation "
+             "listed (merge plan 4.3), downloadable by the vendor; "
+             "cleared by a successful submit.")
+
     def _validate_payload(self, payload, attachment_vals):
-        """Flow 9.7 blocking validations: mandatory fields/files present
-        (ATT-001) and locked buyer values unchanged (TND-001)."""
+        """Flow 9.7 blocking validations (merge plan 4.3: ALL violations
+        collected into one report — the vendor fixes everything in one
+        pass): mandatory fields/files (ATT-001), numeric fields must be
+        numbers (ATT-001), locked buyer values unchanged (TND-001)."""
         self.ensure_one()
         template_fields = self.tender_id.template_id.field_ids.filtered(
             lambda f: f.envelope == self.envelope)
+        violations = []
         for field in template_fields:
             value = payload.get(field.name)
             empty = value is None or (isinstance(value, str)
                                       and not value.strip())
-            if field.mandatory and field.field_type == 'file' \
-                    and not attachment_vals:
-                self.env['beast.error.code'].raise_error(
-                    'ATT-001',
-                    reason=_('the mandatory file "%s" (%s envelope) is '
-                             'missing.') % (field.name, self.envelope),
-                    required_action=_('Attach the required file and submit '
-                                      'again — no data was committed.'),
-                    owner=_('Vendor'), reference=self.tender_id.reference)
+            if field.mandatory and field.field_type == 'file'                     and not attachment_vals:
+                violations.append(('ATT-001', _(
+                    'Mandatory file "%s" (%s envelope) is missing.')
+                    % (field.name, self.envelope)))
             if field.mandatory and field.field_type != 'file' and empty:
-                self.env['beast.error.code'].raise_error(
-                    'ATT-001',
-                    reason=_('the mandatory response field "%s" (%s '
-                             'envelope) is missing or empty.')
-                           % (field.name, self.envelope),
-                    required_action=_('Complete every mandatory field of the '
-                                      'frozen template and submit again — '
-                                      'no data was committed.'),
-                    owner=_('Vendor'), reference=self.tender_id.reference)
+                violations.append(('ATT-001', _(
+                    'Mandatory response field "%s" (%s envelope) is '
+                    'missing or empty.') % (field.name, self.envelope)))
+            if field.field_type == 'number' and not empty:
+                try:
+                    float(str(value).replace(',', ''))
+                except (TypeError, ValueError):
+                    violations.append(('ATT-001', _(
+                        'Field "%s" must be a NUMBER — received "%s".')
+                        % (field.name, value)))
             if field.is_locked_value:
                 submitted = '' if value is None else str(value)
                 if submitted != (field.locked_value or ''):
-                    self.env['beast.error.code'].raise_error(
-                        'TND-001',
-                        reason=_('the buyer-locked value of field "%s" was '
-                                 'changed (expected "%s", received "%s") — '
-                                 'locked values cannot be modified by '
-                                 'vendors.')
-                               % (field.name, field.locked_value or '',
-                                  submitted),
-                        required_action=_('Restore the locked value and '
-                                          'submit again — no data was '
-                                          'committed.'),
-                        owner=_('Vendor'), reference=self.tender_id.reference)
+                    violations.append(('TND-001', _(
+                        'Buyer-locked value of field "%s" was changed '
+                        '(expected "%s", received "%s") — locked values '
+                        'cannot be modified by vendors.')
+                        % (field.name, field.locked_value or '',
+                           submitted)))
+        if violations:
+            report = '\n'.join(
+                '%d. [%s] %s' % (i + 1, code, message)
+                for i, (code, message) in enumerate(violations))
+            self._store_validation_report(report)
+            self.env['beast.error.code'].raise_error(
+                violations[0][0],
+                reason=_('the submission failed %d validation(s):\n%s')
+                       % (len(violations), report),
+                required_action=_('Correct EVERY listed violation and '
+                                  'submit again — no data was committed; '
+                                  'the full report is stored on your '
+                                  'submission for download.'),
+                owner=_('Vendor'), reference=self.tender_id.reference)
+        if self.validation_report:
+            self.validation_report = False
         return True
+
+    def _store_validation_report(self, report):
+        """The raise that follows rolls the transaction back — the report
+        survives through a fresh cursor (skipped under tests, where the
+        raised message carries the same content)."""
+        import threading
+        if getattr(threading.current_thread(), 'testing', False):
+            self.validation_report = report   # visible until the rollback
+            return
+        try:
+            with self.env.registry.cursor() as new_cr:
+                self.with_env(self.env(cr=new_cr)).sudo().write(
+                    {'validation_report': report})
+        except Exception:  # noqa: BLE001 — reporting never masks the error
+            pass
 
     # ------------------------------------------------------------------
     # Seal (driven by the tender close)
