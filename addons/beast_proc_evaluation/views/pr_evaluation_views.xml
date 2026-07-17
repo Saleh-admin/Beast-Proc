@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PR-as-hub: Evaluation tab on the request (phase 2A). -->
+    <record id="view_beast_proc_request_form_evaluation" model="ir.ui.view">
+        <field name="name">beast.proc.request.form.evaluation</field>
+        <field name="model">beast.proc.request</field>
+        <field name="inherit_id" ref="beast_proc_pr.view_beast_proc_request_form"/>
+        <field name="priority">70</field>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='page_approvals']" position="after">
+                <page string="Evaluation" name="page_evaluation"
+                      attrs="{'invisible': [('evaluation_count', '=', 0)]}">
+                    <field name="evaluation_count" invisible="1"/>
+                    <field name="evaluation_ids" readonly="1" nolabel="1">
+                        <tree decoration-info="state == 'in_progress'"
+                              decoration-success="state in ('completed', 'locked')">
+                            <field name="tender_id"/>
+                            <field name="state"/>
+                            <field name="technical_pass_threshold" optional="show"/>
+                            <field name="technical_locked" optional="show"/>
+                            <field name="commercial_opened" optional="show"/>
+                        </tree>
+                    </field>
+                    <div class="text-muted mt-2">Open an evaluation for the live Command Centre (progress, committees, ranking, recommendation) and the weighted-score breakdown.</div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

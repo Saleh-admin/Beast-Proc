@@ -6,3 +6,4 @@ from . import clarification
 from . import addendum
 from . import bid_submission
 from . import workflow_ext
+from . import pr_ext

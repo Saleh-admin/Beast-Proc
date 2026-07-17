@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PR-as-hub: Tendering tab on the request (phase 2A). -->
+    <record id="view_beast_proc_request_form_tender" model="ir.ui.view">
+        <field name="name">beast.proc.request.form.tender</field>
+        <field name="model">beast.proc.request</field>
+        <field name="inherit_id" ref="beast_proc_pr.view_beast_proc_request_form"/>
+        <field name="priority">80</field>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='page_approvals']" position="after">
+                <page string="Tendering" name="page_tendering"
+                      attrs="{'invisible': [('tender_event_count', '=', 0)]}">
+                    <field name="tender_event_count" invisible="1"/>
+                    <field name="tender_event_ids" readonly="1" nolabel="1">
+                        <tree decoration-success="state in ('released', 'submission_closed', 'evaluation', 'awarded')"
+                              decoration-muted="state == 'cancelled'">
+                            <field name="reference"/>
+                            <field name="name"/>
+                            <field name="method"/>
+                            <field name="state"/>
+                            <field name="template_id" optional="show"/>
+                            <field name="submission_deadline" optional="show"/>
+                            <field name="rfq_health_pct" widget="progressbar"/>
+                        </tree>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

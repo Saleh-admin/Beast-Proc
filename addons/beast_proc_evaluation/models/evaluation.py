@@ -62,6 +62,9 @@ class BeastEvaluation(models.Model):
     tender_id = fields.Many2one(
         'beast.tender.event', string='Tender', required=True,
         ondelete='restrict', index=True)
+    pr_id = fields.Many2one(
+        'beast.proc.request', string='Purchase Request',
+        related='tender_id.pr_id', store=True, index=True, readonly=True)
     committee_id = fields.Many2one(
         'beast.committee', string='Lead Committee', ondelete='restrict',
         tracking=True,

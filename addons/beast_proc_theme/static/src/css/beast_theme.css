@@ -321,3 +321,69 @@
     letter-spacing: 0.4px;
     color: var(--beast-ink);
 }
+
+/* ======================================================================
+   CRISPNESS PASS (phase 2A) — make the decision + current stage POP.
+   Native Odoo structure, but the load-bearing elements read instantly.
+   ====================================================================== */
+
+/* --- the current workflow stage: a bold teal pill, unmistakable --- */
+.o_web_client .o_statusbar_status .o_arrow_button_current,
+.o_web_client .o_statusbar_status button.o_arrow_button_current {
+    background-color: var(--beast-primary) !important;
+    color: #fff !important;
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px var(--beast-primary);
+}
+/* completed stages: quiet ink; future stages: faint — so NOW stands out */
+.o_web_client .o_statusbar_status .o_arrow_button:not(.o_arrow_button_current) {
+    color: #9aa0a6;
+}
+
+/* --- the "Next:" decision banner: accent bar + weight, the first thing read --- */
+.o_web_client .o_form_view .alert-info {
+    border-left: 4px solid var(--beast-primary);
+    background: #e9f5f4;
+    color: #0b3d3a;
+    border-radius: var(--beast-radius);
+}
+.o_web_client .o_form_view .alert-warning {
+    border-left: 4px solid var(--beast-warn);
+}
+
+/* --- section headers: an accent tick makes scanning instant --- */
+.o_web_client .o_form_view .o_horizontal_separator {
+    border-left: 3px solid var(--beast-accent);
+    padding-left: 8px;
+    border-bottom: none;
+    font-weight: 700;
+}
+
+/* --- stat buttons: crisp cards with an accent left rail --- */
+.o_web_client .o_form_view .oe_button_box .oe_stat_button {
+    border-left: 3px solid var(--beast-border);
+    border-radius: var(--beast-radius);
+}
+.o_web_client .o_form_view .oe_button_box .oe_stat_button .o_button_icon,
+.o_web_client .o_form_view .oe_button_box .oe_stat_button .o_stat_value {
+    color: var(--beast-primary);
+}
+
+/* --- the record identifier (PR/…): already mono; make it confident --- */
+.o_web_client .o_form_view .oe_title h1 > .o_field_widget[name="reference"] {
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+/* --- notebook tabs: the active stage tab underlined in teal --- */
+.o_web_client .o_notebook .nav-tabs .nav-link.active {
+    border-bottom: 2px solid var(--beast-primary);
+    font-weight: 600;
+    color: var(--beast-ink);
+}
+
+/* --- embedded stage trees on the PR hub read as sub-cards --- */
+.o_web_client .o_form_view .o_field_x2many .o_list_view {
+    border: 1px solid var(--beast-border);
+    border-radius: var(--beast-radius);
+}

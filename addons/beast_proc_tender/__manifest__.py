@@ -29,6 +29,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'data/beast_response_template_data.xml',
         'views/invite_vendor_wizard_views.xml',
         'views/tender_views.xml',
+        'views/pr_tender_views.xml',
         'views/portal_templates.xml',
     ],
     'application': False,

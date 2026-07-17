@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PR-as-hub: Award tab on the request (phase 2A). -->
+    <record id="view_beast_proc_request_form_award" model="ir.ui.view">
+        <field name="name">beast.proc.request.form.award</field>
+        <field name="model">beast.proc.request</field>
+        <field name="inherit_id" ref="beast_proc_pr.view_beast_proc_request_form"/>
+        <field name="priority">60</field>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='page_approvals']" position="after">
+                <page string="Award" name="page_award"
+                      attrs="{'invisible': [('award_count', '=', 0)]}">
+                    <field name="award_count" invisible="1"/>
+                    <field name="award_ids" readonly="1" nolabel="1">
+                        <tree decoration-success="state == 'approved'"
+                              decoration-warning="state == 'no_award'"
+                              decoration-muted="state == 'cancelled'">
+                            <field name="reference"/>
+                            <field name="tender_id"/>
+                            <field name="basis_type"/>
+                            <field name="state"/>
+                            <field name="amount_total"/>
+                            <field name="non_lowest_applicable" optional="show"/>
+                            <field name="currency_id" invisible="1"/>
+                        </tree>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

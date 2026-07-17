@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PR-as-hub: Contract tab on the request (phase 2A). -->
+    <record id="view_beast_proc_request_form_contract" model="ir.ui.view">
+        <field name="name">beast.proc.request.form.contract</field>
+        <field name="model">beast.proc.request</field>
+        <field name="inherit_id" ref="beast_proc_pr.view_beast_proc_request_form"/>
+        <field name="priority">50</field>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='page_approvals']" position="after">
+                <page string="Contract" name="page_contract"
+                      attrs="{'invisible': [('contract_count', '=', 0)]}">
+                    <field name="contract_count" invisible="1"/>
+                    <field name="contract_ids" readonly="1" nolabel="1">
+                        <tree decoration-success="state in ('signed', 'active')"
+                              decoration-warning="state == 'expired'"
+                              decoration-muted="state == 'terminated'">
+                            <field name="reference"/>
+                            <field name="vendor_profile_id"/>
+                            <field name="operating_mode"/>
+                            <field name="state"/>
+                            <field name="date_from" optional="show"/>
+                            <field name="date_to" optional="show"/>
+                            <field name="coverage_valid" optional="show"/>
+                        </tree>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

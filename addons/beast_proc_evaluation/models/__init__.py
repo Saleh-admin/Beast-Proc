@@ -9,3 +9,4 @@ from . import committee_vote
 from . import closure_pack
 from . import bid_submission
 from . import workflow_ext
+from . import pr_ext
