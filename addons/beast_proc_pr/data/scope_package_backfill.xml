@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Updatable (NOT noupdate): the one-time consolidation runs on
+         install and re-runs idempotently on upgrade — existing requests'
+         controlled documents are grouped into their Scope Package,
+         preserving files, references, versions and ownership (req 11). -->
+    <data>
+        <function model="beast.proc.request"
+                  name="_backfill_scope_packages"/>
+    </data>
+</odoo>

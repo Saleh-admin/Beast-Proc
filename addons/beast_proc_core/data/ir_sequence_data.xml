@@ -15,5 +15,12 @@
             <field name="padding">5</field>
             <field name="company_id" eval="False"/>
         </record>
+        <record id="seq_beast_scope_package" model="ir.sequence">
+            <field name="name">BEAST PROC Scope Package</field>
+            <field name="code">beast.scope.package</field>
+            <field name="prefix">SP/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
     </data>
 </odoo>

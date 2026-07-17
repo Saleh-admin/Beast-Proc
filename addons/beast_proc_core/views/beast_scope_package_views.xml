@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_beast_scope_package_tree" model="ir.ui.view">
+        <field name="name">beast.scope.package.tree</field>
+        <field name="model">beast.scope.package</field>
+        <field name="arch" type="xml">
+            <tree decoration-muted="state == 'closed'">
+                <field name="reference"/>
+                <field name="name"/>
+                <field name="model_name"/>
+                <field name="owner_id" optional="show"/>
+                <field name="document_count" string="Docs"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_scope_package_form" model="ir.ui.view">
+        <field name="name">beast.scope.package.form</field>
+        <field name="model">beast.scope.package</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_open_documents" type="object"
+                                class="oe_stat_button" icon="fa-folder-open">
+                            <field name="document_count" widget="statinfo"
+                                   string="Documents"/>
+                        </button>
+                    </div>
+                    <div class="oe_title">
+                        <label for="reference"/>
+                        <h1><field name="reference" readonly="1"/></h1>
+                        <h2><field name="name"/></h2>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="owner_id"/>
+                            <field name="model_name" readonly="1"/>
+                            <field name="res_id" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Documents" name="documents">
+                            <field name="document_ids" context="{'default_scope_package_id': active_id}">
+                                <tree>
+                                    <field name="reference"/>
+                                    <field name="name"/>
+                                    <field name="doc_type"/>
+                                    <field name="owner_id" optional="show"/>
+                                    <field name="version"/>
+                                    <field name="is_current"/>
+                                    <field name="validation_status" optional="show"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_ids" widget="mail_thread"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_scope_package" model="ir.actions.act_window">
+        <field name="name">Scope Packages</field>
+        <field name="res_model">beast.scope.package</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">The procurement package</p>
+            <p>A Scope Package is the single source of truth for a sourcing
+               exercise's documents — scope, specifications, drawings,
+               deliverables, supplier responses and clarifications — each a
+               governed, versioned, owned controlled document.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_scope_package" name="Scope Packages"
+              parent="beast_proc_core.menu_beast_documents_root"
+              action="action_beast_scope_package" sequence="5"/>
+
+</odoo>

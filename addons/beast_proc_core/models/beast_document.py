@@ -27,6 +27,16 @@ class BeastDocument(models.Model):
         'ir.attachment', required=True, ondelete='restrict', string='Attachment')
     res_model = fields.Char(string='Related Model', index=True)
     res_id = fields.Integer(string='Related Record', index=True)
+    scope_package_id = fields.Many2one(
+        'beast.scope.package', string='Scope Package', index=True,
+        ondelete='set null',
+        help="The procurement package this controlled document belongs to "
+             "— documents are governed inside a Scope Package, not as loose "
+             "attachments (req 11).")
+    owner_id = fields.Many2one(
+        'res.users', string='Document Owner',
+        default=lambda self: self.env.uid,
+        help="Accountable owner of this controlled document.")
     doc_type = fields.Selection([
         ('general', 'General'),
         ('specification', 'Specification'),

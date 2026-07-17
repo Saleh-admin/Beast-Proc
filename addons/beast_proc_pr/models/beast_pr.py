@@ -372,7 +372,14 @@ class BeastProcRequest(models.Model):
                 vals['reference'] = self.env['ir.sequence'].next_by_code(
                     'beast.proc.request') or '/'
             self._sync_org_refs(vals)
-        return super().create(vals_list)
+        records = super().create(vals_list)
+        # sourcing-pack slots supplied at creation land in the Scope Package
+        # too (write handles later uploads)
+        for rec, vals in zip(records, vals_list):
+            touched = [s for s in SUBMISSION_DOC_SLOTS if s[0] in vals]
+            if touched:
+                rec._register_doc_slots(touched)
+        return records
 
     @api.depends('line_ids.subtotal')
     def _compute_amount_total(self):
@@ -922,10 +929,13 @@ class BeastProcRequest(models.Model):
         return res
 
     def _register_doc_slots(self, slots=None):
-        """Wrap uploaded sourcing-pack slots as controlled documents —
-        idempotent per slot; a re-upload refreshes the attachment."""
+        """Wrap uploaded sourcing-pack slots as controlled documents INSIDE
+        the request's Scope Package — the single source of truth for the
+        exercise (req 11). Idempotent per slot; a re-upload refreshes the
+        attachment."""
         self.ensure_one()
         Document = self.env['beast.document'].sudo()
+        pkg = self.env['beast.scope.package'].sudo().get_or_create_for(self)
         for field_name, label, doc_type in (slots or SUBMISSION_DOC_SLOTS):
             content = self[field_name]
             if not content:
@@ -938,14 +948,58 @@ class BeastProcRequest(models.Model):
             if existing and existing.attachment_id:
                 existing.attachment_id.sudo().write(
                     {'datas': content, 'name': filename})
+                if not existing.scope_package_id:
+                    existing.scope_package_id = pkg.id
                 continue
             attachment = self.env['ir.attachment'].sudo().create({
                 'name': filename, 'datas': content,
                 'res_model': self._name, 'res_id': self.id,
             })
             self.beast_attach_document(attachment, name=doc_name,
-                                       doc_type=doc_type)
+                                       doc_type=doc_type,
+                                       scope_package_id=pkg.id)
         return True
+
+    scope_package_id = fields.Many2one(
+        'beast.scope.package', compute='_compute_scope_package',
+        string='Scope Package')
+    scope_document_count = fields.Integer(compute='_compute_scope_package')
+
+    def _compute_scope_package(self):
+        Pkg = self.env['beast.scope.package']
+        for rec in self:
+            pkg = rec.id and Pkg.sudo().search(
+                [('model_name', '=', rec._name), ('res_id', '=', rec.id)],
+                limit=1) or Pkg
+            rec.scope_package_id = pkg.id
+            rec.scope_document_count = pkg.document_count
+
+    def action_open_scope_package(self):
+        self.ensure_one()
+        pkg = self.env['beast.scope.package'].sudo().get_or_create_for(self)
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': 'beast.scope.package', 'res_id': pkg.id,
+            'view_mode': 'form', 'target': 'current',
+        }
+
+    @api.model
+    def _backfill_scope_packages(self):
+        """One-time consolidation (req 11): group every existing request's
+        controlled documents into its Scope Package. Idempotent — a request
+        that already has a package is skipped; documents keep their files,
+        references, versions and ownership."""
+        Pkg = self.env['beast.scope.package'].sudo()
+        Document = self.env['beast.document'].sudo()
+        # requests that own controlled documents not yet in a package
+        docs = Document.search([('res_model', '=', self._name),
+                                ('scope_package_id', '=', False)])
+        pr_ids = set(docs.mapped('res_id'))
+        migrated = 0
+        for pr in self.browse(list(pr_ids)).exists():
+            Pkg.get_or_create_for(pr)  # adopts the record's loose documents
+            migrated += 1
+        return migrated
 
     def unlink(self):
         for rec in self:

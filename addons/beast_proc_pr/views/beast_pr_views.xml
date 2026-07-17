@@ -59,6 +59,10 @@
                                 class="oe_stat_button" icon="fa-file-text-o">
                             <field name="beast_document_count" widget="statinfo" string="Documents"/>
                         </button>
+                        <button name="action_open_scope_package" type="object"
+                                class="oe_stat_button" icon="fa-folder-open">
+                            <field name="scope_document_count" widget="statinfo" string="Scope Package"/>
+                        </button>
                         <button name="action_view_beast_audit" type="object"
                                 class="oe_stat_button" icon="fa-shield">
                             <field name="beast_audit_count" widget="statinfo" string="Audit"/>
