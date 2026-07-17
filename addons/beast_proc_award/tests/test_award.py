@@ -174,6 +174,14 @@ class TestAward(TransactionCase):
         # DoA decision completes the staging; 'approved' is a pass-through
         # milestone — the engine forwards straight into sourcing
         self._approve_open_request(instance)   # doa_approval → sourcing
+        # flow 9.4 gate: sourcing exits only with an APPROVED strategy —
+        # sanctioned direct write; the assess/confirm/approve lifecycle is
+        # the sourcing suite's concern. A DIRECT route keeps this suite's
+        # tender a backdrop (no live tender-chain gates).
+        case = self.env['beast.sourcing.case'].search(
+            [('pr_id', '=', self.pr.id)], limit=1)
+        case.sudo().write({'state': 'completed',
+                           'selected_route': 'direct_low'})
         instance.advance(reason='test: to tendering')
         instance.advance(reason='test: to evaluation')
         self.assertEqual(self.pr.state, 'evaluation')

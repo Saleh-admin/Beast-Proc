@@ -1,0 +1,176 @@
+# -*- coding: utf-8 -*-
+"""Workflow ↔ Tender wiring: the tender-route stage discipline.
+
+The ticket's stage chain is entry = prior exit (§9.6–§9.11): on a
+COMPETITIVE route (rfq / rfp / tender) the PR spine may only move when the
+tender sub-transaction has actually reached the mandated milestone —
+
+* leave **tendering** only when the tender's submissions are CLOSED and
+  the valid bids are sealed (§9.7 exit: "Submission closed and valid bids
+  sealed");
+* leave **evaluation** only when the evaluation is completed/locked and
+  the committee is closed (§9.11 entry: "Evaluation and committee closure
+  completed").
+
+Direct routes (framework call-off, direct low/urgent) skip the tender
+chain — their stages stay a human hand-off, ungated. Fast Track skips
+bypass with their own residual-action governance (§ FT stage selector
+shows "Tender Preparation | Skip Requested").
+
+And the HANDOFF automates (SA.37 "Create Event — Start new event from
+approved sourcing strategy"): approving a competitive sourcing strategy
+spawns the draft tender event on the case plus the Tender Administrator's
+accountable task — the stage never waits silently for an event nobody
+created.
+"""
+from odoo import models, _
+
+PR_MODEL = 'beast.proc.request'
+
+#: tender states proving "submissions closed and valid bids sealed"
+SUBMISSIONS_CLOSED_STATES = ('submission_closed', 'evaluation', 'awarded')
+
+
+class BeastWorkflowInstance(models.Model):
+    _inherit = 'beast.workflow.instance'
+
+    def _competitive_case(self, instance):
+        """The PR's sourcing case when its confirmed route runs the tender
+        chain; empty recordset otherwise."""
+        from odoo.addons.beast_proc_sourcing.models.sourcing_case import \
+            COMPETITIVE_ROUTES
+        case = self.env['beast.sourcing.case'].sudo().search(
+            [('pr_id', '=', instance.res_id)], limit=1)
+        if case and case.selected_route in COMPETITIVE_ROUTES:
+            return case
+        return self.env['beast.sourcing.case'].sudo()
+
+    def _live_tender(self, case):
+        return self.env['beast.tender.event'].sudo().search(
+            [('sourcing_case_id', '=', case.id),
+             ('state', '!=', 'cancelled')], order='id desc', limit=1)
+
+    def advance(self, reason=None, fast_track=None):
+        Error = self.env['beast.error.code']
+        for instance in self:
+            stage = instance.current_stage_id
+            if (fast_track or not stage
+                    or instance.model_name != PR_MODEL
+                    or stage.code not in ('tendering', 'evaluation')):
+                continue
+            case = self._competitive_case(instance)
+            if not case:
+                continue  # direct route — no tender chain to enforce
+            tender = self._live_tender(case)
+            if stage.code == 'tendering':
+                if not tender:
+                    Error.raise_error(
+                        'TND-001',
+                        reason=_('Route %s runs the tender chain: the '
+                                 'Tendering stage exits only through a '
+                                 'tender event, and case %s has none.')
+                        % (case.selected_route, case.reference),
+                        required_action=_('Create and release the tender '
+                                          '(Tender Monitor), collect bids '
+                                          'and close submissions.'),
+                        owner=_('Tender Administrator'),
+                        reference=case.reference)
+                if tender.state not in SUBMISSIONS_CLOSED_STATES:
+                    Error.raise_error(
+                        'TND-001',
+                        reason=_('The Tendering stage exits only when '
+                                 'submissions are CLOSED and the valid bids '
+                                 'sealed (flow 9.7). Tender %s is %s.')
+                        % (tender.reference, tender.state),
+                        required_action=_('Release the tender, collect the '
+                                          'bids and close the submission '
+                                          'window first.'),
+                        owner=_('Tender Administrator'),
+                        reference=tender.reference)
+            else:  # evaluation
+                evaluation = tender and self.env['beast.evaluation'].sudo(
+                    ).search([('tender_id', '=', tender.id)],
+                             order='id desc', limit=1)
+                if not evaluation or evaluation.state not in (
+                        'completed', 'locked'):
+                    Error.raise_error(
+                        'TND-001',
+                        reason=_('The Evaluation stage exits only when the '
+                                 'evaluation is COMPLETED (flow 9.11 entry: '
+                                 'evaluation and committee closure '
+                                 'completed). %s')
+                        % (evaluation
+                           and _('Evaluation %s is %s.')
+                           % (evaluation.display_name, evaluation.state)
+                           or _('Tender %s has no evaluation yet.')
+                           % (tender and tender.reference or '-')),
+                        required_action=_('Finish technical + commercial '
+                                          'evaluation and complete it in '
+                                          'the Evaluation Center.'),
+                        owner=_('Committee Chairperson'),
+                        reference=tender and tender.reference or '')
+                committee = evaluation.committee_id
+                if committee and committee.state != 'closed':
+                    Error.raise_error(
+                        'TND-001',
+                        reason=_('The committee must CLOSE (votes + chair '
+                                 'endorsement) before the PR leaves '
+                                 'Evaluation. Committee "%s" is %s.')
+                        % (committee.display_name, committee.state),
+                        required_action=_('Close the voting and record the '
+                                          'chair endorsement.'),
+                        owner=_('Committee Chairperson'),
+                        reference=tender.reference)
+        return super().advance(reason=reason, fast_track=fast_track)
+
+
+class BeastSourcingCase(models.Model):
+    _inherit = 'beast.sourcing.case'
+
+    def action_complete_strategy(self):
+        """Approving a COMPETITIVE strategy hands off into the tender chain
+        automatically: a draft tender event on the case + the Tender
+        Administrator's accountable task (never a silent wait)."""
+        res = super().action_complete_strategy()
+        from odoo.addons.beast_proc_sourcing.models.sourcing_case import \
+            COMPETITIVE_ROUTES
+        for case in self:
+            if case.selected_route not in COMPETITIVE_ROUTES:
+                continue
+            Tender = self.env['beast.tender.event'].sudo()
+            existing = Tender.search(
+                [('sourcing_case_id', '=', case.id),
+                 ('state', '!=', 'cancelled')], limit=1)
+            if existing:
+                continue
+            pr = case.pr_id
+            tender = Tender.create({
+                'name': _('%s — %s') % (
+                    dict(case._fields['selected_route'].selection).get(
+                        case.selected_route, case.selected_route),
+                    pr.reference or case.reference),
+                'sourcing_case_id': case.id,
+            })
+            group = self.env.ref(
+                'beast_proc_core.group_role_tender_admin',
+                raise_if_not_found=False)
+            self.env['beast.task'].sudo().create({
+                'name': _('Prepare and release tender %s')
+                % tender.reference,
+                'model_name': tender._name,
+                'res_id': tender.id,
+                'role_group_id': group.id if group else False,
+                'description': _(
+                    'Sourcing strategy approved on %s (route: %s) — the '
+                    'draft tender event was created automatically. Assign '
+                    'the template, envelopes, criteria/weights, committee '
+                    'and deadlines, then approve release (flow 9.6).')
+                % (case.reference, case.selected_route),
+            })
+            case.beast_audit(
+                'SRC-TENDER-SPAWN', new_value=tender.reference,
+                reason=_('Approved %s strategy handed off automatically: '
+                         'draft tender %s created and the Tender '
+                         'Administrator task opened.')
+                % (case.selected_route, tender.reference))
+        return res

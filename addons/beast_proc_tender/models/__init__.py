@@ -5,3 +5,4 @@ from . import vendor_invitation
 from . import clarification
 from . import addendum
 from . import bid_submission
+from . import workflow_ext
