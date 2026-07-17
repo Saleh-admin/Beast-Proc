@@ -39,7 +39,17 @@ ticket mandates per flow.
 > constraint became a partial LIVE-award index so re-award works; per-
 > decision delegation is recognized by the matrix-authority check. In
 > Batch 4.4 the standalone technical/commercial PDF reports were folded
-> into Batch 7's report catalogue. Next: Batch 5.2-5.5.
+> into Batch 7's report catalogue.
+>
+> **UPDATE (2026-07-17, later):** Batches 5, 6 complete; 7.1, 7.2 slice 1
+> (compare/transport/sensitive-access), 7.3 (24-report catalogue +
+> execution log), 7.4 (ZHOME KPIs + global search) and 8.1/8.2
+> (comments/mentions, doc validation/scan, task delegate/extend) done;
+> 8.3 mapped in docs/E2E_SCENARIOS.md. Suite 401 green. REMAINING:
+> 7.2 slice 2 (FT policy surface, guardian ack_mode, FT multi-skip +
+> Simulate Route, exception-register groups), 7.5 (FD router/crosswalk,
+> smart-question resolution, field-definition waiver B-2), and the B-10
+> XLSX round-trip decision.
 
 ### BATCH 1 — Platform backbone (prerequisite for many flows)
 1.1 **Make the notification engine LIVE** — `beast.notification.rule.fire()`
