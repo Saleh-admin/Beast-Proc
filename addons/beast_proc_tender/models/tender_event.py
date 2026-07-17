@@ -138,6 +138,84 @@ class BeastTenderEvent(models.Model):
              "hash.")
     invitation_ids = fields.One2many(
         'beast.vendor.invitation', 'tender_id', string='Invitations')
+    rfq_health_pct = fields.Integer(
+        compute='_compute_rfq_health', string='RFQ Health %',
+        help="Overall pre-launch readiness of the sourcing event.")
+    rfq_health_html = fields.Html(
+        compute='_compute_rfq_health', sanitize=False,
+        string='RFQ Health',
+        help="Readiness checklist: what is ready and what still blocks the "
+             "tender before evaluation.")
+
+    def _compute_rfq_health(self):
+        from odoo.tools import html_escape as esc
+        for rec in self:
+            checks = rec._rfq_health_checks()
+            passed = sum(1 for _lbl, ok, _d in checks if ok)
+            total = len(checks) or 1
+            rec.rfq_health_pct = int(round(100.0 * passed / total))
+            rows = []
+            for label, ok, detail in checks:
+                mark = ('<span style="color:#155724;">&#10004;</span>'
+                        if ok else
+                        '<span style="color:#856404;">&#9888;</span>')
+                rows.append(
+                    '<tr><td style="width:24px;">%s</td><td>%s</td>'
+                    '<td class="text-muted">%s</td></tr>'
+                    % (mark, esc(label), esc(detail or '')))
+            tone = ('#28a745' if rec.rfq_health_pct == 100
+                    else '#17a2b8' if rec.rfq_health_pct >= 60 else '#dc3545')
+            rec.rfq_health_html = (
+                '<div style="font-size:20px;font-weight:700;color:%s;">'
+                'RFQ Health: %d%%</div>'
+                '<table class="table table-sm">%s</table>'
+                % (tone, rec.rfq_health_pct,
+                   ''.join(rows)))
+
+    def _rfq_health_checks(self):
+        """(label, ok, detail) readiness rows — the RFQ Health foundation
+        (Priority-1). Extend as governance grows."""
+        self.ensure_one()
+        checks = []
+        checks.append((
+            _('Response template attached'), bool(self.template_id),
+            self.template_id.display_name if self.template_id
+            else _('assign a published response template')))
+        tech = self.criteria_ids.filtered(lambda c: c.kind == 'technical')
+        comm = self.criteria_ids.filtered(lambda c: c.kind == 'commercial')
+        weights_ok = bool(self.criteria_ids) and all(
+            abs(sum(g.mapped('weight')) - 100.0) <= 0.01
+            for g in (tech, comm) if g)
+        checks.append((
+            _('Evaluation criteria & weights set'), weights_ok,
+            _('%d criteria; weights must total 100 per kind')
+            % len(self.criteria_ids)))
+        minimum = (self.min_invitations
+                   or self.sourcing_case_id.min_vendor_threshold or 0)
+        inv_ok = len(self.invitation_ids) >= minimum and bool(
+            self.invitation_ids)
+        checks.append((
+            _('Minimum vendors invited'), inv_ok,
+            _('%d invited (minimum %d)')
+            % (len(self.invitation_ids), minimum)))
+        checks.append((
+            _('Submission deadline set'), bool(self.submission_deadline),
+            self.submission_deadline and str(self.submission_deadline)
+            or _('set the submission deadline')))
+        evaluation = self.env['beast.evaluation'].sudo().search(
+            [('tender_id', '=', self.id)], limit=1)
+        committees = evaluation.committee_ids if evaluation else \
+            self.env['beast.committee']
+        checks.append((
+            _('Evaluation committee constituted'), bool(committees),
+            _('%d committee(s)') % len(committees) if committees
+            else _('auto-generated when the strategy is approved')))
+        docs = self.env['beast.document'].sudo().search_count(
+            [('res_model', '=', self._name), ('res_id', '=', self.id)])
+        checks.append((
+            _('Tender documents attached'), docs > 0,
+            _('%d document(s)') % docs))
+        return checks
     clarification_ids = fields.One2many(
         'beast.tender.clarification', 'tender_id', string='Clarifications')
     addendum_ids = fields.One2many(

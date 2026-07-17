@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_beast_override_log_tree" model="ir.ui.view">
+        <field name="name">beast.override.log.tree</field>
+        <field name="model">beast.override.log</field>
+        <field name="arch" type="xml">
+            <tree create="false" edit="false">
+                <field name="override_at"/>
+                <field name="user_id"/>
+                <field name="model_name"/>
+                <field name="res_id"/>
+                <field name="action_code"/>
+                <field name="old_value" optional="show"/>
+                <field name="new_value" optional="show"/>
+                <field name="reason"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_override_log_form" model="ir.ui.view">
+        <field name="name">beast.override.log.form</field>
+        <field name="model">beast.override.log</field>
+        <field name="arch" type="xml">
+            <form create="false" edit="false">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="action_code"/>
+                            <field name="user_id"/>
+                            <field name="override_at"/>
+                        </group>
+                        <group>
+                            <field name="model_name"/>
+                            <field name="res_id"/>
+                            <field name="old_value"/>
+                            <field name="new_value"/>
+                        </group>
+                    </group>
+                    <group string="Reason">
+                        <field name="reason" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_override_log" model="ir.actions.act_window">
+        <field name="name">Override Log</field>
+        <field name="res_model">beast.override.log</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_beast_override_log" name="Override Log"
+              parent="beast_proc_core.menu_beast_configuration"
+              action="action_beast_override_log" sequence="60"
+              groups="beast_proc_core.group_role_auditor,beast_proc_core.group_beast_admin"/>
+
+</odoo>

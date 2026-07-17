@@ -2,3 +2,4 @@
 from . import test_tender
 from . import test_portal
 from . import test_route_gates
+from . import test_rfq_health

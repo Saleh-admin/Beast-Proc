@@ -264,6 +264,11 @@
                         <h2><field name="name" placeholder="Tender title"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'approved_release'))]}"/></h2>
                     </div>
+                    <field name="rfq_health_pct" invisible="1"/>
+                    <div class="alert alert-light o_form_readonly" role="status"
+                         attrs="{'invisible': [('state', 'not in', ('draft', 'approved_release'))]}">
+                        <field name="rfq_health_html" nolabel="1" widget="html" readonly="1"/>
+                    </div>
                     <group>
                         <group string="Source">
                             <field name="sourcing_case_id"

@@ -49,6 +49,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/beast_spend_pool_views.xml',
         'views/beast_event_views.xml',
         'views/beast_scope_package_views.xml',
+        'views/beast_override_views.xml',
         'views/beast_comment_views.xml',
         'views/beast_notification_views.xml',
         'views/beast_integration_views.xml',

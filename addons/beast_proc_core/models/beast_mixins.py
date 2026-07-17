@@ -77,6 +77,16 @@ class BeastTransactionMixin(models.AbstractModel):
         self.ensure_one()
         return self.env['beast.audit.event'].log(self._name, self.id, action_code, **kw)
 
+    def beast_override(self, action_code, reason, old_value=None,
+                       new_value=None):
+        """Record a governed override on this record (Overrider role +
+        mandatory reason + old/new/user/timestamp + guardian-flagged
+        audit). The single sanctioned way to override a restriction."""
+        self.ensure_one()
+        return self.env['beast.override.log'].record(
+            self, action_code, reason,
+            old_value=old_value, new_value=new_value)
+
     def action_view_beast_audit(self):
         self.ensure_one()
         return {

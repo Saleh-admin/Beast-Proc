@@ -45,3 +45,6 @@ access_beast_event_buyer,beast.event buyer,model_beast_event,beast_proc_core.gro
 access_beast_event_admin,beast.event admin,model_beast_event,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_scope_package_user,beast.scope.package user,model_beast_scope_package,beast_proc_core.group_beast_user,1,1,1,0
 access_beast_scope_package_admin,beast.scope.package admin,model_beast_scope_package,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_override_log_user,beast.override.log user,model_beast_override_log,beast_proc_core.group_beast_user,1,1,1,0
+access_beast_override_log_auditor,beast.override.log auditor,model_beast_override_log,beast_proc_core.group_role_auditor,1,0,0,0
+access_beast_override_log_admin,beast.override.log admin,model_beast_override_log,beast_proc_core.group_beast_admin,1,1,1,0
