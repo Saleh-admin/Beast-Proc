@@ -395,6 +395,64 @@ class TestPoControl(TransactionCase):
         self.assertAlmostEqual(control.open_qty_balance, 6.0)
         self.assertGreater(control.open_value_balance, 0.0)
 
+    # ------------------------------------------------------------------
+    # Merge plan 5.4: change-control impact engine
+    # ------------------------------------------------------------------
+    def _change(self, classification, description='Scope shift on rigging.'):
+        return self.env['beast.po.change'].create({
+            'control_id': self.control.id,
+            'classification': classification,
+            'description': description,
+        })
+
+    def test_change_assessment_covers_six_domains(self):
+        change = self._change('material')
+        with self.assertRaises(BeastProcError):
+            change.action_execute()   # execute needs a prior assessment
+        change.action_assess()
+        self.assertEqual(change.state, 'assessed')
+        self.assertEqual(len(change.impact_ids), 6)
+        self.assertEqual(
+            set(change.impact_ids.mapped('domain')),
+            {'budget', 'contract', 'award', 'sourcing', 'doa',
+             'qualification'})
+        self.assertTrue(change.impact_ids.filtered(
+            lambda i: i.domain == 'doa').impacted)
+        self.assertTrue(self._audits(self.control, 'PO-CHANGE-ASSESS'))
+
+    def test_administrative_change_records_only(self):
+        change = self._change('administrative',
+                              'Contact person e-mail corrected.')
+        change.action_assess()
+        change.action_execute()
+        self.assertEqual(change.state, 'executed')
+        self.assertTrue(self._audits(self.control, 'PO-CHANGE-ADMIN'))
+        self.assertEqual(self.pr.state, 'draft')   # nothing moved
+
+    def test_fundamental_change_spawns_new_pr(self):
+        change = self._change('fundamental',
+                              'Second stage added to the scope.')
+        change.action_assess()
+        change.action_execute()
+        self.assertTrue(change.spawned_pr_id)
+        self.assertEqual(change.spawned_pr_id.state, 'draft')
+        self.assertNotEqual(change.spawned_pr_id, self.pr)
+        self.assertIn('FUNDAMENTAL', change.spawned_pr_id.description)
+        audit = self._audits(self.control, 'PO-CHANGE-FUNDAMENTAL')
+        self.assertTrue(audit)
+        self.assertTrue(audit.guardian_flag)
+
+    def test_cancellation_change_coordinates_teardown(self):
+        control = self._issued_control()
+        change = self._change('cancellation',
+                              'Event cancelled by the business.')
+        change.action_assess()
+        change.action_execute()
+        self.assertEqual(control.state, 'cancelled')
+        self.assertEqual(self.reservation.state, 'released')
+        self.assertTrue(self._audits(control, 'PO-CHANGE-BUDGET-RELEASE'))
+        self.assertTrue(self._audits(control, 'PO-CHANGE-CANCEL'))
+
     def test_acknowledge_before_issue_blocked(self):
         with self.assertRaises(BeastProcError):
             self.control.action_acknowledge(

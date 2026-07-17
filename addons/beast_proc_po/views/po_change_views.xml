@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_po_change_form" model="ir.ui.view">
+        <field name="name">beast.po.change.form</field>
+        <field name="model">beast.po.change</field>
+        <field name="arch" type="xml">
+            <form string="PO Change Control">
+                <header>
+                    <button name="action_assess" type="object"
+                            string="Assess Impact" class="btn-primary"
+                            states="draft"
+                            help="Evaluates all six domains (budget, contract, award, sourcing, DoA, qualification) — nothing executes yet."/>
+                    <button name="action_execute" type="object"
+                            string="Execute" class="btn-primary"
+                            states="assessed"
+                            confirm="Execute this change per its classification? Material returns the PR for re-approval; fundamental spawns a NEW PR; cancellation runs the coordinated teardown."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,assessed,executed"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="control_id"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="pr_id"/>
+                            <field name="classification"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                        </group>
+                        <group>
+                            <field name="spawned_pr_id"
+                                   attrs="{'invisible': [('spawned_pr_id', '=', False)]}"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                    </group>
+                    <group string="What changes and why">
+                        <field name="description" nolabel="1"
+                               attrs="{'readonly': [('state', 'not in', ('draft', 'assessed'))]}"/>
+                    </group>
+                    <group string="Impact Assessment (six domains)">
+                        <field name="impact_ids" nolabel="1">
+                            <tree editable="bottom" decoration-danger="impacted">
+                                <field name="domain"/>
+                                <field name="impacted"/>
+                                <field name="note"/>
+                            </tree>
+                        </field>
+                    </group>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_po_change_tree" model="ir.ui.view">
+        <field name="name">beast.po.change.tree</field>
+        <field name="model">beast.po.change</field>
+        <field name="arch" type="xml">
+            <tree decoration-danger="classification == 'fundamental'"
+                  decoration-warning="classification == 'cancellation'">
+                <field name="control_id"/>
+                <field name="pr_id"/>
+                <field name="classification"/>
+                <field name="state"/>
+                <field name="spawned_pr_id"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_po_change" model="ir.actions.act_window">
+        <field name="name">PO Change Control</field>
+        <field name="res_model">beast.po.change</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Classify and assess a post-issuance change</p>
+            <p>Administrative changes are recorded; material ones re-run the
+               approval; fundamental ones spawn a NEW requirement;
+               cancellations tear down in coordination (budget release,
+               residuals, legal).</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_po_change" name="PO Change Control"
+              parent="beast_proc_core.menu_beast_root"
+              action="action_beast_po_change" sequence="72"/>
+</odoo>

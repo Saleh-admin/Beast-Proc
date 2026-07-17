@@ -9,3 +9,6 @@ access_beast_po_readiness_item_buyer,beast.po.readiness.item buyer,model_beast_p
 access_beast_po_readiness_item_po_issuer,beast.po.readiness.item po issuer,model_beast_po_readiness_item,beast_proc_core.group_role_po_issuer,1,1,1,1
 access_beast_po_readiness_item_user,beast.po.readiness.item user,model_beast_po_readiness_item,beast_proc_core.group_beast_user,1,0,0,0
 access_beast_po_readiness_item_admin,beast.po.readiness.item admin,model_beast_po_readiness_item,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_po_change_user,beast.po.change user,model_beast_po_change,beast_proc_core.group_beast_user,1,1,1,0
+access_beast_po_change_admin,beast.po.change admin,model_beast_po_change,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_po_change_impact_user,beast.po.change.impact user,model_beast_po_change_impact,beast_proc_core.group_beast_user,1,1,1,1
