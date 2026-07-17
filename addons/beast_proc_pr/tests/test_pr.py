@@ -481,6 +481,28 @@ class TestPrSubmission(TransactionCase):
             ('model_name', '=', pr._name), ('res_id', '=', pr.id),
             ('action_code', '=', 'PR-AMEND')]))
 
+    def test_capex_line_requires_asset_details(self):
+        """Merge plan 2.5: a line booking to an asset GL account must carry
+        the capex sub-form (class + useful life) before submission."""
+        asset_gl = self.env['account.account'].create({
+            'name': 'Fixed Assets — BEAST test', 'code': 'BEASTFA1',
+            'user_type_id': self.env.ref(
+                'account.data_account_type_fixed_assets').id})
+        pr = self._pr(lines=[self._line_vals(gl_account_id=asset_gl.id)])
+        self.assertTrue(pr.line_ids.is_capex)
+        exc = self._assert_blocks(pr, 'ATT-001')
+        self.assertIn('ASSET', exc.args[0])
+        pr.line_ids.write({'asset_class': 'IT Equipment',
+                           'asset_useful_life_months': 36,
+                           'asset_location': 'HQ / Floor 2'})
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+        # opex lines are untouched by the mandate
+        pr2 = self._pr()
+        self.assertFalse(pr2.line_ids.is_capex)
+        pr2.action_submit()
+        self.assertEqual(pr2.state, 'submitted')
+
     def test_copy_resets_reference_state_and_snapshots(self):
         pr = self._pr()
         pr.action_submit()

@@ -178,6 +178,33 @@ class TestDelivery(TransactionCase):
         self.assertTrue(self._audits(receipt, 'REC-CERTIFY'))
 
     # ------------------------------------------------------------------
+    # Receipt — capex asset-reference mandate (merge plan 2.5)
+    # ------------------------------------------------------------------
+    def test_capex_receipt_requires_asset_refs(self):
+        asset_gl = self.env['account.account'].create({
+            'name': 'Fixed Assets — DEL test', 'code': 'DELFA1',
+            'user_type_id': self.env.ref(
+                'account.data_account_type_fixed_assets').id})
+        self.env['beast.proc.request.line'].create({
+            'request_id': self.pr.id, 'name': 'Rack server',
+            'quantity': 2.0, 'price_estimate': 30000.0,
+            'gl_account_id': asset_gl.id,
+            'asset_class': 'IT Equipment',
+            'asset_useful_life_months': 48})
+        receipt = self._receipt(
+            [{'po_line_ref': 'Rack server', 'qty_ordered': 2.0,
+              'qty_received': 2.0, 'qty_accepted': 2.0}],
+            user=self.receiver)
+        receipt.with_user(self.receiver).action_submit_receipt()
+        with self.assertRaises(BeastProcError) as ctx:
+            receipt.with_user(self.certifier).action_certify()
+        self.assertEqual(ctx.exception.beast_code, 'ATT-001')
+        self.assertIn('asset reference', str(ctx.exception))
+        receipt.line_ids.write({'asset_ref': 'FA-2026-0042'})
+        receipt.with_user(self.certifier).action_certify()
+        self.assertEqual(receipt.certified_by_id, self.certifier)
+
+    # ------------------------------------------------------------------
     # Receipt — partial then complete (Ticket 80/100 scenario)
     # ------------------------------------------------------------------
     def test_partial_then_complete_flow(self):

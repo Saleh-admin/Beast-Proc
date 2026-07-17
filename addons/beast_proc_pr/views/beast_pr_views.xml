@@ -212,6 +212,7 @@
                                             attrs="{'invisible': ['|', ('catalogue_item_id', '!=', False), ('pending_catalogue_request_id', '!=', False)]}"/>
                                     <field name="cost_string" optional="hide"/>
                                     <field name="gl_account_id" optional="hide"/>
+                                    <field name="is_capex" optional="hide"/>
                                     <field name="catalogue_suggestion" optional="hide"/>
                                     <field name="pending_catalogue_request_id" optional="hide"/>
                                     <field name="smart_questions_done" optional="hide"/>
@@ -233,6 +234,20 @@
                                         <group string="Financial Mapping">
                                             <field name="gl_account_id"/>
                                             <field name="cost_string" readonly="1"/>
+                                            <field name="is_capex" readonly="1"/>
+                                        </group>
+                                    </group>
+                                    <group string="Capex Asset Details (asset class + useful life are mandatory at submission)"
+                                           attrs="{'invisible': [('is_capex', '=', False)]}">
+                                        <group>
+                                            <field name="asset_class"/>
+                                            <field name="asset_tag"/>
+                                            <field name="asset_useful_life_months"/>
+                                        </group>
+                                        <group>
+                                            <field name="asset_custodian_id"/>
+                                            <field name="asset_location"/>
+                                            <field name="asset_ready_for_use_date"/>
                                         </group>
                                     </group>
                                     <group string="Financial Dimensions (empty levels inherit the header values)">

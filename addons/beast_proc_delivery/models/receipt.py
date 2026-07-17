@@ -263,6 +263,21 @@ class BeastReceipt(models.Model):
                 owner=_('Goods Receiver / Procurement Buyer'),
                 reference=self.reference if len(self) == 1 else None)
 
+    def _requires_asset_refs(self):
+        """CAPEX determination for the certification mandate: the governing
+        PR carries at least one line booking to an asset-group GL account
+        (goods receipts only — services never register assets)."""
+        self.ensure_one()
+        pr = self.po_control_id.pr_id
+        if not pr or self.receipt_type == 'service':
+            return False
+        # sudo: an engine-side control — the certifier needs no read access
+        # to the chart of accounts to be held to the mandate
+        lines = pr.sudo().line_ids
+        if 'is_capex' not in lines._fields:
+            return False
+        return bool(lines.filtered('is_capex'))
+
     def action_certify(self):
         """Certify the submitted receipt. THE SoD control of the flow:
         the receiver can never certify their own receipt. Evidence is
@@ -313,6 +328,26 @@ class BeastReceipt(models.Model):
                                  'without the service completion note.'),
                         required_action=_('Describe the completed service/'
                                           'milestone, then certify.'),
+                        reference=rec.reference)
+            # capex asset-reference mandate (merge plan 2.5): a CAPEX
+            # receipt certifies the asset EXISTS — every accepted line
+            # must carry the asset reference (client decision A10)
+            if rec._requires_asset_refs():
+                missing = rec.line_ids.filtered(
+                    lambda l: l.qty_accepted > 0
+                    and not (l.asset_ref or '').strip())
+                if missing:
+                    Error.raise_error(
+                        'ATT-001',
+                        reason=_('CAPEX receipt: accepted line(s) %s carry '
+                                 'no asset reference — the asset register '
+                                 'cannot be updated from this '
+                                 'certification.')
+                        % ', '.join(missing.mapped('po_line_ref')),
+                        required_action=_('Enter the asset reference on '
+                                          'every accepted line, then '
+                                          'certify.'),
+                        owner=_('Goods Receiver'),
                         reference=rec.reference)
             rec.write({'certified_by_id': self.env.uid})
             if rec.receipt_type == 'service':

@@ -62,6 +62,8 @@ PROTECTED_LINE_FIELDS = {
     'request_id', 'sequence', 'catalogue_item_id', 'pending_catalogue_request_id',
     'name', 'description', 'quantity', 'uom_id', 'price_estimate',
     'gl_account_id', 'survey_user_input_id', 'smart_questions_done',
+    'asset_class', 'asset_tag', 'asset_custodian_id', 'asset_location',
+    'asset_ready_for_use_date', 'asset_useful_life_months',
 } | {'analytic_account_ids_level_%d' % i for i in range(1, 11)}
 
 
@@ -1035,6 +1037,24 @@ class BeastProcRequest(models.Model):
             'beast_pr.allow_free_lines', 'False') == 'True'
         for line in self.line_ids:
             lref = '%s / %s' % (ref, line.display_name)
+            # capex sub-form mandate (merge plan 2.5): an asset-account
+            # line without its accounting coordinates cannot be submitted
+            if line.is_capex and not (
+                    (line.asset_class or '').strip()
+                    and line.asset_useful_life_months > 0):
+                Err.raise_error(
+                    'ATT-001',
+                    reason=_('Line "%s" books to an ASSET account (%s) — '
+                             'the capex details are incomplete.')
+                    % (line.display_name, line.gl_account_id.code),
+                    required_action=_('Open the line and complete the '
+                                      'Capex Asset Details: asset class '
+                                      'and useful life (months) are '
+                                      'mandatory; tag, custodian, location '
+                                      'and ready-for-use date complete the '
+                                      'asset master hand-off.'),
+                    owner=_('Requester'),
+                    reference=lref)
             if not line.catalogue_item_id:
                 pending = line.pending_catalogue_request_id
                 if pending and pending.state != 'approved':
@@ -1257,6 +1277,42 @@ class BeastProcRequestLine(models.Model):
         'survey.user_input', string='Smart Question Answers', copy=False)
     smart_questions_done = fields.Boolean(copy=False)
     state = fields.Selection(related='request_id.state', store=True, readonly=True)
+
+    # ---- capex sub-form (merge plan 2.5, Ticket §2 [461]): a line booking
+    #      to an ASSET account carries the asset master coordinates —
+    #      class + useful life are mandatory at submission
+    is_capex = fields.Boolean(
+        compute='_compute_is_capex', string='CAPEX',
+        help="The line books to an asset-group GL account — the capex "
+             "asset details apply (class + useful life mandatory).")
+    asset_class = fields.Char(
+        string='Asset Class',
+        help="Asset accounting class (e.g. IT Equipment, Vehicles, "
+             "Leasehold Improvements).")
+    asset_tag = fields.Char(
+        string='Asset Tag',
+        help="Physical tag / label reference, when already assigned.")
+    asset_custodian_id = fields.Many2one(
+        'hr.employee', string='Custodian',
+        help="The employee responsible for the asset.")
+    asset_location = fields.Char(
+        string='Asset Location',
+        help="Where the asset will live (site / building / room).")
+    asset_ready_for_use_date = fields.Date(
+        string='Ready for Use',
+        help="Expected in-service date — depreciation starts here, not at "
+             "receipt.")
+    asset_useful_life_months = fields.Integer(
+        string='Useful Life (months)',
+        help="Depreciation horizon in months.")
+
+    @api.depends('gl_account_id', 'gl_account_id.user_type_id')
+    def _compute_is_capex(self):
+        for line in self:
+            line.is_capex = bool(
+                line.gl_account_id
+                and line.gl_account_id.user_type_id.internal_group
+                == 'asset')
 
     catalogue_suggestion = fields.Char(
         compute='_compute_catalogue_suggestion', string='Catalogue Hint',
