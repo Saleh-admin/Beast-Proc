@@ -46,6 +46,23 @@ class BeastReportDefinition(models.Model):
         index=True,
         help="The governed semantic dataset the report reads through — "
              "the only data door.")
+    category = fields.Selection([
+        ('requests', 'Requests'),
+        ('budget', 'Budget'),
+        ('sourcing', 'Sourcing'),
+        ('tendering', 'Tendering'),
+        ('evaluation', 'Evaluation'),
+        ('award', 'Award'),
+        ('contract', 'Contract'),
+        ('po', 'Purchase Orders'),
+        ('delivery', 'Delivery'),
+        ('vendor', 'Vendor'),
+        ('governance', 'Governance'),
+        ('management', 'Management'),
+        ('other', 'Other'),
+    ], default='other', required=True, index=True,
+        help="Catalogue taxonomy (merge plan 7.3) — the browse axis of "
+             "the report catalogue.")
     description = fields.Text()
     selection_fields = fields.Text(
         string='Selection Screen (JSON)',
@@ -150,6 +167,7 @@ class BeastReportDefinition(models.Model):
             stage_code=dataset.code,
             reason='code=%s domain=%s groupby=%s'
                    % (self.code, domain, self.groupby_default or ''))
+        self._log_execution('execute', 'domain=%s' % (domain,))
         return {
             'type': 'ir.actions.act_window',
             'name': '%s (%s)' % (self.name, self.code),
@@ -174,6 +192,8 @@ class BeastReportDefinition(models.Model):
             stage_code=self.dataset_id.code,
             reason=_('Report %s exported as %s.') % (self.code, fmt),
             new_value=fmt)
+        self._log_execution('export', 'format=%s fields=%s'
+                            % (fmt, ','.join(exported_fields)))
         if 'export.log' in self.env:
             self.env['export.log'].log_export(
                 self.dataset_id.model_name, exported_fields)
@@ -191,6 +211,7 @@ class BeastReportDefinition(models.Model):
     def action_execute_async(self):
         self.ensure_one()
         self.dataset_id._check_access()
+        self._log_execution('async')
         self.env['ir.cron'].sudo().create({
             'name': 'BEAST async report: %s' % self.code,
             'model_id': self.env['ir.model']._get_id(self._name),
@@ -277,6 +298,24 @@ class BeastReportDefinition(models.Model):
         return value
 
 
+    def _log_execution(self, kind, detail=None):
+        """Merge plan 7.3: the execution/export LOG — one row per run,
+        browsable by the Auditor viewer (the audit trail keeps the
+        hash-chained twin)."""
+        self.ensure_one()
+        try:
+            with self.env.cr.savepoint():
+                self.env['beast.report.execution.log'].sudo().create({
+                    'definition_id': self.id,
+                    'dataset_code': self.dataset_id.code,
+                    'user_id': self.env.uid,
+                    'kind': kind,
+                    'detail': detail or '',
+                })
+        except Exception:  # noqa: BLE001 — logging never blocks a report
+            pass
+
+
 class BeastReportVariant(models.Model):
     _name = 'beast.report.variant'
     _description = 'BEAST Report Variant (personal/shared selection set)'
@@ -296,3 +335,33 @@ class BeastReportVariant(models.Model):
         default=False,
         help="Shared variants are readable by every BEAST user; only the "
              "owner (or an administrator) may change them.")
+
+
+class BeastReportExecutionLog(models.Model):
+    _name = 'beast.report.execution.log'
+    _description = 'BEAST Report Execution / Export Log'
+    _order = 'id desc'
+
+    definition_id = fields.Many2one(
+        'beast.report.definition', required=True, ondelete='cascade',
+        index=True)
+    dataset_code = fields.Char(index=True)
+    user_id = fields.Many2one('res.users', required=True, readonly=True)
+    kind = fields.Selection([
+        ('execute', 'Executed'),
+        ('export', 'Exported'),
+        ('async', 'Async Run'),
+    ], required=True, readonly=True)
+    detail = fields.Text(readonly=True)
+
+    def write(self, vals):
+        self.env['beast.error.code'].raise_error(
+            'APR-001',
+            reason=_('the execution log is append-only evidence.'),
+            required_action=_('Nothing to correct — runs are immutable.'))
+
+    def unlink(self):
+        self.env['beast.error.code'].raise_error(
+            'APR-001',
+            reason=_('the execution log is never deleted.'),
+            required_action=_('Archive-level cleanups are a DBA task.'))

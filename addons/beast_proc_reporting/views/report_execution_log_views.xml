@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_report_execution_log_tree" model="ir.ui.view">
+        <field name="name">beast.report.execution.log.tree</field>
+        <field name="model">beast.report.execution.log</field>
+        <field name="arch" type="xml">
+            <tree create="false" edit="false" delete="false">
+                <field name="create_date" string="At"/>
+                <field name="definition_id"/>
+                <field name="dataset_code"/>
+                <field name="user_id"/>
+                <field name="kind"/>
+                <field name="detail"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_report_execution_log" model="ir.actions.act_window">
+        <field name="name">Report Execution Log</field>
+        <field name="res_model">beast.report.execution.log</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No report runs yet</p>
+            <p>Every execution, export and async run of a catalogue report —
+               append-only, browsable by the Auditor.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_report_execution_log" name="Report Execution Log"
+              parent="beast_proc_core.menu_beast_configuration"
+              action="action_beast_report_execution_log" sequence="60"
+              groups="beast_proc_core.group_role_auditor,beast_proc_core.group_beast_admin"/>
+</odoo>

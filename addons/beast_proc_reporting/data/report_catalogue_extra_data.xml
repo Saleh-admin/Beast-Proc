@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Merge plan 7.3: catalogue depth — delivery/task datasets, the
+         remaining named reports (24 total) and the category taxonomy. -->
+    <data noupdate="1">
+        <record id="dataset_deliveries" model="beast.report.dataset">
+            <field name="code">deliveries</field>
+            <field name="name">Receipts &amp; Certification</field>
+            <field name="model_name">beast.receipt</field>
+            <field name="description">Goods/service receipts with certification state.</field>
+        </record>
+        <record id="dsf_del_reference" model="beast.report.dataset.field">
+            <field name="dataset_id" ref="dataset_deliveries"/>
+            <field name="field_name">reference</field>
+            <field name="label">Receipt</field>
+        </record>
+        <record id="dsf_del_state" model="beast.report.dataset.field">
+            <field name="dataset_id" ref="dataset_deliveries"/>
+            <field name="field_name">state</field>
+            <field name="label">Status</field>
+        </record>
+        <record id="dsf_del_control" model="beast.report.dataset.field">
+            <field name="dataset_id" ref="dataset_deliveries"/>
+            <field name="field_name">po_control_id</field>
+            <field name="label">PO Control</field>
+        </record>
+        <record id="dsf_del_certified" model="beast.report.dataset.field">
+            <field name="dataset_id" ref="dataset_deliveries"/>
+            <field name="field_name">certified_by_id</field>
+            <field name="label">Certified By</field>
+        </record>
+
+        <record id="dataset_tasks" model="beast.report.dataset">
+            <field name="code">tasks</field>
+            <field name="name">Worklist &amp; SLA</field>
+            <field name="model_name">beast.task</field>
+            <field name="description">Worklist tasks with SLA deadlines, priority and escalation level.</field>
+        </record>
+        <record id="dsf_tsk_name" model="beast.report.dataset.field">
+            <field name="dataset_id" ref="dataset_tasks"/>
+            <field name="field_name">name</field>
+            <field name="label">Task</field>
+        </record>
+        <record id="dsf_tsk_status" model="beast.report.dataset.field">
+            <field name="dataset_id" ref="dataset_tasks"/>
+            <field name="field_name">status</field>
+            <field name="label">Status</field>
+        </record>
+        <record id="dsf_tsk_deadline" model="beast.report.dataset.field">
+            <field name="dataset_id" ref="dataset_tasks"/>
+            <field name="field_name">deadline</field>
+            <field name="label">Deadline</field>
+        </record>
+        <record id="dsf_tsk_priority" model="beast.report.dataset.field">
+            <field name="dataset_id" ref="dataset_tasks"/>
+            <field name="field_name">priority</field>
+            <field name="label">Priority</field>
+        </record>
+        <record id="dsf_tsk_escalation" model="beast.report.dataset.field">
+            <field name="dataset_id" ref="dataset_tasks"/>
+            <field name="field_name">escalation_level</field>
+            <field name="label">Escalation Level</field>
+        </record>
+
+        <record id="definition_zrep_pr_002" model="beast.report.definition">
+            <field name="code">ZREP-PR-002</field>
+            <field name="name">Returned &amp; Corrected PRs</field>
+            <field name="dataset_id" ref="dataset_prs"/>
+            <field name="category">requests</field>
+            <field name="description">Requests returned for correction and their reopening scope.</field>
+            <field name="default_domain">[('state', '=', 'returned')]</field>
+            <field name="groupby_default">state</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_pr_003" model="beast.report.definition">
+            <field name="code">ZREP-PR-003</field>
+            <field name="name">PR Pipeline by Context</field>
+            <field name="dataset_id" ref="dataset_prs"/>
+            <field name="category">requests</field>
+            <field name="description">Open requests grouped by Corporate/Event context.</field>
+            <field name="default_domain">[('state', 'not in', ('closed', 'rejected', 'cancelled'))]</field>
+            <field name="groupby_default">context_type</field>
+            <field name="measure_fields">amount_total</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_bud_001" model="beast.report.definition">
+            <field name="code">ZREP-BUD-001</field>
+            <field name="name">Budget Reservations Register</field>
+            <field name="dataset_id" ref="dataset_budgets"/>
+            <field name="category">budget</field>
+            <field name="description">All budget reservations with state and amount.</field>
+            <field name="groupby_default">state</field>
+            <field name="measure_fields">amount</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_bud_002" model="beast.report.definition">
+            <field name="code">ZREP-BUD-002</field>
+            <field name="name">Released &amp; Expired Reservations</field>
+            <field name="dataset_id" ref="dataset_budgets"/>
+            <field name="category">budget</field>
+            <field name="description">Reservations that never converted into commitments.</field>
+            <field name="default_domain">[('state', 'in', ('released', 'expired'))]</field>
+            <field name="groupby_default">state</field>
+            <field name="measure_fields">amount</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_src_002" model="beast.report.definition">
+            <field name="code">ZREP-SRC-002</field>
+            <field name="name">Route Deviations</field>
+            <field name="dataset_id" ref="dataset_sourcing"/>
+            <field name="category">sourcing</field>
+            <field name="description">Sourcing cases whose confirmed route deviates from the policy proposal.</field>
+            <field name="default_domain">[('route_deviation', '=', True)]</field>
+            <field name="groupby_default">selected_route</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_tnd_002" model="beast.report.definition">
+            <field name="code">ZREP-TND-002</field>
+            <field name="name">Tenders Nearing Deadline</field>
+            <field name="dataset_id" ref="dataset_tenders"/>
+            <field name="category">tendering</field>
+            <field name="description">Released tenders ordered by submission deadline.</field>
+            <field name="default_domain">[('state', 'in', ('released', 'clarification'))]</field>
+            <field name="groupby_default">state</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_bid_002" model="beast.report.definition">
+            <field name="code">ZREP-BID-002</field>
+            <field name="name">Late &amp; Withdrawn Bids</field>
+            <field name="dataset_id" ref="dataset_submissions"/>
+            <field name="category">tendering</field>
+            <field name="description">Submissions recorded late (never opened) or withdrawn.</field>
+            <field name="default_domain">['|', ('is_late', '=', True), ('state', '=', 'withdrawn')]</field>
+            <field name="groupby_default">state</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_eva_001" model="beast.report.definition">
+            <field name="code">ZREP-EVA-001</field>
+            <field name="name">Evaluation Outcomes</field>
+            <field name="dataset_id" ref="dataset_evaluations"/>
+            <field name="category">evaluation</field>
+            <field name="description">Evaluations with technical lock and commercial opening state.</field>
+            <field name="groupby_default">state</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_awd_002" model="beast.report.definition">
+            <field name="code">ZREP-AWD-002</field>
+            <field name="name">No-Award &amp; Cancelled Awards</field>
+            <field name="dataset_id" ref="dataset_awards"/>
+            <field name="category">award</field>
+            <field name="description">Tenders concluded without a winner and cancelled awards.</field>
+            <field name="default_domain">[('state', 'in', ('no_award', 'cancelled'))]</field>
+            <field name="groupby_default">state</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_ctr_002" model="beast.report.definition">
+            <field name="code">ZREP-CTR-002</field>
+            <field name="name">Contract Expiry &amp; Notice Window</field>
+            <field name="dataset_id" ref="dataset_contracts"/>
+            <field name="category">contract</field>
+            <field name="description">Executed contracts by expiry, with the notice decision state.</field>
+            <field name="default_domain">[('state', 'in', ('signed', 'active', 'expired'))]</field>
+            <field name="groupby_default">state</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_po_002" model="beast.report.definition">
+            <field name="code">ZREP-PO-002</field>
+            <field name="name">Open PO Aging</field>
+            <field name="dataset_id" ref="dataset_purchase_orders"/>
+            <field name="category">po</field>
+            <field name="description">Issued/acknowledged purchase orders awaiting completion.</field>
+            <field name="default_domain">[('state', 'in', ('issued', 'acknowledged'))]</field>
+            <field name="groupby_default">state</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_del_001" model="beast.report.definition">
+            <field name="code">ZREP-DEL-001</field>
+            <field name="name">Receipts &amp; Certification Register</field>
+            <field name="dataset_id" ref="dataset_deliveries"/>
+            <field name="category">delivery</field>
+            <field name="description">Receipts with their certification state (SoD receiver/certifier visible through the audit trail).</field>
+            <field name="groupby_default">state</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_tsk_001" model="beast.report.definition">
+            <field name="code">ZREP-TSK-001</field>
+            <field name="name">Worklist &amp; SLA Compliance</field>
+            <field name="dataset_id" ref="dataset_tasks"/>
+            <field name="category">management</field>
+            <field name="description">Open/overdue tasks with priority and escalation levels.</field>
+            <field name="groupby_default">status</field>
+            <field name="state">published</field>
+        </record>
+        <record id="definition_zrep_gov_001" model="beast.report.definition">
+            <field name="code">ZREP-GOV-001</field>
+            <field name="name">Guardian &amp; Exception Overview</field>
+            <field name="dataset_id" ref="dataset_audit"/>
+            <field name="category">governance</field>
+            <field name="description">Guardian-flagged audit events — overrides, exceptions, integrity incidents (Auditor-restricted dataset).</field>
+            <field name="default_domain">[('guardian_flag', '=', True)]</field>
+            <field name="groupby_default">action_code</field>
+            <field name="state">published</field>
+        </record>
+    </data>
+    <data>
+        <!-- category taxonomy onto the pre-existing noupdate rows -->
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_pr_001')]"/>
+            <value eval="{'category': 'requests'}"/>
+        </function>
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_src_001')]"/>
+            <value eval="{'category': 'sourcing'}"/>
+        </function>
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_tnd_001')]"/>
+            <value eval="{'category': 'tendering'}"/>
+        </function>
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_bid_001')]"/>
+            <value eval="{'category': 'tendering'}"/>
+        </function>
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_awd_001')]"/>
+            <value eval="{'category': 'award'}"/>
+        </function>
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_ctr_001')]"/>
+            <value eval="{'category': 'contract'}"/>
+        </function>
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_po_001')]"/>
+            <value eval="{'category': 'po'}"/>
+        </function>
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_vnd_001')]"/>
+            <value eval="{'category': 'vendor'}"/>
+        </function>
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_ft_001')]"/>
+            <value eval="{'category': 'governance'}"/>
+        </function>
+        <function model="beast.report.definition" name="write">
+            <value eval="[ref('definition_zrep_aud_001')]"/>
+            <value eval="{'category': 'governance'}"/>
+        </function>
+    </data>
+</odoo>

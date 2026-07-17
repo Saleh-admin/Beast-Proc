@@ -261,6 +261,26 @@ class TestHomeDashboard(TestReportingBase):
         'action_drill_active_contracts',
     ]
 
+    def test_catalogue_depth_and_execution_log(self):
+        """Merge plan 7.3: 24 named reports across the taxonomy; every
+        execute/export writes an append-only log row."""
+        Definition = self.env['beast.report.definition'].sudo()
+        published = Definition.search([('state', '=', 'published')])
+        self.assertGreaterEqual(len(published), 24)
+        self.assertGreaterEqual(
+            len(set(published.mapped('category')) - {'other'}), 8)
+        report = Definition.search([('code', '=', 'ZREP-PR-002')])
+        self.assertTrue(report)
+        report.action_execute()
+        report.log_export('csv')
+        Log = self.env['beast.report.execution.log'].sudo()
+        rows = Log.search([('definition_id', '=', report.id)])
+        self.assertEqual(set(rows.mapped('kind')), {'execute', 'export'})
+        with self.assertRaises(BeastProcError):
+            rows[0].write({'detail': 'tampered'})
+        with self.assertRaises(BeastProcError):
+            rows[0].unlink()
+
     def test_kpis_compute_and_drill(self):
         dash = self.env['beast.home.dashboard'].with_user(self.plain).create({})
         # KPI computation must never error

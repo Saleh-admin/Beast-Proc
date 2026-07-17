@@ -24,6 +24,8 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'security/report_security.xml',
         'data/report_dataset_data.xml',
         'data/report_definition_data.xml',
+        'data/report_catalogue_extra_data.xml',
+        'views/report_execution_log_views.xml',
         'views/report_views.xml',
         'views/reconciliation_views.xml',
         'views/home_dashboard_views.xml',

@@ -11,3 +11,6 @@ access_beast_report_variant_admin,beast.report.variant admin,model_beast_report_
 access_beast_dim_recon_wizard_user,beast.dimension.reconciliation.wizard user,model_beast_dimension_reconciliation_wizard,beast_proc_core.group_beast_user,1,1,1,1
 access_beast_dim_recon_line_user,beast.dimension.reconciliation.line user,model_beast_dimension_reconciliation_line,beast_proc_core.group_beast_user,1,1,1,1
 access_beast_home_dashboard_user,beast.home.dashboard user,model_beast_home_dashboard,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_report_execution_log_user,beast.report.execution.log user,model_beast_report_execution_log,beast_proc_core.group_beast_user,1,0,1,0
+access_beast_report_execution_log_auditor,beast.report.execution.log auditor,model_beast_report_execution_log,beast_proc_core.group_role_auditor,1,0,0,0
+access_beast_report_execution_log_admin,beast.report.execution.log admin,model_beast_report_execution_log,beast_proc_core.group_beast_admin,1,0,1,0
