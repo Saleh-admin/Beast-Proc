@@ -4,4 +4,5 @@ from . import test_master_requests
 from . import test_scope_package
 from . import test_catalogue_inline
 from . import test_catalogue_line
+from . import test_dimension_override
 from . import test_workflow_route

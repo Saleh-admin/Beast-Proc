@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_fd_override_wizard_form" model="ir.ui.view">
+        <field name="name">beast.fd.override.wizard.form</field>
+        <field name="model">beast.fd.override.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Override Financial Dimension">
+                <div class="alert alert-warning" role="alert">
+                    A financial-dimension override is governed: it requires the
+                    Overrider role, a route/policy that permits it, and a
+                    recorded reason. It is written to the append-only override
+                    log with a guardian-flagged audit event.
+                </div>
+                <group>
+                    <field name="line_id" invisible="1"/>
+                    <field name="request_id" readonly="1"/>
+                    <field name="dimension_id"/>
+                    <field name="current_account_id"/>
+                    <field name="new_account_id"/>
+                </group>
+                <group>
+                    <field name="reason" placeholder="Why is the derived dimension being overridden?"/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object" string="Apply Override"
+                            class="oe_highlight"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

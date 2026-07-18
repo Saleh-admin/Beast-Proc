@@ -50,6 +50,12 @@ class BeastWorkflowRoute(models.Model):
         string='Required Scope-Package Docs',
         help="Comma-separated beast.document doc_type codes required for "
              "this flow's scope package.")
+    allow_dimension_override = fields.Boolean(
+        string='Allow Financial-Dimension Override',
+        help="When set, an authorised Overrider may override a derived "
+             "financial dimension on a line of a request on this route "
+             "(with a recorded reason + audit). Empty routes fall back to the "
+             "global policy parameter.")
     notes = fields.Text()
 
     def name_get(self):

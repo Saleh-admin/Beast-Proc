@@ -296,6 +296,10 @@
                                             <field name="gl_account_id"/>
                                             <field name="cost_string" readonly="1"/>
                                             <field name="is_capex" readonly="1"/>
+                                            <button name="action_override_dimension" type="object"
+                                                    string="Override Dimension (governed)" icon="fa-unlock-alt"
+                                                    class="oe_link"
+                                                    groups="beast_proc_core.group_role_overrider"/>
                                         </group>
                                     </group>
                                     <group string="Capex Asset Details (asset class + useful life are mandatory at submission)"

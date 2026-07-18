@@ -1543,6 +1543,19 @@ class BeastProcRequestLine(models.Model):
         self.ensure_one()
         return self.line_need_date or self.request_id.need_date
 
+    def action_override_dimension(self):
+        """Open the governed financial-dimension override wizard for this
+        line (Overrider role; reason + audit enforced by the wizard)."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Override Financial Dimension'),
+            'res_model': 'beast.fd.override.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'default_line_id': self.id},
+        }
+
     @api.onchange('catalogue_item_id')
     def _onchange_catalogue_item_id(self):
         for line in self:

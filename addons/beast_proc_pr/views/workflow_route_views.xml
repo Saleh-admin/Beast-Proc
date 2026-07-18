@@ -38,6 +38,7 @@
                                    placeholder="rfp,tender (empty = all)"/>
                             <field name="required_doc_types"
                                    placeholder="scope_of_work,specification"/>
+                            <field name="allow_dimension_override"/>
                         </group>
                     </group>
                     <div class="text-muted">Closest match wins: context + department beats context-only beats a general default. No route matched → BEAST.PR.</div>

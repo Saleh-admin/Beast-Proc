@@ -30,6 +30,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/amend_wizard_views.xml',
         'views/catalogue_search_wizard_views.xml',
         'views/scope_document_wizard_views.xml',
+        'views/dimension_override_wizard_views.xml',
         'views/workflow_route_views.xml',
         'views/beast_pr_views.xml',
         'views/refuse_wizard_ext_views.xml',
