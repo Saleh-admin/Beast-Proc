@@ -24,6 +24,13 @@ class TestTenderWorkspace(TransactionCase):
         self.assertIn('Tender Workspace', html)
         self.assertIn('Invited', html)  # vendor-management tiles present
 
+    def test_invitation_selector_restricted_to_approved(self):
+        # the vendor selector only offers qualified + unrestricted vendors
+        domain = str(self.env['beast.vendor.invitation']._fields[
+            'vendor_profile_id'].domain)
+        self.assertIn('qualified', domain)
+        self.assertIn('restriction', domain)
+
     def test_evaluation_launched_from_tender(self):
         tender = self._tender()
         # no evaluation yet → launch guides the user instead of failing blind

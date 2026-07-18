@@ -28,11 +28,26 @@ class BeastVendorRecommendationWizard(models.TransientModel):
         help="Comma-separated category codes the vendor may serve.")
     justification = fields.Text(
         string='Why recommend this vendor?', required=True)
+    context_type = fields.Selection(
+        [('corporate', 'Corporate'), ('event', 'Event')],
+        string='Procurement Context',
+        help="When set, gating is checked per context "
+             "(beast_vendor.allow_requester_recommendation_<context>), "
+             "falling back to the global policy.")
 
-    @api.model
     def _recommendation_allowed(self):
-        return self.env['ir.config_parameter'].sudo().get_param(
-            ALLOW_PARAM, 'False') == 'True'
+        """Condition-driven gate: some procurement types permit requester
+        recommendation and others do not. A context-specific policy
+        parameter (…_corporate / …_event) wins when present; otherwise the
+        global policy applies."""
+        self.ensure_one()
+        ICP = self.env['ir.config_parameter'].sudo()
+        if self.context_type:
+            specific = ICP.get_param(
+                '%s_%s' % (ALLOW_PARAM, self.context_type))
+            if specific in ('True', 'False'):
+                return specific == 'True'
+        return ICP.get_param(ALLOW_PARAM, 'False') == 'True'
 
     def action_recommend(self):
         self.ensure_one()

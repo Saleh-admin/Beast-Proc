@@ -42,6 +42,18 @@ class TestVendorRecommend(TransactionCase):
             ('res_id', '=', profile.id),
             ('action_code', '=', 'VEN-RECOMMEND')]))
 
+    def test_context_specific_gating_overrides_global(self):
+        # global disabled, but the event context is explicitly enabled
+        self.icp.set_param(
+            'beast_vendor.allow_requester_recommendation', 'False')
+        self.icp.set_param(
+            'beast_vendor.allow_requester_recommendation_event', 'True')
+        action = self._wizard(context_type='event').action_recommend()
+        self.assertTrue(action['res_id'])
+        # corporate has no context-specific policy → falls back to global (off)
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self._wizard(context_type='corporate').action_recommend()
+
     def test_reuses_existing_partner_and_profile(self):
         self.icp.set_param(
             'beast_vendor.allow_requester_recommendation', 'True')
