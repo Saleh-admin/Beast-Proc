@@ -10,6 +10,12 @@ class BeastProcRequest(models.Model):
         'beast.evaluation', 'pr_id', string='Evaluations', readonly=True)
     evaluation_count = fields.Integer(compute='_compute_evaluation_count')
     committee_count = fields.Integer(compute='_compute_committee_count')
+    allow_requester_response_edit = fields.Boolean(
+        string='Requester May Edit Surveys',
+        tracking=True,
+        help="Set by the buyer: when enabled, the requester may open the "
+             "drag-drop builder to edit the tender's response / engagement "
+             "surveys from the request. The buyer can always edit them.")
     suggested_evaluation_template_id = fields.Many2one(
         'beast.evaluation.template', string='Suggested Tender Template',
         help="The requester may SUGGEST a tender configuration template "
@@ -49,6 +55,18 @@ class BeastProcRequest(models.Model):
                 acts.append({'key': 'committees',
                              'name': _('Committees (%d)') % self.committee_count,
                              'group': _('Evaluation'), 'sequence': 51})
+            is_buyer = (
+                self.env.user.has_group('beast_proc_core.group_role_buyer')
+                or self.env.user.has_group(
+                    'beast_proc_core.group_role_head_procurement')
+                or self.env.user.has_group(
+                    'beast_proc_core.group_beast_admin'))
+            is_requester = self.requester_id == self.env.user
+            if is_buyer or (is_requester
+                            and self.allow_requester_response_edit):
+                acts.append({'key': 'design_surveys',
+                             'name': _('Design Tender Surveys'),
+                             'group': _('Evaluation'), 'sequence': 52})
         return acts
 
     def action_hq_run(self, key):
@@ -60,5 +78,9 @@ class BeastProcRequest(models.Model):
                 'res_model': 'beast.evaluation', 'res_id': ev.id,
                 'view_mode': 'form', 'target': 'current'}
         if key == 'committees':
+            return self.action_view_committees()
+        if key == 'design_surveys':
+            # per-committee surveys are designed from the committees (each
+            # has a drag-drop "Design" button)
             return self.action_view_committees()
         return super().action_hq_run(key)

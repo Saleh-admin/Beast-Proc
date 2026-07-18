@@ -121,7 +121,13 @@
                                    attrs="{'readonly': [('state', '!=', 'not_started')]}"/>
                             <field name="technical_pass_threshold"
                                    attrs="{'readonly': [('technical_locked', '=', True)]}"/>
-                            <field name="applied_template_id" readonly="1"/>
+                            <field name="applied_template_id"
+                                   attrs="{'readonly': [('state', '!=', 'not_started')]}"/>
+                            <button name="action_apply_template" type="object"
+                                    string="Apply Template (regenerate)" class="oe_link"
+                                    groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_tender_admin"
+                                    attrs="{'invisible': [('state', '!=', 'not_started')]}"
+                                    confirm="Regenerate committees and criteria from the selected template? This replaces the current configuration (allowed only before vendors are invited)."/>
                             <field name="template_confirmed" readonly="1"/>
                             <field name="template_confirmed_by_id" readonly="1"
                                    attrs="{'invisible': [('template_confirmed', '=', False)]}"/>

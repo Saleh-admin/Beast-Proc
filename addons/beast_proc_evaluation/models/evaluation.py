@@ -66,9 +66,11 @@ class BeastEvaluation(models.Model):
         'beast.proc.request', string='Purchase Request',
         related='tender_id.pr_id', store=True, index=True, readonly=True)
     applied_template_id = fields.Many2one(
-        'beast.evaluation.template', string='Tender Template', readonly=True,
-        help="The tender configuration template this evaluation was "
-             "generated from (committees / weights / surveys).")
+        'beast.evaluation.template', string='Tender Template',
+        help="The tender configuration template (committees / weights / "
+             "surveys). The buyer picks it on the tender space and clicks "
+             "Apply to (re)generate the configuration — allowed only before "
+             "vendors are invited.")
     template_confirmed = fields.Boolean(
         readonly=True, copy=False,
         help="The buyer confirmed the tender template during tendering.")
@@ -299,6 +301,125 @@ class BeastEvaluation(models.Model):
                          'tendering.')
                 % (rec.applied_template_id.display_name or _('(none)'),
                    self.env.user.name))
+        return True
+
+    # ------------------------------------------------------------------
+    # Tender-configuration template application (buyer picks on the tender
+    # space; re-applies while pre-invite, then locks)
+    # ------------------------------------------------------------------
+    def _resolve_committee_reviewers(self, line):
+        """Named reviewers if configured, else the members of the committee's
+        reviewer role group (active users)."""
+        users = self.env['res.users']
+        if line.reviewer_user_ids:
+            users |= line.reviewer_user_ids
+        elif line.reviewer_role_xmlid:
+            group = self.env.ref(line.reviewer_role_xmlid,
+                                 raise_if_not_found=False)
+            if group:
+                users |= group.users.filtered('active')
+        return users
+
+    def _apply_template(self, template, playbook=None, regenerate=False):
+        """Apply a tender-configuration template: response template + criteria
+        + committees (with reviewers, is_approving, surveys). regenerate=True
+        clears the existing draft criteria/committees first (used when the
+        buyer re-picks the template on the tender space, pre-invite only)."""
+        self.ensure_one()
+        tender = self.tender_id
+        Criterion = self.env['beast.tender.criterion'].sudo()
+        Committee = self.env['beast.committee'].sudo()
+        Member = self.env['beast.committee.member'].sudo()
+        CommitteeSurvey = self.env['beast.committee.survey'].sudo()
+        if regenerate:
+            self.committee_ids.sudo().unlink()
+            tender.sudo().criteria_ids.unlink()
+        if template and template.response_template_code and (
+                regenerate or not tender.template_id):
+            rt = self.env['beast.response.template'].sudo().resolve_by_code(
+                template.response_template_code)
+            if rt:
+                tender.sudo().write({'template_id': rt.id})
+        if template and not tender.criteria_ids:
+            for crit in template.criterion_ids:
+                Criterion.create({
+                    'tender_id': tender.id, 'name': crit.name,
+                    'kind': crit.kind, 'weight': crit.weight,
+                    'section': crit.section, 'sequence': crit.sequence})
+        if template:
+            self.sudo().write({
+                'technical_pass_threshold': template.technical_pass_threshold,
+                'applied_template_id': template.id})
+        committee_lines = list(template.committee_ids) if template else []
+        if not committee_lines and playbook and playbook.committee_required:
+            committee_lines = [None]
+        lead = None
+        for line in committee_lines:
+            committee = Committee.create({
+                'tender_id': tender.id, 'evaluation_id': self.id,
+                'name': line.name if line else _('Evaluation Committee'),
+                'committee_type': line.committee_type if line else False,
+                'weight': line.weight if line else 100.0,
+                'is_approving': bool(line.is_approving) if line else False,
+                'quorum_count': max(3, (line.quorum_count if line else 3))})
+            reviewers = self._resolve_committee_reviewers(line) if line \
+                else self.env['res.users']
+            for index, user in enumerate(reviewers):
+                Member.create({
+                    'committee_id': committee.id, 'user_id': user.id,
+                    'role': 'chair' if index == 0 else 'voting'})
+            for sline in (line.survey_line_ids if line
+                          else self.env['beast.evaluation.template.survey']):
+                CommitteeSurvey.create({
+                    'committee_id': committee.id,
+                    'survey_id': sline.survey_id.id, 'kind': sline.kind,
+                    'weight': sline.weight or 100.0, 'sequence': sline.sequence})
+            is_technical = line and (line.committee_type or '').lower() \
+                == 'technical'
+            if lead is None or is_technical:
+                lead = committee
+        if lead:
+            self.sudo().write({'committee_id': lead.id})
+        return True
+
+    def action_apply_template(self):
+        """Buyer re-picks/applies the tender-configuration template on the
+        tender space. Allowed only pre-invitation + before the evaluation
+        starts (regenerating committees is destructive)."""
+        self.ensure_one()
+        if not (self.env.su
+                or self.env.user.has_group('beast_proc_core.group_role_buyer')
+                or self.env.user.has_group(
+                    'beast_proc_core.group_role_tender_admin')
+                or self.env.user.has_group(
+                    'beast_proc_core.group_beast_admin')):
+            self._raise('APR-001',
+                        _('Applying the tender template is a buyer action.'),
+                        _('Route to the buyer / tender admin.'),
+                        _('Procurement Buyer'))
+        if self.state != 'not_started':
+            self._raise('THR-001',
+                        _('The template can only be (re)applied before the '
+                          'evaluation starts.'),
+                        _('Apply it earlier in the flow.'),
+                        _('Procurement Buyer'))
+        if self.tender_id.invitation_ids:
+            self._raise('THR-001',
+                        _('Vendors have already been invited — the tender '
+                          'configuration is locked.'),
+                        _('Cancel invitations to change the template.'),
+                        _('Procurement Buyer'))
+        if not self.applied_template_id:
+            self._raise('ATT-001',
+                        _('Select a tender-configuration template first.'),
+                        _('Pick a template.'), _('Procurement Buyer'))
+        self._apply_template(self.applied_template_id, regenerate=True)
+        self.sudo().beast_audit(
+            'EVA-TEMPLATE-APPLY',
+            new_value=self.applied_template_id.code or '',
+            reason=_('Tender template %s applied on the tender space by %s '
+                     '(committees/criteria regenerated).')
+            % (self.applied_template_id.display_name, self.env.user.name))
         return True
 
     def action_start(self):

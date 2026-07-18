@@ -17,6 +17,8 @@
             <xpath expr="//field[@name='spend_pool_id']" position="after">
                 <field name="suggested_evaluation_template_id"
                        attrs="{'readonly': [('state', 'not in', ('draft', 'returned', 'sourcing', 'tendering'))]}"/>
+                <field name="allow_requester_response_edit"
+                       groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
             </xpath>
             <xpath expr="//page[@name='page_approvals']" position="after">
                 <page string="Evaluation" name="page_evaluation"

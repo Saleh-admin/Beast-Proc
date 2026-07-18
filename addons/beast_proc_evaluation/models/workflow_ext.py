@@ -55,75 +55,10 @@ class BeastSourcingCaseEval(models.Model):
             Template.resolve_by_code(playbook.evaluation_template_code)
             if playbook else Template.browse())
 
-        # survey propagation: attach the resolved response template
-        if template and template.response_template_code and not tender.template_id:
-            rt = self.env['beast.response.template'].sudo().resolve_by_code(
-                template.response_template_code)
-            if rt:
-                tender.template_id = rt.id
-
-        # criteria from the template → the tender (draft = editable)
-        if template and not tender.criteria_ids:
-            Criterion = self.env['beast.tender.criterion'].sudo()
-            for crit in template.criterion_ids:
-                Criterion.create({
-                    'tender_id': tender.id, 'name': crit.name,
-                    'kind': crit.kind, 'weight': crit.weight,
-                    'section': crit.section, 'sequence': crit.sequence,
-                })
-
-        eval_vals = {'tender_id': tender.id}
-        if template:
-            eval_vals['technical_pass_threshold'] = \
-                template.technical_pass_threshold
-            eval_vals['applied_template_id'] = template.id
-        evaluation = Evaluation.create(eval_vals)
-
-        # committees from the template (or one default when the pool
-        # mandates a committee but the template defines none)
-        committee_lines = list(template.committee_ids) if template else []
-        if not committee_lines and playbook and playbook.committee_required:
-            committee_lines = [None]  # sentinel → one default committee
-        Committee = self.env['beast.committee'].sudo()
-        Member = self.env['beast.committee.member'].sudo()
-        lead = None
-        for line in committee_lines:
-            committee = Committee.create({
-                'tender_id': tender.id,
-                'evaluation_id': evaluation.id,
-                'name': line.name if line else _('Evaluation Committee'),
-                'committee_type': line.committee_type if line else False,
-                'weight': line.weight if line else 100.0,
-                'is_approving': bool(line.is_approving) if line else False,
-                'quorum_count': max(3, (line.quorum_count if line else 3)),
-            })
-            reviewers = self._resolve_committee_reviewers(line) if line \
-                else self.env['res.users']
-            for index, user in enumerate(reviewers):
-                Member.create({
-                    'committee_id': committee.id,
-                    'user_id': user.id,
-                    'role': 'chair' if index == 0 else 'voting',
-                })
-            # phase 2C.1: instantiate the template committee's surveys
-            # (self / vendor / engagement, weighted) onto the live committee
-            CommitteeSurvey = self.env['beast.committee.survey'].sudo()
-            for sline in (line.survey_line_ids if line
-                          else self.env['beast.evaluation.template.survey']):
-                CommitteeSurvey.create({
-                    'committee_id': committee.id,
-                    'survey_id': sline.survey_id.id,
-                    'kind': sline.kind, 'weight': sline.weight,
-                    'sequence': sline.sequence,
-                })
-            # the Technical committee (else the first) leads the overall
-            # endorsement / closure pack
-            is_technical = line and (line.committee_type or '').lower() \
-                == 'technical'
-            if lead is None or is_technical:
-                lead = committee
-        if lead:
-            evaluation.committee_id = lead.id
+        # criteria + committees + surveys + response template are applied by
+        # the evaluation (shared with the buyer's tender-space re-apply)
+        evaluation = Evaluation.create({'tender_id': tender.id})
+        evaluation._apply_template(template, playbook=playbook)
 
         self.beast_audit(
             'SRC-EVAL-AUTOGEN', new_value=str(evaluation.id),
@@ -132,7 +67,7 @@ class BeastSourcingCaseEval(models.Model):
                      'does not hand-create evaluations.')
             % (self.selected_route,
                template.code if template else _('(none — defaults)'),
-               len(committee_lines),
+               len(evaluation.committee_ids),
                tender.template_id.display_name if tender.template_id
                else _('(unset)')))
         return evaluation

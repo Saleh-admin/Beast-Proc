@@ -6,3 +6,4 @@ from . import test_weighted_scoring
 from . import test_committee_surveys
 from . import test_survey_builder
 from . import test_committee_decision
+from . import test_template_governance
