@@ -37,6 +37,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'data/beast_matrix_template_data.xml',
         'data/beast_notification_template_data.xml',
         'data/beast_spend_pool_data.xml',
+        'data/beast.spend.pool.csv',
         'data/beast_procurement_playbook_data.xml',
         'views/menu.xml',
         'views/beast_tcode_views.xml',

@@ -68,6 +68,30 @@ class TestSpendPool(TransactionCase):
         self.assertNotIn('default_route', self.Playbook._fields)
         self.assertNotIn('route_is_mandatory', self.Playbook._fields)
 
+    def test_mdlbeast_taxonomy_seeded(self):
+        """The approved 15-domain MDLBEAST taxonomy is seeded and well-formed."""
+        domains = self.Pool.search([('level', '=', 'domain'),
+                                    ('code', '=like', 'D%')])
+        self.assertEqual(len(domains), 15)
+        # spot-check a full chain: Event Production > Audio > PA & line-array
+        pa = self.env.ref('beast_proc_core.sp_d01_c1_s1')
+        self.assertEqual(pa.level, 'subcategory')
+        self.assertEqual(pa.parent_id.name, 'Staging & Rigging')
+        self.assertEqual(pa.parent_id.parent_id.code, 'D01')
+        self.assertIn('Event Production', pa.complete_name)
+        # domains carry a UNSPSC reference; a catalogue item may classify to
+        # a subcategory node
+        d01 = self.env.ref('beast_proc_core.sp_d01')
+        self.assertTrue(d01.unspsc_segment)
+        # every category sits under a domain, every subcategory under a category
+        cats = self.Pool.search([('level', '=', 'category'),
+                                 ('code', '=like', 'D%')])
+        self.assertTrue(all(c.parent_id.level == 'domain' for c in cats))
+        subs = self.Pool.search([('level', '=', 'subcategory'),
+                                 ('code', '=like', 'D%')])
+        self.assertTrue(subs)
+        self.assertTrue(all(s.parent_id.level == 'category' for s in subs))
+
     def test_code_unique(self):
         from psycopg2 import IntegrityError
         from odoo.tools import mute_logger
