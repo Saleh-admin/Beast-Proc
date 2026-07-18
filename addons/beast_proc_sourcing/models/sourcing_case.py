@@ -278,7 +278,7 @@ class BeastSourcingCase(models.Model):
                                   'version (ZCFG01, maker-checker).'),
                 owner=_('System Administrator'),
                 reference='SOURCING.ROUTES')
-        policy = {'bands': [], 'params': {},
+        policy = {'bands': [], 'params': {}, 'conditions': [],
                   'version_ref': '%s v%s' % (version.code, version.version)}
         for rule in version.rule_ids.filtered('active').sorted('sequence'):
             if rule.action_type == 'route_band':
@@ -292,6 +292,16 @@ class BeastSourcingCase(models.Model):
                         'route': payload['route'],
                         'max_sar': float(payload.get('max_sar') or 0.0),
                     })
+            elif rule.action_type == 'route_condition':
+                # a configurable rule that constrains the route from the FULL
+                # context (department / event / emergency / category / amount);
+                # outcome JSON: {"match": {...}, "effect": {...}}
+                try:
+                    payload = json.loads(rule.outcome or '{}')
+                except ValueError:
+                    payload = {}
+                payload.setdefault('name', rule.name)
+                policy['conditions'].append(payload)
             elif rule.action_type == 'param':
                 policy['params'][rule.name] = rule.outcome
         policy['lead_days'] = int(policy['params'].get('lead_days') or 0)
@@ -324,6 +334,38 @@ class BeastSourcingCase(models.Model):
         if unbounded:
             return unbounded
         return policy['bands'][-1], len(policy['bands']) - 1
+
+    @api.model
+    def _route_condition_matches(self, cond, pr, amount, categories,
+                                 emergency):
+        """A route_condition matches when EVERY key it specifies matches the
+        request context (AND). An empty match never applies (a blank rule
+        must not pin every request)."""
+        match = cond.get('match') or {}
+        if not match:
+            return False
+        if 'context_type' in match and \
+                match['context_type'] != pr.context_type:
+            return False
+        if 'department' in match:
+            dep = (pr.department_id.name or '').strip().lower()
+            if str(match['department']).strip().lower() != dep:
+                return False
+        if 'category' in match:
+            cats = [c.lower() for c in categories]
+            if str(match['category']).strip().lower() not in cats:
+                return False
+        if 'emergency' in match and bool(match['emergency']) != emergency:
+            return False
+        if 'event' in match and \
+                bool(match['event']) != bool(getattr(pr, 'event_id', False)):
+            return False
+        if 'min_amount' in match and amount < float(match['min_amount']):
+            return False
+        if 'max_amount' in match and match['max_amount'] and \
+                amount > float(match['max_amount']):
+            return False
+        return True
 
     def _count_qualified_vendors(self, category):
         """Invitable (qualified + unrestricted) vendor profiles whose category
@@ -411,6 +453,29 @@ class BeastSourcingCase(models.Model):
         if playbook:
             basis_lines.append(_("Strategy playbook applied: %s.")
                                % playbook.display_name)
+
+        # Full-context routing: the engine evaluates ALL applicable context
+        # (spec "Spend Pool, Catalogue and PR Hub Correction" item 1). Enumerate
+        # the signals so the basis is auditable; a configured route_condition
+        # (below) may act on any of them. The route stays resolved by the
+        # engine — no single input owns it.
+        emergency = bool(getattr(pr, 'business_continuity', False)
+                         or getattr(pr, 'epa_recommended', False))
+        fin_dims = [pr[f].display_name for f in (
+            'analytic_account_ids_level_1', 'analytic_account_ids_level_2',
+            'analytic_account_ids_level_3')
+            if f in pr._fields and pr[f]]
+        basis_lines.append(_(
+            "Context evaluated — department: %s; event: %s; emergency: %s; "
+            "category(ies): %s; amount: %s SAR; need-by: %s; financial "
+            "dimensions: %s.") % (
+            pr.department_id.display_name if pr.department_id else _('(none)'),
+            pr.event_id.display_name if getattr(pr, 'event_id', False)
+            else _('(none)'),
+            _('yes') if emergency else _('no'),
+            cats_label, amount, pr.need_date or _('(unset)'),
+            ', '.join(fin_dims) or _('(none)')))
+
         if len(categories) > 1:
             basis_lines.append(_(
                 'Multi-category requirement (%s): every category is '
@@ -477,10 +542,43 @@ class BeastSourcingCase(models.Model):
                         % (dict(ROUTES).get(recommended, recommended), amount,
                            band['name']))
 
+        # d. Configurable route conditions over the FULL context — the first
+        #    matching condition may pin the route, raise the vendor floor, or
+        #    force market validation. Documented like any other departure; a
+        #    pin never overrides a framework call-off.
+        force_mv = False
+        for cond in policy['conditions']:
+            if not self._route_condition_matches(
+                    cond, pr, amount, categories, emergency):
+                continue
+            effect = cond.get('effect', {})
+            if effect.get('pin_route') and not matched_fw:
+                new_route = effect['pin_route']
+                basis_lines.append(_(
+                    "Route condition '%s' PINS route %s from context; "
+                    "overrides the value-band recommendation %s.") % (
+                    cond.get('name'),
+                    dict(ROUTES).get(new_route, new_route),
+                    dict(ROUTES).get(recommended, recommended)))
+                recommended = new_route
+            if effect.get('min_qualified_vendors'):
+                floor = int(effect['min_qualified_vendors'])
+                if floor > threshold:
+                    threshold = floor
+                    basis_lines.append(_(
+                        "Route condition '%s' raises the qualified-vendor "
+                        "floor to %s.") % (cond.get('name'), floor))
+            if effect.get('force_market_validation'):
+                force_mv = True
+                basis_lines.append(_(
+                    "Route condition '%s' forces market validation.")
+                    % cond.get('name'))
+            break  # first matching condition wins
+
         # Qualified-vendor threshold (flow 9.4 step 5): keep the
         # recommendation, flag market validation when below the minimum.
-        needs_mv = (recommended in COMPETITIVE_ROUTES
-                    and vendor_count < threshold)
+        needs_mv = force_mv or (recommended in COMPETITIVE_ROUTES
+                                and vendor_count < threshold)
         if needs_mv:
             basis_lines.append(_(
                 'MARKET VALIDATION REQUIRED: only %s qualified vendor(s) are '

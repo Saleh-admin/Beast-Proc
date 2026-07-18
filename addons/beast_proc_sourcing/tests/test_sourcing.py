@@ -500,3 +500,35 @@ class TestSourcingRoute(TransactionCase):
         self.assertEqual(case.min_vendor_threshold, 99)
         self.assertTrue(case.needs_market_validation)
         self.assertIn('Strategy playbook applied', case.recommendation_basis)
+
+    def test_route_condition_evaluates_full_context(self):
+        """A configurable route_condition constrains the route from the full
+        context (here: emergency → pin direct_urgent + force market
+        validation). Route stays engine-resolved; the pool never owns it."""
+        import json
+        self.policy_version.sudo().write({'status': 'draft'})
+        self.policy_version.sudo().write({'rule_ids': [(0, 0, {
+            'name': 'EMERGENCY-DIRECT', 'action_type': 'route_condition',
+            'sequence': 100,
+            'outcome': json.dumps({
+                'match': {'emergency': True},
+                'effect': {'pin_route': 'direct_urgent',
+                           'force_market_validation': True}}),
+        })]})
+        self.policy_version.sudo().write({'status': 'published'})
+
+        # non-emergency 50k → value band direct_low (condition doesn't match)
+        pr = self._make_pr_in_sourcing(50000.0)
+        case = self._case_for(pr)
+        case.action_assess_route()
+        self.assertEqual(case.recommended_route, 'direct_low')
+        self.assertIn('Context evaluated', case.recommendation_basis)
+
+        # emergency PR → the condition pins direct_urgent + forces market val
+        pr2 = self._make_pr_in_sourcing(50000.0)
+        pr2.sudo().write({'business_continuity': True})
+        case2 = self._case_for(pr2)
+        case2.action_assess_route()
+        self.assertEqual(case2.recommended_route, 'direct_urgent')
+        self.assertIn('PINS route', case2.recommendation_basis)
+        self.assertTrue(case2.needs_market_validation)
