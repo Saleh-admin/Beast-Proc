@@ -9,6 +9,56 @@ they are being built now.
 
 ---
 
+## Bucket list — requested 2026-07-19
+
+### AI assistant / chatbot — create records from a prompt
+- **Business value:** conversational record creation ("draft a PR for 5 laptops
+  for Marketing") from natural language; the bot fills a **draft** record, shows
+  a **preview**, the user confirms, then the normal rules run (catalogue-only
+  lines, FD resolution, budget/DOA matrix, workflow, audit). A UI over the
+  existing engines — never a bypass.
+- **Route decision:** on-prem deterministic (no data egress, guided phrasing) vs
+  Claude-API-backed (true NL, multi-step; PR content leaves the network — a
+  MDLBEAST data-governance call) vs self-hosted model. Make the provider
+  pluggable.
+- **Grounding (key to usefulness):** `catalogue.search_catalogue`, spend
+  taxonomy, dept/event lookups, `beast.fd.rule` — all already built; the bot
+  proposes, the platform validates.
+- **Likely models:** new `beast.assistant.session` / `.message` + an extensible
+  intent dispatcher mirroring Action HQ (`_assistant_intents` / `assistant_run`,
+  each module contributes). Reuses the catalogue-search + scope-package + vendor
+  wizards.
+- **Guardrails:** preview-before-create, acting-user ACLs respected, never
+  auto-submit (leave draft for the requester), every bot-created record audited.
+- **Complexity:** Medium (deterministic) / Medium-High (LLM + guardrails).
+
+### Duplicate a workflow build + auto-generate its code
+- **Business value:** clone an existing `beast.workflow.definition` (stages,
+  approvers, rules) as a starting point instead of rebuilding; auto-generate a
+  unique code, appending a suffix/increment when it would collide (plus "an
+  extra something if necessary").
+- **Likely models:** `beast.workflow.definition` (copy() override for code
+  auto-gen + deep-copy of stages/rules) + a **Duplicate** action in the
+  workflow-designer client action (ZWFD01).
+- **Existing partial support:** the designer already loads/saves definitions and
+  Odoo `copy()` exists — the gap is unique-code generation + a designer button.
+- **Complexity:** Low.
+
+### Consolidate workflow ROUTES into the workflow builder
+- **Business value:** configure route preconditions (Context + Department →
+  workflow/path + allowed sourcing routes + required scope packages) INSIDE the
+  visual builder, not a separate Configuration menu — "configure it all in the
+  builder." (They are separate today only as a sequencing artifact: the designer
+  ZWFD01 predates the batch-2D route engine.)
+- **Likely models:** surface/edit `beast.workflow.route` within the workflow
+  designer; extend `designer_load` / `designer_save` to include the definition's
+  routes.
+- **Existing partial support:** both exist and work separately — just not
+  unified in one authoring surface.
+- **Complexity:** Low-Medium (designer JS + load/save extension + a routes panel).
+
+---
+
 ## Phase 2 — natural extensions of this iteration
 
 ### Full Procurement Playbook engine
