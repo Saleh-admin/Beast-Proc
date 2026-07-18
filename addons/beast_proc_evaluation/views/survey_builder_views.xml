@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Register the drag-drop engagement-survey builder assets -->
+    <template id="assets_backend_survey_builder" name="beast engagement survey builder assets"
+              inherit_id="web.assets_backend">
+        <xpath expr="." position="inside">
+            <script type="text/javascript"
+                    src="/beast_proc_evaluation/static/src/js/engagement_survey_builder.js"/>
+            <link rel="stylesheet" type="text/css"
+                  href="/beast_proc_evaluation/static/src/css/engagement_survey_builder.css"/>
+        </xpath>
+    </template>
+
+    <!-- Entry point: a "Design (drag-drop)" button on the survey form for
+         engagement surveys, plus the engagement flags + template copy. -->
+    <record id="view_survey_form_engagement_builder" model="ir.ui.view">
+        <field name="name">survey.survey.form.engagement.builder</field>
+        <field name="model">survey.survey</field>
+        <field name="inherit_id" ref="survey.survey_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <field name="is_engagement" invisible="1"/>
+                <field name="is_engagement_template"/>
+                <button name="action_open_engagement_builder" type="object"
+                        string="Design (drag-drop)" class="oe_highlight"
+                        attrs="{'invisible': [('is_engagement_template', '=', True)]}"/>
+                <button name="action_copy_engagement_template" type="object"
+                        string="Copy Template"
+                        attrs="{'invisible': [('is_engagement_template', '=', False)]}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

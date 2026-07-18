@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="beast_proc_evaluation.EngagementSurveyBuilder">
+        <div class="o_esb_root">
+            <div class="o_esb_header">
+                <input type="text" class="o_esb_survey_title"
+                       t-att-value="state.title"
+                       placeholder="Engagement survey title…"/>
+                <div class="o_esb_actions">
+                    <button class="btn btn-primary o_esb_save">Save</button>
+                    <button class="btn btn-secondary o_esb_reload">Reload</button>
+                </div>
+            </div>
+            <div class="o_esb_palette">
+                <span class="o_esb_palette_label">Add:</span>
+                <t t-foreach="state.kinds" t-as="k">
+                    <button class="btn btn-sm btn-outline-primary o_esb_add"
+                            t-att-data-kind="k.kind"><t t-esc="k.label"/></button>
+                </t>
+            </div>
+            <div class="o_esb_canvas">
+                <t t-if="!state.questions.length">
+                    <div class="text-muted o_esb_empty">
+                        No questions yet — add sections and questions above,
+                        drag to reorder.
+                    </div>
+                </t>
+                <t t-foreach="state.questions" t-as="q">
+                    <div t-attf-class="o_esb_card o_esb_kind_{{q.kind}}"
+                         draggable="true" t-att-data-idx="q_index">
+                        <div class="o_esb_card_head">
+                            <span class="o_esb_grip" title="Drag to reorder">&#8942;&#8942;</span>
+                            <span class="o_esb_badge"><t t-esc="q.kind"/></span>
+                            <input type="text" class="o_esb_title"
+                                   t-att-data-idx="q_index" t-att-value="q.title"
+                                   t-attf-placeholder="#{q.kind == 'section' ? 'Section title…' : 'Question…'}"/>
+                            <span class="o_esb_card_tools">
+                                <button class="btn btn-sm o_esb_up" t-att-data-idx="q_index" title="Move up">&#9650;</button>
+                                <button class="btn btn-sm o_esb_down" t-att-data-idx="q_index" title="Move down">&#9660;</button>
+                                <button class="btn btn-sm text-danger o_esb_del" t-att-data-idx="q_index" title="Delete">&#10005;</button>
+                            </span>
+                        </div>
+                        <div class="o_esb_card_body">
+                            <label t-if="q.kind != 'section'" class="o_esb_req">
+                                <input type="checkbox" class="o_esb_required"
+                                       t-att-data-idx="q_index"
+                                       t-att-checked="q.required ? 'checked' : undefined"/>
+                                Required
+                            </label>
+                            <t t-if="q.kind == 'choice' or q.kind == 'multichoice'">
+                                <textarea class="o_esb_answers" t-att-data-idx="q_index"
+                                          placeholder="One option per line"><t t-esc="q.answers.join('\n')"/></textarea>
+                            </t>
+                            <t t-if="q.kind == 'yesno'">
+                                <span class="text-muted">Answers: Yes / No</span>
+                            </t>
+                            <t t-if="q.kind == 'rating'">
+                                <span class="text-muted">Rating scale 1–5</span>
+                            </t>
+                        </div>
+                    </div>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>

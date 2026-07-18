@@ -28,6 +28,10 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/evaluation_views.xml',
         'views/pr_evaluation_views.xml',
         'views/survey_views.xml',
+        'views/survey_builder_views.xml',
+    ],
+    'qweb': [
+        'static/src/xml/engagement_survey_builder.xml',
     ],
     'application': False,
     'installable': True,

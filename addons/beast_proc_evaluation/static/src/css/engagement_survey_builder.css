@@ -1,0 +1,27 @@
+.o_esb_root { padding: 16px; max-width: 900px; margin: 0 auto; }
+.o_esb_header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.o_esb_survey_title { flex: 1; font-size: 20px; font-weight: 600; border: none;
+    border-bottom: 2px solid #0f766e; padding: 4px 2px; }
+.o_esb_survey_title:focus { outline: none; }
+.o_esb_actions { display: flex; gap: 8px; }
+.o_esb_palette { display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+    padding: 8px 10px; background: #f4f6f6; border-radius: 8px; margin-bottom: 14px; }
+.o_esb_palette_label { font-weight: 600; color: #555; margin-right: 4px; }
+.o_esb_empty { padding: 30px; text-align: center; border: 2px dashed #d0d0d0; border-radius: 8px; }
+.o_esb_card { border: 1px solid #e0e0e0; border-left: 4px solid #0f766e;
+    border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; background: #fff;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05); cursor: grab; }
+.o_esb_card.o_esb_kind_section { border-left-color: #6d5a8c; background: #faf9fc; }
+.o_esb_card_head { display: flex; align-items: center; gap: 8px; }
+.o_esb_grip { color: #aaa; cursor: grab; font-weight: 700; letter-spacing: -2px; }
+.o_esb_badge { font-size: 11px; text-transform: uppercase; color: #0f766e;
+    background: #e6f2f0; border-radius: 4px; padding: 1px 6px; font-weight: 600; }
+.o_esb_kind_section .o_esb_badge { color: #6d5a8c; background: #efeaf5; }
+.o_esb_title { flex: 1; border: none; border-bottom: 1px solid #eee; padding: 4px 2px; }
+.o_esb_title:focus { outline: none; border-bottom-color: #0f766e; }
+.o_esb_card_tools { display: flex; gap: 2px; }
+.o_esb_card_tools .btn { padding: 0 6px; line-height: 1.4; }
+.o_esb_card_body { margin-top: 8px; padding-left: 22px; }
+.o_esb_req { font-size: 12px; color: #555; margin-right: 12px; }
+.o_esb_answers { width: 100%; min-height: 56px; border: 1px solid #e0e0e0;
+    border-radius: 6px; padding: 6px; font-size: 13px; }
