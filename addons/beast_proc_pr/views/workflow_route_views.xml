@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_workflow_route_tree" model="ir.ui.view">
+        <field name="name">beast.workflow.route.tree</field>
+        <field name="model">beast.workflow.route</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="sequence" widget="handle"/>
+                <field name="name"/>
+                <field name="context_type"/>
+                <field name="department_id"/>
+                <field name="workflow_code"/>
+                <field name="allowed_sourcing_routes" optional="show"/>
+                <field name="required_doc_types" optional="hide"/>
+                <field name="active" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_workflow_route_form" model="ir.ui.view">
+        <field name="name">beast.workflow.route.form</field>
+        <field name="model">beast.workflow.route</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" placeholder="e.g. Event production route"/></h1></div>
+                    <group>
+                        <group string="Preconditions">
+                            <field name="context_type"/>
+                            <field name="department_id"/>
+                            <field name="sequence"/>
+                            <field name="active"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group string="Resolved path &amp; governance">
+                            <field name="workflow_code"/>
+                            <field name="allowed_sourcing_routes"
+                                   placeholder="rfp,tender (empty = all)"/>
+                            <field name="required_doc_types"
+                                   placeholder="scope_of_work,specification"/>
+                        </group>
+                    </group>
+                    <div class="text-muted">Closest match wins: context + department beats context-only beats a general default. No route matched → BEAST.PR.</div>
+                    <field name="notes" placeholder="Notes..."/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_workflow_route" model="ir.actions.act_window">
+        <field name="name">Workflow Routes (Preconditions)</field>
+        <field name="res_model">beast.workflow.route</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Define a workflow route</p>
+            <p>Preconditions (context + department) compute which workflow/path
+               a request takes, the sourcing paths available and the required
+               scope-package documents. Routes are opt-in — with none defined,
+               requests run the default BEAST.PR lifecycle.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_workflow_route" name="Workflow Routes"
+              parent="beast_proc_core.menu_beast_configuration"
+              action="action_beast_workflow_route" sequence="3"
+              groups="beast_proc_core.group_beast_admin"/>
+</odoo>

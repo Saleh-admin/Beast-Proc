@@ -1339,7 +1339,13 @@ class BeastProcRequest(models.Model):
             instance.resume_after_return(
                 note=_('Resubmitted after correction.'))
         else:
-            self.beast_start_workflow('BEAST.PR')
+            # phase 2D: preconditions (context + department) compute which
+            # workflow/path this request takes; default BEAST.PR when no
+            # route is configured (opt-in, never breaks the default flow)
+            route, workflow_code = self._resolved_workflow_code()
+            if route:
+                self.route_id = route.id
+            self.beast_start_workflow(workflow_code)
         return True
 
     def action_cancel(self):

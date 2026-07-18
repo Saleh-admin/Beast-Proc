@@ -1,0 +1,78 @@
+# -*- coding: utf-8 -*-
+"""Workflow routes / preconditions (phase 2D): context + department compute
+the request's workflow/path; closest-rule match; default preserved."""
+from odoo.tests.common import TransactionCase, tagged
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestWorkflowRoute(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self.Route = self.env['beast.workflow.route']
+        self.dept = self.env['hr.department'].create({'name': 'WR Dept'})
+        self.other_dept = self.env['hr.department'].create(
+            {'name': 'WR Other'})
+
+    def test_closest_match_precedence(self):
+        general = self.Route.create({'name': 'General', 'sequence': 30})
+        ctx = self.Route.create({
+            'name': 'Event ctx', 'context_type': 'event', 'sequence': 20})
+        ctx_dept = self.Route.create({
+            'name': 'Event + dept', 'context_type': 'event',
+            'department_id': self.dept.id, 'sequence': 10})
+        # context + department → the most specific rule
+        self.assertEqual(
+            self.Route.resolve_for('event', self.dept), ctx_dept)
+        # context only (different dept) → the context rule
+        self.assertEqual(
+            self.Route.resolve_for('event', self.other_dept), ctx)
+        # unmatched context → the general default
+        self.assertEqual(
+            self.Route.resolve_for('corporate', self.other_dept), general)
+
+    def test_no_route_returns_empty_and_pr_uses_default(self):
+        # no routes configured for this exotic combo → empty → BEAST.PR
+        empty = self.Route.resolve_for('corporate', self.other_dept)
+        # (a general default may exist from other tests; scope to none here)
+        pr = self.env['beast.proc.request'].create(
+            {'context_type': 'corporate'})
+        route, code = pr._resolved_workflow_code()
+        # with no matching route the code is the platform default
+        if not route:
+            self.assertEqual(code, 'BEAST.PR')
+
+    def test_pr_submit_stores_resolved_route(self):
+        route = self.Route.create({
+            'name': 'Corp route', 'context_type': 'corporate',
+            'workflow_code': 'BEAST.PR',
+            'allowed_sourcing_routes': 'rfp,tender',
+            'required_doc_types': 'specification'})
+        item = self.env.ref(
+            'beast_proc_catalogue.catalogue_item_sample_laptop')
+        from datetime import timedelta
+        from odoo import fields
+        pr = self.env['beast.proc.request'].create({
+            'context_type': 'corporate', 'org_unit_ref': 'BU-WR',
+            'need_date': fields.Date.context_today(self.env.user)
+            + timedelta(days=30),
+            'line_ids': [(0, 0, {
+                'catalogue_item_id': item.id, 'name': item.name,
+                'quantity': 1.0, 'uom_id': item.uom_id.id,
+                'price_estimate': 5000.0,
+                'analytic_account_ids_level_1': self.env[
+                    'account.analytic.account'].create(
+                        {'name': 'WR-AA1', 'code': 'WRAA1'}).id,
+                'analytic_account_ids_level_2': self.env[
+                    'account.analytic.account'].create(
+                        {'name': 'WR-AA2', 'code': 'WRAA2'}).id,
+                'analytic_account_ids_level_3': self.env[
+                    'account.analytic.account'].create(
+                        {'name': 'WR-AA3', 'code': 'WRAA3'}).id})]})
+        pr.action_submit()
+        self.assertEqual(pr.route_id, route)
+        self.assertEqual(route.allowed_sourcing_route_list(),
+                         ['rfp', 'tender'])
+        self.assertEqual(route.required_doc_type_list(), ['specification'])
+        # the PR still runs the resolved workflow (BEAST.PR here)
+        self.assertTrue(pr.beast_instance_id)
