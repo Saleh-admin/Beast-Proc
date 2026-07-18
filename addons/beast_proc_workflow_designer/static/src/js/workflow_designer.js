@@ -13,9 +13,13 @@ var WorkflowDesigner = AbstractAction.extend({
     events: {
         'change .o_wfd_selector': '_onSelectWorkflow',
         'click .o_wfd_new': '_onNewWorkflow',
+        'click .o_wfd_duplicate': '_onDuplicate',
         'click .o_wfd_edit_wf': '_onEditWorkflow',
         'click .o_wfd_save': '_onSave',
         'click .o_wfd_reload': '_onReload',
+        'click .o_wfd_route_chip': '_onSelectRoute',
+        'click .o_wfd_add_route': '_onAddRoute',
+        'click .o_wfd_del_route': '_onDeleteRoute',
         'click .o_wfd_stage_card': '_onSelectStage',
         'click .o_wfd_add_stage': '_onAddStage',
         'click .o_wfd_add_approval': '_onAddApproval',
@@ -52,29 +56,40 @@ var WorkflowDesigner = AbstractAction.extend({
             method: 'designer_load',
             args: [workflowId || false],
         }).then(function (data) {
-            self.state = {
-                workflows: data.workflows,
-                groups: data.groups,
-                users: data.users,
-                workflow: data.workflow || {
-                    id: false, code: '', name: '', model_name: '',
-                    entry_state: 'draft', exit_state: 'closed',
-                },
-                stages: (data.stages || []).map(function (s) {
-                    s._uid = ++uidCounter;
-                    return s;
-                }),
-                rules: (data.rules || []).map(function (r) {
-                    r._uid = ++uidCounter;
-                    return r;
-                }),
-                deletedStageIds: [],
-                deletedRuleIds: [],
-                dirty: false,
-                sel: {type: 'workflow'},
-            };
-            self._renderCanvas();
+            self._applyLoad(data);
         });
+    },
+
+    _applyLoad: function (data) {
+        this.state = {
+            workflows: data.workflows,
+            groups: data.groups,
+            users: data.users,
+            workflow: data.workflow || {
+                id: false, code: '', name: '', model_name: '',
+                entry_state: 'draft', exit_state: 'closed',
+            },
+            stages: (data.stages || []).map(function (s) {
+                s._uid = ++uidCounter;
+                return s;
+            }),
+            rules: (data.rules || []).map(function (r) {
+                r._uid = ++uidCounter;
+                return r;
+            }),
+            routes: (data.routes || []).map(function (r) {
+                r._uid = ++uidCounter;
+                return r;
+            }),
+            departments: data.departments || [],
+            hasRoutes: !!data.has_routes,
+            deletedStageIds: [],
+            deletedRuleIds: [],
+            deletedRouteIds: [],
+            dirty: false,
+            sel: {type: 'workflow'},
+        };
+        this._renderCanvas();
     },
 
     _payload: function () {
@@ -114,8 +129,20 @@ var WorkflowDesigner = AbstractAction.extend({
                         approver_user_id: r.approver_user_id || false,
                     };
                 }),
+            routes: st.routes.map(function (r) {
+                return {
+                    id: r.id, name: r.name || false,
+                    sequence: parseInt(r.sequence, 10) || 10,
+                    context_type: r.context_type || false,
+                    department_id: r.department_id || false,
+                    allowed_sourcing_routes: r.allowed_sourcing_routes || false,
+                    required_doc_types: r.required_doc_types || false,
+                    allow_dimension_override: !!r.allow_dimension_override,
+                };
+            }),
             deleted_stage_ids: st.deletedStageIds,
             deleted_rule_ids: st.deletedRuleIds,
+            deleted_route_ids: st.deletedRouteIds,
         };
     },
 
@@ -183,6 +210,22 @@ var WorkflowDesigner = AbstractAction.extend({
         var uid = this.state.sel.uid;
         return this.state.rules.find(function (r) { return r._uid === uid; });
     },
+    selRoute: function () {
+        var uid = this.state.sel.uid;
+        return this.state.routes.find(function (r) { return r._uid === uid; });
+    },
+    isSelectedRoute: function (r) {
+        return this.state.sel.type === 'route' && this.state.sel.uid === r._uid;
+    },
+    deptName: function (id) {
+        var d = this.state.departments.find(function (x) { return x.id === id; });
+        return d ? d.name : '';
+    },
+    routeLabel: function (r) {
+        var ctx = r.context_type || _t('any context');
+        var dep = r.department_id ? this.deptName(r.department_id) : _t('any dept');
+        return ctx + ' · ' + dep;
+    },
 
     // ------------------------------------------------------------------
     // handlers
@@ -207,6 +250,69 @@ var WorkflowDesigner = AbstractAction.extend({
 
     _onEditWorkflow: function () {
         this.state.sel = {type: 'workflow'};
+        this._renderCanvas();
+    },
+
+    _onDuplicate: function () {
+        var self = this;
+        if (!this.state.workflow.id) {
+            window.alert(_t('Save the workflow before duplicating it.'));
+            return;
+        }
+        if (this.state.dirty &&
+            !window.confirm(_t('Discard unsaved changes and duplicate the saved version?'))) {
+            return;
+        }
+        return this._rpc({
+            model: 'beast.workflow.definition',
+            method: 'designer_duplicate',
+            args: [this.state.workflow.id],
+        }).then(function (data) {
+            self._applyLoad(data);
+            if (self.displayNotification) {
+                self.displayNotification({
+                    title: _t('Workflow duplicated'),
+                    message: _t('A copy was created with a new code — edit and save it.'),
+                    type: 'success',
+                });
+            }
+        });
+    },
+
+    _onSelectRoute: function (ev) {
+        ev.stopPropagation();
+        var uid = parseInt($(ev.currentTarget).data('rtuid'), 10);
+        this.state.sel = {type: 'route', uid: uid};
+        this._renderCanvas();
+    },
+
+    _onAddRoute: function () {
+        if (!this.state.hasRoutes) {
+            window.alert(_t('Workflow routes require the Procurement (PR) module.'));
+            return;
+        }
+        var r = {
+            id: false, name: _t('New route'), sequence: 10,
+            context_type: '', department_id: false,
+            allowed_sourcing_routes: '', required_doc_types: '',
+            allow_dimension_override: false, _uid: ++uidCounter,
+        };
+        this.state.routes.push(r);
+        this.state.sel = {type: 'route', uid: r._uid};
+        this.state.dirty = true;
+        this._renderCanvas();
+    },
+
+    _onDeleteRoute: function (ev) {
+        ev.stopPropagation();
+        var uid = parseInt($(ev.currentTarget).closest('.o_wfd_route_chip').data('rtuid'), 10);
+        var r = this.state.routes.find(function (x) { return x._uid === uid; });
+        if (!r) { return; }
+        if (!window.confirm(_t('Remove this workflow route?'))) { return; }
+        if (r.id) { this.state.deletedRouteIds.push(r.id); }
+        this.state.routes = this.state.routes.filter(function (x) { return x._uid !== uid; });
+        if (this.isSelectedRoute(r)) { this.state.sel = {type: 'workflow'}; }
+        this.state.dirty = true;
         this._renderCanvas();
     },
 
@@ -349,7 +455,9 @@ var WorkflowDesigner = AbstractAction.extend({
         if ($el.is(':checkbox')) {
             value = $el.prop('checked');
         } else if ($el.is('select') &&
-                   (field === 'approver_group_id' || field === 'approver_user_id')) {
+                   (field === 'approver_group_id' ||
+                    field === 'approver_user_id' ||
+                    field === 'department_id')) {
             value = parseInt($el.val(), 10) || false;
         } else {
             value = $el.val();
@@ -360,6 +468,8 @@ var WorkflowDesigner = AbstractAction.extend({
             target = this.state.workflow;
         } else if (sel.type === 'stage') {
             target = this.selStage();
+        } else if (sel.type === 'route') {
+            target = this.selRoute();
         } else {
             target = this.selRule();
             if (target) { target._touched = true; }

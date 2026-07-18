@@ -21,6 +21,11 @@ STAGE_FIELDS = ('code', 'name', 'owner_group_xmlid', 'is_approval',
 RULE_FIELDS = ('stage_code', 'sequence', 'value_from', 'value_to', 'mode',
                'quorum_count', 'risk', 'context_applicability',
                'approver_group_id', 'approver_user_id')
+#: workflow-route preconditions, configured IN the builder (guarded — the
+#: designer works without beast_proc_pr installed).
+ROUTE_FIELDS = ('name', 'sequence', 'context_type', 'department_id',
+                'allowed_sourcing_routes', 'required_doc_types',
+                'allow_dimension_override')
 
 
 class BeastWorkflowDefinition(models.Model):
@@ -60,6 +65,53 @@ class BeastWorkflowDefinition(models.Model):
         return out
 
     # ------------------------------------------------------------------
+    # duplicate a workflow build (auto-generate a unique code)
+    # ------------------------------------------------------------------
+    def _designer_unique_code(self, base):
+        """A unique workflow code, appending -COPY / -COPY2 … on collision."""
+        Def = self.env['beast.workflow.definition'].with_context(
+            active_test=False)
+        base = (base or 'WORKFLOW').strip()
+        candidate = '%s-COPY' % base
+        n = 1
+        while Def.search_count([('code', '=', candidate)]):
+            n += 1
+            candidate = '%s-COPY%d' % (base, n)
+        return candidate
+
+    def copy(self, default=None):
+        self.ensure_one()
+        default = dict(default or {})
+        default.setdefault('code', self._designer_unique_code(self.code))
+        default.setdefault('name', _('%s (copy)') % (self.name or self.code))
+        new = super().copy(default)
+        # deep-copy the stages (one2many is not copied by default)
+        if not new.stage_ids:
+            for stage in self.stage_ids.sorted(lambda s: (s.sequence, s.id)):
+                stage.copy({'workflow_id': new.id})
+        return new
+
+    @api.model
+    def designer_duplicate(self, workflow_id):
+        """Clone a workflow build as a starting point and return the new
+        canvas. Approver rules stay in the matrix (keyed by stage code); the
+        copy shares them until its stage codes are changed."""
+        self._designer_check_access()
+        wf = self.browse(workflow_id).exists()
+        if not wf:
+            raise UserError(_(
+                'Error Code: CFG-001\nReason: The workflow to duplicate no '
+                'longer exists.\nRequired Action: Reload the designer.\n'
+                'Owner: BEAST Administrator'))
+        new = wf.copy()
+        self.env['beast.audit.event'].log(
+            'beast.workflow.definition', new.id, 'WFD-DUPLICATE',
+            user_id=self.env.user.id,
+            reason=_('Workflow duplicated from %s → %s (visual designer).')
+            % (wf.code, new.code))
+        return self.designer_load(new.id)
+
+    # ------------------------------------------------------------------
     # load
     # ------------------------------------------------------------------
     @api.model
@@ -76,6 +128,12 @@ class BeastWorkflowDefinition(models.Model):
             'workflow': None,
             'stages': [],
             'rules': [],
+            'routes': [],
+            'departments': (
+                self.env['hr.department'].search_read(
+                    [], ['name'], order='name', limit=500)
+                if 'hr.department' in self.env else []),
+            'has_routes': 'beast.workflow.route' in self.env,
         }
         wf = self.browse(workflow_id).exists() if workflow_id else self.browse()
         if not wf:
@@ -113,6 +171,21 @@ class BeastWorkflowDefinition(models.Model):
                 'group_name': r.approver_group_id.name or '',
                 'user_name': r.approver_user_id.name or '',
             } for r in rules]
+        # workflow routes (preconditions) for this workflow, configured in the
+        # builder — keyed by workflow_code (guarded: beast_proc_pr optional)
+        Route = self.env.get('beast.workflow.route')
+        if Route is not None and wf.code:
+            routes = Route.search([('workflow_code', '=', wf.code)],
+                                  order='sequence, id')
+            payload['routes'] = [{
+                'id': r.id, 'name': r.name, 'sequence': r.sequence,
+                'context_type': r.context_type or '',
+                'department_id': r.department_id.id or False,
+                'department_name': r.department_id.name or '',
+                'allowed_sourcing_routes': r.allowed_sourcing_routes or '',
+                'required_doc_types': r.required_doc_types or '',
+                'allow_dimension_override': r.allow_dimension_override,
+            } for r in routes]
         return payload
 
     # ------------------------------------------------------------------
@@ -194,6 +267,26 @@ class BeastWorkflowDefinition(models.Model):
                 rule.write(rule_vals)
             else:
                 Matrix.create(rule_vals)
+
+        # workflow routes (preconditions) — configured in the builder, keyed to
+        # this workflow's code (guarded: beast_proc_pr optional)
+        Route = self.env.get('beast.workflow.route')
+        if Route is not None:
+            for rid in payload.get('deleted_route_ids') or []:
+                route = Route.browse(rid).exists()
+                if route:
+                    route.unlink()
+            for r in payload.get('routes') or []:
+                route_vals = {k: r.get(k) for k in ROUTE_FIELDS}
+                route_vals['workflow_code'] = wf.code
+                route_vals['context_type'] = r.get('context_type') or False
+                route_vals['department_id'] = r.get('department_id') or False
+                route_vals['name'] = r.get('name') or _('Route')
+                route = Route.browse(r.get('id') or 0).exists()
+                if route:
+                    route.write(route_vals)
+                else:
+                    Route.create(route_vals)
 
         self.env['beast.audit.event'].log(
             'beast.workflow.definition', wf.id, 'WFD-SAVE',

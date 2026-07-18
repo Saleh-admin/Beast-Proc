@@ -84,3 +84,15 @@
 .o_wfd_editor .form-group { margin-bottom: 10px; }
 .o_wfd_editor .form-row-2 { display: flex; gap: 8px; }
 .o_wfd_editor .form-row-2 .form-group { flex: 1; }
+
+/* Routes strip (preconditions configured in the builder) */
+.o_wfd_routes { margin-top: 14px; padding: 10px 12px; border: 1px dashed #cfd8dc;
+    border-radius: 8px; background: #fbfdfd; }
+.o_wfd_routes_head { font-weight: 600; color: #37474f; margin-bottom: 8px; }
+.o_wfd_routes_chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.o_wfd_route_chip { display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border: 1px solid #b0bec5; border-radius: 14px;
+    background: #fff; cursor: pointer; font-size: 12px; }
+.o_wfd_route_chip.o_wfd_selected { border-color: #0f766e;
+    box-shadow: 0 0 0 2px rgba(15,118,110,.15); }
+.o_wfd_route_chip .fa-times { color: #b71c1c; cursor: pointer; }

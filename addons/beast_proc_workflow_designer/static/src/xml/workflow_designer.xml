@@ -18,6 +18,9 @@
                 <i class="fa fa-plus mr4"/>New Workflow</button>
             <button class="btn btn-secondary btn-sm o_wfd_edit_wf" type="button">
                 <i class="fa fa-cog mr4"/>Workflow Settings</button>
+            <button class="btn btn-secondary btn-sm o_wfd_duplicate" type="button"
+                    t-if="w.state.workflow.id">
+                <i class="fa fa-clone mr4"/>Duplicate</button>
             <span class="o_wfd_spacer"/>
             <span t-if="w.state.dirty" class="o_wfd_dirty">
                 <i class="fa fa-circle mr4"/>unsaved changes</span>
@@ -74,6 +77,24 @@
                             <i class="fa fa-plus mr4"/>Stage</button>
                         <button class="btn btn-info o_wfd_add_approval" type="button">
                             <i class="fa fa-check-circle mr4"/>Approval Stage</button>
+                    </div>
+                </div>
+                <div class="o_wfd_routes" t-if="w.state.hasRoutes and w.state.workflow.id">
+                    <div class="o_wfd_routes_head">
+                        <i class="fa fa-random mr4"/>Routes — preconditions that select this workflow
+                        <button class="btn btn-link btn-sm o_wfd_add_route" type="button">
+                            <i class="fa fa-plus mr4"/>route</button>
+                    </div>
+                    <div class="o_wfd_routes_chips">
+                        <t t-foreach="w.state.routes" t-as="rt">
+                            <div t-attf-class="o_wfd_route_chip #{w.isSelectedRoute(rt) ? 'o_wfd_selected' : ''}"
+                                 t-att-data-rtuid="rt._uid">
+                                <span t-esc="w.routeLabel(rt)"/>
+                                <i class="fa fa-times o_wfd_del_route" title="Remove route"/>
+                            </div>
+                        </t>
+                        <span t-if="!w.state.routes.length" class="text-muted small">
+                            No routes — this workflow is the default for its context.</span>
                     </div>
                 </div>
             </div>
@@ -209,6 +230,49 @@
                 named user. Advanced options (alternates, categories, org
                 units) live in the Approval Matrix screen (ZAPR01) — this
                 rule is the same record.</p>
+        </t>
+    </t>
+    <t t-if="sel.type == 'route'">
+        <t t-set="rt" t-value="w.selRoute()"/>
+        <t t-if="rt">
+            <h4><i class="fa fa-random mr8"/>Workflow Route</h4>
+            <div class="form-group"><label>Name</label>
+                <input class="form-control" data-field="name" t-att-value="rt.name"/></div>
+            <div class="form-group"><label>Context</label>
+                <select class="form-control" data-field="context_type">
+                    <option value="" t-att-selected="!rt.context_type ? 'selected' : undefined">Any</option>
+                    <option value="corporate" t-att-selected="rt.context_type == 'corporate' ? 'selected' : undefined">Corporate</option>
+                    <option value="event" t-att-selected="rt.context_type == 'event' ? 'selected' : undefined">Event</option>
+                </select></div>
+            <div class="form-group"><label>Department</label>
+                <select class="form-control" data-field="department_id">
+                    <option value="">Any</option>
+                    <t t-foreach="w.state.departments" t-as="d">
+                        <option t-att-value="d.id"
+                                t-att-selected="rt.department_id == d.id ? 'selected' : undefined">
+                            <t t-esc="d.name"/></option>
+                    </t>
+                </select></div>
+            <div class="form-group"><label>Allowed Sourcing Routes</label>
+                <input class="form-control" data-field="allowed_sourcing_routes"
+                       t-att-value="rt.allowed_sourcing_routes"
+                       placeholder="rfp,tender (empty = all)"/></div>
+            <div class="form-group"><label>Required Scope-Package Docs</label>
+                <input class="form-control" data-field="required_doc_types"
+                       t-att-value="rt.required_doc_types"
+                       placeholder="scope_of_work,specification"/></div>
+            <div class="form-check mb8">
+                <input type="checkbox" class="form-check-input" data-field="allow_dimension_override"
+                       id="wfd_dimoverride"
+                       t-att-checked="rt.allow_dimension_override ? 'checked' : undefined"/>
+                <label class="form-check-label" for="wfd_dimoverride">
+                    Allow financial-dimension override on this route</label></div>
+            <div class="form-group"><label>Sequence (closest match wins)</label>
+                <input type="number" class="form-control" data-field="sequence"
+                       t-att-value="rt.sequence"/></div>
+            <p class="text-muted small">Context + department select which
+                workflow/path a request takes, its available sourcing routes
+                and required scope packages. Empty = matches any.</p>
         </t>
     </t>
 </t>
