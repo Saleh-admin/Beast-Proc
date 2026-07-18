@@ -52,10 +52,12 @@ class BeastCatalogueItem(models.Model):
         ('archived', 'Archived'),
     ], default='draft', required=True, index=True, copy=False)
     suggested_spend_pool_id = fields.Many2one(
-        'beast.spend.pool', string='Suggested Spend Pool',
-        help="The procurement spend pool this item typically belongs to. "
-             "Pre-fills the request's spend pool so routing, evaluation and "
-             "governance resolve automatically from the catalogue.")
+        'beast.spend.pool', string='Primary Spend Classification',
+        domain="[('level','=','subcategory')]",
+        help="The lowest-level (subcategory) spend classification this item "
+             "belongs to. It pre-fills the request's spend classification and "
+             "is the authoritative primary classification for spend "
+             "analysis. Items classify against a subcategory node.")
     item_class = fields.Selection([
         ('standard', 'Standard catalogue item'),
         ('provisional', 'Provisional — auto-created, pending review'),

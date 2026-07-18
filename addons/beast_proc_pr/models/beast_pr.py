@@ -140,17 +140,16 @@ class BeastProcRequest(models.Model):
             rec.epa_recommended = result.get('recommended', False)
             rec.epa_recommendation_basis = result.get('basis', False)
     spend_pool_id = fields.Many2one(
-        'beast.spend.pool', string='Spend Pool', tracking=True,
-        help="Procurement-strategy classification: drives the route, "
-             "evaluation template, survey, committee, required documents "
-             "and approval scope. Suggested from the catalogue / amount; "
-             "the requester or buyer may override.")
+        'beast.spend.pool', string='Spend Classification', tracking=True,
+        help="Spend classification (Domain → Category → Subcategory) for "
+             "analysis and consolidation. It is a matching INPUT to routing "
+             "and strategy resolution — it does NOT itself set the route or "
+             "tender template. Suggested from the catalogue; overridable.")
     suggested_spend_pool_id = fields.Many2one(
-        'beast.spend.pool', string='Suggested Spend Pool',
+        'beast.spend.pool', string='Suggested Classification',
         compute='_compute_suggested_spend_pool',
-        help="System suggestion from the catalogue lines (an item's "
-             "suggested pool) or, failing that, the estimated amount band. "
-             "Used by routing when no pool is set explicitly.")
+        help="System suggestion taken from the catalogue items on the lines "
+             "(the catalogue is the authoritative classification source).")
     # sourcing-pack document slots (see SUBMISSION_DOC_SLOTS)
     scope_of_work_file = fields.Binary(string='Scope of Work', copy=False,
                                        attachment=True)
@@ -386,10 +385,12 @@ class BeastProcRequest(models.Model):
         for rec in self:
             rec.amount_total = sum(rec.line_ids.mapped('subtotal'))
 
-    @api.depends('line_ids.catalogue_item_id', 'amount_total', 'company_id')
+    @api.depends('line_ids.catalogue_item_id', 'company_id')
     def _compute_suggested_spend_pool(self):
-        """Suggest a spend pool: first a catalogue line item's own
-        suggestion, else the amount band (beast.spend.pool.suggest_for)."""
+        """Suggest a spend classification from the catalogue items on the
+        lines — the catalogue is the authoritative classification source
+        (a pool is no longer chosen by amount). First classified line wins;
+        empty when no line carries a classified catalogue item."""
         Pool = self.env['beast.spend.pool']
         for rec in self:
             suggestion = Pool.browse()
@@ -398,10 +399,6 @@ class BeastProcRequest(models.Model):
                 if item and item.suggested_spend_pool_id:
                     suggestion = item.suggested_spend_pool_id
                     break
-            if not suggestion:
-                suggestion = Pool.suggest_for(
-                    amount=rec.amount_total or 0.0,
-                    company=rec.company_id or self.env.company)
             rec.suggested_spend_pool_id = suggestion.id or False
 
     #: stages a user advances from the PR form. Approval stages complete

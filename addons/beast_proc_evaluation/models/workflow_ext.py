@@ -46,12 +46,14 @@ class BeastSourcingCaseEval(models.Model):
             return  # idempotent — never a second evaluation
 
         pr = self.pr_id
-        pool = pr.spend_pool_id
+        Playbook = self.env['beast.procurement.playbook']
+        playbook = Playbook.resolve_for(pr)
         Template = self.env['beast.evaluation.template']
-        # the requester's suggested template wins over the pool default
+        # the requester's suggested template wins over the playbook default
         # (the buyer confirms it during tendering)
         template = pr.suggested_evaluation_template_id or (
-            Template.resolve_for_pool(pool) if pool else Template.browse())
+            Template.resolve_by_code(playbook.evaluation_template_code)
+            if playbook else Template.browse())
 
         # survey propagation: attach the resolved response template
         if template and template.response_template_code and not tender.template_id:
@@ -80,7 +82,7 @@ class BeastSourcingCaseEval(models.Model):
         # committees from the template (or one default when the pool
         # mandates a committee but the template defines none)
         committee_lines = list(template.committee_ids) if template else []
-        if not committee_lines and pool and pool.committee_required:
+        if not committee_lines and playbook and playbook.committee_required:
             committee_lines = [None]  # sentinel → one default committee
         Committee = self.env['beast.committee'].sudo()
         Member = self.env['beast.committee.member'].sudo()

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Add an items smart button + an Items tab to the spend classification
+         form (catalogue owns the catalogue relation). -->
+    <record id="view_beast_spend_pool_form_catalogue" model="ir.ui.view">
+        <field name="name">beast.spend.pool.form.catalogue</field>
+        <field name="model">beast.spend.pool</field>
+        <field name="inherit_id" ref="beast_proc_core.view_beast_spend_pool_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_catalogue_items" type="object"
+                        class="oe_stat_button" icon="fa-list">
+                    <field name="item_count" widget="statinfo" string="Items"/>
+                </button>
+            </xpath>
+            <xpath expr="//page[@name='keywords']" position="before">
+                <page string="Catalogue Items" name="catalogue_items">
+                    <field name="catalogue_item_ids">
+                        <tree>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="item_type"/>
+                            <field name="item_class"/>
+                            <field name="state"/>
+                        </tree>
+                    </field>
+                    <div class="text-muted">Items classified directly against this node. A parent domain/category rolls up its descendants in the Items count.</div>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

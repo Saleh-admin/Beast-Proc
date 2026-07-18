@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'BEAST PROC Core',
-    'version': '14.0.1.0.0',
+    'version': '14.0.1.0.1',
     'category': 'BEAST PROC',
     'summary': 'Core framework: configuration engine, workflow engine, immutable audit & timeline, '
                'tasks/SLA, document controls, notifications, T-code registry, error standard',
@@ -37,6 +37,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'data/beast_matrix_template_data.xml',
         'data/beast_notification_template_data.xml',
         'data/beast_spend_pool_data.xml',
+        'data/beast_procurement_playbook_data.xml',
         'views/menu.xml',
         'views/beast_tcode_views.xml',
         'views/beast_error_code_views.xml',

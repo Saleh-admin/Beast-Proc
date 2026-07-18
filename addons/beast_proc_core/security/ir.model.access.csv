@@ -40,6 +40,10 @@ access_beast_comment_user,beast.comment user,model_beast_comment,beast_proc_core
 access_beast_comment_admin,beast.comment admin,model_beast_comment,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_spend_pool_user,beast.spend.pool user,model_beast_spend_pool,beast_proc_core.group_beast_user,1,0,0,0
 access_beast_spend_pool_admin,beast.spend.pool admin,model_beast_spend_pool,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_spend_pool_keyword_user,beast.spend.pool.keyword user,model_beast_spend_pool_keyword,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_spend_pool_keyword_admin,beast.spend.pool.keyword admin,model_beast_spend_pool_keyword,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_playbook_user,beast.procurement.playbook user,model_beast_procurement_playbook,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_playbook_admin,beast.procurement.playbook admin,model_beast_procurement_playbook,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_event_user,beast.event user,model_beast_event,beast_proc_core.group_beast_user,1,1,1,0
 access_beast_event_buyer,beast.event buyer,model_beast_event,beast_proc_core.group_role_buyer,1,1,1,0
 access_beast_event_admin,beast.event admin,model_beast_event,beast_proc_core.group_beast_admin,1,1,1,1

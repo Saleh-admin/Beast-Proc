@@ -1,129 +1,216 @@
 # -*- coding: utf-8 -*-
-"""Spend Pool — the configurable procurement-strategy classification.
+"""Spend Pool — a hierarchical spend CLASSIFICATION and analysis structure.
 
-A Spend Pool is a routing INPUT selected on the Purchase Request (and
-suggested by the catalogue). It bundles the strategy decisions that would
-otherwise be scattered across unrelated configuration records:
+A Spend Pool groups similar corporate expenditure so Procurement can analyse
+buying patterns, consolidate demand, grow framework/catalogue coverage,
+negotiate volume, monitor supplier concentration and assign category
+ownership. It is a **classification tree**, three organisational levels:
 
-* the procurement **route** (hint or mandate),
-* the **evaluation template** (methodology),
-* the **response/survey template**,
-* whether a **committee** is required,
-* the **required documentation**,
-* a matrix **approval scope** tag,
-* a **minimum qualified-vendor** floor.
+    Level 1 — Spend Domain      (broad corporate grouping)
+    Level 2 — Spend Category    (related products/services)
+    Level 3 — Spend Subcategory (catalogue grouping / analysis / ownership)
 
-This is deliberately the *shape* a future ``beast.procurement.playbook`` will
-take (fit report §B.3): routing references the pool, not dozens of loose
-records, so the playbook engine can subsume it later without a redesign.
-Values are configuration — the seeded Low/Medium/High pools are examples,
-not a hardcoded enum.
+A Spend Pool is deliberately **NOT** the owner of the procurement route,
+tender template or committee configuration. It may be used as a *matching
+condition* by the routing engine (``beast.sourcing.case``) and the strategy
+resolver (``beast.procurement.playbook``), but it never prescribes them. See
+``docs/REENGINEERING_FIT_ASSESSMENT.md``.
 
-Soft links (``*_code`` Char) point at records that live in higher modules
-(``beast.evaluation.template`` in evaluation, ``beast.response.template`` in
-tender) to keep this core model free of upward dependencies; the consuming
-modules resolve them by code.
+Catalogue items classify against a single primary lowest-level node
+(``beast.catalogue.item.suggested_spend_pool_id``, extended in the catalogue
+module). Reporting roll-ups (item count, spend, suppliers, frameworks,
+contracts, PR count) are exposed by the modules that own that data, extending
+this model additively.
 """
 from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
 
-#: the sourcing routes (kept in sync with beast_proc_sourcing ROUTES — this
-#: core model cannot import the sourcing module, so the selection is declared
-#: here as configuration values).
-POOL_ROUTES = [
-    ('framework_calloff', 'Framework Call-off'),
-    ('direct_low', 'Direct Award — Low Value'),
-    ('direct_urgent', 'Direct Award — Urgent'),
-    ('rfq', 'RFQ — Request for Quotation'),
-    ('rfp', 'RFP — Request for Proposal'),
-    ('tender', 'Tender'),
+#: the three classification levels, most-significant first.
+POOL_LEVELS = [
+    ('domain', 'Level 1 — Spend Domain'),
+    ('category', 'Level 2 — Spend Category'),
+    ('subcategory', 'Level 3 — Spend Subcategory'),
 ]
+_LEVEL_INDEX = {'domain': 1, 'category': 2, 'subcategory': 3}
 
 
 class BeastSpendPool(models.Model):
     _name = 'beast.spend.pool'
-    _description = 'BEAST PROC Spend Pool'
-    _order = 'sequence, value_to, id'
+    _description = 'BEAST PROC Spend Pool (spend classification)'
+    _parent_name = 'parent_id'
+    _parent_store = True
+    _order = 'complete_name'
+    _rec_name = 'complete_name'
 
     code = fields.Char(required=True, index=True, copy=False)
     name = fields.Char(required=True, translate=True)
-    sequence = fields.Integer(default=10)
+    complete_name = fields.Char(
+        'Full Classification', compute='_compute_complete_name',
+        recursive=True, store=True)
     active = fields.Boolean(default=True)
     description = fields.Text()
     company_ids = fields.Many2many(
         'res.company', string='Companies',
         help="Empty = applies to every company.")
 
-    # --- amount band (lets routing auto-suggest a pool when none is set) ---
-    currency_id = fields.Many2one(
-        'res.currency', default=lambda self: self.env.company.currency_id)
-    value_from = fields.Monetary(currency_field='currency_id',
-                                 string='Band From (SAR)')
-    value_to = fields.Monetary(
-        currency_field='currency_id', string='Band To (SAR)',
-        help="0 = unbounded top band.")
+    # --- hierarchy ---
+    level = fields.Selection(
+        POOL_LEVELS, required=True, default='subcategory', index=True,
+        help="Domain (L1) → Category (L2) → Subcategory (L3). Catalogue items "
+             "classify against a subcategory.")
+    parent_id = fields.Many2one(
+        'beast.spend.pool', string='Parent', index=True, ondelete='cascade')
+    parent_path = fields.Char(index=True, unaccent=False)
+    child_ids = fields.One2many('beast.spend.pool', 'parent_id', 'Children')
+    child_count = fields.Integer(compute='_compute_child_count')
 
-    # --- the strategy bundle (playbook-ready) ---
-    default_route = fields.Selection(
-        POOL_ROUTES, string='Procurement Route',
-        help="The route this pool drives. Empty = let the value-band engine "
-             "decide.")
-    route_is_mandatory = fields.Boolean(
-        string='Route Mandatory',
-        help="When set, the routing engine PINS this route (documented in "
-             "the recommendation basis); otherwise the route is a hint that "
-             "the value bands may override.")
-    evaluation_template_code = fields.Char(
-        string='Evaluation Template Code',
-        help="Soft link to a beast.evaluation.template (resolved by the "
-             "evaluation module when the sourcing event auto-generates the "
-             "evaluation).")
-    response_template_code = fields.Char(
-        string='Response / Survey Template Code',
-        help="Soft link to a beast.response.template used for the tender "
-             "response / evaluation survey.")
-    committee_required = fields.Boolean(
-        default=True,
-        help="Whether an evaluation committee is mandatory for this pool.")
-    min_qualified_vendors = fields.Integer(
-        string='Minimum Qualified Vendors',
-        help="Optional floor overriding the global sourcing minimum for "
-             "competitive routes; 0 = use the global policy.")
-    required_doc_types = fields.Char(
-        string='Required Document Types',
-        help="Comma-separated beast.document doc_type codes required for "
-             "this pool (feeds the dynamic checklist / scope package).")
-    approval_scope_tag = fields.Char(
-        string='Approval Scope Tag',
-        help="Optional tag used to scope which approval-matrix rows apply "
-             "(playbook-ready; the matrix stays the one approval engine).")
+    # --- ownership & taxonomy ---
+    category_manager_id = fields.Many2one(
+        'res.users', string='Category Manager',
+        help="Owns sourcing strategy and consolidation for this node.")
+    external_code = fields.Char(
+        string='External Taxonomy Code',
+        help="Reference code from an external taxonomy (e.g. UNSPSC).")
+    unspsc_segment = fields.Char(string='UNSPSC Segment (ref)')
+
+    # --- search keywords / synonyms ---
+    keyword_ids = fields.One2many(
+        'beast.spend.pool.keyword', 'pool_id', string='Search Keywords')
+    keyword_text = fields.Char(
+        compute='_compute_keyword_text', store=True,
+        help="Flattened keyword index for fuzzy search.")
+
+    # --- reporting roll-ups (own data only; cross-module figures are added by
+    #     the owning modules extending this model) ---
+    pr_count = fields.Integer(
+        string='Purchase Requests', compute='_compute_pr_count')
 
     _sql_constraints = [
         ('code_uniq', 'unique(code)', 'Spend Pool code must be unique.'),
     ]
 
+    # ------------------------------------------------------------------ computes
+    @api.depends('name', 'code', 'parent_id.complete_name')
+    def _compute_complete_name(self):
+        for rec in self:
+            if rec.parent_id:
+                rec.complete_name = '%s / %s' % (
+                    rec.parent_id.complete_name, rec.name or rec.code)
+            else:
+                rec.complete_name = rec.name or rec.code
+
+    @api.depends('child_ids')
+    def _compute_child_count(self):
+        for rec in self:
+            rec.child_count = len(rec.child_ids)
+
+    @api.depends('keyword_ids.name', 'name', 'code')
+    def _compute_keyword_text(self):
+        for rec in self:
+            parts = [rec.name or '', rec.code or '']
+            parts += rec.keyword_ids.mapped('name')
+            rec.keyword_text = ' '.join(p for p in parts if p).lower()
+
+    def _compute_pr_count(self):
+        """Overridden/complemented by modules that hold the PR model. Base
+        implementation counts requests classified against this node (or, for a
+        parent, any descendant) when the PR model is present."""
+        PR = self.env.get('beast.proc.request')
+        for rec in self:
+            if not PR:
+                rec.pr_count = 0
+                continue
+            node_ids = rec.descendant_ids().ids
+            rec.pr_count = PR.search_count(
+                [('spend_pool_id', 'in', node_ids)])
+
+    # ------------------------------------------------------------------ helpers
     def name_get(self):
-        return [(rec.id, '[%s] %s' % (rec.code, rec.name)) for rec in self]
+        result = []
+        for rec in self:
+            label = rec.complete_name or rec.name or rec.code
+            result.append((rec.id, '[%s] %s' % (rec.code, label)
+                           if rec.code else label))
+        return result
 
     @api.model
-    def suggest_for(self, amount=0.0, company=None):
-        """Best pool for an amount (band match), scoped to the company.
-        Used by routing when the PR carries no explicit pool. Returns a
-        single record or an empty recordset."""
-        company = company or self.env.company
-        domain = ['|', ('company_ids', '=', False),
-                  ('company_ids', 'in', company.ids)]
-        pools = self.search(domain)
-        # the tightest covering band wins; an unbounded (value_to=0) pool is
-        # the fallback top band
-        covering = pools.filtered(
-            lambda p: (p.value_from or 0.0) <= (amount or 0.0)
-            and (not p.value_to or (amount or 0.0) <= p.value_to))
-        if covering:
-            return covering.sorted(
-                key=lambda p: (p.value_to or float('inf')))[:1]
-        return pools[:1] if pools else pools
+    def _name_search(self, name, args=None, operator='ilike', limit=100,
+                     name_get_uid=None):
+        args = list(args or [])
+        tokens = [t for t in (name or '').split() if t]
+        if tokens and operator in ('ilike', 'like', '=ilike', '=like'):
+            domain = []
+            for token in tokens:
+                domain += ['|', '|', '|',
+                           ('name', operator, token),
+                           ('code', operator, token),
+                           ('complete_name', operator, token),
+                           ('keyword_text', operator, token)]
+            ids = self._search(domain + args, limit=limit,
+                               access_rights_uid=name_get_uid)
+            return ids
+        return super()._name_search(
+            name, args=args, operator=operator, limit=limit,
+            name_get_uid=name_get_uid)
 
-    def required_doc_type_list(self):
+    def descendant_ids(self):
+        """This node plus every descendant (for roll-ups and playbook
+        matching keyed on a parent domain/category)."""
+        return self.search([('id', 'child_of', self.ids)]) if self else self
+
+    def ancestor_and_self_ids(self):
+        """This node plus every ancestor (a playbook keyed on a parent matches
+        a child)."""
         self.ensure_one()
-        return [t.strip() for t in (self.required_doc_types or '').split(',')
-                if t.strip()]
+        ids, node = [], self
+        while node:
+            ids.append(node.id)
+            node = node.parent_id
+        return ids
+
+    # ------------------------------------------------------------------ guards
+    @api.constrains('parent_id')
+    def _check_pool_recursion(self):
+        if not self._check_recursion():
+            raise ValidationError(
+                _("A Spend Pool cannot be its own ancestor."))
+
+    @api.constrains('parent_id', 'level')
+    def _check_level_consistency(self):
+        for rec in self:
+            if rec.parent_id:
+                pidx = _LEVEL_INDEX[rec.parent_id.level]
+                if _LEVEL_INDEX[rec.level] != pidx + 1:
+                    raise ValidationError(_(
+                        "'%s' is a %s but its parent '%s' is a %s — a node "
+                        "must sit exactly one level below its parent "
+                        "(Domain → Category → Subcategory).")
+                        % (rec.name, dict(POOL_LEVELS)[rec.level],
+                           rec.parent_id.name,
+                           dict(POOL_LEVELS)[rec.parent_id.level]))
+            elif rec.level != 'domain':
+                raise ValidationError(_(
+                    "'%s' is a %s but has no parent — only a Spend Domain "
+                    "(Level 1) may be a root.")
+                    % (rec.name, dict(POOL_LEVELS)[rec.level]))
+
+    def action_view_pr(self):
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Purchase Requests — %s') % self.display_name,
+            'res_model': 'beast.proc.request',
+            'view_mode': 'tree,form',
+            'domain': [('spend_pool_id', 'in', self.descendant_ids().ids)],
+        }
+
+
+class BeastSpendPoolKeyword(models.Model):
+    _name = 'beast.spend.pool.keyword'
+    _description = 'BEAST PROC Spend Pool Search Keyword'
+    _order = 'pool_id, id'
+
+    pool_id = fields.Many2one(
+        'beast.spend.pool', required=True, ondelete='cascade', index=True)
+    name = fields.Char(required=True, string='Keyword / Synonym')
+    active = fields.Boolean(default=True)

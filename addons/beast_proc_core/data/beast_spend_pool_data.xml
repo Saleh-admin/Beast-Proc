@@ -1,45 +1,47 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <data noupdate="1">
-        <!-- Example spend pools (configurable — NOT a hardcoded enum). The
-             evaluation_template_code / response_template_code soft-link to
-             templates seeded by the evaluation & tender modules. -->
+    <!-- Updatable (not noupdate): the level/parent structure must be written
+         onto pre-existing LOW/MEDIUM/HIGH records on upgrade, else they would
+         remain orphan subcategories. These are transitional anchors the batch
+         taxonomy supersedes, so resetting them on upgrade is intended. -->
+    <data>
+        <!-- Transitional classification anchors. The real MDLBEAST taxonomy
+             (15 domains) is seeded separately (docs/SPEND_TAXONOMY_PROPOSAL).
+             These nodes keep legacy references valid and give the amount-band
+             playbooks a classification to hang off until items are
+             re-classified against the full taxonomy. -->
+        <record id="spend_domain_transitional" model="beast.spend.pool">
+            <field name="code">GEN</field>
+            <field name="name">General Procurement</field>
+            <field name="level">domain</field>
+            <field name="description">Transitional domain — superseded by the MDLBEAST spend taxonomy.</field>
+        </record>
+        <record id="spend_cat_transitional" model="beast.spend.pool">
+            <field name="code">GEN-VAL</field>
+            <field name="name">By Value</field>
+            <field name="level">category</field>
+            <field name="parent_id" ref="spend_domain_transitional"/>
+        </record>
         <record id="spend_pool_low" model="beast.spend.pool">
             <field name="code">LOW</field>
             <field name="name">Low Value Procurement</field>
-            <field name="sequence">10</field>
-            <field name="value_from">0</field>
-            <field name="value_to">100000</field>
-            <field name="default_route">rfq</field>
-            <field name="committee_required" eval="False"/>
-            <field name="evaluation_template_code">EVT-LOW</field>
-            <field name="required_doc_types">quotation</field>
-            <field name="description">Low-value day-to-day procurement — light-touch competition.</field>
+            <field name="level">subcategory</field>
+            <field name="parent_id" ref="spend_cat_transitional"/>
+            <field name="description">Low-value day-to-day procurement.</field>
         </record>
         <record id="spend_pool_medium" model="beast.spend.pool">
             <field name="code">MEDIUM</field>
             <field name="name">Medium Value Procurement</field>
-            <field name="sequence">20</field>
-            <field name="value_from">100000</field>
-            <field name="value_to">1000000</field>
-            <field name="default_route">rfp</field>
-            <field name="committee_required" eval="True"/>
-            <field name="evaluation_template_code">EVT-MEDIUM</field>
-            <field name="required_doc_types">specification,quotation</field>
-            <field name="description">Medium-value procurement — competitive RFP with committee evaluation.</field>
+            <field name="level">subcategory</field>
+            <field name="parent_id" ref="spend_cat_transitional"/>
+            <field name="description">Medium-value competitive procurement.</field>
         </record>
         <record id="spend_pool_high" model="beast.spend.pool">
             <field name="code">HIGH</field>
             <field name="name">High Value Procurement</field>
-            <field name="sequence">30</field>
-            <field name="value_from">1000000</field>
-            <field name="value_to">0</field>
-            <field name="default_route">tender</field>
-            <field name="route_is_mandatory" eval="True"/>
-            <field name="committee_required" eval="True"/>
-            <field name="evaluation_template_code">EVT-HIGH</field>
-            <field name="required_doc_types">scope_of_work,specification,quotation,justification</field>
-            <field name="description">High-value procurement — full tender, mandatory committee, full document pack.</field>
+            <field name="level">subcategory</field>
+            <field name="parent_id" ref="spend_cat_transitional"/>
+            <field name="description">High-value procurement.</field>
         </record>
     </data>
 </odoo>

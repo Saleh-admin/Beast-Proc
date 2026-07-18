@@ -106,13 +106,12 @@ class BeastEvaluationTemplate(models.Model):
                     % (tmpl.code, sum(comms.mapped('weight'))))
 
     @api.model
-    def resolve_for_pool(self, pool):
-        """Resolve the template a Spend Pool points at (by its
-        ``evaluation_template_code``), else empty recordset."""
-        if not pool or not pool.evaluation_template_code:
+    def resolve_by_code(self, code):
+        """Resolve the template with this code (supplied by the procurement
+        playbook), else empty recordset."""
+        if not code:
             return self.browse()
-        return self.search(
-            [('code', '=', pool.evaluation_template_code)], limit=1)
+        return self.search([('code', '=', code)], limit=1)
 
 
 class BeastEvaluationTemplateCriterion(models.Model):

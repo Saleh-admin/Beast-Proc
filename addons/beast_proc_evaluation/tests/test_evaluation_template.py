@@ -19,9 +19,8 @@ class TestEvaluationTemplate(TransactionCase):
         # technical criteria total 100
         tech = high.criterion_ids.filtered(lambda c: c.kind == 'technical')
         self.assertAlmostEqual(sum(tech.mapped('weight')), 100.0)
-        # resolve from the spend pool
-        pool = self.env.ref('beast_proc_core.spend_pool_high')
-        self.assertEqual(self.Template.resolve_for_pool(pool), high)
+        # resolve by the code a procurement playbook supplies
+        self.assertEqual(self.Template.resolve_by_code('EVT-HIGH'), high)
 
     def test_criteria_weights_must_total_100_per_kind(self):
         with self.assertRaises(ValidationError):

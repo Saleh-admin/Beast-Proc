@@ -467,43 +467,36 @@ class TestSourcingRoute(TransactionCase):
             self.policy_version.sudo().write({'status': 'published'})
 
     # ------------------------------------------------------------------
-    # Spend Pool as a routing input (procurement-automation batch 1)
+    # Spend classification is NOT a route driver (re-engineering batch 1):
+    # the pool only classifies; the strategy playbook (matching on the pool
+    # among other context) supplies execution parameters like the vendor
+    # floor. The route is decided independently by the value-band engine.
     # ------------------------------------------------------------------
-    def test_spend_pool_pins_mandatory_route(self):
-        """A HIGH pool (route mandatory = tender) forces the tender route
-        even on a low amount that would otherwise band to rfq/rfp."""
+    def test_spend_pool_does_not_determine_route(self):
+        """A HIGH spend classification on a low-amount PR does NOT force the
+        tender route — classification never pins a route; the value bands
+        decide (50k → direct_low)."""
         pr = self._make_pr_in_sourcing(50000.0)
         pr.write({'spend_pool_id':
                   self.env.ref('beast_proc_core.spend_pool_high').id})
         case = self._case_for(pr)
         case.action_assess_route()
+        self.assertNotEqual(case.recommended_route, 'tender')
+        self.assertEqual(case.recommended_route, 'direct_low')
+        self.assertIn('Spend classification', case.recommendation_basis)
+        self.assertNotIn('PINS', case.recommendation_basis)
+
+    def test_playbook_min_vendor_override(self):
+        """A matching playbook's min_qualified_vendors raises the
+        market-validation floor above the global policy minimum. The playbook
+        is a strategy input, not a route driver."""
+        playbook = self.env.ref('beast_proc_core.playbook_high')
+        playbook.write({'min_qualified_vendors': 99})
+        # 9M SAR bands to 'tender' (competitive) → the floor is relevant
+        pr = self._make_pr_in_sourcing(9000000.0)
+        case = self._case_for(pr)
+        case.action_assess_route()
         self.assertEqual(case.recommended_route, 'tender')
-        self.assertIn('PINS this route', case.recommendation_basis)
-
-    def test_spend_pool_advisory_route_does_not_override_bands(self):
-        """A non-mandatory pool route is advisory: the value-band engine
-        still decides, but the basis records the pool suggestion."""
-        pr = self._make_pr_in_sourcing(50000.0)
-        low = self.env.ref('beast_proc_core.spend_pool_low')  # route hint rfq
-        low.write({'route_is_mandatory': False})
-        pr.write({'spend_pool_id': low.id})
-        case = self._case_for(pr)
-        case.action_assess_route()
-        self.assertIn('Spend Pool', case.recommendation_basis)
-        # low amount still resolves through the configured bands (not pinned)
-        self.assertIn('advisory', case.recommendation_basis)
-
-    def test_spend_pool_min_vendor_override(self):
-        """The pool's min_qualified_vendors raises the market-validation
-        floor above the global policy minimum."""
-        pr = self._make_pr_in_sourcing(50000.0)
-        pool = self.env.ref('beast_proc_core.spend_pool_low')
-        # pin a competitive route so the market-validation floor is relevant
-        pool.write({'default_route': 'rfq', 'route_is_mandatory': True,
-                    'min_qualified_vendors': 99})
-        pr.write({'spend_pool_id': pool.id})
-        case = self._case_for(pr)
-        case.action_assess_route()
-        self.assertEqual(case.recommended_route, 'rfq')
         self.assertEqual(case.min_vendor_threshold, 99)
         self.assertTrue(case.needs_market_validation)
+        self.assertIn('Strategy playbook applied', case.recommendation_basis)

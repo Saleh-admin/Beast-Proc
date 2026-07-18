@@ -32,7 +32,8 @@ class BeastCatalogueSearchWizard(models.TransientModel):
     new_description = fields.Text(string='Description')
     new_category = fields.Char(string='Procurement Category')
     new_spend_pool_id = fields.Many2one(
-        'beast.spend.pool', string='Suggested Spend Pool')
+        'beast.spend.pool', string='Spend Classification',
+        domain="[('level','=','subcategory')]")
     one_time = fields.Boolean(
         string='One-time only',
         help="Tick if this is a one-off, not something to reuse — the "

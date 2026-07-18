@@ -27,6 +27,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'data/beast_catalogue_sample_data.xml',
         'data/beast_catalogue_template_data.xml',
         'views/beast_catalogue_views.xml',
+        'views/spend_pool_ext_views.xml',
     ],
     'application': False,
     'installable': True,
