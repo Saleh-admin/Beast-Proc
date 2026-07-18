@@ -7,6 +7,11 @@
             <field name="key">beast_vendor.qualification_validity_days</field>
             <field name="value">365</field>
         </record>
+        <!-- Requester vendor recommendation off by default -->
+        <record id="param_allow_requester_recommendation" model="ir.config_parameter">
+            <field name="key">beast_vendor.allow_requester_recommendation</field>
+            <field name="value">False</field>
+        </record>
         <record id="param_low_score_threshold" model="ir.config_parameter">
             <field name="key">beast_vendor.low_score_threshold</field>
             <field name="value">60</field>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_vendor_recommendation_wizard" model="ir.ui.view">
+        <field name="name">beast.vendor.recommendation.wizard.form</field>
+        <field name="model">beast.vendor.recommendation.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Recommend a Vendor">
+                <div class="alert alert-info" role="status">
+                    Recommending a vendor invites them to complete the
+                    onboarding form — it makes the vendor <b>considered</b>,
+                    not chosen or accepted. They still qualify before joining
+                    any tender.
+                </div>
+                <group>
+                    <group>
+                        <field name="vendor_name"/>
+                        <field name="contact_name"/>
+                        <field name="category" placeholder="e.g. AV, Logistics"/>
+                    </group>
+                    <group>
+                        <field name="email"/>
+                        <field name="phone"/>
+                    </group>
+                </group>
+                <field name="justification" placeholder="Why is this vendor worth considering?"/>
+                <footer>
+                    <button name="action_recommend" type="object"
+                            string="Recommend &amp; Invite to Onboard" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_vendor_recommend" model="ir.actions.act_window">
+        <field name="name">Recommend a Vendor</field>
+        <field name="res_model">beast.vendor.recommendation.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_beast_vendor_recommend" name="Recommend a Vendor"
+              parent="beast_proc_vendor.menu_beast_vendor"
+              action="action_beast_vendor_recommend" sequence="15"/>
+</odoo>

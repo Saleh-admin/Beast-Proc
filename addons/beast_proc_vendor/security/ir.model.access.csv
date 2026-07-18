@@ -21,3 +21,4 @@ access_beast_vendor_kpi_template_admin,beast.vendor.kpi.template admin,model_bea
 access_beast_vendor_kpi_template_line_user,beast.vendor.kpi.template.line user,model_beast_vendor_kpi_template_line,beast_proc_core.group_beast_user,1,0,0,0
 access_beast_vendor_kpi_template_line_owner,beast.vendor.kpi.template.line owner,model_beast_vendor_kpi_template_line,beast_proc_core.group_role_vendor_performance_owner,1,1,1,1
 access_beast_vendor_kpi_template_line_admin,beast.vendor.kpi.template.line admin,model_beast_vendor_kpi_template_line,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_vendor_recommendation_wizard_user,beast.vendor.recommendation.wizard user,model_beast_vendor_recommendation_wizard,beast_proc_core.group_beast_user,1,1,1,1

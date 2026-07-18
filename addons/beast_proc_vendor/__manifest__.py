@@ -24,6 +24,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'data/vendor_data.xml',
         'views/vendor_views.xml',
         'views/portal_vendor_views.xml',
+        'wizard/vendor_recommend_wizard_views.xml',
     ],
     'application': False,
     'installable': True,
