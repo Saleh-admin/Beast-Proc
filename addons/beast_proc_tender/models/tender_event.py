@@ -216,6 +216,117 @@ class BeastTenderEvent(models.Model):
             _('Tender documents attached'), docs > 0,
             _('%d document(s)') % docs))
         return checks
+    workspace_html = fields.Html(
+        compute='_compute_workspace', sanitize=False, string='Vendor Workspace',
+        help="Operational vendor-management dashboard: who is invited, "
+             "accepted, onboarding, engaged and outstanding.")
+
+    def _compute_workspace(self):
+        from odoo.tools import html_escape as esc
+        Engagement = self.env['beast.vendor.engagement'].sudo()
+        for rec in self:
+            invs = rec.invitation_ids
+            invited = len(invs)
+            accepted = invs.filtered(lambda i: i.state == 'acknowledged')
+            declined = invs.filtered(lambda i: i.state == 'declined')
+            awaiting_onboarding = invs.filtered(
+                lambda i: i.vendor_profile_id.portal_state != 'approved')
+            submitted_inv_ids = set(rec.submission_ids.mapped('invitation_id').ids)
+            engaged_vendor_ids = set(Engagement.search([
+                ('tender_id', '=', rec.id),
+                ('user_input_id', '!=', False)]).mapped('vendor_profile_id').ids)
+            evaluation = self.env['beast.evaluation'].sudo().search(
+                [('tender_id', '=', rec.id)], limit=1)
+            committees = evaluation.committee_ids if evaluation \
+                else self.env['beast.committee']
+            csurvey_lines = committees.mapped('survey_line_ids') \
+                if 'survey_line_ids' in committees._fields \
+                else self.env['beast.committee.survey']
+            progress = int(round(100.0 * len(submitted_inv_ids) / invited)) \
+                if invited else 0
+
+            def tile(label, value, tone='#0f766e'):
+                return (
+                    '<div style="display:inline-block;min-width:120px;'
+                    'margin:4px 8px 4px 0;padding:8px 12px;border:1px solid '
+                    '#e0e0e0;border-radius:6px;">'
+                    '<div style="font-size:22px;font-weight:700;color:%s;">%s'
+                    '</div><div class="text-muted" style="font-size:12px;">%s'
+                    '</div></div>' % (tone, value, esc(label)))
+
+            tiles = ''.join([
+                tile(_('Invited'), invited),
+                tile(_('Accepted'), len(accepted)),
+                tile(_('Declined'), len(declined), '#856404'),
+                tile(_('Awaiting onboarding'), len(awaiting_onboarding),
+                     '#856404'),
+                tile(_('Engagement done'), len(engaged_vendor_ids)),
+                tile(_('Bids submitted'), len(submitted_inv_ids)),
+                tile(_('Committee surveys'), len(csurvey_lines), '#6d5a8c'),
+                tile(_('Progress'), '%d%%' % progress,
+                     '#28a745' if progress == 100 else '#17a2b8'),
+            ])
+
+            rows = []
+            for inv in invs:
+                vp = inv.vendor_profile_id
+                onboarding = dict(vp._fields['portal_state'].selection).get(
+                    vp.portal_state, vp.portal_state or '-') \
+                    if vp.portal_state else _('not on portal')
+                approved = vp.portal_state == 'approved'
+                engaged = vp.id in engaged_vendor_ids
+                bid = inv.id in submitted_inv_ids
+
+                def yn(ok):
+                    return ('<span style="color:#155724;">&#10004;</span>'
+                            if ok else '<span style="color:#999;">&#8212;</span>')
+                rows.append(
+                    '<tr><td>%s</td><td>%s</td>'
+                    '<td style="%s">%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
+                    % (esc(vp.partner_id.display_name or vp.display_name),
+                       esc(dict(inv._fields['state'].selection).get(
+                           inv.state, inv.state)),
+                       '' if approved else 'color:#856404;', esc(onboarding),
+                       yn(engaged), yn(bid),
+                       yn(inv.state == 'acknowledged')))
+            table = (
+                '<table class="table table-sm"><thead><tr>'
+                '<th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th>'
+                '<th>%s</th></tr></thead><tbody>%s</tbody></table>' % (
+                    _('Vendor'), _('Invitation'), _('Onboarding'),
+                    _('Engaged'), _('Bid'), _('Accepted'),
+                    ''.join(rows) or
+                    '<tr><td colspan="6" class="text-muted">%s</td></tr>'
+                    % _('No vendors invited yet.')))
+            rec.workspace_html = (
+                '<div style="font-size:18px;font-weight:700;color:#0f766e;">'
+                '%s</div>%s<hr/>%s' % (
+                    _('Tender Workspace — Vendor Management'), tiles, table))
+
+    def action_open_evaluation_workspace(self):
+        """Launch the internal Evaluation Workspace FROM the tender once
+        vendors have responded — the tender owns vendor management, the
+        evaluation owns internal committee scoring."""
+        self.ensure_one()
+        evaluation = self.env['beast.evaluation'].sudo().search(
+            [('tender_id', '=', self.id)], limit=1)
+        if not evaluation:
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('No evaluation exists for this tender yet — it is '
+                         'auto-created when the sourcing strategy is '
+                         'approved.'),
+                required_action=_('Complete the sourcing strategy first.'),
+                reference=self.reference)
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Evaluation Workspace — %s') % self.reference,
+            'res_model': 'beast.evaluation',
+            'res_id': evaluation.id,
+            'view_mode': 'form',
+            'target': 'current',
+        }
+
     clarification_ids = fields.One2many(
         'beast.tender.clarification', 'tender_id', string='Clarifications')
     addendum_ids = fields.One2many(

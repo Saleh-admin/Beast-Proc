@@ -245,6 +245,10 @@
                             groups="beast_proc_core.group_role_head_procurement"
                             attrs="{'invisible': [('state', 'in', ('awarded', 'cancelled'))]}"
                             help="Requires the documented cancellation reason below (Head of Procurement; guardian-flagged)."/>
+                    <button name="action_open_evaluation_workspace" type="object"
+                            string="Open Evaluation Workspace" class="oe_highlight"
+                            attrs="{'invisible': [('state', 'not in', ('submission_closed', 'evaluation', 'awarded'))]}"
+                            help="Vendors have responded — launch the internal committee evaluation workspace."/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,approved_release,released,submission_closed,evaluation,awarded"/>
                 </header>
@@ -305,6 +309,9 @@
                         </group>
                     </group>
                     <notebook>
+                        <page string="Vendor Workspace" name="vendor_workspace">
+                            <field name="workspace_html" nolabel="1" widget="html" readonly="1"/>
+                        </page>
                         <page string="Criteria" name="criteria">
                             <field name="criteria_ids">
                                 <tree editable="bottom">
