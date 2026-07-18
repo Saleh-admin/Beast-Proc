@@ -96,8 +96,8 @@
 .o_wfd_editor .form-row-2 .form-group { flex: 1; }
 
 /* Routes strip (preconditions configured in the builder) */
-.o_wfd_routes { margin-top: 14px; padding: 10px 12px; border: 1px dashed #cfd8dc;
-    border-radius: 8px; background: #fbfdfd; }
+.o_wfd_routes { margin: 0 auto 22px; padding: 10px 12px; border: 1px dashed #cfd8dc;
+    border-radius: 8px; background: #fbfdfd; width: 100%; max-width: 620px; }
 .o_wfd_routes_head { font-weight: 600; color: #37474f; margin-bottom: 8px; }
 .o_wfd_routes_chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .o_wfd_route_chip { display: inline-flex; align-items: center; gap: 6px;

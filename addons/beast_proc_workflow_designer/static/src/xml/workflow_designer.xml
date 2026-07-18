@@ -31,6 +31,24 @@
         </div>
         <div class="o_wfd_body">
             <div class="o_wfd_canvas">
+                <div class="o_wfd_routes" t-if="w.state.hasRoutes and w.state.workflow.id">
+                    <div class="o_wfd_routes_head">
+                        <i class="fa fa-random mr4"/>Routes — preconditions that select this workflow
+                        <button class="btn btn-link btn-sm o_wfd_add_route" type="button">
+                            <i class="fa fa-plus mr4"/>route</button>
+                    </div>
+                    <div class="o_wfd_routes_chips">
+                        <t t-foreach="w.state.routes" t-as="rt">
+                            <div t-attf-class="o_wfd_route_chip #{w.isSelectedRoute(rt) ? 'o_wfd_selected' : ''}"
+                                 t-att-data-rtuid="rt._uid">
+                                <span t-esc="w.routeLabel(rt)"/>
+                                <i class="fa fa-times o_wfd_del_route" title="Remove route"/>
+                            </div>
+                        </t>
+                        <span t-if="!w.state.routes.length" class="text-muted small">
+                            No routes — this workflow is the default for its context.</span>
+                    </div>
+                </div>
                 <div class="o_wfd_lane">
                     <t t-foreach="w.state.stages" t-as="st">
                         <div t-attf-class="o_wfd_stage_card #{st.is_approval ? 'o_wfd_approval' : ''} #{st.protected ? 'o_wfd_protected' : ''} #{w.isSelectedStage(st) ? 'o_wfd_selected' : ''}"
@@ -82,24 +100,6 @@
                             <i class="fa fa-plus mr4"/>Stage</button>
                         <button class="btn btn-info o_wfd_add_approval" type="button">
                             <i class="fa fa-check-circle mr4"/>Approval Stage</button>
-                    </div>
-                </div>
-                <div class="o_wfd_routes" t-if="w.state.hasRoutes and w.state.workflow.id">
-                    <div class="o_wfd_routes_head">
-                        <i class="fa fa-random mr4"/>Routes — preconditions that select this workflow
-                        <button class="btn btn-link btn-sm o_wfd_add_route" type="button">
-                            <i class="fa fa-plus mr4"/>route</button>
-                    </div>
-                    <div class="o_wfd_routes_chips">
-                        <t t-foreach="w.state.routes" t-as="rt">
-                            <div t-attf-class="o_wfd_route_chip #{w.isSelectedRoute(rt) ? 'o_wfd_selected' : ''}"
-                                 t-att-data-rtuid="rt._uid">
-                                <span t-esc="w.routeLabel(rt)"/>
-                                <i class="fa fa-times o_wfd_del_route" title="Remove route"/>
-                            </div>
-                        </t>
-                        <span t-if="!w.state.routes.length" class="text-muted small">
-                            No routes — this workflow is the default for its context.</span>
                     </div>
                 </div>
             </div>
