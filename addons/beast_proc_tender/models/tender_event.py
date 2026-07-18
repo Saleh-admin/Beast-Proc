@@ -327,6 +327,74 @@ class BeastTenderEvent(models.Model):
             'target': 'current',
         }
 
+    def _engagement_survey_lines(self):
+        """Vendor-fillable (vendor / engagement) committee survey lines for
+        this tender's evaluation."""
+        self.ensure_one()
+        evaluation = self.env['beast.evaluation'].sudo().search(
+            [('tender_id', '=', self.id)], limit=1)
+        return evaluation.committee_ids.mapped('survey_line_ids').filtered(
+            lambda s: s.kind in ('vendor', 'engagement') and s.survey_id)
+
+    def action_distribute_engagement(self):
+        """Issue the per-committee engagement surveys to every invited,
+        APPROVED vendor: create a native survey response per vendor/survey and
+        store the engagement. Vendors fill them through the portal."""
+        self.ensure_one()
+        if not (self.env.su
+                or self.env.user.has_group('beast_proc_core.group_role_buyer')
+                or self.env.user.has_group(
+                    'beast_proc_core.group_role_tender_admin')
+                or self.env.user.has_group(
+                    'beast_proc_core.group_beast_admin')):
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('Distributing engagement surveys is a buyer action.'),
+                required_action=_('Route to the buyer / tender admin.'),
+                owner=_('Procurement Buyer'), reference=self.reference)
+        lines = self._engagement_survey_lines()
+        if not lines:
+            self.env['beast.error.code'].raise_error(
+                'ATT-001',
+                reason=_('No vendor/engagement surveys are configured on the '
+                         'committees for this tender.'),
+                required_action=_('Add engagement surveys to the committees.'),
+                owner=_('Procurement Buyer'), reference=self.reference)
+        Engagement = self.env['beast.vendor.engagement'].sudo()
+        issued = 0
+        skipped = 0
+        for inv in self.invitation_ids.filtered(
+                lambda i: i.state in ('invited', 'acknowledged')):
+            profile = inv.vendor_profile_id
+            if profile.portal_state != 'approved':
+                skipped += 1
+                continue
+            for line in lines:
+                existing = Engagement.search([
+                    ('vendor_profile_id', '=', profile.id),
+                    ('survey_id', '=', line.survey_id.id),
+                    ('tender_id', '=', self.id)], limit=1)
+                ui = existing.user_input_id if existing else False
+                if not ui:
+                    ui = line.survey_id.sudo()._create_answer(
+                        partner=profile.partner_id)
+                Engagement.record_engagement(
+                    profile, line.survey_id, user_input=ui, tender=self,
+                    committee=line.committee_id)
+                issued += 1
+        self.beast_audit(
+            'TND-ENGAGE-DISTRIBUTE', new_value=str(issued),
+            reason=_('%s engagement survey response(s) issued to approved '
+                     'vendors (%s vendor(s) skipped — not portal-approved).')
+            % (issued, skipped))
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {
+                'title': _('Engagement surveys issued'),
+                'message': _('%s issued; %s vendor(s) skipped '
+                             '(not portal-approved).') % (issued, skipped),
+                'type': 'success' if issued else 'warning', 'sticky': False}}
+
     clarification_ids = fields.One2many(
         'beast.tender.clarification', 'tender_id', string='Clarifications')
     addendum_ids = fields.One2many(
