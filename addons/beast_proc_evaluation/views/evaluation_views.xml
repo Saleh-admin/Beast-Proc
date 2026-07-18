@@ -47,6 +47,11 @@
         <field name="arch" type="xml">
             <form string="Evaluation">
                 <header>
+                    <button name="action_confirm_template" type="object"
+                            string="Confirm Template" class="btn-primary"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_tender_admin"
+                            attrs="{'invisible': ['|', ('template_confirmed', '=', True), ('state', '!=', 'not_started')]}"
+                            help="Buyer confirms the tender configuration template (committees/weights/surveys) during tendering."/>
                     <button name="action_start" type="object"
                             string="Start Evaluation" class="btn-primary"
                             groups="beast_proc_core.group_role_bid_opener"
@@ -116,6 +121,10 @@
                                    attrs="{'readonly': [('state', '!=', 'not_started')]}"/>
                             <field name="technical_pass_threshold"
                                    attrs="{'readonly': [('technical_locked', '=', True)]}"/>
+                            <field name="applied_template_id" readonly="1"/>
+                            <field name="template_confirmed" readonly="1"/>
+                            <field name="template_confirmed_by_id" readonly="1"
+                                   attrs="{'invisible': [('template_confirmed', '=', False)]}"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Committees (weighted)">

@@ -65,6 +65,15 @@ class BeastEvaluation(models.Model):
     pr_id = fields.Many2one(
         'beast.proc.request', string='Purchase Request',
         related='tender_id.pr_id', store=True, index=True, readonly=True)
+    applied_template_id = fields.Many2one(
+        'beast.evaluation.template', string='Tender Template', readonly=True,
+        help="The tender configuration template this evaluation was "
+             "generated from (committees / weights / surveys).")
+    template_confirmed = fields.Boolean(
+        readonly=True, copy=False,
+        help="The buyer confirmed the tender template during tendering.")
+    template_confirmed_by_id = fields.Many2one(
+        'res.users', readonly=True, copy=False)
     committee_id = fields.Many2one(
         'beast.committee', string='Lead Committee', ondelete='restrict',
         tracking=True,
@@ -263,6 +272,35 @@ class BeastEvaluation(models.Model):
     # ------------------------------------------------------------------
     # Lifecycle actions (explicit, audited — see class docstring)
     # ------------------------------------------------------------------
+    def action_confirm_template(self):
+        """Buyer confirms the tender configuration template during tendering
+        (req: requester suggests, buyer confirms). Records the confirmation;
+        the template was already applied at auto-generation."""
+        for rec in self:
+            if not (self.env.su
+                    or self.env.user.has_group(
+                        'beast_proc_core.group_role_buyer')
+                    or self.env.user.has_group(
+                        'beast_proc_core.group_role_tender_admin')
+                    or self.env.user.has_group(
+                        'beast_proc_core.group_beast_admin')):
+                rec._raise(
+                    'APR-001',
+                    _('Confirming the tender template requires the Buyer or '
+                      'Tender Administrator role.'),
+                    _('Route the confirmation to the buyer.'),
+                    _('Procurement Buyer'))
+            rec.sudo().write({'template_confirmed': True,
+                              'template_confirmed_by_id': self.env.uid})
+            rec.sudo().beast_audit(
+                'EVA-TEMPLATE-CONFIRM',
+                new_value=rec.applied_template_id.code or '',
+                reason=_('Tender template %s confirmed by %s during '
+                         'tendering.')
+                % (rec.applied_template_id.display_name or _('(none)'),
+                   self.env.user.name))
+        return True
+
     def action_start(self):
         """Start the evaluation: submissions closed, committee CONSTITUTED
         (quorum + COI before access — protected invariant). Advances the

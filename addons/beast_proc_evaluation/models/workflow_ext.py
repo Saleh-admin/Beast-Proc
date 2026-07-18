@@ -48,7 +48,10 @@ class BeastSourcingCaseEval(models.Model):
         pr = self.pr_id
         pool = pr.spend_pool_id
         Template = self.env['beast.evaluation.template']
-        template = Template.resolve_for_pool(pool) if pool else Template.browse()
+        # the requester's suggested template wins over the pool default
+        # (the buyer confirms it during tendering)
+        template = pr.suggested_evaluation_template_id or (
+            Template.resolve_for_pool(pool) if pool else Template.browse())
 
         # survey propagation: attach the resolved response template
         if template and template.response_template_code and not tender.template_id:
@@ -71,6 +74,7 @@ class BeastSourcingCaseEval(models.Model):
         if template:
             eval_vals['technical_pass_threshold'] = \
                 template.technical_pass_threshold
+            eval_vals['applied_template_id'] = template.id
         evaluation = Evaluation.create(eval_vals)
 
         # committees from the template (or one default when the pool
