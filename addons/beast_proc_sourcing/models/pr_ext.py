@@ -83,3 +83,17 @@ class BeastProcRequest(models.Model):
             'res_id': case.id,
             'view_mode': 'form',
         }
+
+    # ---- Action HQ contributions ----
+    def _hq_actions(self):
+        acts = super()._hq_actions()
+        if self.sourcing_case_id:
+            acts.append({'key': 'sourcing_case',
+                         'name': _('Open Sourcing Case'),
+                         'group': _('Sourcing'), 'sequence': 30})
+        return acts
+
+    def action_hq_run(self, key):
+        if key == 'sourcing_case':
+            return self.action_open_sourcing_case()
+        return super().action_hq_run(key)

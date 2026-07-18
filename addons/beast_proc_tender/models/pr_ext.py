@@ -5,7 +5,7 @@ The buyer works the tender from a Tendering tab on the PR, mirroring the
 Sourcing tab — the request is the single hub for the whole lifecycle. The
 tender events are read-only here; the audited TND-* actions stay on the
 event record (ZTND01)."""
-from odoo import api, fields, models
+from odoo import api, fields, models, _
 
 
 class BeastProcRequest(models.Model):
@@ -62,3 +62,68 @@ class BeastProcRequest(models.Model):
     def action_view_clarifications(self):
         return self._action_tender_related(
             'beast.tender.clarification', 'Clarifications')
+
+    # ---- Action HQ contributions ----
+    def _hq_actions(self):
+        acts = super()._hq_actions()
+        ICP = self.env['ir.config_parameter'].sudo()
+        allow_rec = (ICP.get_param(
+            'beast_vendor.allow_requester_recommendation_%s'
+            % (self.context_type or '')) or ICP.get_param(
+            'beast_vendor.allow_requester_recommendation', 'False'))
+        if allow_rec == 'True':
+            acts.append({'key': 'recommend_vendor',
+                         'name': _('Recommend a Vendor'),
+                         'group': _('Vendors'), 'sequence': 40})
+        if self.tender_event_ids:
+            acts.append({'key': 'tender_workspace',
+                         'name': _('Open Tender Workspace'),
+                         'group': _('Tendering'), 'sequence': 41})
+            acts.append({'key': 'invite_vendors',
+                         'name': _('Invite Vendors'),
+                         'group': _('Vendors'), 'sequence': 42})
+            if self.vendor_invitation_count:
+                acts.append({'key': 'invitations',
+                             'name': _('Vendor Invitations (%d)')
+                             % self.vendor_invitation_count,
+                             'group': _('Vendors'), 'sequence': 43})
+            if self.bid_submission_count:
+                acts.append({'key': 'bids', 'name': _('Bid Submissions (%d)')
+                             % self.bid_submission_count,
+                             'group': _('Tendering'), 'sequence': 44})
+            if self.clarification_count:
+                acts.append({'key': 'clarifications',
+                             'name': _('Clarifications (%d)')
+                             % self.clarification_count,
+                             'group': _('Tendering'), 'sequence': 45})
+        return acts
+
+    def action_hq_run(self, key):
+        if key == 'recommend_vendor':
+            return {
+                'type': 'ir.actions.act_window',
+                'name': _('Recommend a Vendor'),
+                'res_model': 'beast.vendor.recommendation.wizard',
+                'view_mode': 'form', 'target': 'new',
+                'context': {'default_context_type': self.context_type}}
+        if key == 'tender_workspace':
+            tender = self.tender_event_ids[:1]
+            return {
+                'type': 'ir.actions.act_window',
+                'name': _('Tender Workspace'),
+                'res_model': 'beast.tender.event', 'res_id': tender.id,
+                'view_mode': 'form', 'target': 'current'}
+        if key == 'invite_vendors':
+            tender = self.tender_event_ids[:1]
+            return {
+                'type': 'ir.actions.act_window', 'name': _('Invite Vendors'),
+                'res_model': 'beast.invite.vendor.wizard',
+                'view_mode': 'form', 'target': 'new',
+                'context': {'default_tender_id': tender.id}}
+        if key == 'invitations':
+            return self.action_view_vendor_invitations()
+        if key == 'bids':
+            return self.action_view_bid_submissions()
+        if key == 'clarifications':
+            return self.action_view_clarifications()
+        return super().action_hq_run(key)

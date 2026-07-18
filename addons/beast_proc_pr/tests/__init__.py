@@ -6,4 +6,5 @@ from . import test_catalogue_inline
 from . import test_catalogue_line
 from . import test_dimension_override
 from . import test_next_action
+from . import test_action_hq
 from . import test_workflow_route

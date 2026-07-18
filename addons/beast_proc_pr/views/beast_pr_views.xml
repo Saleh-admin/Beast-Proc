@@ -7,6 +7,9 @@
         <field name="arch" type="xml">
             <form string="Purchase Request">
                 <header>
+                    <button name="action_open_hq" type="object" string="Action HQ"
+                            class="btn-secondary" icon="fa-th-large"
+                            help="One hub for every action and related record on this request."/>
                     <button name="action_submit" type="object" string="Submit"
                             class="oe_highlight" states="draft,returned"/>
                     <field name="can_advance" invisible="1"/>

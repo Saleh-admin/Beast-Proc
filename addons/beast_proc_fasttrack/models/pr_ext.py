@@ -41,3 +41,23 @@ class BeastProcRequest(models.Model):
             'res_model': 'beast.err', 'view_mode': 'tree,form',
             'domain': [('event_id', '=', self.event_id.id)],
         }
+
+    # ---- Action HQ contributions ----
+    def _hq_actions(self):
+        acts = super()._hq_actions()
+        if self.epa_count:
+            acts.append({'key': 'epa', 'name': _('Emergency Procurement (%d)')
+                         % self.epa_count, 'group': _('Emergency'),
+                         'sequence': 60})
+        if self.err_count:
+            acts.append({'key': 'err', 'name': _('Emergency Recovery (%d)')
+                         % self.err_count, 'group': _('Emergency'),
+                         'sequence': 61})
+        return acts
+
+    def action_hq_run(self, key):
+        if key == 'epa':
+            return self.action_view_epa()
+        if key == 'err':
+            return self.action_view_err()
+        return super().action_hq_run(key)
