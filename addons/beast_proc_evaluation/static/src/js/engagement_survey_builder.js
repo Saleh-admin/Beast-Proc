@@ -21,7 +21,9 @@ var EngagementSurveyBuilder = AbstractAction.extend({
         'input .o_esb_title': '_onTitle',
         'input .o_esb_survey_title': '_onSurveyTitle',
         'change .o_esb_required': '_onRequired',
-        'input .o_esb_answers': '_onAnswers',
+        'input .o_esb_answer': '_onAnswerEdit',
+        'click .o_esb_add_answer': '_onAddAnswer',
+        'click .o_esb_del_answer': '_onDelAnswer',
         'click .o_esb_save': '_onSave',
         'click .o_esb_reload': '_onReload',
         'click .o_esb_up': '_onUp',
@@ -97,11 +99,22 @@ var EngagementSurveyBuilder = AbstractAction.extend({
         this._card($(ev.currentTarget).data('idx')).required =
             $(ev.currentTarget).is(':checked');
     },
-    _onAnswers: function (ev) {
-        this._card($(ev.currentTarget).data('idx')).answers =
-            ($(ev.currentTarget).val() || '').split('\n')
-                .map(function (s) { return s.trim(); })
-                .filter(function (s) { return s; });
+    _onAnswerEdit: function (ev) {
+        var i = $(ev.currentTarget).data('idx');
+        var a = $(ev.currentTarget).data('aidx');
+        this._card(i).answers[a] = $(ev.currentTarget).val();
+    },
+    _onAddAnswer: function (ev) {
+        var card = this._card($(ev.currentTarget).data('idx'));
+        card.answers = (card.answers || []).concat(
+            ['Option ' + ((card.answers || []).length + 1)]);
+        this._render();
+    },
+    _onDelAnswer: function (ev) {
+        var i = $(ev.currentTarget).data('idx');
+        var a = $(ev.currentTarget).data('aidx');
+        this._card(i).answers.splice(a, 1);
+        this._render();
     },
 
     // --- reorder -----------------------------------------------------

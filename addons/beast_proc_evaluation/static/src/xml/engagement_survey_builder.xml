@@ -48,8 +48,27 @@
                                 Required
                             </label>
                             <t t-if="q.kind == 'choice' or q.kind == 'multichoice'">
-                                <textarea class="o_esb_answers" t-att-data-idx="q_index"
-                                          placeholder="One option per line"><t t-esc="q.answers.join('\n')"/></textarea>
+                                <div class="o_esb_options">
+                                    <t t-foreach="q.answers" t-as="ans">
+                                        <div class="o_esb_option">
+                                            <span class="o_esb_option_mark">
+                                                <t t-if="q.kind == 'multichoice'">&#9744;</t>
+                                                <t t-else="">&#9711;</t>
+                                            </span>
+                                            <input type="text" class="o_esb_answer"
+                                                   t-att-data-idx="q_index"
+                                                   t-att-data-aidx="ans_index"
+                                                   t-att-value="ans"
+                                                   placeholder="Option text…"/>
+                                            <button class="btn btn-sm text-danger o_esb_del_answer"
+                                                    t-att-data-idx="q_index"
+                                                    t-att-data-aidx="ans_index"
+                                                    title="Remove option">&#10005;</button>
+                                        </div>
+                                    </t>
+                                    <button class="btn btn-sm btn-outline-secondary o_esb_add_answer"
+                                            t-att-data-idx="q_index">+ Add option</button>
+                                </div>
                             </t>
                             <t t-if="q.kind == 'yesno'">
                                 <span class="text-muted">Answers: Yes / No</span>

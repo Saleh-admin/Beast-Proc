@@ -23,5 +23,10 @@
 .o_esb_card_tools .btn { padding: 0 6px; line-height: 1.4; }
 .o_esb_card_body { margin-top: 8px; padding-left: 22px; }
 .o_esb_req { font-size: 12px; color: #555; margin-right: 12px; }
-.o_esb_answers { width: 100%; min-height: 56px; border: 1px solid #e0e0e0;
-    border-radius: 6px; padding: 6px; font-size: 13px; }
+.o_esb_options { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.o_esb_option { display: flex; align-items: center; gap: 6px; }
+.o_esb_option_mark { color: #999; width: 16px; text-align: center; }
+.o_esb_answer { flex: 1; border: 1px solid #e0e0e0; border-radius: 6px;
+    padding: 4px 8px; font-size: 13px; }
+.o_esb_answer:focus { outline: none; border-color: #0f766e; }
+.o_esb_add_answer { align-self: flex-start; margin-top: 2px; }
