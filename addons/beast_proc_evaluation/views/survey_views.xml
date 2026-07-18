@@ -37,9 +37,14 @@
                             <field name="kind"/>
                             <field name="survey_id"/>
                             <field name="weight" sum="Weight"/>
+                            <field name="min_pass" string="Min to pass %"/>
+                            <field name="result_score" string="Achieved %" readonly="1"/>
+                            <button name="action_open_engagement_builder" type="object"
+                                    string="Design" icon="fa-pencil-square-o"
+                                    context="{'from_committee_survey': True}"/>
                         </tree>
                     </field>
-                    <div class="text-muted">Per-committee surveys — self (buyer/committee), vendor and engagement kinds; vendor/engagement surveys are fillable only by portal-approved vendors. Build them with the drag-drop builder.</div>
+                    <div class="text-muted">Per-committee surveys — self (buyer/committee), vendor and engagement kinds; vendor/engagement surveys are fillable only by portal-approved vendors. All surveys are weighted; free-text answers are informational and not scored; the minimum-to-pass is set on the survey. Use "Design" to open the drag-drop builder.</div>
                 </page>
             </xpath>
         </field>

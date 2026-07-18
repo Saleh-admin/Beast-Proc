@@ -447,6 +447,16 @@
                             groups="beast_proc_core.group_role_committee_chair"
                             attrs="{'invisible': ['|', ('state', '!=', 'constituted'), ('voting_closed', '=', False)]}"
                             help="Chair only. The endorsement statement below is mandatory; individual votes are never replaced."/>
+                    <button name="action_committee_approve" type="object"
+                            string="Approve Outcome" class="btn-success"
+                            groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('is_approving', '=', False), ('decision', '!=', 'pending')]}"
+                            help="Approving committees only. Approving against a failing score needs the reason below."/>
+                    <button name="action_committee_reject" type="object"
+                            string="Reject Outcome" class="btn-secondary"
+                            groups="beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('is_approving', '=', False), ('decision', '!=', 'pending')]}"
+                            help="Approving committees only. Rejecting against a passing score needs the reason below."/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
@@ -472,6 +482,8 @@
                             <field name="quorum_count"
                                    attrs="{'readonly': [('state', '!=', 'draft')]}"/>
                             <field name="quorum_note" attrs="{'invisible': [('quorum_note', '=', False)]}"/>
+                            <field name="is_approving"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
                         </group>
                         <group>
                             <field name="voting_closed"/>
@@ -483,6 +495,24 @@
                         <field name="endorsement"
                                attrs="{'readonly': [('state', '=', 'closed')]}"
                                placeholder="Chair endorsement statement — mandatory to close the committee"/>
+                    </group>
+                    <group string="Committee Decision (approving committees)"
+                           attrs="{'invisible': [('is_approving', '=', False)]}">
+                        <group>
+                            <field name="weighted_score" readonly="1"/>
+                            <field name="score_threshold" readonly="1"/>
+                            <field name="score_pass" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="decision" readonly="1"/>
+                            <field name="decided_by_id" readonly="1"/>
+                            <field name="decided_at" readonly="1"/>
+                            <field name="delegate_member_id"
+                                   attrs="{'readonly': [('state', '=', 'closed')]}"/>
+                        </group>
+                        <field name="decision_reason"
+                               attrs="{'readonly': [('decision', '!=', 'pending')]}"
+                               placeholder="Required only when the decision goes AGAINST the computed score (approve a fail / reject a pass)."/>
                     </group>
                     <notebook>
                         <page string="Members &amp; COI" name="members">

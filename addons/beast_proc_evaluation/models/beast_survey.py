@@ -19,6 +19,7 @@ the live committee lines are instantiated from them at evaluation
 auto-generation.
 """
 from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
 
 SURVEY_KINDS = [
     ('self', 'Self — buyer / committee scores'),
@@ -42,9 +43,17 @@ class BeastEvaluationTemplateSurvey(models.Model):
         'survey.survey', string='Survey', required=True, ondelete='restrict')
     kind = fields.Selection(SURVEY_KINDS, required=True, default='self')
     weight = fields.Float(
-        default=0.0,
-        help="Weight of this survey within its committee (survey weights of "
-             "a kind total 100; feeds survey → committee → overall).")
+        default=100.0,
+        help="Weight of this survey within its committee (all surveys must be "
+             "weighted; feeds survey → committee → overall).")
+
+    @api.constrains('weight')
+    def _check_weight_positive(self):
+        for rec in self:
+            if rec.weight <= 0:
+                raise ValidationError(_(
+                    "Every survey must carry a positive weight — text answers "
+                    "are informational, but scored surveys drive the outcome."))
 
 
 class BeastCommitteeSurvey(models.Model):
@@ -58,7 +67,40 @@ class BeastCommitteeSurvey(models.Model):
     survey_id = fields.Many2one(
         'survey.survey', string='Survey', required=True, ondelete='restrict')
     kind = fields.Selection(SURVEY_KINDS, required=True, default='self')
-    weight = fields.Float(default=0.0)
+    weight = fields.Float(default=100.0)
+    result_score = fields.Float(
+        string='Achieved Score (%)', copy=False,
+        help="The score achieved on this survey (0-100), taken from the "
+             "completed survey response's native scoring; feeds the "
+             "committee's weighted score.")
+    min_pass = fields.Float(
+        related='survey_id.scoring_success_min', readonly=True,
+        string='Minimum to Pass (%)')
+
+    @api.constrains('weight')
+    def _check_weight_positive(self):
+        for rec in self:
+            if rec.weight <= 0:
+                raise ValidationError(_(
+                    "Every survey must carry a positive weight — text answers "
+                    "are informational, but scored surveys drive the outcome."))
+
+    def action_open_engagement_builder(self):
+        """Open the drag-drop builder for this committee survey (from the
+        committee's Surveys tab)."""
+        self.ensure_one()
+        if not self.survey_id:
+            raise ValidationError(_("Attach a survey first."))
+        return self.survey_id.action_open_engagement_builder()
+
+    def record_result(self, user_input):
+        """Store the native weighted score from a completed survey response
+        onto this line (text answers are not scored natively, so they are
+        excluded automatically)."""
+        self.ensure_one()
+        if user_input and user_input.state == 'done':
+            self.result_score = user_input.scoring_percentage
+        return self.result_score
 
     def can_vendor_fill(self, vendor_profile):
         """Vendor / engagement surveys are fillable only by an APPROVED

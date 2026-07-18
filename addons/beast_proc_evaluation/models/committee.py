@@ -84,6 +84,43 @@ class BeastCommittee(models.Model):
     company_id = fields.Many2one(
         related='tender_id.company_id', store=True, readonly=True)
 
+    # --- approving committee + decision (req: not every committee approves;
+    #     that is configured on the template) ---
+    is_approving = fields.Boolean(
+        string='Approving Committee',
+        help="Configured on the committee template. Only an approving "
+             "committee's chair can approve/reject the outcome; other "
+             "committees are evaluate/score-only.")
+    decision = fields.Selection(
+        [('pending', 'Pending'), ('approved', 'Approved'),
+         ('rejected', 'Rejected')], default='pending', copy=False,
+        tracking=True)
+    decision_reason = fields.Text(
+        copy=False,
+        help="Mandatory when the chair's decision goes AGAINST the computed "
+             "weighted score.")
+    decided_by_id = fields.Many2one('res.users', readonly=True, copy=False)
+    decided_at = fields.Datetime(readonly=True, copy=False)
+    delegate_member_id = fields.Many2one(
+        'beast.committee.member', string='Chair Delegate', copy=False,
+        domain="[('committee_id', '=', id), ('active', '=', True)]",
+        help="A member the chair has delegated to; the delegate then acts "
+             "with the chair's level of access.")
+
+    # --- weighted score from the committee's weighted surveys (native survey
+    #     scoring: text answers are not scored; min-to-pass on the survey) ---
+    weighted_score = fields.Float(
+        compute='_compute_committee_score', string='Weighted Score',
+        help="Weight-normalised aggregate of this committee's survey results.")
+    score_threshold = fields.Float(
+        compute='_compute_committee_score', string='Pass Threshold',
+        help="Weight-normalised minimum-to-pass across the committee's "
+             "surveys (each survey's Success %).")
+    score_pass = fields.Selection(
+        [('pass', 'Passing'), ('fail', 'Failing'),
+         ('undetermined', 'Not yet scored')],
+        compute='_compute_committee_score', string='Score Outcome')
+
     # Multiple committees per tender/evaluation are now supported (weighted
     # committee-based evaluation, reqs 13-14) — the old unique(tender_id)
     # constraint is intentionally removed.
@@ -304,11 +341,16 @@ class BeastCommittee(models.Model):
             return
         chair = self.member_ids.filtered(
             lambda m: m.role == 'chair' and m.active)
-        if self.env.user not in chair.mapped('user_id'):
+        allowed = chair.mapped('user_id')
+        # a delegated member acts with the chair's level of access
+        if self.delegate_member_id and self.delegate_member_id.active:
+            allowed |= self.delegate_member_id.user_id
+        if self.env.user not in allowed:
             self._raise(
                 'APR-001',
-                _('%s is reserved to the committee chairperson.') % what,
-                _('Route the action to the chair.'),
+                _('%s is reserved to the committee chairperson (or a '
+                  'delegated member).') % what,
+                _('Route the action to the chair or their delegate.'),
                 _('Committee Chairperson'))
 
     def action_endorse(self, endorsement=None):
@@ -338,6 +380,116 @@ class BeastCommittee(models.Model):
             })
             rec.beast_audit(
                 'COM-ENDORSE', new_value='closed', reason=text)
+        return True
+
+    # ------------------------------------------------------------------
+    # Weighted score + chair approve/reject (req: all surveys weighted;
+    # min-to-pass on the survey; chair acting against the score needs a
+    # reason; only approving committees decide)
+    # ------------------------------------------------------------------
+    @api.depends('survey_line_ids.weight', 'survey_line_ids.result_score',
+                 'survey_line_ids.survey_id.scoring_success_min')
+    def _compute_committee_score(self):
+        for rec in self:
+            lines = rec.survey_line_ids.filtered(lambda s: s.weight > 0)
+            total_w = sum(lines.mapped('weight'))
+            if not lines or total_w <= 0:
+                rec.weighted_score = 0.0
+                rec.score_threshold = 0.0
+                rec.score_pass = 'undetermined'
+                continue
+            rec.weighted_score = sum(
+                l.weight * (l.result_score or 0.0) for l in lines) / total_w
+            # survey config read via sudo (committee chairs/members need not
+            # hold survey.survey read ACL)
+            rec.score_threshold = sum(
+                l.weight * (l.survey_id.sudo().scoring_success_min or 0.0)
+                for l in lines) / total_w
+            rec.score_pass = ('pass'
+                              if rec.weighted_score >= rec.score_threshold
+                              else 'fail')
+
+    def _assert_approving(self):
+        self.ensure_one()
+        if not self.is_approving:
+            self._raise(
+                'APR-001',
+                _('This committee is not configured as an approving '
+                  'committee — it is evaluate/score-only.'),
+                _('Mark the committee (or its template) as approving.'),
+                _('Tender Administrator'))
+
+    def action_committee_approve(self, reason=None):
+        """Chair (or delegate) approves the committee outcome. A reason is
+        mandatory when approving AGAINST a failing computed score."""
+        for rec in self:
+            rec._assert_approving()
+            rec._assert_chair(_('Approving the committee outcome'))
+            text = (reason or rec.decision_reason or '').strip()
+            if rec.score_pass == 'fail' and not text:
+                rec._raise(
+                    'ATT-001',
+                    _('Approving against a FAILING score (%.1f%% < %.1f%%) '
+                      'requires a documented reason.')
+                    % (rec.weighted_score, rec.score_threshold),
+                    _('State why the failing outcome is being approved.'),
+                    _('Committee Chairperson'))
+            rec.sudo().write({'decision': 'approved',
+                              'decision_reason': text or False,
+                              'decided_by_id': self.env.uid,
+                              'decided_at': fields.Datetime.now()})
+            rec.sudo().beast_audit('COM-DECIDE', new_value='approved',
+                                   reason=text or _('score-aligned'))
+        return True
+
+    def action_committee_reject(self, reason=None):
+        """Chair (or delegate) rejects the committee outcome. A reason is
+        mandatory when rejecting AGAINST a passing computed score."""
+        for rec in self:
+            rec._assert_approving()
+            rec._assert_chair(_('Rejecting the committee outcome'))
+            text = (reason or rec.decision_reason or '').strip()
+            if rec.score_pass == 'pass' and not text:
+                rec._raise(
+                    'ATT-001',
+                    _('Rejecting against a PASSING score (%.1f%% >= %.1f%%) '
+                      'requires a documented reason.')
+                    % (rec.weighted_score, rec.score_threshold),
+                    _('State why the passing outcome is being rejected.'),
+                    _('Committee Chairperson'))
+            rec.sudo().write({'decision': 'rejected',
+                              'decision_reason': text or False,
+                              'decided_by_id': self.env.uid,
+                              'decided_at': fields.Datetime.now()})
+            rec.sudo().beast_audit('COM-DECIDE', new_value='rejected',
+                                   reason=text or _('score-aligned'))
+        return True
+
+    def action_delegate_chair(self, member=None):
+        """The chair delegates their authority to a committee member, who
+        then acts with the chair's level of access."""
+        self.ensure_one()
+        # only the (real) chair may delegate — not an existing delegate
+        chair = self.member_ids.filtered(
+            lambda m: m.role == 'chair' and m.active)
+        if not (self.env.su
+                or self.env.user.has_group('beast_proc_core.group_beast_admin')
+                or self.env.user in chair.mapped('user_id')):
+            self._raise(
+                'APR-001', _('Only the chair may delegate.'),
+                _('Route to the chair.'), _('Committee Chairperson'))
+        member = member or self.delegate_member_id
+        if not member or member.committee_id != self or not member.active:
+            self._raise(
+                'THR-001',
+                _('Select an active member of this committee to delegate to.'),
+                _('Pick a valid committee member.'),
+                _('Committee Chairperson'))
+        self.sudo().write({'delegate_member_id': member.id})
+        self.sudo().beast_audit('COM-DELEGATE',
+                                new_value=member.user_id.display_name,
+                                reason=_('Chair delegated to %s')
+                                % member.user_id.display_name)
         return True
 
 

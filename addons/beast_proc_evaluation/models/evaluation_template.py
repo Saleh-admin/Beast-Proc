@@ -159,3 +159,7 @@ class BeastEvaluationTemplateCommittee(models.Model):
         'res.users', 'beast_eval_tmpl_committee_reviewer_rel',
         'committee_id', 'user_id', string='Named Reviewers')
     mandatory = fields.Boolean(default=True)
+    is_approving = fields.Boolean(
+        string='Approving Committee',
+        help="When set, this committee's chair approves/rejects the outcome. "
+             "Not every committee approves — others are evaluate/score-only.")

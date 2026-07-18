@@ -83,6 +83,7 @@ class SurveySurvey(models.Model):
             'title': self.title or '',
             'is_engagement': self.is_engagement,
             'is_engagement_template': self.is_engagement_template,
+            'min_pass': self.scoring_success_min,
             'questions': questions,
             'kinds': [
                 {'kind': 'section', 'label': _('Section')},
@@ -97,14 +98,25 @@ class SurveySurvey(models.Model):
             ],
         }
 
-    def beast_builder_save(self, title, questions):
+    def beast_builder_save(self, title, questions, min_pass=None):
         """Reconcile the survey's questions from the builder payload
-        (create / update / delete + reorder + answers)."""
+        (create / update / delete + reorder + answers). Ensures the survey is
+        scored (so free-text answers are excluded natively) and records the
+        minimum-to-pass on the survey config."""
         self.ensure_one()
         Question = self.env['survey.question'].sudo()
         Answer = self.env['survey.question.answer'].sudo()
+        head = {}
         if title and title != self.title:
-            self.sudo().write({'title': title})
+            head['title'] = title
+        # a weighted/engagement survey is scored: native scoring drops
+        # free-text (char_box/text_box) automatically
+        if self.scoring_type == 'no_scoring':
+            head['scoring_type'] = 'scoring_without_answers'
+        if min_pass is not None:
+            head['scoring_success_min'] = float(min_pass)
+        if head:
+            self.sudo().write(head)
         keep_ids = []
         for idx, q in enumerate(questions or []):
             kind = q.get('kind') or 'text'

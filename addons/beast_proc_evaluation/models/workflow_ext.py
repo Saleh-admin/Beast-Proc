@@ -94,6 +94,7 @@ class BeastSourcingCaseEval(models.Model):
                 'name': line.name if line else _('Evaluation Committee'),
                 'committee_type': line.committee_type if line else False,
                 'weight': line.weight if line else 100.0,
+                'is_approving': bool(line.is_approving) if line else False,
                 'quorum_count': max(3, (line.quorum_count if line else 3)),
             })
             reviewers = self._resolve_committee_reviewers(line) if line \

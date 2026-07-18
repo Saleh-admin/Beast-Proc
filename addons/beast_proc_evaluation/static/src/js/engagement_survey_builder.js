@@ -20,6 +20,7 @@ var EngagementSurveyBuilder = AbstractAction.extend({
         'click .o_esb_del': '_onDel',
         'input .o_esb_title': '_onTitle',
         'input .o_esb_survey_title': '_onSurveyTitle',
+        'input .o_esb_minpass': '_onMinPass',
         'change .o_esb_required': '_onRequired',
         'input .o_esb_answer': '_onAnswerEdit',
         'click .o_esb_add_answer': '_onAddAnswer',
@@ -77,6 +78,9 @@ var EngagementSurveyBuilder = AbstractAction.extend({
     // --- edits -------------------------------------------------------
     _onSurveyTitle: function (ev) {
         this.state.title = $(ev.currentTarget).val();
+    },
+    _onMinPass: function (ev) {
+        this.state.min_pass = parseFloat($(ev.currentTarget).val()) || 0;
     },
     _onAdd: function (ev) {
         var kind = $(ev.currentTarget).data('kind');
@@ -150,7 +154,8 @@ var EngagementSurveyBuilder = AbstractAction.extend({
         return this._rpc({
             model: 'survey.survey',
             method: 'beast_builder_save',
-            args: [[this.surveyId], this.state.title, this.state.questions],
+            args: [[this.surveyId], this.state.title, this.state.questions,
+                   this.state.min_pass],
         }).then(function (data) {
             self.state = data;
             self._render();

@@ -7,6 +7,11 @@
                        t-att-value="state.title"
                        placeholder="Engagement survey title…"/>
                 <div class="o_esb_actions">
+                    <label class="o_esb_minpass_label">Min to pass %
+                        <input type="number" class="o_esb_minpass"
+                               min="0" max="100" step="1"
+                               t-att-value="state.min_pass"/>
+                    </label>
                     <button class="btn btn-primary o_esb_save">Save</button>
                     <button class="btn btn-secondary o_esb_reload">Reload</button>
                 </div>
