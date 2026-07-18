@@ -98,6 +98,17 @@ class BeastSourcingCaseEval(models.Model):
                     'user_id': user.id,
                     'role': 'chair' if index == 0 else 'voting',
                 })
+            # phase 2C.1: instantiate the template committee's surveys
+            # (self / vendor / engagement, weighted) onto the live committee
+            CommitteeSurvey = self.env['beast.committee.survey'].sudo()
+            for sline in (line.survey_line_ids if line
+                          else self.env['beast.evaluation.template.survey']):
+                CommitteeSurvey.create({
+                    'committee_id': committee.id,
+                    'survey_id': sline.survey_id.id,
+                    'kind': sline.kind, 'weight': sline.weight,
+                    'sequence': sline.sequence,
+                })
             # the Technical committee (else the first) leads the overall
             # endorsement / closure pack
             is_technical = line and (line.committee_type or '').lower() \

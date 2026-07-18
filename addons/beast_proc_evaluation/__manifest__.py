@@ -27,6 +27,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/evaluation_template_views.xml',
         'views/evaluation_views.xml',
         'views/pr_evaluation_views.xml',
+        'views/survey_views.xml',
     ],
     'application': False,
     'installable': True,
