@@ -14,24 +14,25 @@
 
 .o_wfd_body { display: flex; flex: 1; min-height: 0; }
 .o_wfd_canvas { flex: 1; overflow: auto; padding: 24px 16px; }
-.o_wfd_lane { display: flex; align-items: flex-start; gap: 34px; min-height: 220px; padding-bottom: 16px; }
+.o_wfd_lane { display: flex; flex-direction: column; align-items: flex-start;
+    gap: 30px; min-height: 220px; padding-bottom: 16px; }
 
 .o_wfd_stage_card {
-    position: relative; flex: 0 0 250px; width: 250px;
+    position: relative; flex: 0 0 auto; width: 380px; max-width: 100%;
     background: #fff; border: 1px solid #d0d5dc; border-radius: 6px;
     box-shadow: 0 1px 3px rgba(20, 30, 50, .08); cursor: pointer;
     padding: 8px 10px 26px;
 }
 .o_wfd_stage_card:not(:last-of-type)::after {
-    content: '\f061'; /* fa-arrow-right */
-    font-family: FontAwesome; position: absolute; right: -26px; top: 42%;
-    color: #98a2b3; font-size: 15px;
+    content: '\f063'; /* fa-arrow-down (vertical flow) */
+    font-family: FontAwesome; position: absolute; bottom: -25px; left: 50%;
+    transform: translateX(-50%); color: #98a2b3; font-size: 15px;
 }
 .o_wfd_stage_card.o_wfd_selected { border-color: #714b67; box-shadow: 0 0 0 2px rgba(113, 75, 103, .25); }
 .o_wfd_stage_card.o_wfd_approval { border-top: 3px solid #17a2b8; }
 .o_wfd_stage_card.o_wfd_protected { border-top: 3px solid #dc3545; }
 .o_wfd_placeholder {
-    flex: 0 0 250px; width: 250px; min-height: 120px;
+    flex: 0 0 auto; width: 380px; max-width: 100%; min-height: 90px;
     border: 2px dashed #714b67; border-radius: 6px; background: rgba(113, 75, 103, .06);
 }
 
@@ -96,3 +97,13 @@
 .o_wfd_route_chip.o_wfd_selected { border-color: #0f766e;
     box-shadow: 0 0 0 2px rgba(15,118,110,.15); }
 .o_wfd_route_chip .fa-times { color: #b71c1c; cursor: pointer; }
+
+/* Approver chip: sequence badge + reorder controls (control chain order in the view) */
+.o_wfd_rule_seq { background: #0b5e70; color: #fff; border-radius: 50%;
+    width: 16px; height: 16px; line-height: 16px; text-align: center;
+    font-size: 9px; flex-shrink: 0; }
+.o_wfd_rule_label { flex: 1; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; }
+.o_wfd_rule_actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.o_wfd_rule_up, .o_wfd_rule_down { color: #8fb8c4; cursor: pointer; }
+.o_wfd_rule_up:hover, .o_wfd_rule_down:hover { color: #0b5e70; }

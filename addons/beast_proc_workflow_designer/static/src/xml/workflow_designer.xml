@@ -59,16 +59,21 @@
                                 <t t-foreach="w.stageRules(st.code)" t-as="r">
                                     <div t-attf-class="o_wfd_rule_chip #{w.isSelectedRule(r) ? 'o_wfd_selected' : ''}"
                                          t-att-data-ruid="r._uid">
-                                        <span t-esc="w.ruleLabel(r)"/>
-                                        <i class="fa fa-times o_wfd_del_rule" title="Remove approver rule"/>
+                                        <span class="o_wfd_rule_seq" t-esc="r_index + 1"/>
+                                        <span class="o_wfd_rule_label" t-esc="w.ruleLabel(r)"/>
+                                        <span class="o_wfd_rule_actions">
+                                            <i class="fa fa-chevron-up o_wfd_rule_up" title="Earlier in the approval chain"/>
+                                            <i class="fa fa-chevron-down o_wfd_rule_down" title="Later in the approval chain"/>
+                                            <i class="fa fa-times o_wfd_del_rule" title="Remove approver rule"/>
+                                        </span>
                                     </div>
                                 </t>
                                 <button class="btn btn-link btn-sm o_wfd_add_rule" type="button">
                                     <i class="fa fa-plus mr4"/>approver</button>
                             </div>
                             <div class="o_wfd_move">
-                                <i class="fa fa-chevron-left o_wfd_move_left" title="Move earlier"/>
-                                <i class="fa fa-chevron-right o_wfd_move_right" title="Move later"/>
+                                <i class="fa fa-chevron-up o_wfd_move_left" title="Move earlier"/>
+                                <i class="fa fa-chevron-down o_wfd_move_right" title="Move later"/>
                             </div>
                         </div>
                     </t>

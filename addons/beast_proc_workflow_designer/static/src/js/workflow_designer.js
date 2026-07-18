@@ -29,6 +29,8 @@ var WorkflowDesigner = AbstractAction.extend({
         'click .o_wfd_rule_chip': '_onSelectRule',
         'click .o_wfd_add_rule': '_onAddRule',
         'click .o_wfd_del_rule': '_onDeleteRule',
+        'click .o_wfd_rule_up': '_onRuleUp',
+        'click .o_wfd_rule_down': '_onRuleDown',
         'change .o_wfd_editor [data-field]': '_onEditField',
     },
 
@@ -157,6 +159,7 @@ var WorkflowDesigner = AbstractAction.extend({
             $lane.sortable({
                 items: '.o_wfd_stage_card',
                 handle: '.o_wfd_drag',
+                axis: 'y',
                 tolerance: 'pointer',
                 placeholder: 'o_wfd_placeholder',
                 update: function () { self._onSortUpdate(); },
@@ -447,6 +450,33 @@ var WorkflowDesigner = AbstractAction.extend({
         this.state.dirty = true;
         this._renderCanvas();
     },
+
+    _moveRule: function (ev, delta) {
+        ev.stopPropagation();
+        var uid = parseInt($(ev.currentTarget)
+            .closest('.o_wfd_rule_chip').data('ruid'), 10);
+        var rule = this.state.rules.find(function (x) { return x._uid === uid; });
+        if (!rule) { return; }
+        var siblings = this.stageRules(rule.stage_code);
+        var idx = siblings.findIndex(function (x) { return x._uid === uid; });
+        var to = idx + delta;
+        if (idx < 0 || to < 0 || to >= siblings.length) { return; }
+        // normalise to distinct, spaced sequences in the current display order
+        siblings.forEach(function (r, i) {
+            var seq = (i + 1) * 10;
+            if (r.sequence !== seq) { r.sequence = seq; r._touched = true; }
+        });
+        // swap the two adjacent rules' sequence numbers
+        var tmp = siblings[idx].sequence;
+        siblings[idx].sequence = siblings[to].sequence;
+        siblings[to].sequence = tmp;
+        siblings[idx]._touched = true;
+        siblings[to]._touched = true;
+        this.state.dirty = true;
+        this._renderCanvas();
+    },
+    _onRuleUp: function (ev) { this._moveRule(ev, -1); },
+    _onRuleDown: function (ev) { this._moveRule(ev, 1); },
 
     _onEditField: function (ev) {
         var $el = $(ev.currentTarget);
