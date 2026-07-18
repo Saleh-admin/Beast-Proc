@@ -10,11 +10,31 @@
                     <button name="action_submit" type="object" string="Submit"
                             class="oe_highlight" states="draft,returned"/>
                     <field name="can_advance" invisible="1"/>
-                    <button name="action_advance_stage" type="object"
-                            string="Advance Stage" class="oe_highlight"
+                    <field name="next_action_code" invisible="1"/>
+                    <field name="next_action_ready" invisible="1"/>
+                    <!-- contextual business actions (replace the generic
+                         Advance Stage): each is the named consequence for its
+                         state, shown only when its preconditions are met -->
+                    <button name="action_do_next" type="object"
+                            string="Start Business Review" class="oe_highlight"
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
-                            attrs="{'invisible': [('can_advance', '=', False)]}"
-                            confirm="Advance this request to its next workflow stage?"/>
+                            attrs="{'invisible': ['|', ('next_action_code', '!=', 'start_business_review'), ('next_action_ready', '=', False)]}"
+                            confirm="Complete intake and open Business Review?"/>
+                    <button name="action_do_next" type="object"
+                            string="Begin Sourcing" class="oe_highlight"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('next_action_code', '!=', 'begin_sourcing'), ('next_action_ready', '=', False)]}"
+                            confirm="Begin the sourcing stage for this request?"/>
+                    <button name="action_do_next" type="object"
+                            string="Complete Tendering" class="oe_highlight"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('next_action_code', '!=', 'complete_tendering'), ('next_action_ready', '=', False)]}"
+                            confirm="Complete tendering and move to Evaluation?"/>
+                    <button name="action_do_next" type="object"
+                            string="Record Award" class="oe_highlight"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('next_action_code', '!=', 'record_award'), ('next_action_ready', '=', False)]}"
+                            confirm="Record the award for this request?"/>
                     <field name="my_pending_approval_id" invisible="1"/>
                     <field name="my_claimable_approval_id" invisible="1"/>
                     <button name="action_claim_request" type="object"
@@ -74,6 +94,12 @@
                     <div class="alert alert-info mb8 o_form_readonly" role="alert"
                          attrs="{'invisible': [('next_action_hint', '=', False)]}">
                         <strong>Next: </strong><field name="next_action_hint" readonly="1" nolabel="1" class="oe_inline"/>
+                    </div>
+                    <div class="alert alert-warning mb8 o_form_readonly" role="alert"
+                         attrs="{'invisible': [('next_action_block_reason', '=', False)]}">
+                        <field name="next_action_label" readonly="1" nolabel="1" class="oe_inline"/>
+                        <strong> blocked: </strong>
+                        <field name="next_action_block_reason" readonly="1" nolabel="1" class="oe_inline"/>
                     </div>
                     <div class="alert alert-warning mb8 o_form_readonly" role="alert"
                          attrs="{'invisible': [('epa_recommended', '=', False)]}">

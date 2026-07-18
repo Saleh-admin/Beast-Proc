@@ -191,6 +191,13 @@ class BeastProcRequest(models.Model):
              "the stage is not an approval stage (those complete through "
              "the approval decision) and not owned by a sub-flow (sourcing "
              "completes through the sourcing case's strategy).")
+    # contextual next-action (replaces the generic 'Advance Stage'): the
+    # meaningful business action for the current state, its readiness and,
+    # when blocked, why. Stage changes are consequences of these actions.
+    next_action_code = fields.Char(compute='_compute_next_action')
+    next_action_label = fields.Char(compute='_compute_next_action')
+    next_action_ready = fields.Boolean(compute='_compute_next_action')
+    next_action_block_reason = fields.Char(compute='_compute_next_action')
     # one-page consolidation: the PR is the anchor record — approvals,
     # budget and sub-flows all surface (and act) here
     approval_request_ids = fields.Many2many(
@@ -431,6 +438,78 @@ class BeastProcRequest(models.Model):
                               % self.env.user.name)
         return True
 
+    #: business-labelled hand-offs for the states where the engine still
+    #: needs a human step (mirrors ADVANCEABLE_STAGES minus draft/approvals).
+    NEXT_ACTION_HANDOFFS = {
+        'submitted': ('start_business_review', 'Start Business Review'),
+        'approved': ('begin_sourcing', 'Begin Sourcing'),
+        'tendering': ('complete_tendering', 'Complete Tendering'),
+        'evaluation': ('record_award', 'Record Award'),
+    }
+
+    @api.depends('state', 'can_advance')
+    @api.depends_context('uid')
+    def _compute_next_action(self):
+        """The single meaningful business action for the current state, its
+        readiness and (when blocked) why. Replaces the generic Advance
+        Stage: stage changes are the consequence of the named action."""
+        authorized = (
+            self.env.user.has_group('beast_proc_core.group_role_buyer')
+            or self.env.user.has_group(
+                'beast_proc_core.group_role_head_procurement')
+            or self.env.user.has_group('beast_proc_core.group_beast_admin'))
+        for rec in self:
+            code = label = reason = False
+            ready = False
+            if rec.state in ('draft', 'returned'):
+                code, label, ready = 'submit', _('Submit Business Need'), True
+            elif rec.state in rec.NEXT_ACTION_HANDOFFS:
+                code, label = rec.NEXT_ACTION_HANDOFFS[rec.state]
+                if not authorized:
+                    reason = _('Only a Buyer / Head of Procurement may take '
+                               'this action.')
+                elif not rec.can_advance:
+                    reason = _('A stage gate is not yet satisfied — complete '
+                               'the current stage first.')
+                ready = bool(authorized and rec.can_advance)
+            elif rec.state in ('business_review', 'budget_check',
+                               'doa_approval', 'awarded'):
+                code, label = 'awaiting_approval', _('Awaiting Approval')
+                reason = _('Waiting on the assigned approver(s).')
+            elif rec.state == 'sourcing':
+                code, label = 'work_sourcing', _('Work the Sourcing Case')
+                reason = _('Use the Sourcing tab: Assess Route → Confirm → '
+                           'Complete Strategy.')
+            elif rec.state == 'contracted':
+                code, label = 'issue_po', _('Generate Purchase Order')
+                reason = _('PO readiness and issuance take over (Post-Award).')
+            rec.next_action_code = code
+            rec.next_action_label = label
+            rec.next_action_ready = ready
+            rec.next_action_block_reason = False if ready else reason
+
+    def action_do_next(self):
+        """Perform the current state's hand-off action. Preconditions are
+        validated (the button is hidden when not ready; the engine gates
+        raise on any residual failure); the transition happens only on
+        success."""
+        self.ensure_one()
+        if self.next_action_code == 'submit':
+            return self.action_submit()
+        if self.next_action_code in (
+                'start_business_review', 'begin_sourcing',
+                'complete_tendering', 'record_award'):
+            if not self.next_action_ready:
+                self.env['beast.error.code'].raise_error(
+                    'THR-001',
+                    reason=self.next_action_block_reason or _(
+                        'This action is not available yet.'),
+                    required_action=_('Resolve the blocker first.'))
+            self.beast_advance(
+                reason=_('%s by %s') % (self.next_action_label,
+                                        self.env.user.name))
+        return True
+
     # ------------------------------------------------------------------
     # One-page consolidation: approvals surface + decision on the PR
     # ------------------------------------------------------------------
@@ -522,8 +601,8 @@ class BeastProcRequest(models.Model):
                 hint = _('Draft — complete the request (department, '
                          'dimensions, lines, documents) and Submit.')
             elif rec.state == 'submitted':
-                hint = _('Submitted — intake hand-off: Advance Stage opens '
-                         'Business Review.')
+                hint = _('Submitted — intake hand-off: use "Start Business '
+                         'Review" to open Business Review.')
             elif rec.state in ('business_review', 'budget_check',
                                'doa_approval', 'awarded'):
                 pending = rec.approval_request_ids.filtered(
@@ -542,10 +621,13 @@ class BeastProcRequest(models.Model):
             elif rec.state == 'sourcing':
                 hint = _('Sourcing — the buyer drives the case: Assess '
                          'Route → Confirm → Complete Strategy.')
-            elif rec.state in ('tendering', 'evaluation'):
-                hint = _('%s — competitive routes run their screens; direct '
-                         'routes pass through via Advance Stage.') % (
-                    dict(PR_STATES).get(rec.state, rec.state))
+            elif rec.state == 'tendering':
+                hint = _('Tendering — closing the tender submissions completes '
+                         'this stage automatically; direct routes use '
+                         '"Complete Tendering".')
+            elif rec.state == 'evaluation':
+                hint = _('Evaluation — once scoring/ranking is done, use '
+                         '"Record Award" to move to Award.')
             elif rec.state == 'contracted':
                 hint = _('Contracted — PO readiness and issuance take over '
                          '(ZPO01).')
