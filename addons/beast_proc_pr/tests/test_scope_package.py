@@ -65,3 +65,20 @@ class TestScopePackage(TransactionCase):
         Pkg = self.env['beast.scope.package']
         self.assertEqual(Pkg.search_count(
             [('model_name', '=', pr._name), ('res_id', '=', pr.id)]), 1)
+
+    def test_add_scope_document_button(self):
+        pr = self.env['beast.proc.request'].create(
+            {'context_type': 'corporate', 'org_unit_ref': 'BU-SD'})
+        wiz = self.env['beast.scope.document.wizard'].with_context(
+            active_id=pr.id).create({
+                'pr_id': pr.id, 'name': 'HSE Plan',
+                'description': 'Health & safety method statement',
+                'doc_type': 'specification'})
+        wiz.action_add()
+        pkg = pr.scope_package_id
+        self.assertTrue(pkg)
+        doc = pkg.document_ids.filtered(lambda d: d.name == 'HSE Plan')
+        self.assertEqual(len(doc), 1)
+        self.assertEqual(doc.doc_type, 'specification')
+        self.assertEqual(doc.notes, 'Health & safety method statement')
+        self.assertTrue(doc.attachment_id)

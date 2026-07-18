@@ -203,6 +203,12 @@
                                            'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                         </group>
                     </group>
+                    <div class="mb-2">
+                        <button name="action_add_scope_document" type="object"
+                                string="+ Scope Package" class="btn-secondary"
+                                icon="fa-folder-open"
+                                help="Add an additional required document (context, description, optional file) to the request's scope package."/>
+                    </div>
                     <notebook>
                         <page string="Lines" name="page_lines">
                             <!-- Intent-first grid: WHAT, HOW MUCH, COST,
