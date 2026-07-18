@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PR relational access (batch 6): EPA + ERR smart buttons on the PR. -->
+    <record id="view_beast_proc_request_form_fasttrack" model="ir.ui.view">
+        <field name="name">beast.proc.request.form.fasttrack</field>
+        <field name="model">beast.proc.request</field>
+        <field name="inherit_id" ref="beast_proc_pr.view_beast_proc_request_form"/>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_view_epa" type="object"
+                        class="oe_stat_button" icon="fa-bolt"
+                        attrs="{'invisible': [('epa_count', '=', 0)]}">
+                    <field name="epa_count" widget="statinfo" string="EPA"/>
+                </button>
+                <button name="action_view_err" type="object"
+                        class="oe_stat_button" icon="fa-life-ring"
+                        attrs="{'invisible': [('err_count', '=', 0)]}">
+                    <field name="err_count" widget="statinfo" string="ERR"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+</odoo>
