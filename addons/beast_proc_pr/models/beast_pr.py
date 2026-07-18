@@ -1386,7 +1386,16 @@ class BeastProcRequestLine(models.Model):
              "line blocks submission until the request is approved and the "
              "created item is selected.")
     name = fields.Char(string='Description')
-    description = fields.Text(string='Detailed Scope')
+    description = fields.Text(string='Additional Specification')
+    # transaction-specific info the requester supplies per selected item
+    # (the catalogue stays authoritative for name/uom/description/financials)
+    line_need_date = fields.Date(
+        string='Required Date',
+        help="Line-specific required date; falls back to the request's "
+             "need-by date when empty.")
+    delivery_location = fields.Char(
+        string='Delivery Location',
+        help="Where this line is to be delivered / performed.")
     needs_cataloguing = fields.Boolean(
         compute='_compute_needs_cataloguing', store=True,
         help="The line was submitted without a catalogue item — it is "
@@ -1527,6 +1536,12 @@ class BeastProcRequestLine(models.Model):
     def _compute_needs_cataloguing(self):
         for line in self:
             line.needs_cataloguing = not line.catalogue_item_id
+
+    def effective_need_date(self):
+        """The line's required date, falling back to the request need-by
+        date — used by downstream delivery/scheduling."""
+        self.ensure_one()
+        return self.line_need_date or self.request_id.need_date
 
     @api.onchange('catalogue_item_id')
     def _onchange_catalogue_item_id(self):

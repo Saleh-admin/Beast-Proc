@@ -241,16 +241,21 @@
                                     <field name="sequence" widget="handle"/>
                                     <field name="catalogue_item_id"
                                            options="{'no_create': True}"/>
-                                    <field name="name" string="Description"/>
+                                    <field name="name" string="Description"
+                                           attrs="{'readonly': [('catalogue_item_id', '!=', False)]}"/>
                                     <field name="quantity"/>
-                                    <field name="uom_id" options="{'no_create': True}"/>
+                                    <field name="uom_id" options="{'no_create': True}"
+                                           attrs="{'readonly': [('catalogue_item_id', '!=', False)]}"/>
                                     <field name="price_estimate"/>
+                                    <field name="line_need_date" optional="show"/>
+                                    <field name="delivery_location" optional="hide"/>
                                     <field name="subtotal" sum="Total"/>
                                     <field name="needs_cataloguing"
                                            string="To Catalogue" widget="boolean"
                                            optional="show"/>
                                     <button name="action_open_catalogue_search" type="object"
-                                            string="Find / Add Item" icon="fa-search"
+                                            string="Search Catalogue" icon="fa-search"
+                                            class="oe_highlight"
                                             attrs="{'invisible': [('catalogue_item_id', '!=', False)]}"/>
                                     <button name="action_request_cataloguing" type="object"
                                             string="Request Cataloguing" icon="fa-plus-square"
@@ -265,15 +270,26 @@
                                 </tree>
                                 <form string="Request Line">
                                     <group>
-                                        <group string="Item &amp; Need">
+                                        <group string="Catalogue Item (authoritative — name / UoM come from the catalogue)">
                                             <field name="catalogue_item_id"
                                                    options="{'no_create': True}"/>
-                                            <field name="name" string="Description"/>
-                                            <field name="description"/>
+                                            <button name="action_open_catalogue_search" type="object"
+                                                    string="Search Catalogue / Add Item" icon="fa-search"
+                                                    class="oe_link"
+                                                    attrs="{'invisible': [('catalogue_item_id', '!=', False)]}"/>
+                                            <field name="name" string="Description"
+                                                   attrs="{'readonly': [('catalogue_item_id', '!=', False)]}"/>
+                                            <field name="uom_id" options="{'no_create': True}"
+                                                   attrs="{'readonly': [('catalogue_item_id', '!=', False)]}"/>
+                                        </group>
+                                        <group string="Transaction Details (what you supply for this request)">
                                             <field name="quantity"/>
-                                            <field name="uom_id" options="{'no_create': True}"/>
                                             <field name="price_estimate"/>
                                             <field name="subtotal" readonly="1"/>
+                                            <field name="line_need_date"/>
+                                            <field name="delivery_location"/>
+                                            <field name="description"
+                                                   placeholder="Additional specification for this line..."/>
                                             <field name="currency_id" invisible="1"/>
                                         </group>
                                         <group string="Financial Mapping">
