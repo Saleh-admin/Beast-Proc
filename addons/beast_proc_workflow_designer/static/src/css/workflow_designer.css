@@ -14,7 +14,7 @@
 
 .o_wfd_body { display: flex; flex: 1; min-height: 0; }
 .o_wfd_canvas { flex: 1; overflow: auto; padding: 24px 16px; }
-.o_wfd_lane { display: flex; flex-direction: column; align-items: flex-start;
+.o_wfd_lane { display: flex; flex-direction: column; align-items: center;
     gap: 30px; min-height: 220px; padding-bottom: 16px; }
 
 .o_wfd_stage_card {
