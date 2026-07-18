@@ -198,11 +198,11 @@ def main():
         body = apage.content()
         check('S2 submitted state reached', 'SUBMITTED' in body.upper())
         check('S2 banner explains intake',
-              'Advance Stage opens Business Review' in body)
+              'Start Business Review' in body)
         shot(apage, 's2_submitted')
 
-        # ---- S3: advance + assigned approver decides
-        click_btn(apage, 'action_advance_stage')
+        # ---- S3: contextual hand-off (Start Business Review) + approver decides
+        click_btn(apage, 'action_do_next')
         open_pr(appr1, pr_small_id)
         body1 = appr1.content()
         check('S3 assigned approver sees Approve',
@@ -219,7 +219,7 @@ def main():
         open_pr(apage, pr_pool_id)
         click_btn(apage, 'action_submit')
         open_pr(apage, pr_pool_id)
-        click_btn(apage, 'action_advance_stage')
+        click_btn(apage, 'action_do_next')
         open_pr(appr1, pr_pool_id)
         open_pr(appr2, pr_pool_id)
         check('S4 unassigned: approver1 sees CLAIM (no Approve)',
