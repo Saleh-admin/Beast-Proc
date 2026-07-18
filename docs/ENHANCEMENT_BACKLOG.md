@@ -32,7 +32,7 @@ they are being built now.
   auto-submit (leave draft for the requester), every bot-created record audited.
 - **Complexity:** Medium (deterministic) / Medium-High (LLM + guardrails).
 
-### Duplicate a workflow build + auto-generate its code
+### ✅ DONE (bf14060) — Duplicate a workflow build + auto-generate its code
 - **Business value:** clone an existing `beast.workflow.definition` (stages,
   approvers, rules) as a starting point instead of rebuilding; auto-generate a
   unique code, appending a suffix/increment when it would collide (plus "an
@@ -44,7 +44,7 @@ they are being built now.
   Odoo `copy()` exists — the gap is unique-code generation + a designer button.
 - **Complexity:** Low.
 
-### Consolidate workflow ROUTES into the workflow builder
+### ✅ DONE (bf14060) — Consolidate workflow ROUTES into the workflow builder
 - **Business value:** configure route preconditions (Context + Department →
   workflow/path + allowed sourcing routes + required scope packages) INSIDE the
   visual builder, not a separate Configuration menu — "configure it all in the
