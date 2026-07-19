@@ -260,15 +260,17 @@ class BeastAward(models.Model):
     # ------------------------------------------------------------------
     # Guards
     # ------------------------------------------------------------------
-    def _assert_group(self, group_xmlid, what, owner):
-        if not (self.env.user.has_group(group_xmlid)
-                or self.env.user.has_group('beast_proc_core.group_beast_admin')):
-            self.env['beast.error.code'].raise_error(
-                'APR-001',
-                reason=_('%s requires the %s role.') % (what, owner),
-                required_action=_('Route the action to the %s.') % owner,
-                owner=owner,
-                reference=self.reference if len(self) == 1 else None)
+    def _assert_group(self, group_xmlid, what, owner, param_key=None):
+        # config-first: the authorised group(s) are resolved from config
+        # (per-action / per-role override), defaulting to the shipped group.
+        if self._beast_user_in_authority(group_xmlid, param_key):
+            return
+        self.env['beast.error.code'].raise_error(
+            'APR-001',
+            reason=_('%s requires the %s role.') % (what, owner),
+            required_action=_('Route the action to the %s.') % owner,
+            owner=owner,
+            reference=self.reference if len(self) == 1 else None)
 
     def _assert_state(self, expected, what):
         for rec in self:
@@ -531,7 +533,7 @@ class BeastAward(models.Model):
         starts a fresh award record on the same tender."""
         self._assert_group('beast_proc_core.group_role_head_procurement',
                            _('Concluding with NO AWARD'),
-                           _('Head of Procurement'))
+                           _('Head of Procurement'), param_key='award_no_award')
         for rec in self:
             rec._assert_state(('draft', 'recommended', 'endorsed'),
                               _('No-award'))
@@ -771,7 +773,11 @@ class BeastAward(models.Model):
     # Administrator cancellation — the ONLY post-approval exception
     # ------------------------------------------------------------------
     def action_cancel(self, reason=None):
-        if not self.env.user.has_group('beast_proc_core.group_beast_admin'):
+        # config-first: defaults to System Administrator, overridable via
+        # 'beast_authority.award_cancel' (the only post-approval exception).
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_beast_admin',
+                param_key='award_cancel'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('cancelling an award requires the System '

@@ -607,20 +607,19 @@ class BeastTenderEvent(models.Model):
                     owner=_('Tender Administrator'), reference=self.reference)
         return True
 
-    def _assert_group(self, group_xmlid, what, owner):
-        if self.env.su:
-            # sanctioned system hook (e.g. the award's _lock_approved calls
-            # tender.sudo().action_mark_awarded() after the DoA decision —
-            # the approver need not hold the tender role)
+    def _assert_group(self, group_xmlid, what, owner, param_key=None):
+        # su is a sanctioned system hook (e.g. the award's _lock_approved
+        # calls tender.sudo().action_mark_awarded() after the DoA decision).
+        # The authorised group(s) are config-resolved (config-first) —
+        # _beast_user_in_authority handles su / admin / the override params.
+        if self._beast_user_in_authority(group_xmlid, param_key):
             return
-        if not (self.env.user.has_group(group_xmlid)
-                or self.env.user.has_group('beast_proc_core.group_beast_admin')):
-            self.env['beast.error.code'].raise_error(
-                'APR-001',
-                reason=_('%s requires the %s role.') % (what, owner),
-                required_action=_('Route the action to the %s.') % owner,
-                owner=owner,
-                reference=self.reference if len(self) == 1 else None)
+        self.env['beast.error.code'].raise_error(
+            'APR-001',
+            reason=_('%s requires the %s role.') % (what, owner),
+            required_action=_('Route the action to the %s.') % owner,
+            owner=owner,
+            reference=self.reference if len(self) == 1 else None)
 
     # ------------------------------------------------------------------
     # Lifecycle actions (explicit, audited — see class docstring)
@@ -800,7 +799,7 @@ class BeastTenderEvent(models.Model):
         final — the tender itself never auto-awards (Ticket §2)."""
         self._assert_group('beast_proc_core.group_role_head_procurement',
                            _('Marking the tender awarded'),
-                           _('Head of Procurement'))
+                           _('Head of Procurement'), param_key='tender_award')
         for rec in self:
             if rec.state != 'evaluation':
                 self.env['beast.error.code'].raise_error(
@@ -815,7 +814,8 @@ class BeastTenderEvent(models.Model):
 
     def action_cancel(self, reason=None):
         self._assert_group('beast_proc_core.group_role_head_procurement',
-                           _('Cancelling a tender'), _('Head of Procurement'))
+                           _('Cancelling a tender'), _('Head of Procurement'),
+                           param_key='tender_cancel')
         for rec in self:
             text = (reason or rec.cancel_reason or '').strip()
             if not text:

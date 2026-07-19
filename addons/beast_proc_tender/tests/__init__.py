@@ -4,3 +4,4 @@ from . import test_portal
 from . import test_route_gates
 from . import test_rfq_health
 from . import test_workspace
+from . import test_config_authority
