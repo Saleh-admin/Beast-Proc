@@ -33,10 +33,10 @@ class BeastVendorInvitation(models.Model):
     vendor_profile_id = fields.Many2one(
         'beast.vendor.profile', string='Vendor', required=True,
         ondelete='restrict', index=True, tracking=True,
-        domain="[('qualification_status', '=', 'qualified'), "
-               "('restriction', '=', 'none')]",
-        help="Only APPROVED (qualified, unrestricted) vendors are selectable "
-             "— a vendor still onboarding must reach Approved first (QUO-001).")
+        help="All vendors are visible (approved, onboarding and failed — the "
+             "qualification/restriction columns show status). Only APPROVED "
+             "(qualified, unrestricted) vendors can actually be invited — the "
+             "QUO-001 gate blocks the rest at save.")
     state = fields.Selection(
         INVITATION_STATES, default='draft', required=True, index=True,
         tracking=True, copy=False)

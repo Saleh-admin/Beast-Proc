@@ -61,7 +61,7 @@ class BeastVendorProfile(models.Model):
              "partner.vendor_id; data is surfaced via related fields only.")
     portal_state = fields.Selection(
         related='portal_vendor_id.state', string='Portal Onboarding State',
-        readonly=True)
+        store=True, readonly=True)
     portal_info_validated = fields.Boolean(
         related='portal_vendor_id.info_validated', string='Portal Info Validated',
         readonly=True)

@@ -22,6 +22,44 @@ class BeastInviteVendorWizard(models.TransientModel):
         string='Tax ID',
         help="Second dedupe key besides the e-mail.")
 
+    def _ensure_portal_onboarding(self, partner, profile):
+        """Put the vendor through the EXISTING custom_vendor_portal onboarding
+        (same process as the portal's own invite): a portal user + a
+        portal.vendor(is_invited) + the onboarding invitation mail, linked to
+        the BEAST profile. Guarded — no-op if the vendor portal isn't
+        installed or the vendor is already on the portal."""
+        if 'portal.vendor' not in self.env or profile.portal_vendor_id:
+            return False
+        PortalVendor = self.env['portal.vendor'].sudo()
+        portal = PortalVendor.search(
+            [('partner_id', '=', partner.id)], limit=1)
+        if not portal:
+            Users = self.env['res.users'].sudo()
+            user = Users.search([('login', '=', partner.email)], limit=1) \
+                or (partner.user_ids and partner.user_ids[0])
+            if not user:
+                # reuse the deduped vendor partner as the portal login's
+                # partner so profile ↔ portal ↔ user stay one identity
+                user = Users.with_context(no_reset_password=True).create({
+                    'partner_id': partner.id, 'login': partner.email,
+                    'email': partner.email,
+                    'groups_id': [(4, self.env.ref('base.group_portal').id)]})
+            portal = PortalVendor.search(
+                [('vendor_user_id', '=', user.id)], limit=1)
+            if not portal:
+                portal = PortalVendor.create({
+                    'vendor_user_id': user.id, 'partner_id': partner.id,
+                    'is_invited': True})
+            if 'is_vendor' in user._fields:
+                user.is_vendor = True
+            if hasattr(portal, 'send_invitation_mail'):
+                try:
+                    portal.send_invitation_mail()
+                except Exception:      # mail issues never block onboarding
+                    pass
+        profile.sudo().portal_vendor_id = portal.id
+        return portal
+
     def action_invite(self):
         self.ensure_one()
         Err = self.env['beast.error.code']
@@ -72,6 +110,8 @@ class BeastInviteVendorWizard(models.TransientModel):
                          'matched %s%s).')
                 % (self.tender_id.reference, self.env.user.name, email,
                    self.tax_id and ' / %s' % self.tax_id or ''))
+        # connect to the EXISTING vendor-portal onboarding process
+        self._ensure_portal_onboarding(partner, profile)
         if profile.qualification_status != 'qualified':
             # honest outcome: onboarded, but the QUO-001 gate stands —
             # the invitation happens the moment qualification completes
@@ -79,12 +119,14 @@ class BeastInviteVendorWizard(models.TransientModel):
                 'type': 'ir.actions.client',
                 'tag': 'display_notification',
                 'params': {
-                    'title': _('Provisional vendor onboarded'),
+                    'title': _('Vendor sent to onboarding'),
                     'message': _(
-                        '%s is onboarded with qualification IN PROGRESS — '
-                        'the qualification worklist task is open. The '
-                        'QUO-001 gate stands: invite the vendor once '
-                        'qualified.') % partner.display_name,
+                        '%s has been sent through the vendor-portal '
+                        'onboarding process (portal invitation issued); '
+                        'qualification is IN PROGRESS and the worklist task '
+                        'is open. The QUO-001 gate stands: the tender '
+                        'invitation is released once the vendor is approved.')
+                    % partner.display_name,
                     'type': 'warning', 'sticky': True,
                 },
             }

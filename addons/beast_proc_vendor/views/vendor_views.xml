@@ -65,12 +65,14 @@
             <search string="Vendor Profiles">
                 <field name="partner_id"/>
                 <field name="categories"/>
-                <filter name="filter_invitable" string="Invitable (Qualified &amp; Unrestricted)"
+                <filter name="filter_invitable" string="Approved (Invitable)"
                         domain="[('qualification_status', '=', 'qualified'), ('restriction', '=', 'none')]"/>
+                <filter name="filter_invited" string="Invited / Onboarding"
+                        domain="['|', ('qualification_status', '=', 'in_progress'), ('portal_state', 'in', ['new', 'pending', 'validation'])]"/>
                 <filter name="filter_restricted" string="Restricted / Suspended"
                         domain="[('restriction', '!=', 'none')]"/>
-                <filter name="filter_expired" string="Qualification Expired"
-                        domain="[('qualification_status', '=', 'expired')]"/>
+                <filter name="filter_expired" string="Failed / Expired"
+                        domain="['|', ('qualification_status', '=', 'expired'), ('portal_state', '=', 'expired')]"/>
                 <group expand="0" string="Group By">
                     <filter name="group_qualification" string="Qualification Status"
                             context="{'group_by': 'qualification_status'}"/>
