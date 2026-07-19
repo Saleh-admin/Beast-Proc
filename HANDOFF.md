@@ -186,6 +186,30 @@ Tracked as tasks #36–42.
 
 ---
 
+## 6b. Resuming in a FRESH Claude session (avoid context/brain drain)
+
+A new session starts blank — it only knows what is written in this repo, not
+our previous conversation. To reconstruct the working context:
+
+**Paste this as the first message to the new session:**
+```
+Read HANDOFF.md and every file in docs/handoff/memory/ in this repo, then
+give me a 5-line summary of where the Evaluation-Engine program stands and
+what task #38 is. Then continue the program at task #38 (workflow allowed
+tender templates + buyer picks), following the config-first principle.
+```
+
+**Optional — re-seed Claude's persistent memory on the new machine** so it
+auto-recalls next time (the memory dir is machine-local and starts empty):
+copy `docs/handoff/memory/*.md` into that machine's Claude memory folder
+(`~/.claude/projects/<this-project-slug>/memory/` — the slug is derived from
+the project path). `MEMORY.md` is the index; the rest are the entries.
+
+**What is NOT in git** (recreate per machine, see §7 / LAPTOP_SETUP.md):
+Odoo core + enterprise + custom_vendor_portal; the `beast_dev`/`beast_test`
+databases (fresh `-i beast_proc_core` gives clean data — dump/restore the DB
+only if you need the exact records/config from the original machine).
+
 ## 7. How to resume
 
 1. Read this file + `docs/handoff/memory/*.md`.
