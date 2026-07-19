@@ -1,0 +1,29 @@
+[options]
+; BEAST PROC local development configuration — TEMPLATE.
+; Copy this to the repo root as `odoo.conf` (or `odoo.conf.local`) and edit
+; the paths + DB credentials for THIS machine. `odoo.conf.local` and
+; `filestore/` are gitignored, so machine-specific values never get committed.
+;
+; Windows native: threaded mode (workers = 0). On macOS/Linux use forward
+; slashes and comma-separated absolute paths.
+
+; --- addons path: order matters (odoo core, enterprise, custom portal, ours)
+; Replace <PROJECT_ROOT> with the absolute path of this cloned repo, and make
+; sure `odoo/`, `enterprise/`, and `odoo-infra-staging-v2/` exist there (they
+; are gitignored — install/copy them separately, see docs/LAPTOP_SETUP.md).
+addons_path = <PROJECT_ROOT>/odoo/addons, <PROJECT_ROOT>/enterprise, <PROJECT_ROOT>/odoo-infra-staging-v2, <PROJECT_ROOT>/addons
+data_dir = <PROJECT_ROOT>/filestore
+
+; --- database (PostgreSQL) — match your local Postgres role/password
+db_host = localhost
+db_port = 5432
+db_user = odoo14
+db_password = odoo14
+db_maxconn = 32
+
+; --- runtime
+workers = 0
+limit_time_cpu = 600
+limit_time_real = 1200
+log_level = info
+list_db = True

@@ -193,6 +193,9 @@ Tracked as tasks #36–42.
 3. Run the full suite (§2) → expect 528 green.
 4. Start beast_dev (§2 step 3) and verify login 200.
 5. Pick up at **task #38** (workflow allowed tender templates + buyer picks).
-6. On a new machine: install Odoo 14 Enterprise into `odoo/` + `enterprise/`,
-   restore/obtain `odoo-infra-staging-v2/custom_vendor_portal`, recreate the
-   `beast_dev`/`beast_test` DBs, `pip install -r requirements-win310.txt`.
+6. On a new machine: follow **`docs/LAPTOP_SETUP.md`** — install Odoo 14
+   Enterprise into `odoo/` + `enterprise/`, obtain
+   `odoo-infra-staging-v2/custom_vendor_portal`, `cp
+   docs/odoo.conf.local.example odoo.conf` (edit paths/creds), create the
+   `beast_dev`/`beast_test` DBs (`-i beast_proc_core` cascades all), `pip
+   install -r requirements-win310.txt`.
