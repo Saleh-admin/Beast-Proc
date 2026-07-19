@@ -355,19 +355,35 @@ class BeastEvaluation(models.Model):
             committee_lines = [None]
         lead = None
         for line in committee_lines:
+            # a reusable committee template supplies the members + head + type
+            # + quorum; the methodology line supplies the weighting
+            ctpl = line.committee_template_id if line else False
             committee = Committee.create({
                 'tender_id': tender.id, 'evaluation_id': self.id,
-                'name': line.name if line else _('Evaluation Committee'),
-                'committee_type': line.committee_type if line else False,
+                'name': (ctpl.name if ctpl else line.name) if line
+                else _('Evaluation Committee'),
+                'committee_type': (ctpl.committee_type if ctpl
+                                   else line.committee_type) if line else False,
                 'weight': line.weight if line else 100.0,
-                'is_approving': bool(line.is_approving) if line else False,
-                'quorum_count': max(3, (line.quorum_count if line else 3))})
-            reviewers = self._resolve_committee_reviewers(line) if line \
-                else self.env['res.users']
-            for index, user in enumerate(reviewers):
-                Member.create({
-                    'committee_id': committee.id, 'user_id': user.id,
-                    'role': 'chair' if index == 0 else 'voting'})
+                'is_approving': (ctpl.is_approving if ctpl
+                                 else bool(line.is_approving))
+                if line else False,
+                'quorum_count': max(3, (ctpl.quorum_count if ctpl
+                                        else line.quorum_count)
+                                    if line else 3)})
+            if ctpl:
+                # preserve the reusable committee's members + designated head
+                for m in ctpl.member_ids.sorted(lambda x: (x.sequence, x.id)):
+                    Member.create({
+                        'committee_id': committee.id, 'user_id': m.user_id.id,
+                        'role': m.role})
+            else:
+                reviewers = self._resolve_committee_reviewers(line) if line \
+                    else self.env['res.users']
+                for index, user in enumerate(reviewers):
+                    Member.create({
+                        'committee_id': committee.id, 'user_id': user.id,
+                        'role': 'chair' if index == 0 else 'voting'})
             for sline in (line.survey_line_ids if line
                           else self.env['beast.evaluation.template.survey']):
                 CommitteeSurvey.create({

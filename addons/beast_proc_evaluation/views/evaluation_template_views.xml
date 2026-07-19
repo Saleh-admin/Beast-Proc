@@ -71,6 +71,8 @@
                                     <field name="reviewer_user_ids" widget="many2many_tags"/>
                                     <field name="mandatory"/>
                                     <field name="is_approving"/>
+                                    <field name="committee_template_id"
+                                           string="Reusable Committee"/>
                                 </tree>
                             </field>
                             <p class="text-muted">Committee weights total 100 when more than one committee is defined (the committee-weight layer of the overall supplier score).</p>

@@ -163,3 +163,8 @@ class BeastEvaluationTemplateCommittee(models.Model):
         string='Approving Committee',
         help="When set, this committee's chair approves/rejects the outcome. "
              "Not every committee approves — others are evaluate/score-only.")
+    committee_template_id = fields.Many2one(
+        'beast.committee.template', string='Reusable Committee',
+        help="Attach a preconfigured committee (its members + head). When "
+             "set, the live committee is built from it; the weight below is "
+             "the methodology's own weighting.")

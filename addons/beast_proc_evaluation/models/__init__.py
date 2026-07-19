@@ -2,6 +2,7 @@
 from . import common
 from . import evaluation_template
 from . import committee
+from . import committee_template
 from . import evaluation
 from . import evaluation_score
 from . import ranking
