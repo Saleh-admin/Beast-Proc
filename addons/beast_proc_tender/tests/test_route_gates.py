@@ -87,6 +87,68 @@ class TestTenderRouteGates(TransactionCase):
         self.assertEqual(tender.state, 'submission_closed')
         self.assertEqual(pr.state, 'evaluation')   # auto-advanced
 
+    # ---- Bidding stage (split confirmed 2026-07-19) ------------------------
+    def _bidding_workflow(self):
+        return self.env['beast.workflow.definition'].create({
+            'code': 'TEST.BIDGATE', 'name': 'Bidding Gate Flow',
+            'model_name': 'beast.proc.request',
+            'entry_state': 'draft', 'exit_state': 'closed',
+            'stage_ids': [
+                (0, 0, {'sequence': 1, 'code': 'sourcing',
+                        'name': 'Sourcing'}),
+                (0, 0, {'sequence': 2, 'code': 'tendering',
+                        'name': 'Tendering'}),
+                (0, 0, {'sequence': 3, 'code': 'bidding', 'name': 'Bidding'}),
+                (0, 0, {'sequence': 4, 'code': 'evaluation',
+                        'name': 'Evaluation'}),
+                (0, 0, {'sequence': 5, 'code': 'contracted',
+                        'name': 'Contracted'}),
+            ],
+        })
+
+    def _bidding_pr_at_tendering(self):
+        self._bidding_workflow()
+        pr = self.env['beast.proc.request'].create({})
+        pr.beast_start_workflow('TEST.BIDGATE')
+        instance = self.env['beast.workflow.instance'].search(
+            [('model_name', '=', pr._name), ('res_id', '=', pr.id)], limit=1)
+        case = self.env['beast.sourcing.case'].search(
+            [('pr_id', '=', pr.id)], limit=1)
+        case.sudo().write({'state': 'completed', 'selected_route': 'tender'})
+        instance.advance(reason='test: to tendering')
+        self.assertEqual(pr.state, 'tendering')
+        return pr, instance, case
+
+    def test_bidding_gate_release_opens_then_close_proceeds(self):
+        pr, instance, case = self._bidding_pr_at_tendering()
+        tender = self.env['beast.tender.event'].sudo().create({
+            'name': 'BID Tender', 'sourcing_case_id': case.id})
+        # Tendering exits into Bidding only when the tender is RELEASED
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            instance.advance(reason='test: tender not released')
+        tender.write({'state': 'released'})
+        instance.advance(reason='test: released -> bidding')
+        self.assertEqual(pr.state, 'bidding')
+        # Bidding exits only when the buyer closes bidding
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            instance.advance(reason='test: still bidding')
+        tender.write({'state': 'submission_closed'})
+        instance.advance(reason='test: closed -> evaluation')
+        self.assertEqual(pr.state, 'evaluation')
+
+    def test_close_submissions_auto_advances_from_bidding(self):
+        pr, instance, case = self._bidding_pr_at_tendering()
+        tender = self.env['beast.tender.event'].sudo().create({
+            'name': 'BID Tender 2', 'sourcing_case_id': case.id,
+            'submission_deadline': fields.Datetime.now()
+            - timedelta(hours=1)})
+        tender.sudo().write({'state': 'released'})
+        instance.advance(reason='test: released -> bidding')
+        self.assertEqual(pr.state, 'bidding')
+        tender.action_close_submissions()
+        self.assertEqual(tender.state, 'submission_closed')
+        self.assertEqual(pr.state, 'evaluation')   # auto-advanced from bidding
+
     def test_competitive_route_gates_tendering_and_evaluation(self):
         pr, instance, case = self._pr_with_instance()
         case.sudo().write({'state': 'completed',

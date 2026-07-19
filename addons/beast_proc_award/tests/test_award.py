@@ -183,6 +183,7 @@ class TestAward(TransactionCase):
         case.sudo().write({'state': 'completed',
                            'selected_route': 'direct_low'})
         instance.advance(reason='test: to tendering')
+        instance.advance(reason='test: to bidding')
         instance.advance(reason='test: to evaluation')
         self.assertEqual(self.pr.state, 'evaluation')
 

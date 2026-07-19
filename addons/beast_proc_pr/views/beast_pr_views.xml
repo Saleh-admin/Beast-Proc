@@ -29,10 +29,15 @@
                             attrs="{'invisible': ['|', ('next_action_code', '!=', 'begin_sourcing'), ('next_action_ready', '=', False)]}"
                             confirm="Begin the sourcing stage for this request?"/>
                     <button name="action_do_next" type="object"
-                            string="Complete Tendering" class="oe_highlight"
+                            string="Open Bidding" class="oe_highlight"
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
-                            attrs="{'invisible': ['|', ('next_action_code', '!=', 'complete_tendering'), ('next_action_ready', '=', False)]}"
-                            confirm="Complete tendering and move to Evaluation?"/>
+                            attrs="{'invisible': ['|', ('next_action_code', '!=', 'open_bidding'), ('next_action_ready', '=', False)]}"
+                            confirm="Lock in the vendors and open the bidding window?"/>
+                    <button name="action_do_next" type="object"
+                            string="Close Bidding" class="oe_highlight"
+                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('next_action_code', '!=', 'close_bidding'), ('next_action_ready', '=', False)]}"
+                            confirm="Officially close bidding and move to Evaluation?"/>
                     <button name="action_do_next" type="object"
                             string="Record Award" class="oe_highlight"
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
@@ -60,13 +65,13 @@
                             attrs="{'invisible': [('state', 'in', ('draft', 'closed', 'rejected', 'cancelled'))]}"/>
                     <button name="%(action_beast_pr_amend_wizard)d" type="action"
                             string="Request Amendment"
-                            states="sourcing,tendering,evaluation"
+                            states="sourcing,tendering,bidding,evaluation"
                             help="Controlled post-approval amendment: the request returns to Business Review and the whole approval chain re-runs on the amended content."/>
                     <button name="action_cancel" type="object" string="Cancel"
                             states="draft"
                             confirm="Cancel this purchase request? The record and its audit trail are preserved."/>
                     <field name="state" widget="statusbar"
-                           statusbar_visible="draft,submitted,business_review,budget_check,doa_approval,approved,sourcing,tendering,evaluation,awarded,contracted,po_issued,delivered,closed"/>
+                           statusbar_visible="draft,submitted,business_review,budget_check,doa_approval,approved,sourcing,tendering,bidding,evaluation,awarded,contracted,po_issued,delivered,closed"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">

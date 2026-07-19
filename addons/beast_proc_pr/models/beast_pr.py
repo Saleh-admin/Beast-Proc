@@ -29,6 +29,7 @@ PR_STATES = [
     ('approved', 'Approved'),
     ('sourcing', 'Sourcing'),
     ('tendering', 'Tendering'),
+    ('bidding', 'Bidding'),
     ('evaluation', 'Evaluation'),
     ('awarded', 'Awarded'),
     ('contracted', 'Contracted'),
@@ -411,7 +412,8 @@ class BeastProcRequest(models.Model):
     #: stages a user advances from the PR form. Approval stages complete
     #: through the approval decision; 'sourcing' completes through the
     #: sourcing case (route strategy); terminal stages never advance.
-    ADVANCEABLE_STAGES = ('submitted', 'tendering', 'evaluation', 'approved')
+    ADVANCEABLE_STAGES = ('submitted', 'tendering', 'bidding', 'evaluation',
+                          'approved')
 
     @api.depends('state')
     def _compute_can_advance(self):
@@ -443,7 +445,10 @@ class BeastProcRequest(models.Model):
     NEXT_ACTION_HANDOFFS = {
         'submitted': ('start_business_review', 'Start Business Review'),
         'approved': ('begin_sourcing', 'Begin Sourcing'),
-        'tendering': ('complete_tendering', 'Complete Tendering'),
+        # Tendering locks vendors + sets bid dates → Bidding; the buyer then
+        # officially closes bidding → Evaluation (split confirmed 2026-07-19).
+        'tendering': ('open_bidding', 'Open Bidding'),
+        'bidding': ('close_bidding', 'Close Bidding'),
         'evaluation': ('record_award', 'Record Award'),
     }
 
@@ -498,7 +503,7 @@ class BeastProcRequest(models.Model):
             return self.action_submit()
         if self.next_action_code in (
                 'start_business_review', 'begin_sourcing',
-                'complete_tendering', 'record_award'):
+                'open_bidding', 'close_bidding', 'record_award'):
             if not self.next_action_ready:
                 self.env['beast.error.code'].raise_error(
                     'THR-001',

@@ -78,6 +78,18 @@
             <field name="code">tendering</field>
             <field name="name">Tendering</field>
             <field name="owner_group_xmlid">beast_proc_core.group_role_tender_admin</field>
+            <field name="description">Lock in the vendors and set the bid start/deadline dates; releasing the tender opens Bidding.</field>
+        </record>
+        <!-- Bidding (user decision 2026-07-19): a distinct stage separating
+             vendor lock-in from bid close. The window is OPEN here; the PR
+             proceeds only once the buyer OFFICIALLY closes bidding. -->
+        <record id="stage_pr_bidding" model="beast.workflow.stage">
+            <field name="workflow_id" ref="workflow_beast_pr"/>
+            <field name="sequence">65</field>
+            <field name="code">bidding</field>
+            <field name="name">Bidding</field>
+            <field name="owner_group_xmlid">beast_proc_core.group_role_tender_admin</field>
+            <field name="description">Bidding window is open; vendors submit. The stage exits only when the buyer closes bidding (submissions closed).</field>
         </record>
         <record id="stage_pr_evaluation" model="beast.workflow.stage">
             <field name="workflow_id" ref="workflow_beast_pr"/>

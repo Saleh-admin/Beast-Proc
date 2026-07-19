@@ -30,6 +30,11 @@ PR_MODEL = 'beast.proc.request'
 #: tender states proving "submissions closed and valid bids sealed"
 SUBMISSIONS_CLOSED_STATES = ('submission_closed', 'evaluation', 'awarded')
 
+#: tender states proving the bid window is OPEN (released) or beyond — the
+#: Tendering stage exits into Bidding once the tender is released.
+RELEASED_STATES = ('released', 'clarification', 'submission_closed',
+                   'evaluation', 'awarded')
+
 
 class BeastWorkflowInstance(models.Model):
     _inherit = 'beast.workflow.instance'
@@ -56,12 +61,19 @@ class BeastWorkflowInstance(models.Model):
             stage = instance.current_stage_id
             if (fast_track or not stage
                     or instance.model_name != PR_MODEL
-                    or stage.code not in ('tendering', 'evaluation')):
+                    or stage.code not in ('tendering', 'bidding',
+                                          'evaluation')):
                 continue
             case = self._competitive_case(instance)
             if not case:
                 continue  # direct route — no tender chain to enforce
             tender = self._live_tender(case)
+            # config-aware split: when the workflow HAS a Bidding stage,
+            # Tendering exits on release (bidding opens) and Bidding exits on
+            # submissions-closed. Without a Bidding stage (legacy/custom
+            # workflow), Tendering keeps its old submissions-closed exit.
+            has_bidding = 'bidding' in stage.workflow_id.stage_ids.mapped(
+                'code')
             if stage.code == 'tendering':
                 if not tender:
                     Error.raise_error(
@@ -75,16 +87,44 @@ class BeastWorkflowInstance(models.Model):
                                           'and close submissions.'),
                         owner=_('Tender Administrator'),
                         reference=case.reference)
+                required = (RELEASED_STATES if has_bidding
+                            else SUBMISSIONS_CLOSED_STATES)
+                if tender.state not in required:
+                    Error.raise_error(
+                        'TND-001',
+                        reason=(_('The Tendering stage exits into Bidding once '
+                                  'the tender is RELEASED (vendors locked, bid '
+                                  'window open). Tender %s is %s.')
+                                if has_bidding else
+                                _('The Tendering stage exits only when '
+                                  'submissions are CLOSED and the valid bids '
+                                  'sealed (flow 9.7). Tender %s is %s.'))
+                        % (tender.reference, tender.state),
+                        required_action=(
+                            _('Lock the vendors, set the bid dates and '
+                              'release the tender.') if has_bidding else
+                            _('Release the tender, collect the bids and close '
+                              'the submission window first.')),
+                        owner=_('Tender Administrator'),
+                        reference=tender.reference)
+            elif stage.code == 'bidding':
+                if not tender:
+                    Error.raise_error(
+                        'TND-001',
+                        reason=_('The Bidding stage runs a tender event, and '
+                                 'case %s has none.') % case.reference,
+                        required_action=_('Create and release the tender.'),
+                        owner=_('Tender Administrator'),
+                        reference=case.reference)
                 if tender.state not in SUBMISSIONS_CLOSED_STATES:
                     Error.raise_error(
                         'TND-001',
-                        reason=_('The Tendering stage exits only when '
-                                 'submissions are CLOSED and the valid bids '
-                                 'sealed (flow 9.7). Tender %s is %s.')
-                        % (tender.reference, tender.state),
-                        required_action=_('Release the tender, collect the '
-                                          'bids and close the submission '
-                                          'window first.'),
+                        reason=_('Bidding exits only when the buyer OFFICIALLY '
+                                 'closes bidding — submissions CLOSED and the '
+                                 'valid bids sealed (flow 9.7). Tender %s is '
+                                 '%s.') % (tender.reference, tender.state),
+                        required_action=_('Close the submission window '
+                                          '(Close Bidding) first.'),
                         owner=_('Tender Administrator'),
                         reference=tender.reference)
             else:  # evaluation
@@ -178,21 +218,46 @@ class BeastSourcingCase(models.Model):
 class BeastTenderEventAutoAdvance(models.Model):
     _inherit = 'beast.tender.event'
 
-    def action_close_submissions(self):
-        """Auto-advance (phase 2B): closing the submission window completes
-        the Tendering stage, so the PR moves itself on to Evaluation — the
-        buyer never clicks 'Advance Stage' for a completion the system can
-        detect. The tendering-exit gate now passes (submissions closed)."""
-        res = super().action_close_submissions()
+    def action_release(self):
+        """Auto-advance: releasing the tender locks the vendors and OPENS the
+        bid window, so the PR moves Tendering → Bidding (when the workflow has
+        a Bidding stage). The engine stays the sole state mutator."""
+        res = super().action_release()
         for tender in self:
             pr = tender.pr_id
             if not pr:
                 continue
             instance = pr.beast_instance_id
             if (instance and instance.status == 'running'
-                    and instance.current_stage_id.code == 'tendering'):
+                    and instance.current_stage_id.code == 'tendering'
+                    and 'bidding' in instance.workflow_id.stage_ids.mapped(
+                        'code')):
                 pr.beast_advance(
-                    reason=_('Submissions closed on tender %s — Tendering '
-                             'stage complete; auto-advanced to Evaluation.')
+                    reason=_('Tender %s released — vendors locked and bidding '
+                             'opened; auto-advanced to Bidding.')
+                    % tender.reference)
+        return res
+
+    def action_close_submissions(self):
+        """Auto-advance (phase 2B, updated for the Bidding split): the buyer
+        officially closing the submission window completes Bidding, so the PR
+        moves itself on to Evaluation. On a legacy workflow without a Bidding
+        stage this still completes Tendering directly. The engine stays the
+        sole state mutator."""
+        res = super().action_close_submissions()
+        for tender in self:
+            pr = tender.pr_id
+            if not pr:
+                continue
+            instance = pr.beast_instance_id
+            if not (instance and instance.status == 'running'):
+                continue
+            code = instance.current_stage_id.code
+            has_bidding = 'bidding' in instance.workflow_id.stage_ids.mapped(
+                'code')
+            if code == 'bidding' or (code == 'tendering' and not has_bidding):
+                pr.beast_advance(
+                    reason=_('Submissions closed on tender %s — Bidding '
+                             'complete; auto-advanced to Evaluation.')
                     % tender.reference)
         return res
