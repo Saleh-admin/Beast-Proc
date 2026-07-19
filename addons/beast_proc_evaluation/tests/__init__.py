@@ -9,3 +9,4 @@ from . import test_committee_decision
 from . import test_template_governance
 from . import test_engagement_distribution
 from . import test_committee_template
+from . import test_ruling_vote

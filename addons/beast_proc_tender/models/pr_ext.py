@@ -29,7 +29,10 @@ class BeastProcRequest(models.Model):
         for rec in self:
             rec.tender_event_count = len(rec.tender_event_ids)
 
-    @api.depends('tender_event_ids')
+    @api.depends('tender_event_ids',
+                 'tender_event_ids.invitation_ids',
+                 'tender_event_ids.submission_ids',
+                 'tender_event_ids.clarification_ids')
     def _compute_tender_related_counts(self):
         Inv = self.env['beast.vendor.invitation']
         Sub = self.env['beast.bid.submission']

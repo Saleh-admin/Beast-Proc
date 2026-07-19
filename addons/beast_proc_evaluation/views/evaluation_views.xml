@@ -163,6 +163,26 @@
                             <field name="dashboard_html" nolabel="1"
                                    widget="html" readonly="1"/>
                         </page>
+                        <page string="Committees &amp; Verdict"
+                              name="committees_verdict">
+                            <group col="4">
+                                <field name="ruling_committee_id" readonly="1"/>
+                                <field name="engagement_verdict" readonly="1"/>
+                            </group>
+                            <field name="engagement_verdict_html" nolabel="1"
+                                   widget="html" readonly="1"/>
+                            <separator string="Committees — weight decides (the primary shareholder rules)"/>
+                            <field name="committee_ids" nolabel="1" readonly="1">
+                                <tree>
+                                    <field name="name"/>
+                                    <field name="committee_type"/>
+                                    <field name="weight"/>
+                                    <field name="is_approving"/>
+                                    <field name="decision"/>
+                                    <field name="score_pass"/>
+                                </tree>
+                            </field>
+                        </page>
                         <page string="Assignments" name="assignments">
                             <field name="assignment_ids">
                                 <tree editable="bottom">

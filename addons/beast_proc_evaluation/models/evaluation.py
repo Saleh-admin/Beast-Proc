@@ -86,6 +86,72 @@ class BeastEvaluation(models.Model):
         'beast.committee', 'evaluation_id', string='Committees',
         help="All weighted committees serving this evaluation (Technical, "
              "Commercial, ...). The lead committee is also listed here.")
+
+    # --- tender-engagement RULING VOTE: the "primary shareholder" (highest-
+    #     weight approving committee) decides; a lower-weight head's yes/no
+    #     cannot override it. Weights come from the template (config-first). ---
+    ruling_committee_id = fields.Many2one(
+        'beast.committee', compute='_compute_engagement_verdict',
+        string='Ruling Committee (Primary Shareholder)',
+        help="Among the APPROVING committees, the one with the highest "
+             "configured weight. Its head's decision is the binding "
+             "engagement verdict — lower-weight heads are advisory.")
+    engagement_verdict = fields.Selection(
+        [('pending', 'Pending'), ('approved', 'Approved'),
+         ('rejected', 'Rejected')],
+        compute='_compute_engagement_verdict', string='Engagement Verdict',
+        help="The tender-engagement outcome = the ruling (highest-weight "
+             "approving) committee's decision. The primary shareholder wins, "
+             "regardless of how lower-weight committees voted.")
+    engagement_verdict_html = fields.Html(
+        compute='_compute_engagement_verdict', sanitize=False,
+        string='Engagement Verdict Detail')
+
+    @api.depends('committee_ids.is_approving', 'committee_ids.weight',
+                 'committee_ids.decision', 'committee_id')
+    def _compute_engagement_verdict(self):
+        from odoo.tools import html_escape as esc
+        for rec in self:
+            approving = rec.committee_ids.filtered('is_approving')
+            # primary shareholder = highest weight; ties break to the lead
+            # committee, then to the lowest id (deterministic)
+            ruling = approving.sorted(
+                key=lambda c: (c.weight,
+                               1 if c == rec.committee_id else 0, -c.id),
+                reverse=True)[:1]
+            rec.ruling_committee_id = ruling.id
+            rec.engagement_verdict = ruling.decision if ruling else 'pending'
+            rows = []
+            for c in approving.sorted(key=lambda c: c.weight, reverse=True):
+                is_ruler = c == ruling
+                dlabel = dict(c._fields['decision'].selection).get(
+                    c.decision, c.decision)
+                rows.append(
+                    '<tr style="%s"><td>%s%s</td><td>%.0f</td><td>%s</td></tr>'
+                    % ('font-weight:700;background:#f3f0fa;'
+                       if is_ruler else '',
+                       esc(c.display_name),
+                       _(' — PRIMARY SHAREHOLDER') if is_ruler else '',
+                       c.weight, esc(dlabel)))
+            if not rows:
+                rec.engagement_verdict_html = (
+                    '<div class="text-muted">%s</div>'
+                    % _('No approving committee configured yet — configure '
+                        'at least one on the template.'))
+                continue
+            vlabel = dict(rec._fields['engagement_verdict'].selection).get(
+                rec.engagement_verdict)
+            tone = ('#28a745' if rec.engagement_verdict == 'approved'
+                    else '#dc3545' if rec.engagement_verdict == 'rejected'
+                    else '#856404')
+            rec.engagement_verdict_html = (
+                '<div style="font-size:16px;font-weight:700;color:%s;">'
+                '%s: %s</div>'
+                '<table class="table table-sm"><thead><tr><th>%s</th>'
+                '<th>%s</th><th>%s</th></tr></thead><tbody>%s</tbody></table>'
+                % (tone, _('Engagement Verdict'), esc(vlabel),
+                   _('Approving Committee'), _('Weight'), _('Head Decision'),
+                   ''.join(rows)))
     state = fields.Selection(
         EVALUATION_STATES, default='not_started', required=True, index=True,
         tracking=True, copy=False,

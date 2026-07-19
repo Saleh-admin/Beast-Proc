@@ -147,6 +147,9 @@ class BeastTenderEvent(models.Model):
         help="Readiness checklist: what is ready and what still blocks the "
              "tender before evaluation.")
 
+    @api.depends('invitation_ids', 'template_id', 'submission_deadline',
+                 'criteria_ids', 'criteria_ids.weight', 'criteria_ids.kind',
+                 'min_invitations')
     def _compute_rfq_health(self):
         from odoo.tools import html_escape as esc
         for rec in self:
@@ -221,6 +224,9 @@ class BeastTenderEvent(models.Model):
         help="Operational vendor-management dashboard: who is invited, "
              "accepted, onboarding, engaged and outstanding.")
 
+    @api.depends('invitation_ids', 'invitation_ids.state',
+                 'invitation_ids.vendor_profile_id.portal_state',
+                 'submission_ids', 'submission_ids.invitation_id')
     def _compute_workspace(self):
         from odoo.tools import html_escape as esc
         Engagement = self.env['beast.vendor.engagement'].sudo()
