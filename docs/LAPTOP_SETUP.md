@@ -82,6 +82,30 @@ venv/Scripts/python.exe odoo/odoo-bin -c odoo.conf -d beast_test \
 of `-i`. If you restore an OLD dump, watch for the orphan `ir.actions.
 act_window` gotcha — see `HANDOFF.md` §6.)
 
+## 5b. (Optional) Restore the EXACT database instead of a fresh install
+
+If you have the snapshot artefacts (created 2026-07-19; travel by file/drive,
+NOT in git) and want the identical data state (configured workflows, test PRs,
+etc.) rather than a clean `-i`:
+
+- `beast_dev-<date>.dump` — `pg_dump` custom-format of `beast_dev`.
+- `beast_dev-filestore-<date>.tgz` — the `beast_dev` attachments.
+
+Restore (PostgreSQL 14+; use the same major version you dumped from — these
+were dumped with pg 17):
+```bash
+# 1. create an empty DB owned by the odoo role
+createdb -h localhost -U odoo14 beast_dev            # (enter the db password)
+# 2. restore the schema + data
+pg_restore -h localhost -U odoo14 -d beast_dev --no-owner "beast_dev-<date>.dump"
+# 3. restore the attachments into <data_dir>/filestore/
+mkdir -p filestore/filestore
+tar -xzf "beast_dev-<date>.tgz" -C filestore/filestore     # yields filestore/filestore/beast_dev
+```
+Then start the server (§7). If Odoo prompts about module updates on first run,
+run once with `-u beast_proc_core --stop-after-init` to reconcile, then start
+normally. (`beast_test` doesn't need restoring — the suite rebuilds it.)
+
 ## 6. Verify — run the suite
 ```bash
 venv/Scripts/python.exe odoo/odoo-bin -c odoo.conf -d beast_test \
