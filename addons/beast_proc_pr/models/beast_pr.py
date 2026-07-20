@@ -1664,8 +1664,9 @@ class BeastProcRequestLine(models.Model):
             current = self[field]
             if spec.get('default') and not current:
                 default_vals[field] = spec['default']
-            elif current and spec.get('domain'):
+            elif spec.get('applicable') and current and spec.get('domain'):
                 # existing value now outside the GL-narrowed domain → flag it
+                # (only for dimensions this GL actually activates)
                 if AA.search_count(
                         [('id', '=', current.id)] + list(spec['domain'])) == 0:
                     conflicts.append(
@@ -1678,7 +1679,7 @@ class BeastProcRequestLine(models.Model):
         if block:
             Dimension.check_line_dimensions(self, resolved, reference=reference)
         _full, short, complete = Dimension.compose_cost_string(
-            self, company, context_type)
+            self, company, context_type, resolved=resolved)
         self.write({'cost_string': short,
                     'dimension_conflict_note': '\n'.join(conflicts) or False})
         if block and not complete:

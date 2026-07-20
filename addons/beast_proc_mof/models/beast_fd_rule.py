@@ -111,74 +111,66 @@ class BeastFdRule(models.Model):
     def resolve_line(self, company=None, context_applicability='corporate',
                      gl_account=None, category=None, product=None, partner=None,
                      date=None, dim0_account=None, department=None):
-        """Resolve the applicable dimension set for one line.
+        """GL-FIRST resolution (2026-07 redesign — Spec: GL Account Defaults +
+        registry unified). A dimension derives SOLELY from the GL account's
+        GL Account Defaults (``account.analytic.default``, the native
+        multi-level-AA best-match engine) crossed with the registry flags.
 
-        Returns ``{level_index: {'label', 'field', 'visible', 'mandatory',
-        'default', 'domain'}}`` for the ENABLED dimensions. The caller
-        snapshots this dict on the transaction at submission.
+        The former L1 (context/department/category) and L3 (AA-group-sequence)
+        layers are removed; their parameters (``context_applicability``,
+        ``category``, ``dim0_account``, ``department``) are accepted but
+        IGNORED so existing callers keep working unchanged.
 
-        Value/default conflicts resolve MOST-SPECIFIC-WINS: a rule with
-        more matching conditions (global < applicability <
-        applicability + department) supplies the value group / static
-        default; visible/mandatory keep the historical stricter-wins merge.
+        Returns ``{level_index: {'label','field','visible','mandatory',
+        'default','domain','applicable'}}`` for the ENABLED dimensions. A
+        dimension is ``applicable`` when the GL activates its level (a per-level
+        analytic GROUP TYPE = the AAG/dynamic domain, or a STATIC account =
+        fixed value). Only applicable dimensions are visible; whether an
+        applicable dimension is mandatory is the REGISTRY's flag. No GL (or a
+        GL with no defaults) ⇒ nothing applies.
         """
         company = company or self.env.company
         Dimension = self.env['beast.fd.dimension']
         result = {}
-        specificity = {}
-        for dim in Dimension.get_enabled(company, context_applicability):
-            result[dim.level_index] = {
+        # the GL's best-match defaults record. sudo: resolving dimension CONFIG
+        # is not user data (Ticket §8.2 — requesters hold no analytic ACLs).
+        default = False
+        if gl_account:
+            default = self.env['account.analytic.default'].sudo().account_get(
+                product.id if product else None,
+                partner.id if partner else None,
+                gl_account.id,
+                self.env.uid,
+                date or fields.Date.context_today(self),
+                company.id,
+            )
+        for dim in Dimension.get_enabled(company):
+            lvl = dim.level_index
+            spec = {
                 'label': dim.name,
-                'field': dim.field_name,
-                'visible': True,
-                'mandatory': dim.mandatory_default,
-                'default': False,
-                'domain': dim.value_domain(),
+                'field': dim.field_name or 'analytic_account_ids_level_%d' % lvl,
+                'visible': False, 'mandatory': False, 'default': False,
+                'domain': dim.value_domain(), 'applicable': False,
             }
-            specificity[dim.level_index] = {'default': -1, 'domain': -1}
-            # L1 global rules
-            for rule in self._matching_rules('l1', dim, company,
-                                             context_applicability,
-                                             category, department):
-                self._apply_rule(result[dim.level_index], rule,
-                                 specificity[dim.level_index])
-
-        # L2 — the existing engine, UNCHANGED (best-match analytic default).
-        # sudo: requesters resolve dimension RULES without holding accounting
-        # ACLs (they never see raw analytic administration — Ticket §8.2);
-        # the engine read is configuration lookup, not user data.
-        default = self.env['account.analytic.default'].sudo().account_get(
-            product.id if product else None,
-            partner.id if partner else None,
-            gl_account.id if gl_account else None,
-            self.env.uid,
-            date or fields.Date.context_today(self),
-            company.id,
-        )
-        if default:
-            for level, spec in result.items():
-                static = getattr(default, 'boolean_account_%d' % level, False)
-                group_type = getattr(default, 'analytic_group_type_id_%d' % level, False)
-                static_value = getattr(default, 'analytic_account_ids_level_%d' % level, False)
-                if static and static_value:
-                    spec['default'] = static_value.id
+            if default:
+                group_type = getattr(
+                    default, 'analytic_group_type_id_%d' % lvl, False)
+                has_static = getattr(default, 'boolean_account_%d' % lvl, False)
+                static_value = getattr(
+                    default, 'analytic_account_ids_level_%d' % lvl, False)
                 if group_type:
-                    # a configured group type on the matched GL rule = the
-                    # dimension applies here (stricter: mandatory) with its
-                    # domain narrowed to that type's groups
-                    spec['mandatory'] = True
-                    spec['visible'] = True
-                    spec['domain'] = [('group_id.analytical_group_type_id', '=', group_type.id)]
-
-        # L3 — flagged OFF by default
-        if self._layer3_enabled() and dim0_account and dim0_account.group_id:
-            for dim in Dimension.get_enabled(company, context_applicability):
-                for rule in self._matching_rules('l3', dim, company,
-                                                 context_applicability,
-                                                 category, department):
-                    if rule.trigger_group_id and rule.trigger_group_id == dim0_account.group_id:
-                        self._apply_rule(result[dim.level_index], rule,
-                                         specificity[dim.level_index])
+                    # GL activates this dimension → domain narrowed to the AAG
+                    spec['applicable'] = True
+                    spec['domain'] = [
+                        ('group_id.analytical_group_type_id', '=',
+                         group_type.id)]
+                if has_static and static_value:
+                    spec['applicable'] = True
+                    spec['default'] = static_value.id
+            if spec['applicable']:
+                spec['visible'] = True
+                spec['mandatory'] = dim.mandatory_default  # registry decides
+            result[lvl] = spec
         return result
 
     @api.model

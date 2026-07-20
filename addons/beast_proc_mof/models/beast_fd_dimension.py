@@ -204,14 +204,22 @@ class BeastFdDimension(models.Model):
     # ------------------------------------------------------------------
     @api.model
     def compose_cost_string(self, record, company=None, context_applicability=None,
-                            separator='-'):
+                            separator='-', resolved=None):
         """Compose the cost string from a record carrying the level fields.
 
         Returns (full, short, complete): full uses code+name, short codes only;
         complete is False when an included dimension has no value.
+
+        GL-first: when ``resolved`` (the resolve_line output) is given, only the
+        dimensions the GL makes APPLICABLE are composed — an included-but-not-
+        applicable dimension must not appear or mark the string incomplete.
         """
-        dims = self.get_enabled(company, context_applicability).filtered(
+        dims = self.get_enabled(company).filtered(
             'cost_string_include').sorted(key=lambda d: (d.cost_string_seq, d.level_index))
+        if resolved is not None:
+            applicable = {int(lvl) for lvl, spec in resolved.items()
+                          if spec.get('applicable')}
+            dims = dims.filtered(lambda d: d.level_index in applicable)
         full_parts, short_parts, complete = [], [], True
         for dim in dims:
             account = record[dim.field_name] if dim.field_name in record._fields else False

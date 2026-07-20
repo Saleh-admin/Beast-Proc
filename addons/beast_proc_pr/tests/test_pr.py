@@ -22,12 +22,35 @@ class TestPrSubmission(TransactionCase):
         self.generator = self.env.ref('beast_proc_catalogue.catalogue_item_sample_generator')
         self.dim1 = self.env.ref('beast_proc_mof.fd_dimension_1')
         self.today = fields.Date.context_today(self.env['beast.proc.request'])
-        # analytic values for the three enabled/cost-string dimensions
+        # GL-first dimension fixture: a GL that ACTIVATES dimensions 1-3
+        # (dynamic AAG) via GL Account Defaults. Dimensions derive only from
+        # the GL now, so every PR line carries this GL.
+        self.company = self.env.company
+        self.exp_type = self.env.ref('account.data_account_type_expenses')
+        self.gl = self.env['account.account'].create({
+            'code': 'PRTGL01', 'name': 'PR Test GL',
+            'user_type_id': self.exp_type.id, 'company_id': self.company.id})
+        self.gtype = self.env['account.analytic.group.type'].create(
+            {'name': 'PR Test Group Type'})
+        self.agroup = self.env['account.analytic.group'].create(
+            {'name': 'PR Test AGroup', 'analytical_group_type_id': self.gtype.id})
+        # analytic values (in the group) for the three cost-string dimensions
         self.aa = {
             i: self.env['account.analytic.account'].create(
-                {'name': 'PRT-%d00' % i, 'code': 'PRT%d00' % i})
+                {'name': 'PRT-%d00' % i, 'code': 'PRT%d00' % i,
+                 'group_id': self.agroup.id})
             for i in (1, 2, 3)
         }
+        # bind registry dims 1-3 to this group type (their AAG / value domain)
+        for i in (1, 2, 3):
+            self.env.ref('beast_proc_mof.fd_dimension_%d' % i).write(
+                {'group_type_id': self.gtype.id})
+        # GL rule: this GL activates dims 1-3 dynamically (any value of the AAG)
+        self.env['account.analytic.default'].create({
+            'account_id': self.gl.id,
+            'analytic_group_type_id_1': self.gtype.id,
+            'analytic_group_type_id_2': self.gtype.id,
+            'analytic_group_type_id_3': self.gtype.id})
 
     def _line_vals(self, item=None, **kw):
         vals = {
@@ -36,6 +59,7 @@ class TestPrSubmission(TransactionCase):
             'quantity': 2.0,
             'uom_id': (item or self.laptop).uom_id.id,
             'price_estimate': 4500.0,
+            'gl_account_id': self.gl.id,
             'analytic_account_ids_level_1': self.aa[1].id,
             'analytic_account_ids_level_2': self.aa[2].id,
             'analytic_account_ids_level_3': self.aa[3].id,
@@ -161,11 +185,12 @@ class TestPrSubmission(TransactionCase):
         self.assertEqual(pr.state, 'submitted')
 
     def test_missing_mandatory_dimension_blocks_fd_001(self):
-        rule = self.env['beast.fd.rule'].create({
-            'layer': 'l1', 'dimension_id': self.dim1.id, 'mandatory': 'mandatory'})
+        # GL-first: dim1 is applicable (GL activates it) + registry-mandatory,
+        # and the line leaves it empty → FD-001.
+        self.dim1.write({'mandatory_default': True})
         pr = self._pr(lines=[self._line_vals(analytic_account_ids_level_1=False)])
         self._assert_blocks(pr, 'FD-001')
-        rule.unlink()
+        self.dim1.write({'mandatory_default': False})
 
     def test_incomplete_cost_string_blocks_cost_001(self):
         # level 3 is enabled + cost_string_include but not mandatory → the FD
@@ -672,7 +697,7 @@ class TestPrSubmission(TransactionCase):
 
     def test_explicit_line_dimension_wins_over_header(self):
         other = self.env['account.analytic.account'].create(
-            {'name': 'PRT-LINE', 'code': 'PRTLINE'})
+            {'name': 'PRT-LINE', 'code': 'PRTLINE', 'group_id': self.agroup.id})
         line = self._line_vals(analytic_account_ids_level_1=other.id)
         pr = self._pr(lines=[line],
                       analytic_account_ids_level_1=self.aa[1].id)
@@ -698,7 +723,9 @@ class TestPrSubmission(TransactionCase):
                 'stage_code': stage,
                 'value_from': 0, 'value_to': 0,
                 'approver_user_id': approver.id})
-        pr = self._pr()
+        # this test exercises stage advancement, not dimensions — a GL-less
+        # line keeps budget validation off the account.budget.post path
+        pr = self._pr(lines=[self._line_vals(gl_account_id=False)])
         self.assertFalse(pr.can_advance)          # draft: nothing to advance
         pr.action_submit()
         self.assertTrue(pr.can_advance)           # submitted: intake hand-off
@@ -754,7 +781,9 @@ class TestPrSubmission(TransactionCase):
     # requester notified, line auto-linked, PR submits
     # ------------------------------------------------------------------
     def test_catalogue_cycle_autolinks_line_and_notifies_requester(self):
-        free = self._line_vals()
+        # free line carries NO GL so the FP&A financial mapping fills it on
+        # auto-link (the copy only fills empty fields)
+        free = self._line_vals(gl_account_id=False)
         free.update(catalogue_item_id=False, name='LED Wall Panels XL')
         pr = self._pr(lines=[free])
         line = pr.line_ids
@@ -803,20 +832,23 @@ class TestPrSubmission(TransactionCase):
     # MoF static value auto-sets live on the PR (third-batch MoF item)
     # ------------------------------------------------------------------
     def test_static_dimension_auto_sets_on_pr(self):
-        group = self.env['account.analytic.group'].create(
-            {'name': 'PR Static Group'})
+        # GL-first: a GL rule with a STATIC value for level 1 auto-fills the
+        # empty line level at submit (derivation from GL Account Defaults).
         aa = self.env['account.analytic.account'].create(
-            {'name': 'PR-STATIC', 'code': 'PRSTAT', 'group_id': group.id})
-        dept = self.env['hr.department'].create({'name': 'PR Static Dept'})
-        self.env['beast.fd.rule'].create({
-            'layer': 'l1', 'dimension_id': self.dim1.id,
-            'context_applicability': 'corporate',
-            'department_id': dept.id,
-            'value_mode': 'static', 'value_group_id': group.id,
-            'static_account_id': aa.id})
-        pr = self._pr(department_id=dept.id)
-        pr._onchange_dimension_defaults()
-        self.assertEqual(pr.analytic_account_ids_level_1, aa)
+            {'name': 'PR-STATIC', 'code': 'PRSTAT', 'group_id': self.agroup.id})
+        gl2 = self.env['account.account'].create({
+            'code': 'PRTGL02', 'name': 'PR Static GL',
+            'user_type_id': self.exp_type.id, 'company_id': self.company.id})
+        self.env['account.analytic.default'].create({
+            'account_id': gl2.id,
+            'boolean_account_1': True,
+            'analytic_account_ids_level_1': aa.id})
+        pr = self._pr(lines=[self._line_vals(
+            gl_account_id=gl2.id, analytic_account_ids_level_1=False,
+            analytic_account_ids_level_2=False,
+            analytic_account_ids_level_3=False)])
+        pr.action_submit()
+        self.assertEqual(pr.line_ids.analytic_account_ids_level_1, aa)
 
     # ------------------------------------------------------------------
     # Catalogue follow-up loop on free-text lines
@@ -902,13 +934,21 @@ class TestPrSubmission(TransactionCase):
     # Dimension defaults (L1 rule default fills the level at submit)
     # ------------------------------------------------------------------
     def test_dimension_default_applied_on_submit(self):
+        # GL-first: a GL rule static value for level 1 fills the empty level at
+        # submit; levels 2-3 stay dynamic (AAG) with the line's own values.
         default_aa = self.env['account.analytic.account'].create(
-            {'name': 'PRT-DEF', 'code': 'PRTDEF'})
-        rule = self.env['beast.fd.rule'].create({
-            'layer': 'l1', 'dimension_id': self.dim1.id,
-            'default_account_id': default_aa.id})
-        pr = self._pr(lines=[self._line_vals(analytic_account_ids_level_1=False)])
+            {'name': 'PRT-DEF', 'code': 'PRTDEF', 'group_id': self.agroup.id})
+        gl3 = self.env['account.account'].create({
+            'code': 'PRTGL03', 'name': 'PR Default GL',
+            'user_type_id': self.exp_type.id, 'company_id': self.company.id})
+        self.env['account.analytic.default'].create({
+            'account_id': gl3.id,
+            'boolean_account_1': True,
+            'analytic_account_ids_level_1': default_aa.id,
+            'analytic_group_type_id_2': self.gtype.id,
+            'analytic_group_type_id_3': self.gtype.id})
+        pr = self._pr(lines=[self._line_vals(
+            gl_account_id=gl3.id, analytic_account_ids_level_1=False)])
         pr.action_submit()
         self.assertEqual(pr.line_ids.analytic_account_ids_level_1, default_aa)
         self.assertEqual(pr.line_ids.cost_string, 'PRTDEF-PRT200-PRT300')
-        rule.unlink()

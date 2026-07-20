@@ -114,13 +114,15 @@ class TestGlWriteBack(TransactionCase):
             'apply_gl_to_lines': True})
 
     def test_fpa_writeback_sets_gl_and_derives(self):
-        # a static L1 rule so re-derivation fills the empty dimension level
+        # GL-first: a GL rule (GL Account Defaults) with a STATIC value for
+        # dim1's level → re-derivation fills the empty dimension level.
         acc_default = self.env['account.analytic.account'].create(
             {'name': 'WB Default', 'code': 'WBDEF'})
-        self.env['beast.fd.rule'].create({
-            'layer': 'l1', 'dimension_id': self.dim1.id,
-            'context_applicability': 'both', 'value_mode': 'static',
-            'static_account_id': acc_default.id})
+        lvl = self.dim1.level_index
+        self.env['account.analytic.default'].create({
+            'account_id': self.gl.id,
+            'boolean_account_%d' % lvl: True,
+            'analytic_account_ids_level_%d' % lvl: acc_default.id})
         pr, line = self._pr_at_budget_check()
         self.assertFalse(line.gl_account_id)
         self.assertFalse(line[self.dim1.field_name])
@@ -136,14 +138,17 @@ class TestGlWriteBack(TransactionCase):
             ('action_code', '=', 'PR-GL-BUDGET-SET')]))
 
     def test_conflict_flagged_when_value_out_of_domain(self):
-        grp = self.env['account.analytic.group'].create({'name': 'WB Group'})
+        # GL-first: the GL rule activates dim2 with an AAG (group type); an
+        # existing value OUTSIDE that AAG is flagged (never silently changed).
+        gtype = self.env['account.analytic.group.type'].create(
+            {'name': 'WB Group Type'})
+        self.dim2.write({'group_type_id': gtype.id})
         acc_out = self.env['account.analytic.account'].create(
-            {'name': 'WB Out', 'code': 'WBOUT'})  # no group → outside grp
-        # a dynamic rule narrows dim2's domain to grp
-        self.env['beast.fd.rule'].create({
-            'layer': 'l1', 'dimension_id': self.dim2.id,
-            'context_applicability': 'both', 'value_mode': 'dynamic',
-            'value_group_id': grp.id})
+            {'name': 'WB Out', 'code': 'WBOUT'})  # no group → outside gtype
+        lvl = self.dim2.level_index
+        self.env['account.analytic.default'].create({
+            'account_id': self.gl.id,
+            'analytic_group_type_id_%d' % lvl: gtype.id})
         pr, line = self._pr_at_budget_check(
             line_extra={self.dim2.field_name: acc_out.id})
 

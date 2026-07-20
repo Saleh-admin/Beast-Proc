@@ -97,55 +97,33 @@ class TestRuleResolution(TransactionCase):
         self.dim1 = self.env.ref('beast_proc_mof.fd_dimension_1')
         self.Rule = self.env['beast.fd.rule']
 
-    def test_l1_stricter_wins(self):
-        """T-DIM-4: mandatory beats optional across conflicting L1 rules."""
-        r_opt = self.Rule.create({
-            'layer': 'l1', 'dimension_id': self.dim1.id, 'mandatory': 'optional'})
-        r_mand = self.Rule.create({
-            'layer': 'l1', 'dimension_id': self.dim1.id, 'mandatory': 'mandatory'})
-        resolved = self.Rule.resolve_line(context_applicability='corporate')
-        self.assertTrue(resolved[1]['mandatory'])
-        (r_opt + r_mand).unlink()
-
-    def test_static_value_group_and_specificity(self):
-        """Third-batch MoF: a STATIC rule auto-sets its account; the rule
-        with MORE matching conditions wins the default — global <
-        applicability < applicability + department."""
-        group = self.env['account.analytic.group'].create(
-            {'name': 'Static Value Group'})
-        aa_ctx = self.env['account.analytic.account'].create(
-            {'name': 'CTX-Value', 'group_id': group.id})
-        aa_dept = self.env['account.analytic.account'].create(
-            {'name': 'DEPT-Value', 'group_id': group.id})
-        dept = self.env['hr.department'].create({'name': 'MoF Dept'})
-        r_ctx = self.Rule.create({
-            'layer': 'l1', 'dimension_id': self.dim1.id,
-            'context_applicability': 'corporate',
-            'value_mode': 'static', 'value_group_id': group.id,
-            'static_account_id': aa_ctx.id})
-        r_dept = self.Rule.create({
-            'layer': 'l1', 'dimension_id': self.dim1.id,
-            'context_applicability': 'corporate',
-            'department_id': dept.id,
-            'value_mode': 'static', 'value_group_id': group.id,
-            'static_account_id': aa_dept.id})
-        # applicability + department matches BOTH rules → the more
-        # specific department rule supplies the value
-        resolved = self.Rule.resolve_line(
-            context_applicability='corporate', department=dept)
-        self.assertEqual(resolved[1]['default'], aa_dept.id)
-        self.assertEqual(resolved[1]['domain'],
-                         [('group_id', '=', group.id)])
-        # no department → the department rule does not match at all
-        resolved = self.Rule.resolve_line(
-            context_applicability='corporate')
-        self.assertEqual(resolved[1]['default'], aa_ctx.id)
-        # a different department → same
-        other = self.env['hr.department'].create({'name': 'Other Dept'})
-        resolved = self.Rule.resolve_line(
-            context_applicability='corporate', department=other)
-        self.assertEqual(resolved[1]['default'], aa_ctx.id)
-        (r_ctx + r_dept).unlink()
+    def test_gl_first_resolution(self):
+        """GL-first (2026-07 redesign): a dimension derives SOLELY from the GL
+        account's GL Account Defaults. A group type ⇒ applicable + narrowed
+        domain; a static account ⇒ default value; the registry flag decides
+        mandatory. No GL ⇒ nothing applies."""
+        company = self.env.company
+        gl = self.env['account.account'].create({
+            'code': 'MOFGL1', 'name': 'MoF GL',
+            'user_type_id': self.env.ref('account.data_account_type_expenses').id,
+            'company_id': company.id})
+        gtype = self.env['account.analytic.group.type'].create(
+            {'name': 'MoF GType'})
+        self.dim1.write({'group_type_id': gtype.id, 'mandatory_default': True})
+        self.env['account.analytic.default'].create({
+            'account_id': gl.id, 'analytic_group_type_id_1': gtype.id})
+        # no GL → dim1 not applicable, not mandatory
+        bare = self.Rule.resolve_line()
+        self.assertFalse(bare[1]['applicable'])
+        self.assertFalse(bare[1]['mandatory'])
+        # GL activates dim1 → applicable, mandatory (registry), domain=AAG
+        res = self.Rule.resolve_line(gl_account=gl)
+        self.assertTrue(res[1]['applicable'])
+        self.assertTrue(res[1]['mandatory'])
+        self.assertEqual(
+            res[1]['domain'],
+            [('group_id.analytical_group_type_id', '=', gtype.id)])
+        self.dim1.write({'mandatory_default': False})
 
     def test_static_rule_requires_account_in_group(self):
         group = self.env['account.analytic.group'].create(
@@ -225,34 +203,6 @@ class TestRuleResolution(TransactionCase):
             item.sudo().write(
                 {'smart_question_survey_id': item_survey.id
                  if item_survey else False})
-
-    def test_mandatory_hidden_is_config_error(self):
-        """T-DIM-4: mandatory+hidden surfaces in Simulate as a config error."""
-        rules = self.Rule.create([
-            {'layer': 'l1', 'dimension_id': self.dim1.id, 'mandatory': 'mandatory'},
-            {'layer': 'l1', 'dimension_id': self.dim1.id, 'visible': 'hidden'},
-        ])
-        with self.assertRaises(BeastProcError):
-            self.Rule.validate_configuration()
-        rules.unlink()
-
-    def test_layer3_flag_off_by_default(self):
-        """T-DIM-4: L3 rules are inert until beast_mof.enable_layer3 is set."""
-        self.assertFalse(self.Rule._layer3_enabled())
-        group = self.env['account.analytic.group'].create({'name': 'L3 Group'})
-        dim0 = self.env['account.analytic.account'].create({
-            'name': 'L3-AA', 'group_id': group.id})
-        rule = self.Rule.create({
-            'layer': 'l3', 'dimension_id': self.dim1.id,
-            'trigger_group_id': group.id, 'mandatory': 'mandatory'})
-        self.dim1.mandatory_default = False
-        resolved = self.Rule.resolve_line(dim0_account=dim0)
-        self.assertFalse(resolved[1]['mandatory'])  # flag off → L3 inert
-        self.env['ir.config_parameter'].sudo().set_param('beast_mof.enable_layer3', 'True')
-        resolved = self.Rule.resolve_line(dim0_account=dim0)
-        self.assertTrue(resolved[1]['mandatory'])   # flag on → L3 applies
-        self.env['ir.config_parameter'].sudo().set_param('beast_mof.enable_layer3', 'False')
-        rule.unlink()
 
     def test_pr_only_enforcement_helper(self):
         """T-DIM-3 (unit slice): the FD-001 blocker fires only when invoked —
