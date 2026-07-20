@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Task #38: the workflow route pins which tender templates apply. -->
+    <record id="view_beast_workflow_route_form_eval" model="ir.ui.view">
+        <field name="name">beast.workflow.route.form.eval</field>
+        <field name="model">beast.workflow.route</field>
+        <field name="inherit_id" ref="beast_proc_pr.view_beast_workflow_route_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='allowed_sourcing_routes']" position="after">
+                <field name="allowed_template_ids" widget="many2many_tags"
+                       placeholder="Empty = all tender templates allowed"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

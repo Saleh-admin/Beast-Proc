@@ -121,7 +121,9 @@
                                    attrs="{'readonly': [('state', '!=', 'not_started')]}"/>
                             <field name="technical_pass_threshold"
                                    attrs="{'readonly': [('technical_locked', '=', True)]}"/>
+                            <field name="route_allowed_template_ids" invisible="1"/>
                             <field name="applied_template_id"
+                                   domain="[('id', 'in', route_allowed_template_ids)]"
                                    attrs="{'readonly': [('state', '!=', 'not_started')]}"/>
                             <button name="action_apply_template" type="object"
                                     string="Apply Template (regenerate)" class="oe_link"

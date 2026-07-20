@@ -55,6 +55,14 @@ class BeastSourcingCaseEval(models.Model):
             Template.resolve_by_code(playbook.evaluation_template_code)
             if playbook else Template.browse())
 
+        # config-first (task #38): the WORKFLOW route pins which tender
+        # templates apply. If the chosen template conflicts with that set,
+        # the route wins — fall back to its first allowed template. When
+        # nothing was chosen, leave it unset for the buyer to pick.
+        allowed = pr._allowed_evaluation_template_ids()
+        if allowed and template and template not in allowed:
+            template = allowed[:1]
+
         # criteria + committees + surveys + response template are applied by
         # the evaluation (shared with the buyer's tender-space re-apply)
         evaluation = Evaluation.create({'tender_id': tender.id})

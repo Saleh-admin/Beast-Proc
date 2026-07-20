@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """PR-as-hub: the Evaluation stage surfaces ON the request (phase 2A)."""
 from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
 
 
 class BeastProcRequest(models.Model):
@@ -10,6 +11,13 @@ class BeastProcRequest(models.Model):
         'beast.evaluation', 'pr_id', string='Evaluations', readonly=True)
     evaluation_count = fields.Integer(compute='_compute_evaluation_count')
     committee_count = fields.Integer(compute='_compute_committee_count')
+    route_allowed_template_ids = fields.Many2many(
+        'beast.evaluation.template',
+        compute='_compute_route_allowed_template_ids',
+        string='Route-Allowed Tender Templates',
+        help="The tender-configuration templates the resolved workflow route "
+             "permits — used to constrain the requester's suggestion. When "
+             "the route pins no set, every template is allowed.")
     allow_requester_response_edit = fields.Boolean(
         string='Requester May Edit Surveys',
         tracking=True,
@@ -22,6 +30,37 @@ class BeastProcRequest(models.Model):
              "(committees, weights, surveys). The buyer confirms it during "
              "tendering. When set, auto-generation uses it instead of the "
              "spend pool's default.")
+
+    def _allowed_evaluation_template_ids(self):
+        """The tender templates this request's workflow route permits (may be
+        empty = no restriction). Resolves the route live when it isn't stored
+        yet — ``route_id`` is only set at submission (``beast_pr`` action_submit),
+        so a draft PR still gets the correct set from context + department."""
+        self.ensure_one()
+        route = self.route_id or self._resolve_workflow_route()
+        return route.allowed_template_ids if route \
+            else self.env['beast.evaluation.template']
+
+    @api.depends('route_id', 'context_type', 'department_id')
+    def _compute_route_allowed_template_ids(self):
+        all_templates = self.env['beast.evaluation.template'].search([])
+        for rec in self:
+            allowed = rec._allowed_evaluation_template_ids()
+            rec.route_allowed_template_ids = allowed or all_templates
+
+    @api.constrains('suggested_evaluation_template_id', 'route_id')
+    def _check_suggested_template_allowed(self):
+        for rec in self:
+            tmpl = rec.suggested_evaluation_template_id
+            if not tmpl:
+                continue
+            allowed = rec._allowed_evaluation_template_ids()
+            if allowed and tmpl not in allowed:
+                raise ValidationError(_(
+                    "The suggested tender template '%s' is not permitted by "
+                    "this request's workflow route. Allowed: %s.")
+                    % (tmpl.display_name,
+                       ', '.join(allowed.mapped('code')) or _('(none)')))
 
     @api.depends('evaluation_ids')
     def _compute_evaluation_count(self):

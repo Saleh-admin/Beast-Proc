@@ -28,6 +28,7 @@ PROTECTED INVARIANTS (hard-coded — no configuration or Fast Track bypass)
 import json
 
 from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
 from odoo.tools import html_escape
 
 from .common import assert_group
@@ -71,6 +72,13 @@ class BeastEvaluation(models.Model):
              "surveys). The buyer picks it on the tender space and clicks "
              "Apply to (re)generate the configuration — allowed only before "
              "vendors are invited.")
+    route_allowed_template_ids = fields.Many2many(
+        'beast.evaluation.template',
+        compute='_compute_route_allowed_template_ids',
+        string='Route-Allowed Tender Templates',
+        help="The tender templates the governing request's workflow route "
+             "permits — used to constrain the buyer's pick. When the route "
+             "pins no set, every template is allowed.")
     template_confirmed = fields.Boolean(
         readonly=True, copy=False,
         help="The buyer confirmed the tender template during tendering.")
@@ -338,6 +346,38 @@ class BeastEvaluation(models.Model):
                 (6, 0, rec._get_qualified_invitations().ids)]
 
     # ------------------------------------------------------------------
+    # Route-allowed tender templates (task #38, config-first): the WORKFLOW
+    # pins which tender templates apply; the buyer picks one of that set.
+    # ------------------------------------------------------------------
+    def _allowed_template_ids(self):
+        """The tender templates the governing request's route permits (may be
+        empty = no restriction). Delegates to the PR resolver."""
+        self.ensure_one()
+        return self.pr_id._allowed_evaluation_template_ids() if self.pr_id \
+            else self.env['beast.evaluation.template']
+
+    @api.depends('pr_id', 'pr_id.route_id')
+    def _compute_route_allowed_template_ids(self):
+        all_templates = self.env['beast.evaluation.template'].search([])
+        for rec in self:
+            allowed = rec._allowed_template_ids()
+            rec.route_allowed_template_ids = allowed or all_templates
+
+    @api.constrains('applied_template_id')
+    def _check_applied_template_allowed(self):
+        for rec in self:
+            tmpl = rec.applied_template_id
+            if not tmpl:
+                continue
+            allowed = rec._allowed_template_ids()
+            if allowed and tmpl not in allowed:
+                raise ValidationError(_(
+                    "The tender template '%s' is not permitted by this "
+                    "request's workflow route. Allowed: %s.")
+                    % (tmpl.display_name,
+                       ', '.join(allowed.mapped('code')) or _('(none)')))
+
+    # ------------------------------------------------------------------
     # Lifecycle actions (explicit, audited — see class docstring)
     # ------------------------------------------------------------------
     def action_confirm_template(self):
@@ -495,6 +535,16 @@ class BeastEvaluation(models.Model):
             self._raise('ATT-001',
                         _('Select a tender-configuration template first.'),
                         _('Pick a template.'), _('Procurement Buyer'))
+        allowed = self._allowed_template_ids()
+        if allowed and self.applied_template_id not in allowed:
+            self._raise(
+                'ATT-001',
+                _('The selected tender template is not permitted by this '
+                  "request's workflow route (allowed: %s).")
+                % (', '.join(allowed.mapped('code')) or _('(none)')),
+                _('Pick a template allowed by the route, or update the route '
+                  'configuration.'),
+                _('Procurement Buyer'))
         self._apply_template(self.applied_template_id, regenerate=True)
         self.sudo().beast_audit(
             'EVA-TEMPLATE-APPLY',

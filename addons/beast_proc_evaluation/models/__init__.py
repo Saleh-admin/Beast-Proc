@@ -11,5 +11,6 @@ from . import closure_pack
 from . import bid_submission
 from . import beast_survey
 from . import survey_builder
+from . import workflow_route_ext
 from . import workflow_ext
 from . import pr_ext
