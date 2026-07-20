@@ -64,7 +64,6 @@
     <!-- The Workflow Designer (ZWFD01) is the primary place to configure
          routes; this standalone screen stays under Advanced as a fallback. -->
     <menuitem id="menu_beast_workflow_route" name="Workflow Routes"
-              parent="beast_proc_core.menu_beast_config_advanced"
-              action="action_beast_workflow_route" sequence="3"
-              groups="beast_proc_core.group_beast_admin"/>
+              parent="beast_proc_core.menu_beast_config_governance"
+              action="action_beast_workflow_route" sequence="3"/>
 </odoo>

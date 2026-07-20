@@ -62,7 +62,7 @@
     </record>
 
     <menuitem id="menu_beast_tcode" name="T-Code Registry"
-              parent="menu_beast_configuration" action="action_beast_tcode" sequence="10"/>
+              parent="menu_beast_config_platform" action="action_beast_tcode" sequence="10"/>
 
     <!-- My Launchpad: one page per user — every screen their roles allow,
          with the same server-side gating as the T-code palette -->

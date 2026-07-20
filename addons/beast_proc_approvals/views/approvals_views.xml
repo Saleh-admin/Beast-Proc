@@ -8,7 +8,7 @@
     </record>
 
     <menuitem id="menu_beast_approval_matrix" name="Approval Matrix"
-              parent="beast_proc_core.menu_beast_configuration"
+              parent="beast_proc_core.menu_beast_config_governance"
               action="action_zapr01" sequence="8"/>
 
     <!-- DoA seed migration wizard -->
@@ -47,7 +47,7 @@
     </record>
 
     <menuitem id="menu_beast_doa_seed_migration" name="Migrate Legacy DoA Seed"
-              parent="beast_proc_core.menu_beast_configuration"
+              parent="beast_proc_core.menu_beast_config_governance"
               action="action_beast_doa_seed_migration" sequence="9"
               groups="beast_proc_core.group_beast_admin"/>
 

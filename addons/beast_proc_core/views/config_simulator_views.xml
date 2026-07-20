@@ -43,7 +43,7 @@
     </record>
 
     <menuitem id="menu_beast_config_simulator" name="Configuration Simulator"
-              parent="menu_beast_configuration"
+              parent="menu_beast_config_governance"
               action="action_beast_config_simulator" sequence="5"/>
 
     <record id="tcode_zsim01" model="beast.tcode">

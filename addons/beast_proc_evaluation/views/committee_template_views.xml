@@ -70,7 +70,6 @@
     </record>
 
     <menuitem id="menu_beast_committee_template" name="Committees"
-              parent="beast_proc_core.menu_beast_configuration"
-              action="action_beast_committee_template" sequence="15"
-              groups="beast_proc_core.group_beast_admin"/>
+              parent="beast_proc_core.menu_beast_config_procurement"
+              action="action_beast_committee_template" sequence="15"/>
 </odoo>

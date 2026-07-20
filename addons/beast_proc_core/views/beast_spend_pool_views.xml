@@ -116,9 +116,8 @@
     </record>
 
     <menuitem id="menu_beast_spend_pool" name="Spend Classification"
-              parent="beast_proc_core.menu_beast_configuration"
-              action="action_beast_spend_pool" sequence="12"
-              groups="beast_proc_core.group_beast_admin"/>
+              parent="beast_proc_core.menu_beast_config_procurement"
+              action="action_beast_spend_pool" sequence="12"/>
 
     <!-- Procurement Playbook (strategy resolver) -->
     <record id="view_beast_playbook_tree" model="ir.ui.view">
@@ -198,8 +197,7 @@
     </record>
 
     <menuitem id="menu_beast_playbook" name="Procurement Playbooks"
-              parent="beast_proc_core.menu_beast_configuration"
-              action="action_beast_playbook" sequence="13"
-              groups="beast_proc_core.group_beast_admin"/>
+              parent="beast_proc_core.menu_beast_config_procurement"
+              action="action_beast_playbook" sequence="13"/>
 
 </odoo>

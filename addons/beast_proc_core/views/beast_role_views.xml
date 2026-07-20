@@ -91,5 +91,5 @@
     </record>
 
     <menuitem id="menu_beast_role_assignments" name="Role Assignments"
-              parent="menu_beast_configuration" action="action_zusr01" sequence="6"/>
+              parent="menu_beast_config_governance" action="action_zusr01" sequence="6"/>
 </odoo>

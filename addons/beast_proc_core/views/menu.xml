@@ -7,13 +7,33 @@
     <menuitem id="menu_beast_documents_root" name="Documents"
               parent="menu_beast_root" sequence="80"/>
 
+    <!-- Configuration is no longer hard-gated to admin: its visibility follows
+         the role-based sections below, so a buyer sees Procurement Setup, FP&A
+         sees Finance Setup, etc. A user with no config role sees nothing here
+         (Batch C — config reorg, role-based sections). -->
     <menuitem id="menu_beast_configuration" name="Configuration"
-              parent="menu_beast_root" sequence="99"
-              groups="beast_proc_core.group_beast_admin"/>
+              parent="menu_beast_root" sequence="99"/>
 
-    <!-- Advanced: config that the Workflow Designer (ZWFD01) now covers as the
-         primary path — kept reachable here as a per-record fallback. -->
+    <!-- Role-based configuration sections. Each is gated to the role that OWNS
+         that config; the child config menus (re-parented here from across the
+         modules) carry no group of their own, so the section gate governs. -->
+    <menuitem id="menu_beast_config_procurement" name="Procurement Setup"
+              parent="menu_beast_configuration" sequence="10"
+              groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_category_manager,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
+    <menuitem id="menu_beast_config_finance" name="Finance Setup"
+              parent="menu_beast_configuration" sequence="20"
+              groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"/>
+    <menuitem id="menu_beast_config_governance" name="Governance &amp; Workflow"
+              parent="menu_beast_configuration" sequence="30"
+              groups="beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
+    <menuitem id="menu_beast_config_platform" name="Platform &amp; Integrations"
+              parent="menu_beast_configuration" sequence="40"
+              groups="beast_proc_core.group_beast_admin,beast_proc_core.group_role_auditor"/>
+
+    <!-- Advanced: config the Workflow Designer (ZWFD01) now covers as the
+         primary path — kept reachable as a per-record fallback, under
+         Governance. -->
     <menuitem id="menu_beast_config_advanced" name="Advanced"
-              parent="menu_beast_configuration" sequence="90"
+              parent="menu_beast_config_governance" sequence="90"
               groups="beast_proc_core.group_beast_admin"/>
 </odoo>

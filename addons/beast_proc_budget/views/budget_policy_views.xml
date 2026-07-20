@@ -34,7 +34,6 @@
     </record>
 
     <menuitem id="menu_beast_budget_policy" name="Budget Validation Policy"
-              parent="beast_proc_core.menu_beast_configuration"
-              action="action_beast_budget_policy" sequence="12"
-              groups="beast_proc_core.group_beast_admin"/>
+              parent="beast_proc_core.menu_beast_config_finance"
+              action="action_beast_budget_policy" sequence="12"/>
 </odoo>

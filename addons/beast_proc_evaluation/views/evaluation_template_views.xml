@@ -107,8 +107,7 @@
 
     <menuitem id="menu_beast_evaluation_template"
               name="Evaluation Templates"
-              parent="beast_proc_core.menu_beast_configuration"
-              action="action_beast_evaluation_template" sequence="13"
-              groups="beast_proc_core.group_beast_admin"/>
+              parent="beast_proc_core.menu_beast_config_procurement"
+              action="action_beast_evaluation_template" sequence="13"/>
 
 </odoo>

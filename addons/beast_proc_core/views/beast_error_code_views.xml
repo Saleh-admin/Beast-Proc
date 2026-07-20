@@ -46,5 +46,5 @@
     </record>
 
     <menuitem id="menu_beast_error_code" name="Error Codes"
-              parent="menu_beast_configuration" action="action_beast_error_code" sequence="20"/>
+              parent="menu_beast_config_platform" action="action_beast_error_code" sequence="20"/>
 </odoo>

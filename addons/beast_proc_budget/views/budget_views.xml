@@ -631,8 +631,7 @@
     <!-- new period/version = a configuration event: ZBUD01 lives in the
          Configuration center, gated to budget approvers + admins -->
     <menuitem id="menu_beast_budget_zbud01" action="action_zbud01"
-              parent="beast_proc_core.menu_beast_configuration" sequence="11"
-              groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"/>
+              parent="beast_proc_core.menu_beast_config_finance" sequence="11"/>
     <menuitem id="menu_beast_budget_lines" action="action_beast_budget_line_availability"
               parent="menu_beast_budget_root" sequence="10"/>
     <menuitem id="menu_beast_budget_zfund01" action="action_zfund01"

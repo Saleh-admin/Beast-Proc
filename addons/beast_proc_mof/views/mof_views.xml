@@ -163,8 +163,14 @@
 
     <!-- ============ Menu (ZMOF01 center) ============ -->
     <menuitem id="menu_beast_mof" name="Financial Dimensions (MoF)"
-              parent="beast_proc_core.menu_beast_configuration" sequence="7"
+              parent="beast_proc_core.menu_beast_config_finance" sequence="7"
               groups="beast_proc_core.group_beast_admin"/>
+    <!-- NOTE: kept admin-only for now. Opening dimension config to FP&A
+         (budget_approver) needs a native account.analytic.default read ACL
+         (GL Account Defaults) — resolution is sudo'd today precisely because
+         FP&A/requesters hold no analytic ACLs. Grant that in a follow-up
+         before surfacing this submenu to FP&A. -->
+
     <menuitem id="menu_beast_mof_registry" name="Dimension Registry"
               parent="menu_beast_mof" action="action_zmof01" sequence="1"/>
     <!-- GL-first redesign (Stage 2): the L1/L3 rule layer is retired from
