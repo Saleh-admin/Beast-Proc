@@ -167,10 +167,13 @@
               groups="beast_proc_core.group_beast_admin"/>
     <menuitem id="menu_beast_mof_registry" name="Dimension Registry"
               parent="menu_beast_mof" action="action_zmof01" sequence="1"/>
-    <menuitem id="menu_beast_mof_rules" name="Rules L1 / L3"
-              parent="menu_beast_mof" action="action_beast_fd_rules" sequence="2"/>
-    <menuitem id="menu_beast_mof_layer2" name="Rules L2 (GL Defaults — existing)"
-              parent="menu_beast_mof" action="action_beast_fd_layer2" sequence="3"/>
+    <!-- GL-first redesign (Stage 2): the L1/L3 rule layer is retired from
+         resolution (docs/MOF_GL_FIRST_REDESIGN.md). Its config menu is removed
+         here — Odoo's stale-record cleanup drops the orphaned menuitem on
+         upgrade. The model shell is kept (no data migration); the unified
+         dimension config is now "GL Account Defaults" + the Dimension Registry. -->
+    <menuitem id="menu_beast_mof_layer2" name="GL Account Defaults"
+              parent="menu_beast_mof" action="action_beast_fd_layer2" sequence="2"/>
     <menuitem id="menu_beast_mof_simulate" name="Simulate"
               parent="menu_beast_mof" action="action_beast_fd_simulate" sequence="4"/>
 </odoo>
