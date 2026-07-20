@@ -203,14 +203,26 @@ class BeastFdRule(models.Model):
             return result
 
         # FALLBACK — a legacy GL rule with no curated lines: the whole tree
-        # applies (pre-curation behaviour). Domain from the registry group link;
-        # mandatory from the registry flag OR the GL rule's is_tag_required.
+        # applies (pre-curation behaviour). Domain from the GL rule's native
+        # per-level group type (else the registry group link); default from the
+        # GL rule's native per-level static account; mandatory from the registry
+        # flag OR the GL rule's is_tag_required.
         require_all = bool(getattr(default, 'is_tag_required', False))
         for dim in Dimension.get_enabled(company):
             lvl, spec = _blank(dim)
             spec['applicable'] = True
             spec['visible'] = True
             spec['mandatory'] = dim.mandatory_default or require_all
+            group_type = getattr(
+                default, 'analytic_group_type_id_%d' % lvl, False)
+            if group_type:
+                spec['domain'] = [
+                    ('group_id.analytical_group_type_id', '=', group_type.id)]
+            if getattr(default, 'boolean_account_%d' % lvl, False):
+                static_value = getattr(
+                    default, 'analytic_account_ids_level_%d' % lvl, False)
+                if static_value:
+                    spec['default'] = static_value.id
             result[lvl] = spec
         return result
 

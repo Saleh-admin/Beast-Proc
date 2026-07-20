@@ -323,16 +323,24 @@ class TestGlDimensionLayer(TransactionCase):
         self.assertTrue(len(devs) >= 2)
         self.assertEqual(rule.beast_deviation_count, 2)
 
-    # (e) legacy GL rule with no curated lines → whole tree applies (fallback)
+    # (e) legacy GL rule with no curated lines → whole tree applies (fallback),
+    # and the GL rule's NATIVE per-level static value still derives.
     def test_legacy_no_lines_fallback(self):
-        rule = self._gl_rule()
-        rule.beast_dimension_line_ids.unlink()
-        rule.write({'is_tag_required': True})
+        lvl = self.dim1.level_index
+        static_acc = self.env['account.analytic.account'].create(
+            {'name': 'Legacy Static', 'code': 'LGSTAT'})
+        rule = self.Default.create({
+            'account_id': self.gl.id, 'is_tag_required': True,
+            'boolean_account_%d' % lvl: True,
+            'analytic_account_ids_level_%d' % lvl: static_acc.id})
+        rule.beast_dimension_line_ids.unlink()  # simulate a legacy/un-seeded GL
         res = self.Rule.resolve_line(gl_account=self.gl)
         enabled = self.env['beast.fd.dimension'].get_enabled(self.company)
         for dim in enabled:
             self.assertTrue(res[dim.level_index]['applicable'])
             self.assertTrue(res[dim.level_index]['mandatory'])  # is_tag_required
+        # the native static value is fetched even with no curated lines
+        self.assertEqual(res[lvl]['default'], static_acc.id)
 
     # (f) no GL → nothing applies
     def test_no_gl_nothing_applies(self):
