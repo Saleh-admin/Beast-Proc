@@ -15,6 +15,10 @@ the type mechanism of `multilevel_analytic_accounting`, it maps onto it:
   values, never the concatenated string (D10/A4);
 * maker-checker through the core configuration engine (`version_id`).
 """
+import json
+
+from lxml import etree
+
 from odoo import api, fields, models, _
 
 from .analytic_mixin_ext import BEAST_LEVEL_RANGE
@@ -235,6 +239,39 @@ class BeastFdDimension(models.Model):
         elif self.group_type_id:
             domain = [('group_id.analytical_group_type_id', '=', self.group_type_id.id)]
         return domain
+
+    @api.model
+    def _beast_relabel_arch(self, arch_string):
+        """Rewrite EVERY ``analytic_account_ids_level_N`` field node in a view
+        arch: set its label to the dimension's business name and its value
+        domain to the dimension's analytic group (its own AA values); hide the
+        node for a disabled/ineffective dimension. Shared by every surface that
+        shows dimension fields (PR keeps its own copy + event-context nuance).
+        Returns the rewritten arch string; a no-op if there are no level fields.
+        """
+        if 'analytic_account_ids_level_' not in (arch_string or ''):
+            return arch_string
+        dims = {d.level_index: d for d in self.sudo().search([])}
+        arch = etree.fromstring(arch_string)
+        for node in arch.xpath(
+                "//field[starts-with(@name, 'analytic_account_ids_level_')]"):
+            try:
+                level = int(node.get('name').rsplit('_', 1)[1])
+            except (ValueError, TypeError, AttributeError):
+                continue
+            dim = dims.get(level)
+            in_tree = any(a.tag == 'tree' for a in node.iterancestors())
+            modifiers = json.loads(node.get('modifiers') or '{}')
+            if not (dim and dim.enabled and dim._is_effective()):
+                modifiers['column_invisible' if in_tree else 'invisible'] = True
+                node.set('optional', 'hide')
+            else:
+                node.set('string', dim.name)
+                domain = dim.value_domain()
+                if domain:
+                    node.set('domain', str(domain))
+            node.set('modifiers', json.dumps(modifiers))
+        return etree.tostring(arch, encoding='unicode')
 
     # ------------------------------------------------------------------
     # Cost string (D10/A4: display & reporting only)

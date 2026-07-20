@@ -132,6 +132,19 @@ class BeastBudgetLine(models.Model):
     _description = 'BEAST PROC Budget Line'
     _order = 'version_id, id'
 
+    @api.model
+    def fields_view_get(self, view_id=None, view_type='form', toolbar=False,
+                        submenu=False):
+        """Dynamic dimension labels + per-dimension value domains on budget
+        lines too (the business names and each dimension's own value set)."""
+        res = super().fields_view_get(
+            view_id=view_id, view_type=view_type, toolbar=toolbar,
+            submenu=submenu)
+        if res.get('arch') and 'analytic_account_ids_level_' in res['arch']:
+            res['arch'] = self.env['beast.fd.dimension']._beast_relabel_arch(
+                res['arch'])
+        return res
+
     version_id = fields.Many2one(
         'beast.budget.version', required=True, ondelete='cascade', index=True)
     company_id = fields.Many2one(related='version_id.company_id', store=True, readonly=True)

@@ -22,6 +22,23 @@ NEW_LEVELS = (9, 10)
 class AnalyticAccountMixin(models.AbstractModel):
     _inherit = 'analytic.account.mixin'
 
+    @api.model
+    def fields_view_get(self, view_id=None, view_type='form', toolbar=False,
+                        submenu=False):
+        """Every model carrying the dimension level fields gets DYNAMIC
+        dimension labels + per-dimension value domains (the business names and
+        each dimension's own analytic-group value set) — not the raw "Analytic
+        account N". Applies to this model's own views; parent models with inline
+        line subviews (purchase.order, account.move) relabel via their own
+        override below."""
+        res = super().fields_view_get(
+            view_id=view_id, view_type=view_type, toolbar=toolbar,
+            submenu=submenu)
+        if res.get('arch') and 'analytic_account_ids_level_' in res['arch']:
+            res['arch'] = self.env['beast.fd.dimension']._beast_relabel_arch(
+                res['arch'])
+        return res
+
     analytic_account_ids_level_9 = fields.Many2one(
         'account.analytic.account', string='Analytic Account Level 9', store=True)
     analytic_account_ids_level_10 = fields.Many2one(
