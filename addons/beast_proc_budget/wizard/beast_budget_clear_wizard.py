@@ -14,6 +14,36 @@ class BeastBudgetClearWizard(models.TransientModel):
     _name = 'beast.budget.clear.wizard'
     _description = 'BEAST PROC Budget Clearance Wizard'
 
+    @api.model
+    def fields_view_get(self, view_id=None, view_type='form', toolbar=False,
+                        submenu=False):
+        """Dynamic dimension labels + per-dimension value domains on the
+        wizard's coordinate fields too (business names, group-scoped values)."""
+        res = super().fields_view_get(
+            view_id=view_id, view_type=view_type, toolbar=toolbar,
+            submenu=submenu)
+        if res.get('arch') and 'analytic_account_ids_level_' in res['arch']:
+            res['arch'] = self.env['beast.fd.dimension']._beast_relabel_arch(
+                res['arch'])
+        return res
+
+    @api.onchange('gl_account_id')
+    def _onchange_gl_fill_static(self):
+        """When FP&A picks the GL, immediately reflect the GL's static
+        dimension defaults on the wizard's coordinate fields (fill-empty) so the
+        derivation is visible before applying — the same values the line
+        write-back will set."""
+        for wizard in self:
+            if not wizard.gl_account_id:
+                continue
+            resolved = self.env['beast.fd.rule'].resolve_line(
+                gl_account=wizard.gl_account_id)
+            for lvl in (1, 2):
+                field = 'analytic_account_ids_level_%d' % lvl
+                spec = resolved.get(lvl)
+                if spec and spec.get('default') and not wizard[field]:
+                    wizard[field] = spec['default']
+
     model_name = fields.Char(
         string='Source Model', required=True,
         default=lambda self: self.env.context.get('active_model'))
