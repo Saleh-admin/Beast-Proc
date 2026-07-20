@@ -250,10 +250,14 @@ class BeastCatalogueItem(models.Model):
         group = self.env.ref('beast_proc_core.group_role_category_manager',
                              raise_if_not_found=False)
         if group:
+            # route to the SPECIFIC category manager who owns the spend-pool
+            # node when set (gap [965]); else the whole role pool.
+            owner = item.suggested_spend_pool_id.category_manager_id
             self.env['beast.task'].sudo().create({
                 'name': _('Classify provisional item: %s') % item.display_name,
                 'model_name': item._name, 'res_id': item.id,
                 'role_group_id': group.id,
+                'assignee_id': owner.id if owner else False,
                 'description': _('A requester auto-created this item inline. '
                                  'Reclassify (fix category/pool), Add as a '
                                  'standard catalogue item, or mark it '

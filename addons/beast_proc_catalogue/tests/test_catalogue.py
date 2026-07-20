@@ -55,6 +55,40 @@ class TestCatalogueRequest(TransactionCase):
             ('action_code', '=', 'CAT-REQUEST')])
         self.assertTrue(audit)
 
+    def test_request_routes_to_specific_category_manager(self):
+        """Batch D2 (gap [965]): when the suggested spend-pool node has an
+        owning category manager, the request task is pre-assigned to THAT
+        manager (still in the role pool); no owner → whole pool."""
+        pool = self.env['beast.spend.pool'].create({
+            'code': 'D2-DOM', 'name': 'D2 Domain', 'level': 'domain',
+            'category_manager_id': self.cat_manager.id})
+        request = self._make_request(suggested_spend_pool_id=pool.id)
+        task = self.env['beast.task'].search([
+            ('model_name', '=', 'beast.catalogue.request'),
+            ('res_id', '=', request.id)])
+        self.assertEqual(task.assignee_id, self.cat_manager)
+        self.assertEqual(task.role_group_id, self.env.ref(
+            'beast_proc_core.group_role_category_manager'))
+        # no owning manager → task stays an unassigned pool ticket
+        req2 = self._make_request()
+        task2 = self.env['beast.task'].search([
+            ('model_name', '=', 'beast.catalogue.request'),
+            ('res_id', '=', req2.id)])
+        self.assertFalse(task2.assignee_id)
+
+    def test_provisional_item_routes_to_specific_category_manager(self):
+        """Batch D2: the inline provisional-item classify task is pre-assigned
+        to the spend-pool node's category manager when set."""
+        pool = self.env['beast.spend.pool'].create({
+            'code': 'D2-DOM2', 'name': 'D2 Domain 2', 'level': 'domain',
+            'category_manager_id': self.cat_manager.id})
+        item = self.env['beast.catalogue.item'].create_provisional(
+            name='D2 Widget', spend_pool=pool, origin='d2-test')
+        task = self.env['beast.task'].search([
+            ('model_name', '=', 'beast.catalogue.item'),
+            ('res_id', '=', item.id)])
+        self.assertEqual(task.assignee_id, self.cat_manager)
+
     def _fpa_user(self):
         return self.env['res.users'].create({
             'name': 'Cat FPA', 'login': 'beast_cat_fpa',

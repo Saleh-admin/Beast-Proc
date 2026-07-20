@@ -89,11 +89,15 @@ class BeastCatalogueRequest(models.Model):
                 rec._name, rec.id, 'CAT-REQUEST',
                 reason=_('New catalogue item requested: %s') % rec.name,
                 new_value=rec.pr_line_ref or '')
+            # route to the SPECIFIC category manager who owns the suggested
+            # spend-pool node when set (gap [965]); else the whole role pool.
+            owner = rec.suggested_spend_pool_id.category_manager_id
             Task.create({
                 'name': _('Resolve catalogue item request: %s') % rec.name,
                 'model_name': rec._name,
                 'res_id': rec.id,
                 'role_group_id': group.id,
+                'assignee_id': owner.id if owner else False,
                 'sla_hours': REQUEST_SLA_HOURS,
                 'deadline': Task.add_working_hours(
                     fields.Datetime.now(), REQUEST_SLA_HOURS),
