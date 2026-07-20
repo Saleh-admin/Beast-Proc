@@ -319,6 +319,10 @@ class BeastBudgetClearWizard(models.TransientModel):
             line.write({'gl_account_id': self.gl_account_id.id})
             _short, conflicts = line._resolve_and_apply_dimensions(
                 context_type, department)
+            # flag the FP&A fill and reverse-engineer it onto the linked
+            # catalogue item preset (fill-empty, audited) so future PRs inherit
+            line.write({'dimensions_set_by_fpa': True})
+            line._backfill_item_from_fpa()
             record.beast_audit(
                 'PR-GL-BUDGET-SET',
                 old_value=(old.display_name if old else _('(none)')),

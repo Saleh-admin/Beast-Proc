@@ -1496,6 +1496,12 @@ class BeastProcRequestLine(models.Model):
              "value already on the line falls outside it. The value is NOT "
              "changed — an authorised overrider resolves it (Override "
              "Dimension). Empty = no conflict.")
+    dimensions_set_by_fpa = fields.Boolean(
+        string='GL/Dimensions set by FP&A', readonly=True, copy=False,
+        help="True when FP&A supplied the GL and derived the dimensions during "
+             "budget clearance (late GL). These are then reverse-engineered "
+             "onto the linked catalogue item's preset so future PRs inherit "
+             "them (fill-empty only, audited CAT-GL-BACKFILL).")
     survey_user_input_id = fields.Many2one(
         'survey.user_input', string='Smart Question Answers', copy=False)
     smart_questions_done = fields.Boolean(copy=False)
@@ -1696,6 +1702,38 @@ class BeastProcRequestLine(models.Model):
             self.env['beast.error.code'].raise_error(
                 'COST-001', reference=reference)
         return short, conflicts
+
+    def _backfill_item_from_fpa(self):
+        """Reverse-engineer FP&A's late GL/dimension mapping onto the linked
+        catalogue item's preset so future PRs inherit it (the "reverse
+        engineering" of the FP&A financial mapping). FILL-EMPTY only — never
+        overwrite an existing preset value — bump the item version, and audit
+        CAT-GL-BACKFILL. sudo: it is an automated master-data update triggered
+        by FP&A, who hold no catalogue-item write ACL. No-op without a linked
+        item or when the item preset is already complete."""
+        self.ensure_one()
+        item = self.catalogue_item_id
+        if not item:
+            return False
+        item = item.sudo()
+        vals = {}
+        if self.gl_account_id and not item.gl_account_id:
+            vals['gl_account_id'] = self.gl_account_id.id
+        for i in range(1, 11):
+            field = 'analytic_account_ids_level_%d' % i
+            if field in item._fields and self[field] and not item[field]:
+                vals[field] = self[field].id
+        if not vals:
+            return False
+        vals['version'] = item.version + 1
+        item.write(vals)
+        self.env['beast.audit.event'].sudo().log(
+            item._name, item.id, 'CAT-GL-BACKFILL',
+            new_value='v%s' % item.version,
+            reason=_('FP&A financial mapping reverse-engineered from PR line '
+                     '"%s" onto the catalogue item preset (GL/dimensions, '
+                     'fill-empty).') % self.display_name)
+        return True
 
     @api.onchange('catalogue_item_id')
     def _onchange_catalogue_item_id(self):

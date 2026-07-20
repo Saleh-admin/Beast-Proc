@@ -137,6 +137,52 @@ class TestGlWriteBack(TransactionCase):
             ('res_id', '=', pr.id),
             ('action_code', '=', 'PR-GL-BUDGET-SET')]))
 
+    def test_fpa_writeback_backfills_catalogue_item(self):
+        """Batch D4: FP&A's late GL write-back is reverse-engineered onto the
+        linked catalogue item preset (fill-empty), the line is flagged, the
+        item version bumps, and a CAT-GL-BACKFILL audit is written."""
+        acc_default = self.env['account.analytic.account'].create(
+            {'name': 'BF Default', 'code': 'BFDEF'})
+        lvl = self.dim1.level_index
+        self.env['account.analytic.default'].create({
+            'account_id': self.gl.id,
+            'boolean_account_%d' % lvl: True,
+            'analytic_account_ids_level_%d' % lvl: acc_default.id})
+        pr, line = self._pr_at_budget_check()
+        item = line.catalogue_item_id
+        self.assertFalse(item.gl_account_id)
+        self.assertFalse(item[self.dim1.field_name])
+        v0 = item.version
+
+        self._wizard(pr)._apply_gl_to_lines()
+
+        # line carries the GL + the FP&A flag
+        self.assertEqual(line.gl_account_id, self.gl)
+        self.assertTrue(line.dimensions_set_by_fpa)
+        # item preset backfilled fill-empty: GL + the derived level + version++
+        self.assertEqual(item.gl_account_id, self.gl)
+        self.assertEqual(item[self.dim1.field_name], acc_default)
+        self.assertEqual(item.version, v0 + 1)
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'beast.catalogue.item'),
+            ('res_id', '=', item.id),
+            ('action_code', '=', 'CAT-GL-BACKFILL')]))
+
+    def test_fpa_backfill_never_overwrites_existing_item_preset(self):
+        """Fill-empty guarantee: a catalogue item that ALREADY has a GL is not
+        overwritten by the write-back (its preset is authoritative)."""
+        preset_gl = self.env['account.account'].create({
+            'code': 'GLPRE1', 'name': 'Preset GL',
+            'user_type_id': self.env.ref(
+                'account.data_account_type_expenses').id,
+            'company_id': self.company.id})
+        pr, line = self._pr_at_budget_check()
+        line.catalogue_item_id.sudo().write({'gl_account_id': preset_gl.id})
+        v0 = line.catalogue_item_id.version
+        self._wizard(pr)._apply_gl_to_lines()
+        # item GL untouched (was already set); no version bump for GL
+        self.assertEqual(line.catalogue_item_id.gl_account_id, preset_gl)
+
     def test_conflict_flagged_when_value_out_of_domain(self):
         # GL-first: the GL rule activates dim2 with an AAG (group type); an
         # existing value OUTSIDE that AAG is flagged (never silently changed).
