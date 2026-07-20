@@ -7,8 +7,20 @@ from odoo.exceptions import ValidationError
 class BeastProcRequest(models.Model):
     _inherit = 'beast.proc.request'
 
+    # field-level groups: beast.evaluation is gated to eval roles, so the
+    # One2many is only readable by them — other PR viewers (approvers /
+    # requesters) never load it, so opening the PR never hits AccessError.
+    # Counts still show for everyone via the sudo compute below.
     evaluation_ids = fields.One2many(
-        'beast.evaluation', 'pr_id', string='Evaluations', readonly=True)
+        'beast.evaluation', 'pr_id', string='Evaluations', readonly=True,
+        groups='beast_proc_core.group_role_tender_admin,'
+               'beast_proc_core.group_role_bid_opener,'
+               'beast_proc_core.group_role_committee_chair,'
+               'beast_proc_core.group_role_committee_secretary,'
+               'beast_proc_core.group_role_technical_evaluator,'
+               'beast_proc_core.group_role_commercial_evaluator,'
+               'beast_proc_core.group_role_head_procurement,'
+               'beast_proc_core.group_beast_admin')
     evaluation_count = fields.Integer(compute='_compute_evaluation_count')
     committee_count = fields.Integer(compute='_compute_committee_count')
     route_allowed_template_ids = fields.Many2many(

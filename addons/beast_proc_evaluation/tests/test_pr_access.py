@@ -34,6 +34,16 @@ class TestPrEvaluationAccess(TransactionCase):
         self.assertEqual(pr.evaluation_count, 1)
         self.assertGreaterEqual(pr.committee_count, 0)
 
+    def test_approver_can_open_pr_form(self):
+        # the exact web path: read every field the form view exposes to this
+        # user. The restricted One2many fields (evaluation_ids /
+        # tender_event_ids) carry field-level groups, so they are absent from
+        # the approver's view and never read → no AccessError.
+        PR = self.env['beast.proc.request'].with_user(self.approver)
+        fv = PR.fields_view_get(view_type='form')
+        self.assertNotIn('evaluation_ids', fv['fields'])
+        self.pr.with_user(self.approver).read(list(fv['fields'].keys()))
+
     def test_approver_hq_excludes_evaluation_workspace(self):
         pr = self.pr.with_user(self.approver)
         keys = [a['key'] for a in pr._hq_actions()]

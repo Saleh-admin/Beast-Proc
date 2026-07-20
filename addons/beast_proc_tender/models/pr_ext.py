@@ -11,8 +11,20 @@ from odoo import api, fields, models, _
 class BeastProcRequest(models.Model):
     _inherit = 'beast.proc.request'
 
+    # field-level groups: beast.tender.event is gated to buyer/tender/eval
+    # roles, so only they load the One2many — other PR viewers never read it
+    # (opening the PR never hits AccessError). Counts show via sudo computes.
     tender_event_ids = fields.One2many(
-        'beast.tender.event', 'pr_id', string='Tenders', readonly=True)
+        'beast.tender.event', 'pr_id', string='Tenders', readonly=True,
+        groups='beast_proc_core.group_role_buyer,'
+               'beast_proc_core.group_role_tender_admin,'
+               'beast_proc_core.group_role_bid_opener,'
+               'beast_proc_core.group_role_committee_chair,'
+               'beast_proc_core.group_role_committee_secretary,'
+               'beast_proc_core.group_role_technical_evaluator,'
+               'beast_proc_core.group_role_commercial_evaluator,'
+               'beast_proc_core.group_role_head_procurement,'
+               'beast_proc_core.group_beast_admin')
     tender_event_count = fields.Integer(
         compute='_compute_tender_event_count')
     # vendor-facing objects reachable one click from the PR (search-based —
