@@ -65,8 +65,4 @@
         <field name="view_mode">tree,form</field>
     </record>
 
-    <menuitem id="menu_beast_err" name="Emergency Recovery Reviews"
-              parent="beast_proc_fasttrack.menu_beast_fasttrack_root"
-              action="action_beast_err" sequence="35"/>
-
 </odoo>

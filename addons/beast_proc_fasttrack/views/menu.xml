@@ -20,4 +20,10 @@
 
     <menuitem id="menu_beast_breach_register" name="Breach Register"
               parent="menu_beast_fasttrack_root" action="action_zbre01" sequence="50"/>
+
+    <!-- moved here from beast_err_views.xml so the root menu exists first
+         (fresh-install ordering: menu.xml loads after the action file) -->
+    <menuitem id="menu_beast_err" name="Emergency Recovery Reviews"
+              parent="menu_beast_fasttrack_root"
+              action="action_beast_err" sequence="35"/>
 </odoo>
