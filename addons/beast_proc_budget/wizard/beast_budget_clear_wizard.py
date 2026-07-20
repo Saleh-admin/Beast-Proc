@@ -80,6 +80,18 @@ class BeastBudgetClearWizard(models.TransientModel):
         help="Overrides the recommended line — requires a reason; the "
              "override is audited (BUD-LINE-OVERRIDE).")
     override_reason = fields.Text(string='Override Reason')
+    # ---- late-GL write-back: FP&A usually supplies the GL here (the
+    #      requester rarely knows it), which re-derives the line dimensions
+    apply_gl_to_lines = fields.Boolean(
+        string='Write GL to PR line(s) & derive dimensions', default=True,
+        help="Write the chosen GL onto the request's line(s) that have no GL "
+             "yet, then re-derive their financial dimensions from the GL "
+             "Account Defaults. The requester rarely knows the GL up front — "
+             "FP&A completes it here at budgeting.")
+    derivation_summary = fields.Html(
+        readonly=True, sanitize=False, string='GL Derivation',
+        help="What the GL write-back set on each line, and any dimension "
+             "conflicts flagged for an Overrider to resolve.")
 
     @api.onchange('gl_account_id', 'analytic_account_ids_level_1',
                   'analytic_account_ids_level_2', 'amount')
@@ -271,8 +283,95 @@ class BeastBudgetClearWizard(models.TransientModel):
             rec.mode = mode
             rec.evidence_required = mode == 'external' and mandate
 
+    # ------------------------------------------------------------------
+    # Late-GL write-back + dimension re-derivation (budgeting stage)
+    # ------------------------------------------------------------------
+    def _apply_gl_to_lines(self):
+        """Write the chosen GL onto the source request's line(s) that have no
+        GL yet and re-derive their dimensions from the GL Account Defaults
+        (the shared ``_resolve_and_apply_dimensions`` path — fill empties,
+        flag conflicts). Every line write is audited (PR-GL-BUDGET-SET). The
+        role/stage gate is enforced by the PR's ``_check_editable`` via the
+        ``beast_budget_gl_writeback`` context. Renders a summary."""
+        self.ensure_one()
+        from odoo.tools import html_escape as esc
+        if not self.gl_account_id or self.model_name not in self.env:
+            return
+        record = self.env[self.model_name].browse(self.res_id)
+        if not record.exists():
+            return
+        lines = getattr(record, 'line_ids', False)
+        if not lines or 'gl_account_id' not in lines._fields:
+            return
+        targets = lines.filtered(lambda l: not l.gl_account_id)
+        if not targets:
+            self.derivation_summary = (
+                '<div style="padding:8px 10px;background:#e2e3e5;'
+                'color:#41464b;border-radius:4px;">%s</div>'
+                % esc(_('All lines already carry a GL — nothing to write '
+                        'back.')))
+            return
+        context_type = getattr(record, 'context_type', 'corporate')
+        department = getattr(record, 'department_id', False)
+        rows = []
+        for line in targets.with_context(beast_budget_gl_writeback=True):
+            old = line.gl_account_id
+            line.write({'gl_account_id': self.gl_account_id.id})
+            _short, conflicts = line._resolve_and_apply_dimensions(
+                context_type, department)
+            record.beast_audit(
+                'PR-GL-BUDGET-SET',
+                old_value=(old.display_name if old else _('(none)')),
+                new_value=self.gl_account_id.display_name,
+                reason=_('FP&A set the GL on line "%s" during budget '
+                         'clearance; dimensions re-derived from the GL '
+                         'Account Defaults.%s')
+                % (line.display_name,
+                   (_(' Conflicts flagged: %s') % '; '.join(conflicts))
+                   if conflicts else ''))
+            verdict = (
+                '<span style="color:#856404;">%s</span>'
+                % esc(_('%d conflict(s) — needs Override') % len(conflicts))
+                if conflicts
+                else '<span style="color:#155724;">%s</span>'
+                % esc(_('derived')))
+            rows.append(
+                '<tr style="border-top:1px solid #e5e7eb;">'
+                '<td style="padding:6px 10px;">%s</td>'
+                '<td style="padding:6px 10px;">%s</td>'
+                '<td style="padding:6px 10px;">%s</td></tr>'
+                % (esc(line.display_name),
+                   esc(self.gl_account_id.display_name), verdict))
+        self.derivation_summary = (
+            '<table style="width:100%%;border-collapse:collapse;'
+            'background:#fff;border:1px solid #e5e7eb;border-radius:4px;">'
+            '<thead><tr style="color:#6b7280;font-size:11px;'
+            'text-transform:uppercase;">'
+            '<th style="padding:4px 10px;text-align:left;">%s</th>'
+            '<th style="padding:4px 10px;text-align:left;">%s</th>'
+            '<th style="padding:4px 10px;text-align:left;">%s</th></tr>'
+            '</thead><tbody>%s</tbody></table>'
+            % (esc(_('Line')), esc(_('GL set')), esc(_('Dimensions')),
+               ''.join(rows)))
+
+    def action_apply_gl(self):
+        """Button: write the GL back + re-derive, then re-open the wizard so
+        FP&A reviews the summary before clearing."""
+        self.ensure_one()
+        self._apply_gl_to_lines()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Clear Budget'),
+            'res_model': self._name,
+            'res_id': self.id,
+            'view_mode': 'form',
+            'target': 'new',
+        }
+
     def action_clear(self):
         self.ensure_one()
+        if self.apply_gl_to_lines and self.gl_account_id:
+            self._apply_gl_to_lines()
         record = self.env[self.model_name].browse(self.res_id)
         notes = []
         level_values = {}

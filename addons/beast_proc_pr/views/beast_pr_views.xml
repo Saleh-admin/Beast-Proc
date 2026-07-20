@@ -330,6 +330,9 @@
                                             <field name="gl_account_id"/>
                                             <field name="cost_string" readonly="1"/>
                                             <field name="is_capex" readonly="1"/>
+                                            <field name="dimension_conflict_note" readonly="1"
+                                                   attrs="{'invisible': [('dimension_conflict_note', '=', False)]}"
+                                                   decoration-warning="1"/>
                                             <button name="action_override_dimension" type="object"
                                                     string="Override Dimension (governed)" icon="fa-unlock-alt"
                                                     class="oe_link"

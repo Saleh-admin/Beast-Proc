@@ -248,6 +248,17 @@ class BeastBudgetLine(models.Model):
             if line.available_amount >= (amount or 0.0):
                 score += 35; notes.append(_('covers amount'))
             results.append((line, score, ', '.join(notes)))
+        # GL-first priority (hard tiering): a budget set at the GL level ALWAYS
+        # wins. When a GL is supplied and any candidate matches it exactly,
+        # only the GL-exact lines are eligible — AA levels / org / availability
+        # merely break ties WITHIN that tier, never promote a GL-wildcard or
+        # AA-only line above a GL-keyed one. With no GL-exact match, the full
+        # weighted scoring stands.
+        if gl_id:
+            gl_exact = [r for r in results
+                        if r[0].gl_account_id and r[0].gl_account_id.id == gl_id]
+            if gl_exact:
+                results = gl_exact
         return sorted(results, key=lambda r: (-r[1], r[0].id))
 
     @api.model

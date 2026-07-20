@@ -225,9 +225,13 @@ class TestBudgetClearance(TestBudgetBase):
         ranked = self.env['beast.budget.line'].rank_candidates(
             version, gl_account=self.gl_account,
             org_unit_ref='OU-EVENTS', amount=1000.0)
-        self.assertEqual(len(ranked), 2)
-        self.assertEqual(ranked[0][0], version.line_ids - wildcard)  # exact beats
-        self.assertGreater(ranked[0][1], ranked[1][1])       # wildcard
+        # GL-first priority (hard tiering): a budget set at the GL level always
+        # wins — the GL-exact line is the SOLE eligible candidate and the
+        # GL-wildcard fallback drops out (it stays reachable only via an
+        # explicit, audited override below).
+        self.assertEqual(len(ranked), 1)
+        self.assertEqual(ranked[0][0], version.line_ids - wildcard)  # GL exact
+        self.assertNotIn(wildcard, [r[0] for r in ranked])
         # override without a reason → THR-001
         Reservation = self.env['beast.budget.reservation']
         with self.assertRaises(BeastProcError) as cm,                 self.env.cr.savepoint():

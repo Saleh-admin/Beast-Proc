@@ -1,0 +1,167 @@
+# -*- coding: utf-8 -*-
+"""Budgeting-stage GL write-back + dimension re-derivation, and GL-first
+budget priority.
+
+The requester rarely knows the GL up front; FP&A supplies it at the
+budget_check stage in the Clear-Budget wizard, which writes it back onto the
+line(s) and re-derives dimensions from the GL Account Defaults (fill empties,
+flag conflicts). Budget matching then always prefers a GL-keyed budget line.
+"""
+from odoo import fields
+from odoo.tests.common import TransactionCase, tagged
+
+from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestGlFirstTiering(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self.company = self.env.company
+        self.fy = str(fields.Date.today().year)
+        self.gl = self.env['account.account'].create({
+            'code': 'GLT001', 'name': 'GL Tier Test',
+            'user_type_id': self.env.ref(
+                'account.data_account_type_expenses').id,
+            'company_id': self.company.id})
+        AA = self.env['account.analytic.account']
+        self.aa1 = AA.create({'name': 'T-AA1', 'code': 'TAA1'})
+        self.aa2 = AA.create({'name': 'T-AA2', 'code': 'TAA2'})
+        self.aa3 = AA.create({'name': 'T-AA3', 'code': 'TAA3'})
+        self.Line = self.env['beast.budget.line']
+
+    def _version(self, code):
+        return self.env['beast.budget.version'].create({
+            'code': code, 'name': code, 'fiscal_year': self.fy,
+            'company_id': self.company.id})
+
+    def test_gl_exact_beats_aa_only(self):
+        version = self._version('V-TIER-1')
+        # AA-only line matches all three key levels but has NO GL
+        aa_line = self.Line.create({
+            'version_id': version.id, 'name': 'AA-only',
+            'analytic_account_ids_level_1': self.aa1.id,
+            'analytic_account_ids_level_2': self.aa2.id,
+            'analytic_account_ids_level_3': self.aa3.id, 'amount': 10000.0})
+        # GL-keyed line matches only the GL
+        gl_line = self.Line.create({
+            'version_id': version.id, 'name': 'GL-keyed',
+            'gl_account_id': self.gl.id, 'amount': 10000.0})
+        version.action_activate()
+        ranked = self.Line.rank_candidates(
+            version, gl_account=self.gl,
+            level_values={1: self.aa1, 2: self.aa2, 3: self.aa3},
+            amount=1000.0)
+        # GL always wins: only the GL-keyed line is eligible
+        self.assertEqual([r[0] for r in ranked], [gl_line])
+        self.assertNotIn(aa_line, [r[0] for r in ranked])
+
+    def test_no_gl_exact_falls_back_to_scoring(self):
+        version = self._version('V-TIER-2')
+        aa_line = self.Line.create({
+            'version_id': version.id, 'name': 'AA-only',
+            'analytic_account_ids_level_1': self.aa1.id, 'amount': 10000.0})
+        version.action_activate()
+        # GL supplied but no line is GL-exact → the AA line is still eligible
+        ranked = self.Line.rank_candidates(
+            version, gl_account=self.gl,
+            level_values={1: self.aa1}, amount=1000.0)
+        self.assertIn(aa_line, [r[0] for r in ranked])
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestGlWriteBack(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self.company = self.env.company
+        self.gl = self.env['account.account'].create({
+            'code': 'GLW001', 'name': 'GL Writeback Test',
+            'user_type_id': self.env.ref(
+                'account.data_account_type_expenses').id,
+            'company_id': self.company.id})
+        dims = self.env['beast.fd.dimension'].search(
+            [('enabled', '=', True)], order='level_index')
+        self.dim1 = dims[0]
+        self.dim2 = dims[1] if len(dims) > 1 else dims[0]
+        ref = self.env.ref
+        base = [ref('base.group_user').id,
+                ref('beast_proc_core.group_beast_user').id]
+        self.plain = self.env['res.users'].create({
+            'name': 'WB Plain', 'login': 'wb_plain', 'email': 'wp@beast.test',
+            'groups_id': [(6, 0, base)]})
+
+    def _pr_at_budget_check(self, line_extra=None):
+        item = self.env['beast.catalogue.item'].create_provisional(
+            name='WB Item', origin='wb-test')
+        vals = {'catalogue_item_id': item.id, 'name': item.name,
+                'quantity': 1.0}
+        if line_extra:
+            vals.update(line_extra)
+        pr = self.env['beast.proc.request'].create({
+            'context_type': 'corporate', 'line_ids': [(0, 0, vals)]})
+        # move to the budgeting stage the way the engine does (state is the
+        # engine's alone — beast_workflow_engine context is the sanctioned key)
+        pr.with_context(beast_workflow_engine=True).write(
+            {'state': 'budget_check'})
+        return pr, pr.line_ids
+
+    def _wizard(self, pr):
+        return self.env['beast.budget.clear.wizard'].create({
+            'model_name': 'beast.proc.request', 'res_id': pr.id,
+            'amount': 100.0, 'gl_account_id': self.gl.id,
+            'apply_gl_to_lines': True})
+
+    def test_fpa_writeback_sets_gl_and_derives(self):
+        # a static L1 rule so re-derivation fills the empty dimension level
+        acc_default = self.env['account.analytic.account'].create(
+            {'name': 'WB Default', 'code': 'WBDEF'})
+        self.env['beast.fd.rule'].create({
+            'layer': 'l1', 'dimension_id': self.dim1.id,
+            'context_applicability': 'both', 'value_mode': 'static',
+            'static_account_id': acc_default.id})
+        pr, line = self._pr_at_budget_check()
+        self.assertFalse(line.gl_account_id)
+        self.assertFalse(line[self.dim1.field_name])
+
+        self._wizard(pr)._apply_gl_to_lines()
+
+        self.assertEqual(line.gl_account_id, self.gl)
+        self.assertEqual(line[self.dim1.field_name], acc_default)
+        self.assertTrue(line.dimension_rules_snapshot)
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'beast.proc.request'),
+            ('res_id', '=', pr.id),
+            ('action_code', '=', 'PR-GL-BUDGET-SET')]))
+
+    def test_conflict_flagged_when_value_out_of_domain(self):
+        grp = self.env['account.analytic.group'].create({'name': 'WB Group'})
+        acc_out = self.env['account.analytic.account'].create(
+            {'name': 'WB Out', 'code': 'WBOUT'})  # no group → outside grp
+        # a dynamic rule narrows dim2's domain to grp
+        self.env['beast.fd.rule'].create({
+            'layer': 'l1', 'dimension_id': self.dim2.id,
+            'context_applicability': 'both', 'value_mode': 'dynamic',
+            'value_group_id': grp.id})
+        pr, line = self._pr_at_budget_check(
+            line_extra={self.dim2.field_name: acc_out.id})
+
+        self._wizard(pr)._apply_gl_to_lines()
+
+        # the out-of-domain value is FLAGGED, never silently changed
+        self.assertTrue(line.dimension_conflict_note)
+        self.assertEqual(line[self.dim2.field_name], acc_out)
+
+    def test_freeze_holds_without_writeback_context(self):
+        pr, line = self._pr_at_budget_check()
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            line.write({'gl_account_id': self.gl.id})
+
+    def test_writeback_context_needs_budget_role(self):
+        pr, line = self._pr_at_budget_check()
+        # a plain beast user, even with the writeback context, stays frozen
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            line.with_user(self.plain).with_context(
+                beast_budget_gl_writeback=True).write(
+                    {'gl_account_id': self.gl.id})

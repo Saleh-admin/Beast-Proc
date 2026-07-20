@@ -1341,35 +1341,12 @@ class BeastProcRequest(models.Model):
         #    preservation). Precedence per level: explicit line value →
         #    header value → configured rule default.
         self._apply_header_dimensions()
-        Rule = self.env['beast.fd.rule']
-        Dimension = self.env['beast.fd.dimension']
         header_cost = []
         for line in self.line_ids:
             lref = '%s / %s' % (ref, line.display_name)
-            resolved = Rule.resolve_line(
-                company=self.company_id,
-                context_applicability=self.context_type,
-                gl_account=line.gl_account_id,
-                category=line.catalogue_item_id.category,
-                product=None, partner=None,
-                department=self.department_id or None)
-            # apply configured defaults into empty level fields
-            default_vals = {}
-            for level, spec in resolved.items():
-                field = spec.get('field') or 'analytic_account_ids_level_%d' % level
-                if spec.get('default') and field in line._fields and not line[field]:
-                    default_vals[field] = spec['default']
-            if default_vals:
-                line.write(default_vals)
-            line.write({
-                'dimension_rules_snapshot': json.dumps(resolved, default=str),
-            })
-            Dimension.check_line_dimensions(line, resolved, reference=lref)
-            full, short, complete = Dimension.compose_cost_string(
-                line, self.company_id, self.context_type)
-            line.write({'cost_string': short})
-            if not complete:
-                Err.raise_error('COST-001', reference=lref)
+            short, _conflicts = line._resolve_and_apply_dimensions(
+                self.context_type, self.department_id,
+                reference=lref, block=True)
             header_cost.append(short)
 
         # 6b. Safety net: any sourcing-pack file not yet wrapped (files are
@@ -1503,6 +1480,12 @@ class BeastProcRequestLine(models.Model):
         readonly=True, copy=False,
         help="Resolved dimension rule set (JSON) frozen at submission.")
     cost_string = fields.Char(readonly=True, copy=False)
+    dimension_conflict_note = fields.Text(
+        readonly=True, copy=False,
+        help="Set when a GL's rules narrow a dimension's allowed set and a "
+             "value already on the line falls outside it. The value is NOT "
+             "changed — an authorised overrider resolves it (Override "
+             "Dimension). Empty = no conflict.")
     survey_user_input_id = fields.Many2one(
         'survey.user_input', string='Smart Question Answers', copy=False)
     smart_questions_done = fields.Boolean(copy=False)
@@ -1643,6 +1626,66 @@ class BeastProcRequestLine(models.Model):
             'context': {'default_line_id': self.id},
         }
 
+    def _resolve_and_apply_dimensions(self, context_type, department,
+                                      reference=None, block=False):
+        """Resolve the FD rule engine for this line (L2 = GL Account Defaults)
+        and apply the result: fill EMPTY level fields from the resolved
+        defaults (explicit values are kept — precedence line > header >
+        rule default), freeze ``dimension_rules_snapshot``, recompute
+        ``cost_string``, and FLAG conflicts — a non-empty value now outside
+        the GL-narrowed domain is recorded in ``dimension_conflict_note`` and
+        NEVER silently changed (an Overrider resolves it).
+
+        Shared by PR submission (``block=True`` → enforce mandatory FD-001 and
+        cost completeness COST-001, the historical behaviour) and by the
+        budgeting-stage late-GL write-back (``block=False`` → flag only). The
+        caller assigns the level fields, so post-submit callers must run under
+        the ``beast_budget_gl_writeback`` context (see ``_check_editable``).
+        Returns ``(short_cost_string, conflicts)``."""
+        self.ensure_one()
+        pr = self.request_id
+        company = pr.company_id
+        Rule = self.env['beast.fd.rule']
+        Dimension = self.env['beast.fd.dimension']
+        AA = self.env['account.analytic.account']
+        resolved = Rule.resolve_line(
+            company=company,
+            context_applicability=context_type,
+            gl_account=self.gl_account_id,
+            category=self.catalogue_item_id.category,
+            product=None, partner=None,
+            department=department or None)
+        default_vals = {}
+        conflicts = []
+        for level, spec in resolved.items():
+            field = spec.get('field') or 'analytic_account_ids_level_%d' % level
+            if field not in self._fields:
+                continue
+            current = self[field]
+            if spec.get('default') and not current:
+                default_vals[field] = spec['default']
+            elif current and spec.get('domain'):
+                # existing value now outside the GL-narrowed domain → flag it
+                if AA.search_count(
+                        [('id', '=', current.id)] + list(spec['domain'])) == 0:
+                    conflicts.append(
+                        _('%s: "%s" is outside the set this GL allows.')
+                        % (spec.get('label') or field, current.display_name))
+        if default_vals:
+            self.write(default_vals)
+        self.write({'dimension_rules_snapshot': json.dumps(resolved,
+                                                           default=str)})
+        if block:
+            Dimension.check_line_dimensions(self, resolved, reference=reference)
+        _full, short, complete = Dimension.compose_cost_string(
+            self, company, context_type)
+        self.write({'cost_string': short,
+                    'dimension_conflict_note': '\n'.join(conflicts) or False})
+        if block and not complete:
+            self.env['beast.error.code'].raise_error(
+                'COST-001', reference=reference)
+        return short, conflicts
+
     @api.onchange('catalogue_item_id')
     def _onchange_catalogue_item_id(self):
         for line in self:
@@ -1660,11 +1703,50 @@ class BeastProcRequestLine(models.Model):
                             and not line[field]:
                         line[field] = item[field]
 
+    @api.onchange('gl_account_id')
+    def _onchange_line_gl_defaults(self):
+        """When a GL lands on the line (typically the catalogue item's
+        financial mapping, but also a manual pick), the GL Account Defaults
+        (L2) fill EMPTY dimension levels LIVE — so the rules apply on the PR
+        directly, not only at submission. Preview only: direct assignment,
+        no snapshot / cost-string / audit (submit re-applies authoritatively
+        via ``_resolve_and_apply_dimensions``)."""
+        if 'beast.fd.rule' not in self.env:
+            return
+        if self.state and self.state not in ('draft', 'returned'):
+            return
+        resolved = self.env['beast.fd.rule'].resolve_line(
+            company=self.request_id.company_id or self.env.company,
+            context_applicability=self.request_id.context_type or 'corporate',
+            gl_account=self.gl_account_id,
+            category=self.catalogue_item_id.category,
+            department=self.request_id.department_id or None)
+        for level, spec in resolved.items():
+            field = spec.get('field') or \
+                'analytic_account_ids_level_%d' % int(level)
+            if spec.get('default') and field in self._fields \
+                    and not self[field]:
+                self[field] = spec['default']
+
     # ------------------------------------------------------------------
     # Frozen after submission (version preservation)
     # ------------------------------------------------------------------
     def _check_editable(self):
         for line in self:
+            # Governed late-GL write-back: FP&A sets the GL only at the
+            # budgeting stage (the requester rarely knows it earlier), which
+            # re-derives dimensions. Narrowly unfreeze the GL + dimension
+            # writes for the Budget Approver at budget_check, driven by an
+            # explicit context flag set by the Clear-Budget wizard; every
+            # such write is audited by the wizard.
+            if self.env.context.get('beast_budget_gl_writeback') \
+                    and line.request_id.state == 'budget_check' \
+                    and (self.env.su
+                         or self.env.user.has_group(
+                             'beast_proc_core.group_role_budget_approver')
+                         or self.env.user.has_group(
+                             'beast_proc_core.group_beast_admin')):
+                continue
             if line.request_id.state not in ('draft', 'returned'):
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
