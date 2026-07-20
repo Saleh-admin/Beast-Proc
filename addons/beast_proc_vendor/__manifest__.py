@@ -21,6 +21,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'depends': ['beast_proc_core', 'purchase', 'custom_vendor_portal', 'survey'],
     'data': [
         'security/ir.model.access.csv',
+        'security/b2_config_record_rules.xml',
         'data/vendor_data.xml',
         'views/vendor_views.xml',
         'views/portal_vendor_views.xml',

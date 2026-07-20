@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Batch B2 group 2 (least-privilege): hide vendor KPI TEMPLATES (the
+         scorecard-criteria config) from requesters. Vendor-performance config
+         read by the scorecard engine; a requester never touches it. -->
+    <record id="b2_deny_requester_vendor_kpi_template" model="ir.rule">
+        <field name="name">B2: hide vendor KPI templates from requesters</field>
+        <field name="model_id" ref="model_beast_vendor_kpi_template"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="b2_deny_requester_vendor_kpi_template_line" model="ir.rule">
+        <field name="name">B2: hide vendor KPI template lines from requesters</field>
+        <field name="model_id" ref="model_beast_vendor_kpi_template_line"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

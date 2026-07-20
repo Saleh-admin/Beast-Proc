@@ -76,4 +76,17 @@
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
     </record>
+
+    <!-- Group 2 addition: procurement playbooks (sourcing-strategy config,
+         buyer/spend-pool driven). A requester never reads them. -->
+    <record id="b2_deny_requester_procurement_playbook" model="ir.rule">
+        <field name="name">B2: hide procurement playbooks from requesters</field>
+        <field name="model_id" ref="model_beast_procurement_playbook"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
 </odoo>

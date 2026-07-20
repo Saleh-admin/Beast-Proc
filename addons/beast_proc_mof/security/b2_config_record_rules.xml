@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Batch B2 group 2 (least-privilege): hide back-office FD config from
+         requesters. FD rules (the retired L1/L3 layer under the GL-first
+         redesign) and the crosswalk are pure config/reporting; dimensions
+         resolve from GL Account Defaults + the registry under sudo, so the
+         requester never needs to read these. beast.fd.dimension is NOT here
+         (its labels surface on the PR). Other roles keep the ACL read. -->
+    <record id="b2_deny_requester_fd_rule" model="ir.rule">
+        <field name="name">B2: hide FD rules from requesters</field>
+        <field name="model_id" ref="model_beast_fd_rule"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="b2_deny_requester_fd_crosswalk" model="ir.rule">
+        <field name="name">B2: hide FD crosswalk from requesters</field>
+        <field name="model_id" ref="model_beast_fd_crosswalk"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

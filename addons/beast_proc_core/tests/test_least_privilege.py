@@ -42,7 +42,12 @@ class TestRequesterConfigVisibility(TransactionCase):
         reads whatever is seeded (proves the deny is requester-only)."""
         for model in ('beast.config.version', 'beast.config.rule',
                       'beast.sod.rule', 'beast.approval.matrix',
-                      'beast.notification.rule'):
+                      'beast.notification.rule',
+                      # group 2
+                      'beast.procurement.playbook', 'beast.fd.rule',
+                      'beast.fd.crosswalk', 'beast.budget.policy',
+                      'beast.budget.mode.rule', 'beast.guardian.rule',
+                      'beast.juro.status.map', 'beast.vendor.kpi.template'):
             self.assertFalse(
                 self.env[model].with_user(self.requester).search([]),
                 '%s must be hidden from requesters' % model)

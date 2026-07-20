@@ -21,6 +21,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'depends': ['beast_proc_core', 'beast_proc_award', 'wt_juro_contract_webhook'],
     'data': [
         'security/ir.model.access.csv',
+        'security/b2_config_record_rules.xml',
         'data/contract_data.xml',
         'views/contract_views.xml',
         'views/pr_contract_views.xml',

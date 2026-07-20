@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Batch B2 group 2 (least-privilege): hide guardian RULES from requesters.
+         Guardian rules configure oversight triggers (guardian role / fasttrack
+         engine); a requester never reads them. Guardian ALERTS (transactional)
+         are left for the later per-role pass. -->
+    <record id="b2_deny_requester_guardian_rule" model="ir.rule">
+        <field name="name">B2: hide guardian rules from requesters</field>
+        <field name="model_id" ref="model_beast_guardian_rule"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

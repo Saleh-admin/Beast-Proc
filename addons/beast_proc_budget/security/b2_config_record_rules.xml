@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Batch B2 group 2 (least-privilege): hide budget-validation CONFIG from
+         requesters. Budget policy + mode rules drive the budget_check engine
+         (FP&A/budget-approver stage) and are read there under sudo; a requester
+         never configures or needs to read them. Transactional budget data
+         (versions/lines/reservations) is left for the later per-role pass. -->
+    <record id="b2_deny_requester_budget_policy" model="ir.rule">
+        <field name="name">B2: hide budget validation policy from requesters</field>
+        <field name="model_id" ref="model_beast_budget_policy"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="b2_deny_requester_budget_mode_rule" model="ir.rule">
+        <field name="name">B2: hide budget mode rules from requesters</field>
+        <field name="model_id" ref="model_beast_budget_mode_rule"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

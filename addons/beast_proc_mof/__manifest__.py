@@ -21,6 +21,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'depends': ['beast_proc_core', 'multilevel_analytic_accounting', 'hr'],
     'data': [
         'security/ir.model.access.csv',
+        'security/b2_config_record_rules.xml',
         'data/beast_fd_dimension_data.xml',
         'views/mof_views.xml',
     ],
