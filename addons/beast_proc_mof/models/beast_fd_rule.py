@@ -134,16 +134,34 @@ class BeastFdRule(models.Model):
         result = {}
         # the GL's best-match defaults record. sudo: resolving dimension CONFIG
         # is not user data (Ticket §8.2 — requesters hold no analytic ACLs).
+        # The dimension config (per-level group types + our curated lines) may
+        # live on EITHER an auto-assign default (is_default_domain=False) OR a
+        # "default domain" record (is_default_domain=True — the native home for
+        # per-level domain config). account_get filters on that flag, so we try
+        # BOTH and keep the match that actually carries dimension config.
         default = False
         if gl_account:
-            default = self.env['account.analytic.default'].sudo().account_get(
-                product.id if product else None,
-                partner.id if partner else None,
-                gl_account.id,
-                self.env.uid,
-                date or fields.Date.context_today(self),
-                company.id,
-            )
+            Default = self.env['account.analytic.default'].sudo()
+            date = date or fields.Date.context_today(self)
+            candidates = self.env['account.analytic.default']
+            for as_domain in (False, True):
+                rec = Default.account_get(
+                    product.id if product else None,
+                    partner.id if partner else None,
+                    gl_account.id, self.env.uid, date, company.id,
+                    as_domain=as_domain)
+                if rec:
+                    candidates |= rec
+            # prefer a candidate that carries dimension config
+            def _has_config(rec):
+                if rec.beast_dimension_line_ids:
+                    return True
+                return any(
+                    getattr(rec, 'analytic_group_type_id_%d' % i, False)
+                    or getattr(rec, 'boolean_account_%d' % i, False)
+                    for i in range(1, 11))
+            default = (candidates.filtered(_has_config)[:1]
+                       or candidates[:1])
 
         def _blank(dim):
             lvl = dim.level_index
