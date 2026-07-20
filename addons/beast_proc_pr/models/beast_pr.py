@@ -205,6 +205,12 @@ class BeastProcRequest(models.Model):
         'approval.request', compute='_compute_approvals',
         string='Approval Requests')
     approval_count = fields.Integer(compute='_compute_approvals')
+    approver_line_ids = fields.Many2many(
+        'approval.approver', compute='_compute_approvals',
+        string='Approvers',
+        help="Every approver across this PR's approval stages — sequential "
+             "chains included — each with its stage, chain position and "
+             "current status (pending / waiting / approved / refused).")
     my_pending_approval_id = fields.Many2one(
         'approval.request', compute='_compute_approvals',
         string='My Pending Approval',
@@ -537,6 +543,10 @@ class BeastProcRequest(models.Model):
                         or self.env['approval.request'].sudo())
             rec.approval_request_ids = [(6, 0, requests.ids)]
             rec.approval_count = len(requests)
+            # flatten every stage's approver lines so the Approvals tab shows
+            # ALL approvers (sequential chains included), not just the request
+            rec.approver_line_ids = [
+                (6, 0, requests.mapped('approver_ids').ids)]
             mine = requests.filtered(
                 lambda r: r.request_status in ('new', 'pending',
                                                'under_approval')

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Batch B1 (least-privilege, requester-first).
+
+         Before this, beast.proc.request/.line were granted 1,1,1,1 to
+         group_beast_user with NO record rule, so ANY BEAST user (a requester
+         included) could read, edit and delete EVERY PR in the system.
+
+         These rules scope PR visibility WITHOUT changing the ACL perms:
+           * a Requester sees and acts on their OWN requests only;
+           * every other operational role + admin keep full visibility
+             (exactly the prior behaviour — nothing else tightens here).
+
+         Odoo rule combination: rules from the groups a user holds are OR-ed.
+         A pure requester holds only the requester rule (own). A user who is
+         ALSO a staff role OR-s in the [(1,=,1)] staff rule (all). Roles are
+         discretely assigned, so a plain requester is genuinely scoped. -->
+
+    <!-- ============ beast.proc.request ============ -->
+    <record id="pr_rule_requester_own" model="ir.rule">
+        <field name="name">PR: requester sees own requests</field>
+        <field name="model_id" ref="model_beast_proc_request"/>
+        <field name="domain_force">[('requester_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Requester deletes only own DRAFT/RETURNED requests, never a live one. -->
+    <record id="pr_rule_requester_unlink" model="ir.rule">
+        <field name="name">PR: requester deletes own drafts only</field>
+        <field name="model_id" ref="model_beast_proc_request"/>
+        <field name="domain_force">[('requester_id', '=', user.id), ('state', 'in', ('draft', 'returned'))]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="pr_rule_staff_all" model="ir.rule">
+        <field name="name">PR: staff roles see all requests</field>
+        <field name="model_id" ref="model_beast_proc_request"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_admin')),
+            (4, ref('beast_proc_core.group_role_business_approver')),
+            (4, ref('beast_proc_core.group_role_buyer')),
+            (4, ref('beast_proc_core.group_role_category_manager')),
+            (4, ref('beast_proc_core.group_role_head_procurement')),
+            (4, ref('beast_proc_core.group_role_budget_approver')),
+            (4, ref('beast_proc_core.group_role_tender_admin')),
+            (4, ref('beast_proc_core.group_role_bid_opener')),
+            (4, ref('beast_proc_core.group_role_technical_evaluator')),
+            (4, ref('beast_proc_core.group_role_commercial_evaluator')),
+            (4, ref('beast_proc_core.group_role_committee_chair')),
+            (4, ref('beast_proc_core.group_role_committee_secretary')),
+            (4, ref('beast_proc_core.group_role_award_approver')),
+            (4, ref('beast_proc_core.group_role_legal_contract_manager')),
+            (4, ref('beast_proc_core.group_role_po_issuer')),
+            (4, ref('beast_proc_core.group_role_goods_receiver')),
+            (4, ref('beast_proc_core.group_role_vendor_performance_owner')),
+            (4, ref('beast_proc_core.group_role_fasttrack_user')),
+            (4, ref('beast_proc_core.group_role_overrider')),
+            (4, ref('beast_proc_core.group_role_guardian')),
+            (4, ref('beast_proc_core.group_role_closeout_approver')),
+            (4, ref('beast_proc_core.group_role_auditor'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <!-- ============ beast.proc.request.line (scoped via parent) ============ -->
+    <record id="prline_rule_requester_own" model="ir.rule">
+        <field name="name">PR line: requester sees own request lines</field>
+        <field name="model_id" ref="model_beast_proc_request_line"/>
+        <field name="domain_force">[('request_id.requester_id', '=', user.id)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="prline_rule_staff_all" model="ir.rule">
+        <field name="name">PR line: staff roles see all lines</field>
+        <field name="model_id" ref="model_beast_proc_request_line"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_admin')),
+            (4, ref('beast_proc_core.group_role_business_approver')),
+            (4, ref('beast_proc_core.group_role_buyer')),
+            (4, ref('beast_proc_core.group_role_category_manager')),
+            (4, ref('beast_proc_core.group_role_head_procurement')),
+            (4, ref('beast_proc_core.group_role_budget_approver')),
+            (4, ref('beast_proc_core.group_role_tender_admin')),
+            (4, ref('beast_proc_core.group_role_bid_opener')),
+            (4, ref('beast_proc_core.group_role_technical_evaluator')),
+            (4, ref('beast_proc_core.group_role_commercial_evaluator')),
+            (4, ref('beast_proc_core.group_role_committee_chair')),
+            (4, ref('beast_proc_core.group_role_committee_secretary')),
+            (4, ref('beast_proc_core.group_role_award_approver')),
+            (4, ref('beast_proc_core.group_role_legal_contract_manager')),
+            (4, ref('beast_proc_core.group_role_po_issuer')),
+            (4, ref('beast_proc_core.group_role_goods_receiver')),
+            (4, ref('beast_proc_core.group_role_vendor_performance_owner')),
+            (4, ref('beast_proc_core.group_role_fasttrack_user')),
+            (4, ref('beast_proc_core.group_role_overrider')),
+            (4, ref('beast_proc_core.group_role_guardian')),
+            (4, ref('beast_proc_core.group_role_closeout_approver')),
+            (4, ref('beast_proc_core.group_role_auditor'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+</odoo>

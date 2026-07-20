@@ -283,6 +283,43 @@ class TestApprovalStageWiring(TransactionCase):
         self.assertEqual(request.request_status, 'approved')
         self.assertEqual(instance.current_stage_id.code, 'approved')
 
+    def test_beast_user_sees_all_stage_approvers(self):
+        """Batch A: the PR Approvals tab lists EVERY approver of a stage
+        (sequential chains included). A BEAST user who is neither the request
+        owner nor an approver must still read the whole approver chain — the
+        parallel record rule on approval.approver makes that possible; the
+        stock 'read own request' rule alone would hide the siblings, so the
+        tab would show only the viewer's own row (or none)."""
+        approver2 = self._second_approver()
+        self.env['beast.approval.matrix'].create({
+            'stage_code': 'business_review',
+            'value_from': 0, 'value_to': 0, 'sequence': 20,
+            'mode': 'sequential', 'approver_user_id': approver2.id,
+        })
+        instance = self.env['beast.workflow.instance'].start(
+            self.record, 'TEST.WIRE')
+        instance.advance()
+        request = instance.sudo().approval_request_ids
+        self.assertEqual(len(request.approver_ids), 2)
+        # a third BEAST user: not the request owner, not in the chain
+        viewer = self.env['res.users'].create({
+            'name': 'Wire Viewer', 'login': 'beast_wire_viewer',
+            'email': 'beast_wire_viewer@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id])],
+        })
+        self.assertNotIn(viewer, request.approver_ids.mapped('user_id'))
+        self.assertNotEqual(request.request_owner_id, viewer)
+        seen = request.with_user(viewer).approver_ids
+        self.assertEqual(len(seen), 2,
+                         'a non-owner BEAST user must see the whole chain')
+        self.assertEqual(set(seen.mapped('user_id')),
+                         {self.approver, approver2})
+        # the per-approver stage label the tab renders
+        self.assertEqual(set(seen.mapped('beast_stage_code')),
+                         {'business_review'})
+
     def test_claim_takes_the_ticket_from_the_role(self):
         """Role-resolved single-mode tickets: any member may claim; the
         others drop to Waiting and cannot decide until it is released."""

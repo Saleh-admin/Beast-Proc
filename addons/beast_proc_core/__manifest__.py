@@ -29,6 +29,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'security/beast_security.xml',
         'security/beast_security_roles.xml',
         'security/ir.model.access.csv',
+        'security/b2_config_record_rules.xml',
         'data/ir_sequence_data.xml',
         'data/beast_error_code_data.xml',
         'data/beast_tcode_data.xml',

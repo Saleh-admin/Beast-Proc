@@ -26,6 +26,20 @@ class ApprovalCategory(models.Model):
              "categories (namespaced, R-004).")
 
 
+class ApprovalApprover(models.Model):
+    _inherit = 'approval.approver'
+
+    # per-approver stage label so the PR Approvals tab can list every
+    # approver of every stage (sequential chains included), not just the
+    # request-level row. The chain order (sequence) and status ('waiting'
+    # /pending/approved/...) come from the legacy purchase_approvals_flow
+    # extension; this only surfaces the stage the line decides.
+    beast_stage_code = fields.Char(
+        related='request_id.beast_stage_code', string='Stage', readonly=True,
+        help="PR-lifecycle stage this approver decides (BEAST-fronting "
+             "requests).")
+
+
 class ApprovalRequest(models.Model):
     _inherit = 'approval.request'
 
@@ -410,7 +424,10 @@ class BeastApprovalMatrixBridge(models.Model):
         # PR) holds no approvals-admin rights, and authority is re-validated
         # at decision time against the matrix, never the category.
         Category = self.env['approval.category'].sudo()
-        stages = set(self.search([('active', '=', True)]).mapped('stage_code'))
+        # sudo the MATRIX read too: the actor triggering a stage (a requester
+        # advancing a PR) holds no matrix ACL — reading it is config lookup.
+        stages = set(self.sudo().search(
+            [('active', '=', True)]).mapped('stage_code'))
         created = Category.browse()
         for stage in sorted(stages):
             existing = Category.search([('beast_stage_code', '=', stage)], limit=1)
@@ -444,10 +461,14 @@ class BeastApprovalMatrixBridge(models.Model):
                         (category-level only), so it is treated as parallel —
                         the stricter interpretation.
         """
-        rows = self.resolve(stage_code, amount_sar,
-                            context_applicability=context_applicability,
-                            org_unit_ref=org_unit_ref, category=category,
-                            risk=risk, department=department)
+        # sudo: resolving the approval MATRIX is rule-authority config lookup,
+        # not user data — a requester may trigger a stage advance (they hold no
+        # matrix ACL, and B2 hides the matrix from them). The request creation
+        # below still runs as the acting user; only the config read is elevated.
+        rows = self.sudo().resolve(stage_code, amount_sar,
+                                   context_applicability=context_applicability,
+                                   org_unit_ref=org_unit_ref, category=category,
+                                   risk=risk, department=department)
         if not rows:
             self.env['beast.error.code'].raise_error(
                 'APR-001',

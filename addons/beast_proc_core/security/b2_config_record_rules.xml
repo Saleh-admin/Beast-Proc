@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Batch B2 (least-privilege, requester-first) — GROUP 1: core back-office
+         configuration. These models were read-granted to the shared
+         group_beast_user, so requesters could RPC-read the whole config layer
+         even though the Configuration menus are admin-gated (menu gating is not
+         data gating). A requester never needs these; the engine resolves them
+         under sudo, so hiding the direct read does not affect submission.
+
+         Mechanism: a deny rule (empty domain) scoped to group_role_requester.
+         Every other role has NO rule on these models, so the ACL read stands
+         for them unchanged. Only genuinely back-office models with ZERO
+         requester-facing view/flow surface are in this group; models that DO
+         surface to requesters (T-codes on the Launchpad, role assignments on
+         My Role Workspace, workflow stages/timeline on the PR, error codes on
+         validation messages, spend pool / FD dimensions on the PR & catalogue)
+         are deliberately held for per-model verification in later groups.
+
+         Caveat (accepted for this staged pass): a user holding BOTH the
+         requester role AND a staff role is also denied here; that is harmless
+         because these models are admin-gated in the UI and read via sudo in
+         the engine. The later full per-role pass will formalise a
+         config-reader group if precise multi-role reads are ever needed. -->
+
+    <record id="b2_deny_requester_config_version" model="ir.rule">
+        <field name="name">B2: hide config versions from requesters</field>
+        <field name="model_id" ref="model_beast_config_version"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="b2_deny_requester_config_rule" model="ir.rule">
+        <field name="name">B2: hide policy/threshold rules from requesters</field>
+        <field name="model_id" ref="model_beast_config_rule"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="b2_deny_requester_sod_rule" model="ir.rule">
+        <field name="name">B2: hide SoD rules from requesters</field>
+        <field name="model_id" ref="model_beast_sod_rule"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="b2_deny_requester_approval_matrix" model="ir.rule">
+        <field name="name">B2: hide approval matrix from requesters</field>
+        <field name="model_id" ref="model_beast_approval_matrix"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <record id="b2_deny_requester_notification_rule" model="ir.rule">
+        <field name="name">B2: hide SLA/notification rules from requesters</field>
+        <field name="model_id" ref="model_beast_notification_rule"/>
+        <field name="domain_force">[(0, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_role_requester'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

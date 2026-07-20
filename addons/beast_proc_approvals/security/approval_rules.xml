@@ -15,5 +15,22 @@
             <field name="perm_create" eval="False"/>
             <field name="perm_unlink" eval="False"/>
         </record>
+
+        <!-- Parallel to the request rule above: the per-approver LINES of a
+             BEAST-fronting request are workflow state too. Without this,
+             the enterprise 'read own request' rule (base.group_user) hides
+             sibling approvers from anyone who isn't the request owner, so a
+             stage's other 2-3 approvers never render on the PR Approvals tab.
+             OR'd with the enterprise rule; non-BEAST lines keep app scoping. -->
+        <record id="approval_approver_beast_read_rule" model="ir.rule">
+            <field name="name">BEAST-fronting approvers: read for BEAST users</field>
+            <field name="model_id" ref="approvals.model_approval_approver"/>
+            <field name="domain_force">[('request_id.beast_instance_id', '!=', False)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_user'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
     </data>
 </odoo>

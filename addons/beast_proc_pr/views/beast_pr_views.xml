@@ -403,6 +403,22 @@
                                     <field name="request_status"/>
                                 </tree>
                             </field>
+                            <separator string="Approvers by stage"/>
+                            <field name="approver_line_ids" readonly="1" nolabel="1"
+                                   help="All approvers of every stage, in chain order. Bold = pending now; muted = not yet reached (waiting).">
+                                <tree default_order="request_id, sequence, id"
+                                      decoration-success="status == 'approved'"
+                                      decoration-danger="status == 'refused'"
+                                      decoration-bf="status == 'pending'"
+                                      decoration-muted="status in ('waiting', 'cancel')">
+                                    <field name="beast_stage_code" string="Stage"/>
+                                    <field name="sequence" string="Order"/>
+                                    <field name="user_id" string="Approver"/>
+                                    <field name="required" string="Required"/>
+                                    <field name="is_alt" string="Alternate"/>
+                                    <field name="status"/>
+                                </tree>
+                            </field>
                         </page>
                         <page string="Details" name="page_details">
                             <group>

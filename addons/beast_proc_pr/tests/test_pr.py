@@ -184,6 +184,40 @@ class TestPrSubmission(TransactionCase):
         pr.action_submit()
         self.assertEqual(pr.state, 'submitted')
 
+    def test_requester_least_privilege_scopes_pr_visibility(self):
+        """Batch B1: a requester sees and edits only their OWN PRs; a second
+        requester cannot see them; a staff role (buyer) still sees all. Before
+        B1 every BEAST user had full CRUD on every PR."""
+        from odoo.exceptions import AccessError
+        Users = self.env['res.users']
+        base_user = self.env.ref('base.group_user').id
+        req_group = self.env.ref('beast_proc_core.group_role_requester').id
+        r1 = Users.create({'name': 'B1 R1', 'login': 'b1_r1',
+                           'email': 'b1_r1@beast.test',
+                           'groups_id': [(6, 0, [base_user, req_group])]})
+        r2 = Users.create({'name': 'B1 R2', 'login': 'b1_r2',
+                           'email': 'b1_r2@beast.test',
+                           'groups_id': [(6, 0, [base_user, req_group])]})
+        buyer = Users.create({'name': 'B1 Buyer', 'login': 'b1_buyer',
+                              'email': 'b1_buyer@beast.test',
+                              'groups_id': [(6, 0, [base_user, self.env.ref(
+                                  'beast_proc_core.group_role_buyer').id])]})
+        vals = {'context_type': 'corporate', 'org_unit_ref': 'BU-TECH',
+                'need_date': self.today + timedelta(days=10),
+                'line_ids': [(0, 0, self._line_vals())]}
+        pr = self.env['beast.proc.request'].with_user(r1).create(vals)
+        self.assertEqual(pr.requester_id, r1)
+        # owner reads own
+        self.assertEqual(pr.with_user(r1).org_unit_ref, 'BU-TECH')
+        # a different requester cannot see it — scoped away and read blocked
+        self.assertFalse(self.env['beast.proc.request'].with_user(r2).search(
+            [('id', '=', pr.id)]))
+        with self.assertRaises(AccessError):
+            pr.with_user(r2).read(['org_unit_ref'])
+        # a staff role keeps full visibility (unchanged from before B1)
+        self.assertTrue(self.env['beast.proc.request'].with_user(buyer).search(
+            [('id', '=', pr.id)]))
+
     def test_missing_mandatory_dimension_blocks_fd_001(self):
         # GL-first: dim1 is applicable (GL activates it) + registry-mandatory,
         # and the line leaves it empty → FD-001.
