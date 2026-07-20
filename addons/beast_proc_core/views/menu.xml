@@ -10,4 +10,10 @@
     <menuitem id="menu_beast_configuration" name="Configuration"
               parent="menu_beast_root" sequence="99"
               groups="beast_proc_core.group_beast_admin"/>
+
+    <!-- Advanced: config that the Workflow Designer (ZWFD01) now covers as the
+         primary path — kept reachable here as a per-record fallback. -->
+    <menuitem id="menu_beast_config_advanced" name="Advanced"
+              parent="menu_beast_configuration" sequence="90"
+              groups="beast_proc_core.group_beast_admin"/>
 </odoo>

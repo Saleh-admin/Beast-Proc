@@ -89,6 +89,18 @@
                                 <button class="btn btn-link btn-sm o_wfd_add_rule" type="button">
                                     <i class="fa fa-plus mr4"/>approver</button>
                             </div>
+                            <div class="o_wfd_notifs">
+                                <t t-foreach="w.stageNotifs(st.code)" t-as="n">
+                                    <div t-attf-class="o_wfd_notif_chip #{w.isSelectedNotif(n) ? 'o_wfd_selected' : ''} #{!n.active ? 'o_wfd_inactive' : ''}"
+                                         t-att-data-ntuid="n._uid">
+                                        <i class="fa fa-bell-o mr4"/>
+                                        <span class="o_wfd_notif_label" t-esc="w.notifLabel(n)"/>
+                                        <i class="fa fa-times o_wfd_del_notif" title="Remove notification"/>
+                                    </div>
+                                </t>
+                                <button class="btn btn-link btn-sm o_wfd_add_notif" type="button">
+                                    <i class="fa fa-plus mr4"/>notify on entry</button>
+                            </div>
                             <div class="o_wfd_move">
                                 <i class="fa fa-chevron-up o_wfd_move_left" title="Move earlier"/>
                                 <i class="fa fa-chevron-down o_wfd_move_right" title="Move later"/>
@@ -266,18 +278,86 @@
                 <input class="form-control" data-field="required_doc_types"
                        t-att-value="rt.required_doc_types"
                        placeholder="scope_of_work,specification"/></div>
+            <div class="form-group" t-if="w.state.hasTemplates">
+                <label>Allowed Tender Templates</label>
+                <select class="form-control" data-field="allowed_template_ids" multiple="multiple" size="5">
+                    <t t-foreach="w.state.templates" t-as="tpl">
+                        <option t-att-value="tpl.id"
+                                t-att-selected="(rt.allowed_template_ids || []).indexOf(tpl.id) >= 0 ? 'selected' : undefined">
+                            <t t-esc="tpl.code ? tpl.code + ' — ' + tpl.name : tpl.name"/></option>
+                    </t>
+                </select>
+                <small class="text-muted">Empty = all tender templates allowed. Ctrl/Cmd-click to multi-select.</small>
+            </div>
             <div class="form-check mb8">
                 <input type="checkbox" class="form-check-input" data-field="allow_dimension_override"
                        id="wfd_dimoverride"
                        t-att-checked="rt.allow_dimension_override ? 'checked' : undefined"/>
                 <label class="form-check-label" for="wfd_dimoverride">
                     Allow financial-dimension override on this route</label></div>
+            <div class="form-check mb8">
+                <input type="checkbox" class="form-check-input" data-field="active"
+                       id="wfd_route_active"
+                       t-att-checked="(rt.active === undefined || rt.active) ? 'checked' : undefined"/>
+                <label class="form-check-label" for="wfd_route_active">Active</label></div>
             <div class="form-group"><label>Sequence (closest match wins)</label>
                 <input type="number" class="form-control" data-field="sequence"
                        t-att-value="rt.sequence"/></div>
+            <div class="form-group"><label>Notes</label>
+                <textarea class="form-control" data-field="notes" rows="2"><t t-esc="rt.notes"/></textarea></div>
             <p class="text-muted small">Context + department select which
-                workflow/path a request takes, its available sourcing routes
-                and required scope packages. Empty = matches any.</p>
+                workflow/path a request takes, its available sourcing routes,
+                allowed tender templates and required scope packages. Empty =
+                matches any.</p>
+        </t>
+    </t>
+    <t t-if="sel.type == 'notif'">
+        <t t-set="n" t-value="w.selNotif()"/>
+        <t t-if="n">
+            <h4><i class="fa fa-bell-o mr8"/>Stage-Entry Notification
+                <small class="text-muted">on <code t-esc="'WF-ENTER:' + n.stage_code"/></small></h4>
+            <div class="form-group"><label>Channel</label>
+                <select class="form-control" data-field="channel">
+                    <option value="inapp" t-att-selected="n.channel == 'inapp' ? 'selected' : undefined">In-App</option>
+                    <option value="email" t-att-selected="n.channel == 'email' ? 'selected' : undefined">Email</option>
+                    <option value="both" t-att-selected="n.channel == 'both' ? 'selected' : undefined">In-App + Email</option>
+                    <option value="teams" t-att-selected="n.channel == 'teams' ? 'selected' : undefined">Teams</option>
+                </select></div>
+            <div class="form-group"><label>Recipients</label>
+                <select class="form-control" data-field="recipient_mode">
+                    <option value="stage_owner" t-att-selected="n.recipient_mode == 'stage_owner' ? 'selected' : undefined">Stage Owner Role</option>
+                    <option value="requester" t-att-selected="n.recipient_mode == 'requester' ? 'selected' : undefined">Requester / Record Owner</option>
+                    <option value="followers" t-att-selected="n.recipient_mode == 'followers' ? 'selected' : undefined">Followers</option>
+                    <option value="role" t-att-selected="n.recipient_mode == 'role' ? 'selected' : undefined">Specific Role</option>
+                    <option value="approvers" t-att-selected="n.recipient_mode == 'approvers' ? 'selected' : undefined">Pending Approvers</option>
+                </select></div>
+            <div class="form-group" t-if="n.recipient_mode == 'role'"><label>Role</label>
+                <select class="form-control" data-field="role_group_id">
+                    <option value="">—</option>
+                    <t t-foreach="w.state.groups" t-as="g">
+                        <option t-att-value="g.id"
+                                t-att-selected="n.role_group_id == g.id ? 'selected' : undefined">
+                            <t t-esc="g.name"/></option>
+                    </t>
+                </select></div>
+            <div class="form-group"><label>Email Template (optional)</label>
+                <select class="form-control" data-field="template_id">
+                    <option value="">—</option>
+                    <t t-foreach="w.state.mailTemplates" t-as="mt">
+                        <option t-att-value="mt.id"
+                                t-att-selected="n.template_id == mt.id ? 'selected' : undefined">
+                            <t t-esc="mt.name"/></option>
+                    </t>
+                </select></div>
+            <div class="form-check mb8">
+                <input type="checkbox" class="form-check-input" data-field="active"
+                       id="wfd_notif_active"
+                       t-att-checked="(n.active === undefined || n.active) ? 'checked' : undefined"/>
+                <label class="form-check-label" for="wfd_notif_active">Active</label></div>
+            <p class="text-muted small">Fires when a record ENTERS this stage
+                (trigger <code>WF-ENTER:<t t-esc="n.stage_code"/></code>). Rules
+                are shared by stage code. Other triggers (returns, escalations)
+                live on Configuration → Advanced → SLA &amp; Notifications.</p>
         </t>
     </t>
 </t>

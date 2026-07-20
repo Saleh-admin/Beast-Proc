@@ -72,3 +72,59 @@ class TestDesignerEnhancements(TransactionCase):
         data = self.Def.with_user(self.admin).designer_load(wf.id)
         self.assertEqual(len(data['routes']), 1)
         self.assertEqual(data['routes'][0]['department_id'], dept.id)
+
+    def test_route_allowed_templates_roundtrip(self):
+        if 'beast.workflow.route' not in self.env \
+                or 'beast.evaluation.template' not in self.env:
+            self.skipTest('routes / evaluation templates not installed')
+        wf = self._wf('RT.TPL')
+        tmpl = self.env['beast.evaluation.template'].create(
+            {'code': 'WFD-TPL', 'name': 'WFD Tpl'})
+        payload = {
+            'workflow_id': wf.id,
+            'vals': {'code': wf.code, 'name': wf.name,
+                     'model_name': 'beast.proc.request'},
+            'stages': [{'id': wf.stage_ids.id, 'code': 's1', 'name': 'S1',
+                        'is_approval': False}],
+            'routes': [{'id': False, 'name': 'Tpl route',
+                        'context_type': 'corporate',
+                        'allowed_template_ids': [tmpl.id], 'sequence': 10}],
+        }
+        self.Def.with_user(self.admin).designer_save(payload)
+        route = self.env['beast.workflow.route'].search(
+            [('workflow_code', '=', wf.code)])
+        self.assertEqual(route.allowed_template_ids, tmpl)
+        data = self.Def.with_user(self.admin).designer_load(wf.id)
+        self.assertEqual(data['routes'][0]['allowed_template_ids'], [tmpl.id])
+        self.assertTrue(data['has_templates'])
+
+    def test_stage_entry_notifications_roundtrip(self):
+        wf = self._wf('NT.WF')
+        role = self.env.ref('beast_proc_core.group_beast_user')
+        payload = {
+            'workflow_id': wf.id,
+            'vals': {'code': wf.code, 'name': wf.name,
+                     'model_name': 'beast.proc.request'},
+            'stages': [{'id': wf.stage_ids.id, 'code': 's1', 'name': 'S1',
+                        'is_approval': False}],
+            'notifications': [{'id': False, 'stage_code': 's1',
+                               'channel': 'email', 'recipient_mode': 'role',
+                               'role_group_id': role.id, 'active': True}],
+        }
+        self.Def.with_user(self.admin).designer_save(payload)
+        rule = self.env['beast.notification.rule'].search(
+            [('trigger_code', '=', 'WF-ENTER:s1')])
+        self.assertEqual(len(rule), 1)
+        self.assertEqual(rule.channel, 'email')
+        self.assertEqual(rule.recipient_mode, 'role')
+        self.assertEqual(rule.role_group_id, role)
+        self.assertEqual(rule.model_name, 'beast.proc.request')
+        # reloads under the stage
+        data = self.Def.with_user(self.admin).designer_load(wf.id)
+        self.assertEqual(len(data['notifications']), 1)
+        self.assertEqual(data['notifications'][0]['stage_code'], 's1')
+        # deletion round-trip
+        payload['notifications'] = []
+        payload['deleted_notif_ids'] = [rule.id]
+        self.Def.with_user(self.admin).designer_save(payload)
+        self.assertFalse(rule.exists())

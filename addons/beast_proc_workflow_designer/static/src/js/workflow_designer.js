@@ -31,6 +31,9 @@ var WorkflowDesigner = AbstractAction.extend({
         'click .o_wfd_del_rule': '_onDeleteRule',
         'click .o_wfd_rule_up': '_onRuleUp',
         'click .o_wfd_rule_down': '_onRuleDown',
+        'click .o_wfd_notif_chip': '_onSelectNotif',
+        'click .o_wfd_add_notif': '_onAddNotif',
+        'click .o_wfd_del_notif': '_onDeleteNotif',
         'change .o_wfd_editor [data-field]': '_onEditField',
     },
 
@@ -83,11 +86,19 @@ var WorkflowDesigner = AbstractAction.extend({
                 r._uid = ++uidCounter;
                 return r;
             }),
+            notifications: (data.notifications || []).map(function (n) {
+                n._uid = ++uidCounter;
+                return n;
+            }),
             departments: data.departments || [],
+            templates: data.templates || [],
+            mailTemplates: data.mail_templates || [],
             hasRoutes: !!data.has_routes,
+            hasTemplates: !!data.has_templates,
             deletedStageIds: [],
             deletedRuleIds: [],
             deletedRouteIds: [],
+            deletedNotifIds: [],
             dirty: false,
             sel: {type: 'workflow'},
         };
@@ -140,11 +151,26 @@ var WorkflowDesigner = AbstractAction.extend({
                     allowed_sourcing_routes: r.allowed_sourcing_routes || false,
                     required_doc_types: r.required_doc_types || false,
                     allow_dimension_override: !!r.allow_dimension_override,
+                    active: r.active === undefined ? true : !!r.active,
+                    notes: r.notes || false,
+                    allowed_template_ids: (r.allowed_template_ids || [])
+                        .map(function (v) { return parseInt(v, 10); }),
+                };
+            }),
+            notifications: st.notifications.map(function (n) {
+                return {
+                    id: n.id, stage_code: n.stage_code,
+                    channel: n.channel || 'both',
+                    recipient_mode: n.recipient_mode || 'stage_owner',
+                    role_group_id: n.role_group_id || false,
+                    template_id: n.template_id || false,
+                    active: n.active === undefined ? true : !!n.active,
                 };
             }),
             deleted_stage_ids: st.deletedStageIds,
             deleted_rule_ids: st.deletedRuleIds,
             deleted_route_ids: st.deletedRouteIds,
+            deleted_notif_ids: st.deletedNotifIds,
         };
     },
 
@@ -228,6 +254,31 @@ var WorkflowDesigner = AbstractAction.extend({
         var ctx = r.context_type || _t('any context');
         var dep = r.department_id ? this.deptName(r.department_id) : _t('any dept');
         return ctx + ' · ' + dep;
+    },
+    templateName: function (id) {
+        var t = this.state.templates.find(function (x) { return x.id === id; });
+        return t ? (t.code ? t.code + ' — ' + t.name : t.name) : '';
+    },
+    stageNotifs: function (code) {
+        if (!code) { return []; }
+        return this.state.notifications.filter(function (n) {
+            return n.stage_code === code;
+        });
+    },
+    notifLabel: function (n) {
+        var who = n.recipient_mode || 'stage_owner';
+        if (n.recipient_mode === 'role' && n.role_group_id) {
+            var g = this.state.groups.find(function (x) { return x.id === n.role_group_id; });
+            who = g ? g.name : (n.role_group_name || 'role');
+        }
+        return (n.channel || 'both') + ' → ' + who;
+    },
+    selNotif: function () {
+        var uid = this.state.sel.uid;
+        return this.state.notifications.find(function (n) { return n._uid === uid; });
+    },
+    isSelectedNotif: function (n) {
+        return this.state.sel.type === 'notif' && this.state.sel.uid === n._uid;
     },
 
     // ------------------------------------------------------------------
@@ -315,6 +366,45 @@ var WorkflowDesigner = AbstractAction.extend({
         if (r.id) { this.state.deletedRouteIds.push(r.id); }
         this.state.routes = this.state.routes.filter(function (x) { return x._uid !== uid; });
         if (this.isSelectedRoute(r)) { this.state.sel = {type: 'workflow'}; }
+        this.state.dirty = true;
+        this._renderCanvas();
+    },
+
+    _onSelectNotif: function (ev) {
+        ev.stopPropagation();
+        var uid = parseInt($(ev.currentTarget).data('ntuid'), 10);
+        this.state.sel = {type: 'notif', uid: uid};
+        this._renderCanvas();
+    },
+
+    _onAddNotif: function (ev) {
+        ev.stopPropagation();
+        var cardUid = parseInt($(ev.currentTarget).closest('.o_wfd_stage_card').data('uid'), 10);
+        var st = this.state.stages.find(function (s) { return s._uid === cardUid; });
+        if (!st || !st.code) {
+            window.alert(_t('Give the stage a technical code first — notifications attach by stage code (WF-ENTER:<code>).'));
+            return;
+        }
+        var n = {
+            id: false, stage_code: st.code, channel: 'both',
+            recipient_mode: 'stage_owner', role_group_id: false,
+            template_id: false, active: true, _uid: ++uidCounter,
+        };
+        this.state.notifications.push(n);
+        this.state.sel = {type: 'notif', uid: n._uid};
+        this.state.dirty = true;
+        this._renderCanvas();
+    },
+
+    _onDeleteNotif: function (ev) {
+        ev.stopPropagation();
+        var uid = parseInt($(ev.currentTarget).closest('.o_wfd_notif_chip').data('ntuid'), 10);
+        var n = this.state.notifications.find(function (x) { return x._uid === uid; });
+        if (!n) { return; }
+        if (!window.confirm(_t('Remove this stage-entry notification?'))) { return; }
+        if (n.id) { this.state.deletedNotifIds.push(n.id); }
+        this.state.notifications = this.state.notifications.filter(function (x) { return x._uid !== uid; });
+        if (this.isSelectedNotif(n)) { this.state.sel = {type: 'workflow'}; }
         this.state.dirty = true;
         this._renderCanvas();
     },
@@ -484,10 +574,17 @@ var WorkflowDesigner = AbstractAction.extend({
         var value;
         if ($el.is(':checkbox')) {
             value = $el.prop('checked');
+        } else if (field === 'allowed_template_ids') {
+            // multi-select → array of ids
+            value = ($el.val() || []).map(function (v) {
+                return parseInt(v, 10);
+            });
         } else if ($el.is('select') &&
                    (field === 'approver_group_id' ||
                     field === 'approver_user_id' ||
-                    field === 'department_id')) {
+                    field === 'department_id' ||
+                    field === 'role_group_id' ||
+                    field === 'template_id')) {
             value = parseInt($el.val(), 10) || false;
         } else {
             value = $el.val();
@@ -500,19 +597,25 @@ var WorkflowDesigner = AbstractAction.extend({
             target = this.selStage();
         } else if (sel.type === 'route') {
             target = this.selRoute();
+        } else if (sel.type === 'notif') {
+            target = this.selNotif();
         } else {
             target = this.selRule();
             if (target) { target._touched = true; }
         }
         if (!target) { return; }
         if (sel.type === 'stage' && field === 'code') {
-            // keep the stage's approver chips attached when the code changes
+            // keep the stage's approver chips AND notifications attached when
+            // the code changes (both key by stage code)
             var oldCode = target.code;
             this.state.rules.forEach(function (r) {
                 if (r.stage_code === oldCode) {
                     r.stage_code = value;
                     r._touched = true;
                 }
+            });
+            this.state.notifications.forEach(function (n) {
+                if (n.stage_code === oldCode) { n.stage_code = value; }
             });
         }
         target[field] = value;

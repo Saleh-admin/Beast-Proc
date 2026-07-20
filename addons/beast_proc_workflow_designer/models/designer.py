@@ -22,10 +22,17 @@ RULE_FIELDS = ('stage_code', 'sequence', 'value_from', 'value_to', 'mode',
                'quorum_count', 'risk', 'context_applicability',
                'approver_group_id', 'approver_user_id')
 #: workflow-route preconditions, configured IN the builder (guarded — the
-#: designer works without beast_proc_pr installed).
+#: designer works without beast_proc_pr installed). allowed_template_ids is
+#: handled separately (m2m, only when beast_proc_evaluation is installed).
 ROUTE_FIELDS = ('name', 'sequence', 'context_type', 'department_id',
                 'allowed_sourcing_routes', 'required_doc_types',
-                'allow_dimension_override')
+                'allow_dimension_override', 'active', 'notes')
+#: per-stage entry-notification rules (beast.notification.rule), keyed by
+#: trigger_code 'WF-ENTER:<stage_code>' — same shared-by-stage-code semantics
+#: as the approval matrix. beast.notification.rule lives in beast_proc_core so
+#: it is always available.
+NOTIF_FIELDS = ('channel', 'recipient_mode', 'role_group_id', 'template_id',
+                'active')
 
 
 class BeastWorkflowDefinition(models.Model):
@@ -79,6 +86,18 @@ class BeastWorkflowDefinition(models.Model):
             candidate = '%s-COPY%d' % (base, n)
         return candidate
 
+    @api.model
+    def _designer_unique_notif_code(self, wf_code, stage_code):
+        """A unique beast.notification.rule code for a stage-entry rule
+        created from the designer (multiple rules may share a trigger)."""
+        Notif = self.env['beast.notification.rule']
+        base = 'WFD-%s-%s' % ((wf_code or 'WF'), stage_code)
+        candidate, n = base, 1
+        while Notif.search_count([('code', '=', candidate)]):
+            n += 1
+            candidate = '%s-%d' % (base, n)
+        return candidate
+
     def copy(self, default=None):
         self.ensure_one()
         default = dict(default or {})
@@ -129,11 +148,20 @@ class BeastWorkflowDefinition(models.Model):
             'stages': [],
             'rules': [],
             'routes': [],
+            'notifications': [],
             'departments': (
                 self.env['hr.department'].search_read(
                     [], ['name'], order='name', limit=500)
                 if 'hr.department' in self.env else []),
             'has_routes': 'beast.workflow.route' in self.env,
+            # tender-configuration templates a route may pin (task #38);
+            # only present when beast_proc_evaluation is installed
+            'has_templates': 'beast.evaluation.template' in self.env,
+            'templates': (
+                [{'id': t.id, 'code': t.code or '', 'name': t.name or ''}
+                 for t in self.env['beast.evaluation.template'].search([])]
+                if 'beast.evaluation.template' in self.env else []),
+            'mail_templates': [],
         }
         wf = self.browse(workflow_id).exists() if workflow_id else self.browse()
         if not wf:
@@ -175,6 +203,7 @@ class BeastWorkflowDefinition(models.Model):
         # builder — keyed by workflow_code (guarded: beast_proc_pr optional)
         Route = self.env.get('beast.workflow.route')
         if Route is not None and wf.code:
+            has_tmpl = 'allowed_template_ids' in Route._fields
             routes = Route.search([('workflow_code', '=', wf.code)],
                                   order='sequence, id')
             payload['routes'] = [{
@@ -185,7 +214,35 @@ class BeastWorkflowDefinition(models.Model):
                 'allowed_sourcing_routes': r.allowed_sourcing_routes or '',
                 'required_doc_types': r.required_doc_types or '',
                 'allow_dimension_override': r.allow_dimension_override,
+                'active': r.active,
+                'notes': r.notes or '',
+                'allowed_template_ids': (r.allowed_template_ids.ids
+                                         if has_tmpl else []),
             } for r in routes]
+        # relevant mail templates for the governed model (optional per rule)
+        if wf.model_name:
+            payload['mail_templates'] = self.env['mail.template'].search_read(
+                [('model', '=', wf.model_name)], ['name'], order='name',
+                limit=200)
+        # per-stage entry notifications: rules keyed WF-ENTER:<stage_code>
+        # (shared by stage code, same as the matrix). All stages, not only
+        # approval stages.
+        all_codes = [s.code for s in stages if s.code]
+        if all_codes:
+            triggers = ['WF-ENTER:%s' % c for c in all_codes]
+            notifs = self.env['beast.notification.rule'].search(
+                [('trigger_code', 'in', triggers)], order='code')
+            payload['notifications'] = [{
+                'id': n.id,
+                'stage_code': (n.trigger_code or '').split(':', 1)[-1],
+                'channel': n.channel,
+                'recipient_mode': n.recipient_mode,
+                'role_group_id': n.role_group_id.id or False,
+                'role_group_name': n.role_group_id.name or '',
+                'template_id': n.template_id.id or False,
+                'template_name': n.template_id.name or '',
+                'active': n.active,
+            } for n in notifs]
         return payload
 
     # ------------------------------------------------------------------
@@ -272,6 +329,7 @@ class BeastWorkflowDefinition(models.Model):
         # this workflow's code (guarded: beast_proc_pr optional)
         Route = self.env.get('beast.workflow.route')
         if Route is not None:
+            has_tmpl = 'allowed_template_ids' in Route._fields
             for rid in payload.get('deleted_route_ids') or []:
                 route = Route.browse(rid).exists()
                 if route:
@@ -282,11 +340,44 @@ class BeastWorkflowDefinition(models.Model):
                 route_vals['context_type'] = r.get('context_type') or False
                 route_vals['department_id'] = r.get('department_id') or False
                 route_vals['name'] = r.get('name') or _('Route')
+                route_vals['active'] = (
+                    True if r.get('active') is None else bool(r.get('active')))
+                if has_tmpl and 'allowed_template_ids' in r:
+                    route_vals['allowed_template_ids'] = [
+                        (6, 0, r.get('allowed_template_ids') or [])]
                 route = Route.browse(r.get('id') or 0).exists()
                 if route:
                     route.write(route_vals)
                 else:
                     Route.create(route_vals)
+
+        # per-stage entry notifications (beast.notification.rule) keyed
+        # WF-ENTER:<stage_code>; model_name = the workflow's governed model.
+        Notif = self.env['beast.notification.rule']
+        for nid in payload.get('deleted_notif_ids') or []:
+            rule = Notif.browse(nid).exists()
+            if rule:
+                rule.unlink()
+        for n in payload.get('notifications') or []:
+            stage_code = (n.get('stage_code') or '').strip()
+            if not stage_code:
+                continue
+            notif_vals = {k: n.get(k) for k in NOTIF_FIELDS}
+            notif_vals['role_group_id'] = n.get('role_group_id') or False
+            notif_vals['template_id'] = n.get('template_id') or False
+            notif_vals['active'] = (
+                True if n.get('active') is None else bool(n.get('active')))
+            notif_vals['trigger_code'] = 'WF-ENTER:%s' % stage_code
+            notif_vals['model_name'] = wf.model_name or 'beast.proc.request'
+            rule = Notif.browse(n.get('id') or 0).exists()
+            if rule:
+                rule.write(notif_vals)
+            else:
+                notif_vals['name'] = _('%s — %s entry notification') % (
+                    wf.code or 'WF', stage_code)
+                notif_vals['code'] = self._designer_unique_notif_code(
+                    wf.code, stage_code)
+                Notif.create(notif_vals)
 
         self.env['beast.audit.event'].log(
             'beast.workflow.definition', wf.id, 'WFD-SAVE',
