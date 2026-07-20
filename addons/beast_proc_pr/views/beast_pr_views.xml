@@ -411,6 +411,14 @@
                                       decoration-danger="status == 'refused'"
                                       decoration-bf="status == 'pending'"
                                       decoration-muted="status in ('waiting', 'cancel')">
+                                    <!-- request_id drives default_order (chain
+                                         grouped by stage-request); it MUST be a
+                                         loaded column or the web list sort reads
+                                         list.fields['request_id'].type on an
+                                         undefined descriptor and crashes (this
+                                         is a Many2many, so no inverse is
+                                         auto-loaded). -->
+                                    <field name="request_id" invisible="1"/>
                                     <field name="beast_stage_code" string="Stage"/>
                                     <field name="sequence" string="Order"/>
                                     <field name="user_id" string="Approver"/>
