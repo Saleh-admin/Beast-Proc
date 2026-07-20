@@ -492,10 +492,15 @@ class BeastEvaluation(models.Model):
                         'role': 'chair' if index == 0 else 'voting'})
             for sline in (line.survey_line_ids if line
                           else self.env['beast.evaluation.template.survey']):
+                # engagement surveys are non-scoring — a 0 weight must NOT be
+                # coerced to the 100.0 scoring default (E3 engagement mode).
+                sweight = sline.weight
+                if not sweight and sline.kind != 'engagement':
+                    sweight = 100.0
                 CommitteeSurvey.create({
                     'committee_id': committee.id,
                     'survey_id': sline.survey_id.id, 'kind': sline.kind,
-                    'weight': sline.weight or 100.0, 'sequence': sline.sequence})
+                    'weight': sweight, 'sequence': sline.sequence})
             is_technical = line and (line.committee_type or '').lower() \
                 == 'technical'
             if lead is None or is_technical:

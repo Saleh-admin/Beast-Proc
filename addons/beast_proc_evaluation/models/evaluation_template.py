@@ -104,13 +104,19 @@ class BeastEvaluationTemplate(models.Model):
     @api.constrains('committee_ids')
     def _check_committee_weights(self):
         for tmpl in self:
-            comms = tmpl.committee_ids
-            if len(comms) > 1 and abs(
-                    sum(comms.mapped('weight')) - 100.0) > 0.01:
+            # Only SCORING committees (weight > 0) drive the weighted supplier
+            # score and must total 100. ENGAGEMENT committees carry weight 0
+            # (non-scoring information capture, E3 engagement mode) and are
+            # excluded from the total-100 discipline.
+            scoring = tmpl.committee_ids.filtered(lambda c: c.weight > 0)
+            if len(scoring) > 1 and abs(
+                    sum(scoring.mapped('weight')) - 100.0) > 0.01:
                 raise ValidationError(_(
-                    "Template '%s': committee weights must total 100 when "
-                    "more than one committee is defined (currently %.2f).")
-                    % (tmpl.code, sum(comms.mapped('weight'))))
+                    "Template '%s': scoring committee weights must total 100 "
+                    "when more than one scoring committee is defined "
+                    "(currently %.2f). Engagement committees (weight 0) are "
+                    "excluded.")
+                    % (tmpl.code, sum(scoring.mapped('weight'))))
 
     @api.model
     def resolve_by_code(self, code):
@@ -155,8 +161,10 @@ class BeastEvaluationTemplateCommittee(models.Model):
         help="e.g. Technical, Commercial, Operations, Finance, Safety.")
     weight = fields.Float(
         default=100.0,
-        help="Committee weight in the overall supplier score (committee "
-             "weights total 100 when more than one committee is defined).")
+        help="Committee weight in the overall supplier score (scoring "
+             "committee weights total 100 when more than one is defined). "
+             "Set 0 for a non-scoring ENGAGEMENT committee — it captures "
+             "information and is excluded from the weighted score.")
     quorum_count = fields.Integer(default=3)
     reviewer_role_xmlid = fields.Char(
         string='Reviewer Role',

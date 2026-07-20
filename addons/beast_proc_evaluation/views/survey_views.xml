@@ -44,7 +44,7 @@
                                     context="{'from_committee_survey': True}"/>
                         </tree>
                     </field>
-                    <div class="text-muted">Per-committee surveys — self (buyer/committee), vendor and engagement kinds; vendor/engagement surveys are fillable only by portal-approved vendors. All surveys are weighted; free-text answers are informational and not scored; the minimum-to-pass is set on the survey. Use "Design" to open the drag-drop builder.</div>
+                    <div class="text-muted">Per-committee surveys — self (buyer/committee), vendor and engagement kinds; vendor/engagement surveys are fillable only by portal-approved vendors. Self/vendor surveys are weighted and drive the score; ENGAGEMENT surveys are non-scoring information capture and may be weightless (weight 0, excluded from the committee score). The minimum-to-pass is set on the survey. Use "Design" to open the drag-drop builder.</div>
                 </page>
             </xpath>
         </field>

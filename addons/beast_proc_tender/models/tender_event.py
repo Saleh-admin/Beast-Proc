@@ -195,12 +195,12 @@ class BeastTenderEvent(models.Model):
             % len(self.criteria_ids)))
         minimum = (self.min_invitations
                    or self.sourcing_case_id.min_vendor_threshold or 0)
-        inv_ok = len(self.invitation_ids) >= minimum and bool(
-            self.invitation_ids)
+        to_release = self._invitations_to_release()
+        inv_ok = len(to_release) >= minimum and bool(to_release)
         checks.append((
             _('Minimum vendors invited'), inv_ok,
-            _('%d invited (minimum %d)')
-            % (len(self.invitation_ids), minimum)))
+            _('%d releasable (minimum %d)')
+            % (len(to_release), minimum)))
         checks.append((
             _('Submission deadline set'), bool(self.submission_deadline),
             self.submission_deadline and str(self.submission_deadline)
@@ -492,6 +492,13 @@ class BeastTenderEvent(models.Model):
     # ------------------------------------------------------------------
     # Release validations (flow 9.6 blocking controls)
     # ------------------------------------------------------------------
+    def _invitations_to_release(self):
+        """The invitations that will actually go out at release — the
+        buyer's pre-bid rejections (E3) are held back and never invited."""
+        self.ensure_one()
+        return self.invitation_ids.filtered(
+            lambda i: i.buyer_prebid_decision != 'rejected')
+
     def _check_release_ready(self):
         self.ensure_one()
         if not self.template_id:
@@ -526,27 +533,31 @@ class BeastTenderEvent(models.Model):
                          '(BEAST server clock).') % self.submission_deadline,
                 required_action=_('Set a future submission deadline.'),
                 owner=_('Tender Administrator'), reference=self.reference)
-        if not self.invitation_ids:
+        to_release = self._invitations_to_release()
+        if not to_release:
             self.env['beast.error.code'].raise_error(
                 'TND-001',
-                reason=_('no vendor invitation exists — at least one '
-                         'qualified vendor must be invited (configured '
-                         'minimum for this case: %s).')
+                reason=_('no vendor invitation is releasable — at least one '
+                         'qualified vendor must be invited and not rejected '
+                         'by the buyer pre-bid (configured minimum for this '
+                         'case: %s).')
                        % (self.sourcing_case_id.min_vendor_threshold or 0),
                 required_action=_('Invite the qualified shortlist (the '
                                   'QUO-001 qualification gate applies to '
-                                  'every invitation).'),
+                                  'every invitation); un-reject a vendor if '
+                                  'all were held back.'),
                 owner=_('Tender Administrator'), reference=self.reference)
         self._check_criteria_weights()
         # merge plan 4.1: minimum-invitations gate vs the snapshot taken at
-        # release approval (falls back to the case's live config pre-stamp)
+        # release approval (falls back to the case's live config pre-stamp).
+        # E3: only the releasable (non pre-bid-rejected) vendors count.
         minimum = self.min_invitations             or self.sourcing_case_id.min_vendor_threshold or 0
-        if minimum and len(self.invitation_ids) < minimum                 and not (self.min_invitation_exception or '').strip():
+        if minimum and len(to_release) < minimum                 and not (self.min_invitation_exception or '').strip():
             self.env['beast.error.code'].raise_error(
                 'TND-001',
-                reason=_('%d vendor(s) are invited but the configured '
+                reason=_('%d vendor(s) are releasable but the configured '
                          'minimum for this case is %d.')
-                       % (len(self.invitation_ids), minimum),
+                       % (len(to_release), minimum),
                 required_action=_('Invite more qualified vendors, or '
                                   'record a documented exception in '
                                   '"Below-Minimum Exception" — the release '
@@ -677,16 +688,36 @@ class BeastTenderEvent(models.Model):
                 'release_datetime': fields.Datetime.now(),
                 'released_by_id': self.env.uid,
             })
-            if rec.min_invitations                     and len(rec.invitation_ids) < rec.min_invitations:
+            to_release = rec._invitations_to_release()
+            if rec.min_invitations                     and len(to_release) < rec.min_invitations:
                 rec.beast_audit(
                     'TND-MIN-INV-EXCEPTION', guardian_flag=True,
                     reason=_('Released BELOW the configured minimum '
                              'invitations (%d < %d) on a documented '
                              'exception: %s')
-                           % (len(rec.invitation_ids), rec.min_invitations,
+                           % (len(to_release), rec.min_invitations,
                               rec.min_invitation_exception))
-            # Equal notification: EVERY invitation is invited + portal-visible
-            rec.invitation_ids.filtered(
+            # E3: vendors the buyer rejected before bidding are held back —
+            # never invited — and the veto is audited on the tender.
+            held = rec.invitation_ids.filtered(
+                lambda i: i.state == 'draft'
+                and i.buyer_prebid_decision == 'rejected')
+            if held:
+                rec.beast_audit(
+                    'VND-PREBID-HELD',
+                    new_value=', '.join(
+                        held.mapped('vendor_profile_id.partner_id.name')),
+                    reason=_('%d vendor(s) rejected by the buyer before '
+                             'bidding — held back from the release (not '
+                             'invited): %s.')
+                           % (len(held), '; '.join(
+                               '%s: %s' % (
+                                   h.vendor_profile_id.partner_id.name,
+                                   h.buyer_prebid_reason or _('no reason'))
+                               for h in held)))
+            # Equal notification: every RELEASABLE invitation is invited +
+            # portal-visible (pre-bid rejections excluded).
+            to_release.filtered(
                 lambda i: i.state == 'draft')._send_invite()
             # SoD-02 keys on this event: action_a TND-RELEASE by the preparer.
             rec.beast_audit(
@@ -702,7 +733,7 @@ class BeastTenderEvent(models.Model):
                 self.env['beast.notification.rule'].sudo().fire(
                     'VND-INVITED', pr,
                     body=_('Tender %s released — %d vendor(s) invited.')
-                    % (rec.reference, len(rec.invitation_ids)))
+                    % (rec.reference, len(to_release)))
         return True
 
     def action_enter_clarification(self):

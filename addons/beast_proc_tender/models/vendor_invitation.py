@@ -21,6 +21,15 @@ INVITATION_STATES = [
     ('cancelled', 'Cancelled'),
 ]
 
+#: E3 engagement mode — the buyer vets every vendor BEFORE bidding opens.
+#: Defaults to 'approved' (backward compatible: the buyer only needs to act
+#: to reject); a rejected vendor is held back at release (never invited).
+BUYER_PREBID_DECISIONS = [
+    ('pending', 'Pending'),
+    ('approved', 'Approved to Bid'),
+    ('rejected', 'Rejected'),
+]
+
 
 class BeastVendorInvitation(models.Model):
     _name = 'beast.vendor.invitation'
@@ -52,6 +61,21 @@ class BeastVendorInvitation(models.Model):
         string='Score')
     acknowledged_at = fields.Datetime(readonly=True, copy=False)
     declined_reason = fields.Text(readonly=True, copy=False)
+    # --- E3: buyer per-vendor approve/reject BEFORE bidding ---
+    buyer_prebid_decision = fields.Selection(
+        BUYER_PREBID_DECISIONS, default='approved', required=True,
+        copy=False, tracking=True, string='Buyer Pre-Bid Decision',
+        help="The buyer vets each vendor BEFORE bidding opens. A rejected "
+             "vendor is held back at release (never invited) — the reason is "
+             "recorded. Defaults to 'Approved to Bid' so the buyer only needs "
+             "to act on the vendors they want to keep out.")
+    buyer_prebid_reason = fields.Text(
+        string='Pre-Bid Reason', copy=False,
+        help="Mandatory when the buyer rejects a vendor before bidding; "
+             "captured on the audit trail (VND-PREBID-REJECT).")
+    buyer_prebid_decided_by_id = fields.Many2one(
+        'res.users', readonly=True, copy=False, string='Pre-Bid Decided By')
+    buyer_prebid_decided_at = fields.Datetime(readonly=True, copy=False)
     token = fields.Char(
         readonly=True, copy=False, index=True,
         default=lambda self: uuid.uuid4().hex,
@@ -221,8 +245,105 @@ class BeastVendorInvitation(models.Model):
                     required_action=_('Release the tender — invitations are '
                                       'notified automatically.'),
                     reference=rec.tender_id.reference)
+            if rec.buyer_prebid_decision == 'rejected':
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('the buyer rejected this vendor before bidding '
+                             '(%s) — it cannot be invited.')
+                           % (rec.buyer_prebid_reason or _('no reason')),
+                    required_action=_('Approve the vendor to bid first '
+                                      '(Buyer), then send the invitation.'),
+                    reference=rec.tender_id.reference)
             if rec.state == 'draft':
                 rec._send_invite()
+        return True
+
+    # ------------------------------------------------------------------
+    # E3: buyer per-vendor approve/reject BEFORE bidding (new gate).
+    # Today only the committee-chair verdict exists — and that is DURING
+    # evaluation, long after bids are in. This lets the buyer vet each
+    # invited vendor before the tender releases; a rejected vendor is held
+    # back (never invited). Enforced in beast.tender.event.action_release.
+    # ------------------------------------------------------------------
+    def _assert_buyer_prebid(self):
+        """Only the buyer / tender admin / admin (or a system hook) may set
+        the pre-bid vendor decision (APR-001)."""
+        self.ensure_one()
+        if self.env.su \
+                or self.env.user.has_group('beast_proc_core.group_beast_admin') \
+                or self.env.user.has_group('beast_proc_core.group_role_buyer') \
+                or self.env.user.has_group(
+                    'beast_proc_core.group_role_tender_admin'):
+            return
+        self.env['beast.error.code'].raise_error(
+            'APR-001',
+            reason=_('vetting a vendor before bidding is a buyer decision.'),
+            required_action=_('Route the pre-bid approve/reject to the '
+                              'buyer or tender administrator.'),
+            owner=_('Procurement Buyer'),
+            reference=self.tender_id.reference)
+
+    def _assert_prebid_stage(self):
+        """Pre-bid vetting only applies while the invitation is still a
+        DRAFT (not yet released to the vendor). After release, use Cancel."""
+        self.ensure_one()
+        if self.state != 'draft':
+            self.env['beast.error.code'].raise_error(
+                'TND-001',
+                reason=_('the vendor is already invited (state: %s) — the '
+                         'pre-bid decision only applies before release.')
+                       % self.state,
+                required_action=_('Use "Cancel" to withdraw an invitation '
+                                  'that has already been released.'),
+                reference=self.tender_id.reference)
+
+    def action_buyer_prebid_approve(self, reason=None):
+        """Buyer approves a vendor to bid (clears any prior rejection)."""
+        for rec in self:
+            rec._assert_buyer_prebid()
+            rec._assert_prebid_stage()
+            text = (reason or rec.buyer_prebid_reason or '').strip()
+            # identity guard above is the control; the write runs sudo (the
+            # buyer holds read-only ACL) — same pattern as committee decisions.
+            rec.sudo().write({
+                'buyer_prebid_decision': 'approved',
+                'buyer_prebid_reason': text or False,
+                'buyer_prebid_decided_by_id': self.env.uid,
+                'buyer_prebid_decided_at': fields.Datetime.now(),
+            })
+            rec.sudo().beast_audit(
+                'VND-PREBID-APPROVE',
+                new_value=rec.vendor_profile_id.partner_id.display_name,
+                reason=text or _('Vendor approved to bid by %s before '
+                                 'release.') % self.env.user.name)
+        return True
+
+    def action_buyer_prebid_reject(self, reason=None):
+        """Buyer rejects a vendor before bidding — mandatory reason. The
+        vendor is held back at release (never invited)."""
+        for rec in self:
+            rec._assert_buyer_prebid()
+            rec._assert_prebid_stage()
+            text = (reason or rec.buyer_prebid_reason or '').strip()
+            if not text:
+                self.env['beast.error.code'].raise_error(
+                    'ATT-001',
+                    reason=_('rejecting a vendor before bidding requires a '
+                             'documented reason.'),
+                    required_action=_('State why the vendor is rejected in '
+                                      '"Pre-Bid Reason", then reject.'),
+                    owner=_('Procurement Buyer'),
+                    reference=rec.tender_id.reference)
+            rec.sudo().write({
+                'buyer_prebid_decision': 'rejected',
+                'buyer_prebid_reason': text,
+                'buyer_prebid_decided_by_id': self.env.uid,
+                'buyer_prebid_decided_at': fields.Datetime.now(),
+            })
+            rec.sudo().beast_audit(
+                'VND-PREBID-REJECT',
+                new_value=rec.vendor_profile_id.partner_id.display_name,
+                reason=text)
         return True
 
     # ------------------------------------------------------------------

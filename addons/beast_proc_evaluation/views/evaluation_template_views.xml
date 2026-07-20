@@ -75,7 +75,7 @@
                                            string="Reusable Committee"/>
                                 </tree>
                             </field>
-                            <p class="text-muted">Committee weights total 100 when more than one committee is defined (the committee-weight layer of the overall supplier score).</p>
+                            <p class="text-muted">Scoring committee weights total 100 when more than one scoring committee is defined (the committee-weight layer of the overall supplier score). Set a committee's weight to 0 to make it a non-scoring ENGAGEMENT committee — it captures information and is excluded from the weighted score and the total.</p>
                         </page>
                         <page string="Reviewers &amp; Approval" name="governance">
                             <group>

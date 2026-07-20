@@ -57,8 +57,10 @@ class BeastCommittee(models.Model):
     weight = fields.Float(
         default=100.0,
         help="This committee's weight in the overall supplier score "
-             "(committee weights total 100 across the evaluation; the "
-             "weighted aggregation is applied by the evaluation ranking).")
+             "(scoring committee weights total 100 across the evaluation; "
+             "the weighted aggregation is applied by the evaluation "
+             "ranking). Weight 0 = a non-scoring ENGAGEMENT committee, "
+             "excluded from the weighted score.")
     state = fields.Selection(
         COMMITTEE_STATES, default='draft', required=True, index=True,
         tracking=True, copy=False)

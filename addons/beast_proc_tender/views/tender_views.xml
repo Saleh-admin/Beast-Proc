@@ -349,6 +349,11 @@
                                     <field name="vendor_rolling_score" optional="show"/>
                                     <field name="portal_user_id" optional="hide"/>
                                     <field name="state"/>
+                                    <field name="buyer_prebid_decision" widget="badge"
+                                           string="Pre-Bid"
+                                           decoration-success="buyer_prebid_decision == 'approved'"
+                                           decoration-danger="buyer_prebid_decision == 'rejected'"
+                                           decoration-warning="buyer_prebid_decision == 'pending'"/>
                                     <field name="acknowledged_at" optional="show"/>
                                     <field name="declined_reason" optional="hide"/>
                                     <button name="action_resend_invite" type="object"
@@ -360,6 +365,20 @@
                                             confirm="Withdraw this invitation? Refused if the vendor already submitted."/>
                                 </tree>
                                 <form string="Invitation">
+                                    <header>
+                                        <button name="action_buyer_prebid_approve" type="object"
+                                                string="Approve to Bid" class="oe_highlight"
+                                                icon="fa-check"
+                                                attrs="{'invisible': ['|', ('state', '!=', 'draft'), ('buyer_prebid_decision', '=', 'approved')]}"
+                                                help="Buyer vets the vendor before bidding — approve to keep them in the release."/>
+                                        <button name="action_buyer_prebid_reject" type="object"
+                                                string="Reject Vendor" class="btn-danger"
+                                                icon="fa-ban"
+                                                attrs="{'invisible': ['|', ('state', '!=', 'draft'), ('buyer_prebid_decision', '=', 'rejected')]}"
+                                                confirm="Reject this vendor before bidding? They will be held back at release (never invited). A reason is mandatory — fill 'Pre-Bid Reason' first."/>
+                                        <field name="buyer_prebid_decision" widget="statusbar"
+                                               statusbar_visible="pending,approved,rejected"/>
+                                    </header>
                                     <group>
                                         <group>
                                             <field name="vendor_profile_id"/>
@@ -370,6 +389,14 @@
                                             <field name="acknowledged_at"/>
                                             <field name="declined_reason"/>
                                         </group>
+                                    </group>
+                                    <group string="Buyer Pre-Bid Vetting (before bidding)">
+                                        <field name="buyer_prebid_reason"
+                                               placeholder="Reason (mandatory to reject a vendor)..."/>
+                                        <field name="buyer_prebid_decided_by_id" readonly="1"
+                                               attrs="{'invisible': [('buyer_prebid_decided_by_id', '=', False)]}"/>
+                                        <field name="buyer_prebid_decided_at" readonly="1"
+                                               attrs="{'invisible': [('buyer_prebid_decided_at', '=', False)]}"/>
                                     </group>
                                     <group string="Invitation Preview (what the vendor receives)">
                                         <field name="invite_preview_html" nolabel="1"/>

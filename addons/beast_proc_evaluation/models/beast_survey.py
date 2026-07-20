@@ -30,6 +30,28 @@ SURVEY_KINDS = [
 VENDOR_FILLED_KINDS = ('vendor', 'engagement')
 
 
+def _check_survey_weight(records):
+    """Shared weight discipline for template + live committee surveys.
+
+    Self/vendor surveys are SCORING — they must carry a positive weight.
+    ENGAGEMENT surveys are the non-scoring information-capture mode (B):
+    they may be weightless (weight 0, excluded from the committee score);
+    only a negative weight is ever rejected.
+    """
+    for rec in records:
+        if rec.kind == 'engagement':
+            if rec.weight < 0:
+                raise ValidationError(_(
+                    "An engagement survey's weight cannot be negative — "
+                    "leave it at 0 (non-scoring information capture) or set "
+                    "a positive weight to score it."))
+        elif rec.weight <= 0:
+            raise ValidationError(_(
+                "Every scoring survey must carry a positive weight — "
+                "engagement surveys capture information and may be "
+                "weightless, but self/vendor surveys drive the outcome."))
+
+
 class BeastEvaluationTemplateSurvey(models.Model):
     _name = 'beast.evaluation.template.survey'
     _description = 'BEAST PROC Evaluation Template Committee Survey'
@@ -44,16 +66,14 @@ class BeastEvaluationTemplateSurvey(models.Model):
     kind = fields.Selection(SURVEY_KINDS, required=True, default='self')
     weight = fields.Float(
         default=100.0,
-        help="Weight of this survey within its committee (all surveys must be "
-             "weighted; feeds survey → committee → overall).")
+        help="Weight of this survey within its committee (self/vendor "
+             "surveys must be weighted and feed survey → committee → "
+             "overall). ENGAGEMENT surveys are non-scoring information "
+             "capture and may be weightless (weight 0).")
 
-    @api.constrains('weight')
+    @api.constrains('weight', 'kind')
     def _check_weight_positive(self):
-        for rec in self:
-            if rec.weight <= 0:
-                raise ValidationError(_(
-                    "Every survey must carry a positive weight — text answers "
-                    "are informational, but scored surveys drive the outcome."))
+        _check_survey_weight(self)
 
 
 class BeastCommitteeSurvey(models.Model):
@@ -67,7 +87,11 @@ class BeastCommitteeSurvey(models.Model):
     survey_id = fields.Many2one(
         'survey.survey', string='Survey', required=True, ondelete='restrict')
     kind = fields.Selection(SURVEY_KINDS, required=True, default='self')
-    weight = fields.Float(default=100.0)
+    weight = fields.Float(
+        default=100.0,
+        help="Self/vendor surveys must be weighted; ENGAGEMENT surveys are "
+             "non-scoring information capture and may be weightless "
+             "(weight 0).")
     result_score = fields.Float(
         string='Achieved Score (%)', copy=False,
         help="The score achieved on this survey (0-100), taken from the "
@@ -77,13 +101,9 @@ class BeastCommitteeSurvey(models.Model):
         related='survey_id.scoring_success_min', readonly=True,
         string='Minimum to Pass (%)')
 
-    @api.constrains('weight')
+    @api.constrains('weight', 'kind')
     def _check_weight_positive(self):
-        for rec in self:
-            if rec.weight <= 0:
-                raise ValidationError(_(
-                    "Every survey must carry a positive weight — text answers "
-                    "are informational, but scored surveys drive the outcome."))
+        _check_survey_weight(self)
 
     def action_open_engagement_builder(self):
         """Open the drag-drop builder for this committee survey (from the

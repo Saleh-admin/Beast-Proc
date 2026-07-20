@@ -13,3 +13,4 @@ from . import test_ruling_vote
 from . import test_route_allowed_templates
 from . import test_pr_access
 from . import test_requester_recommendation
+from . import test_engagement_mode
