@@ -1,6 +1,12 @@
 # Workflow Configurator — Unification Plan
 
-**Status:** APPROVED — decisions locked 2026-07-20 · **Date:** 2026-07-20
+**Status:** SHIPPED 2026-07-20 (commit 3da501b, suite 542 green) · **Date:** 2026-07-20
+
+> Delivered A+B+C. One revision during build: truly global triggers
+> (`WF-RETURN`, escalations) are not per-workflow, so the designer covers
+> **stage-entry** notifications (`WF-ENTER:<code>`) only; global triggers stay
+> on the Advanced → SLA & Notifications screen. JS/QWeb UI needs a visual check
+> in ZWFD01 (server round-trips are unit-tested).
 
 **Decisions (2026-07-20):** (1) designer becomes the **primary** editor; the
 standalone *Workflow Routes* and *SLA & Notifications* menus are **relabelled /
