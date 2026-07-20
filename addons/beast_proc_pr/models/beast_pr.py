@@ -1752,6 +1752,52 @@ class BeastProcRequestLine(models.Model):
                             and not line[field]:
                         line[field] = item[field]
 
+    def _apply_catalogue_presets(self):
+        """Apply the catalogue item's financial mapping (GL + dimension levels)
+        and then derive the remaining dimensions from the GL Account Defaults —
+        the SAME result the form onchanges produce, but callable for lines
+        created programmatically (e.g. the Browse Catalogue picker), where
+        onchanges do not fire. Fill-empty (explicit values win); draft/returned
+        only. This is why dimensions auto-populate without any manual step."""
+        Rule = self.env['beast.fd.rule'] if 'beast.fd.rule' in self.env \
+            else None
+        for line in self:
+            if line.state and line.state not in ('draft', 'returned'):
+                continue
+            item = line.catalogue_item_id
+            vals = {}
+            if item:
+                if item.gl_account_id and not line.gl_account_id:
+                    vals['gl_account_id'] = item.gl_account_id.id
+                if item.uom_id and not line.uom_id:
+                    vals['uom_id'] = item.uom_id.id
+                for i in range(1, 11):
+                    field = 'analytic_account_ids_level_%d' % i
+                    if field in item._fields and item[field] \
+                            and not line[field]:
+                        vals[field] = item[field].id
+            if vals:
+                line.write(vals)
+            # derive remaining dimensions from the GL Account Defaults
+            if Rule and line.gl_account_id:
+                resolved = Rule.resolve_line(
+                    company=line.request_id.company_id or self.env.company,
+                    context_applicability=(line.request_id.context_type
+                                           or 'corporate'),
+                    gl_account=line.gl_account_id,
+                    category=item.category if item else None,
+                    department=line.request_id.department_id or None)
+                dvals = {}
+                for level, spec in resolved.items():
+                    field = spec.get('field') or \
+                        'analytic_account_ids_level_%d' % int(level)
+                    if spec.get('default') and field in line._fields \
+                            and not line[field]:
+                        dvals[field] = spec['default']
+                if dvals:
+                    line.write(dvals)
+        return True
+
     @api.onchange('gl_account_id')
     def _onchange_line_gl_defaults(self):
         """When a GL lands on the line (typically the catalogue item's

@@ -25,6 +25,13 @@ class BeastCatalogueSearchWizard(models.TransientModel):
         string='Search',
         help="Type naturally — the keyword / synonym search finds items by "
              "name, code, description or alias.")
+    item_ids = fields.Many2many(
+        'beast.catalogue.item', 'beast_cat_search_wiz_item_rel',
+        'wiz_id', 'item_id', string='Items to Add',
+        domain="[('state', '=', 'published')]",
+        help="Search the published catalogue and tick ONE OR MORE items — each "
+             "becomes a line on the request. Use 'Add' to open the searchable "
+             "catalogue list (by name, code, description or synonym).")
     selected_item_id = fields.Many2one(
         'beast.catalogue.item', string='Matching Item',
         domain="[('state', '=', 'published')]",
@@ -39,6 +46,12 @@ class BeastCatalogueSearchWizard(models.TransientModel):
     new_spend_pool_id = fields.Many2one(
         'beast.spend.pool', string='Spend Classification',
         domain="[('level','=','subcategory')]")
+    new_uom_id = fields.Many2one(
+        'uom.uom', string='Unit of Measure',
+        default=lambda self: self.env.ref('uom.product_uom_unit',
+                                          raise_if_not_found=False),
+        help="Unit of measure for the new item — set on the item so the line "
+             "and future PRs inherit it.")
     one_time = fields.Boolean(
         string='One-time only',
         help="Tick if this is a one-off, not something to reuse — the "
@@ -120,6 +133,42 @@ class BeastCatalogueSearchWizard(models.TransientModel):
         # convenience: preselect the best match
         self.selected_item_id = items[0].id
 
+    def action_add_items(self):
+        """Add EACH ticked catalogue item as a line on the request. The first
+        pick fills the bound line when it is still empty (per-line 'add item'
+        path); the rest are added as new lines."""
+        self.ensure_one()
+        request = self._request()
+        if not request:
+            self.env['beast.error.code'].raise_error(
+                'ATT-001', reason=_('No request to add the lines to.'))
+        if not self.item_ids:
+            self.env['beast.error.code'].raise_error(
+                'ATT-001',
+                reason=_('Tick at least one catalogue item, or apply for a '
+                         'new one below.'),
+                required_action=_('Select items from the catalogue list.'))
+        Line = self.env['beast.proc.request.line']
+        target = self.line_id if self.line_id \
+            and not self.line_id.catalogue_item_id else False
+        for item in self.item_ids:
+            if target:
+                line = target
+                line.write({
+                    'catalogue_item_id': item.id,
+                    'name': target.name or item.name,
+                    'uom_id': target.uom_id.id or item.uom_id.id})
+                target = False
+            else:
+                line = Line.create({
+                    'request_id': request.id,
+                    'catalogue_item_id': item.id,
+                    'name': item.name,
+                    'uom_id': item.uom_id.id})
+            # onchanges don't fire on ORM create — auto-set GL + dimensions
+            line._apply_catalogue_presets()
+        return {'type': 'ir.actions.act_window_close'}
+
     def action_use_selected(self):
         self.ensure_one()
         if not self.selected_item_id:
@@ -147,12 +196,14 @@ class BeastCatalogueSearchWizard(models.TransientModel):
             spend_pool=self.new_spend_pool_id,
             company=line.request_id.company_id,
             one_time=self.one_time,
-            origin=origin)
+            origin=origin,
+            uom=self.new_uom_id or None)
         line.write({
             'catalogue_item_id': item.id,
             'name': line.name or item.name,
             'uom_id': line.uom_id.id or item.uom_id.id,
         })
+        line._apply_catalogue_presets()
         line.request_id.message_post(
             body=_('Item "%s" created inline and added to the request '
                    '(%s — pending Category-Manager classification).')

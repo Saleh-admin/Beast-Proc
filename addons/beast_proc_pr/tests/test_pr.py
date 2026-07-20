@@ -218,9 +218,10 @@ class TestPrSubmission(TransactionCase):
         self.assertTrue(self.env['beast.proc.request'].with_user(buyer).search(
             [('id', '=', pr.id)]))
 
-    def test_browse_catalogue_adds_line_from_pr(self):
-        """Batch D1: the prominent PR-level 'Browse Catalogue' entry point adds
-        a line from a picked catalogue item, with no pre-existing line."""
+    def test_browse_catalogue_adds_lines_from_pr(self):
+        """Batch D1: the prominent PR-level 'Browse Catalogue' entry point is a
+        searchable catalogue list from which ONE OR MORE items are added — each
+        becomes its own line, with no pre-existing line required."""
         pr = self._pr()
         n0 = len(pr.line_ids)
         action = pr.action_browse_catalogue()
@@ -228,10 +229,14 @@ class TestPrSubmission(TransactionCase):
         self.assertEqual(action['context']['default_request_id'], pr.id)
         wiz = self.env['beast.catalogue.search.wizard'].with_context(
             default_request_id=pr.id).create(
-            {'request_id': pr.id, 'selected_item_id': self.laptop.id})
-        wiz.action_use_selected()
-        self.assertEqual(len(pr.line_ids), n0 + 1)
-        self.assertIn(self.laptop, pr.line_ids.mapped('catalogue_item_id'))
+            {'request_id': pr.id,
+             'item_ids': [(6, 0, [self.laptop.id, self.cleaning.id])]})
+        wiz.action_add_items()
+        # both picked items become lines
+        self.assertEqual(len(pr.line_ids), n0 + 2)
+        added = pr.line_ids.mapped('catalogue_item_id')
+        self.assertIn(self.laptop, added)
+        self.assertIn(self.cleaning, added)
 
     def test_missing_mandatory_dimension_blocks_fd_001(self):
         # GL-first: dim1 is applicable (GL activates it) + registry-mandatory,

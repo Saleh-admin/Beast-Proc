@@ -4,22 +4,27 @@
         <field name="name">beast.catalogue.search.wizard.form</field>
         <field name="model">beast.catalogue.search.wizard</field>
         <field name="arch" type="xml">
-            <form string="Find / Add Item">
+            <form string="Browse Catalogue">
                 <field name="line_id" invisible="1"/>
-                <group>
-                    <field name="query" placeholder="Search naturally — e.g. LED wall, forklift, crowd barriers"/>
-                    <field name="selected_item_id"
-                           attrs="{'invisible': [('query', '=', False)]}"/>
-                </group>
-                <field name="match_html" nolabel="1" widget="html" readonly="1"
-                       attrs="{'invisible': [('match_html', '=', False)]}"/>
-                <separator string="Can't find it? Create a new item — it's usable immediately"/>
+                <field name="request_id" invisible="1"/>
+                <separator string="Add from the catalogue — search and tick one or more items"/>
+                <field name="item_ids" nolabel="1">
+                    <tree>
+                        <field name="code"/>
+                        <field name="name"/>
+                        <field name="item_type"/>
+                        <field name="category"/>
+                        <field name="uom_id"/>
+                    </tree>
+                </field>
+                <separator string="Can't find it? Apply for a new item — it's usable immediately"/>
                 <group>
                     <group>
                         <field name="new_name"/>
                         <field name="new_category" placeholder="e.g. AV, Logistics"/>
                     </group>
                     <group>
+                        <field name="new_uom_id"/>
                         <field name="new_spend_pool_id"/>
                         <field name="one_time"/>
                     </group>
@@ -27,11 +32,11 @@
                 <field name="new_description" placeholder="Describe the item / service"
                        nolabel="1"/>
                 <footer>
-                    <button name="action_use_selected" type="object"
-                            string="Use Selected Item" class="btn-primary"
-                            attrs="{'invisible': [('selected_item_id', '=', False)]}"/>
+                    <button name="action_add_items" type="object"
+                            string="Add Selected Items" class="btn-primary"
+                            attrs="{'invisible': [('item_ids', '=', [])]}"/>
                     <button name="action_create_new" type="object"
-                            string="Create New Item" class="btn-primary"
+                            string="Apply for New Item" class="btn-secondary"
                             attrs="{'invisible': [('new_name', '=', False)]}"/>
                     <button string="Cancel" class="btn-secondary" special="cancel"/>
                 </footer>

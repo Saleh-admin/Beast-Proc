@@ -215,12 +215,13 @@ class BeastCatalogueItem(models.Model):
     @api.model
     def create_provisional(self, name, description=None, category=None,
                            spend_pool=None, company=None, one_time=False,
-                           origin=None):
+                           origin=None, uom=None):
         """Auto-create a usable catalogue item inline when a requester
         can't find a match. Published immediately (so it works right now)
         but flagged provisional / one-time for after-the-fact Category
         Manager classification. The submitted wording becomes a searchable
-        keyword (keeps the keyword search rich)."""
+        keyword (keeps the keyword search rich). ``uom`` sets the item's unit
+        of measure (so the line and future PRs inherit it)."""
         name = (name or '').strip()
         if not name:
             self.env['beast.error.code'].raise_error(
@@ -235,6 +236,7 @@ class BeastCatalogueItem(models.Model):
             'company_ids': [(6, 0, company.ids)] if company else False,
             'item_class': 'one_time' if one_time else 'provisional',
             'provisional_origin': origin or False,
+            'uom_id': uom.id if uom else False,
             'state': 'published',   # usable immediately
         })
         # the requester's own wording feeds the keyword/synonym search

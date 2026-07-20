@@ -256,11 +256,7 @@
                                 <button name="action_browse_catalogue"
                                         type="object" string="Browse Catalogue"
                                         icon="fa-search" class="btn-primary"
-                                        help="Start here: pick items from the published catalogue to add lines. Can't find your item? Create it inline — it's usable immediately and routed to the category manager."/>
-                                <button name="%(action_beast_pr_apply_common_wizard)d"
-                                        type="action" string="Apply Common Details"
-                                        icon="fa-magic" class="btn-secondary"
-                                        help="Stamp shared GL / financial dimensions across the lines in one step."/>
+                                        help="Start here: search the published catalogue and tick one or more items to add as lines (GL + financial dimensions are auto-set from each item). Can't find your item? Apply for a new one — usable immediately and routed to the category manager."/>
                                 <button name="%(action_beast_pr_split_wizard)d"
                                         type="action" string="Split Request"
                                         icon="fa-scissors" class="btn-secondary"
