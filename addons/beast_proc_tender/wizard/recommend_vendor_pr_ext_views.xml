@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- PR-linked recommendation (Batch E2): capture supporting documents that
+         are stored on the request. -->
+    <record id="view_beast_vendor_recommendation_wizard_pr" model="ir.ui.view">
+        <field name="name">beast.vendor.recommendation.wizard.form.pr</field>
+        <field name="model">beast.vendor.recommendation.wizard</field>
+        <field name="inherit_id"
+               ref="beast_proc_vendor.view_beast_vendor_recommendation_wizard"/>
+        <field name="arch" type="xml">
+            <field name="justification" position="after">
+                <field name="request_id" invisible="1"/>
+                <field name="attachment_ids" widget="many2many_binary"
+                       string="Supporting Documents"
+                       attrs="{'invisible': [('request_id', '=', False)]}"/>
+            </field>
+        </field>
+    </record>
+</odoo>

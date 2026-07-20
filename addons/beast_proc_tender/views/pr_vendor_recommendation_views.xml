@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_pr_vendor_recommendation_tree" model="ir.ui.view">
+        <field name="name">beast.pr.vendor.recommendation.tree</field>
+        <field name="model">beast.pr.vendor.recommendation</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="recommended_on"/>
+                <field name="request_id"/>
+                <field name="vendor_name"/>
+                <field name="vendor_profile_id"/>
+                <field name="reason"/>
+                <field name="recommended_by_id"/>
+                <field name="attachment_count" string="Docs"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_pr_vendor_recommendation_form" model="ir.ui.view">
+        <field name="name">beast.pr.vendor.recommendation.form</field>
+        <field name="model">beast.pr.vendor.recommendation</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="request_id"/>
+                            <field name="vendor_name"/>
+                            <field name="vendor_profile_id"/>
+                        </group>
+                        <group>
+                            <field name="recommended_by_id"/>
+                            <field name="recommended_on"/>
+                        </group>
+                    </group>
+                    <group string="Reason">
+                        <field name="reason" nolabel="1"/>
+                    </group>
+                    <group string="Supporting Documents">
+                        <field name="attachment_ids" widget="many2many_binary" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>

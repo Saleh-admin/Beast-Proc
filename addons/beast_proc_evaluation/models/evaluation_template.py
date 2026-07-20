@@ -69,6 +69,13 @@ class BeastEvaluationTemplate(models.Model):
     approval_requirement = fields.Char(
         help="Note describing the approval requirement (playbook-ready; the "
              "matrix stays the approval engine).")
+    allow_requester_recommendation = fields.Boolean(
+        string='Requester May Recommend Vendors',
+        help="When set, a requester whose PR suggests this tender template may "
+             "recommend a vendor (by e-mail, with a reason + documents) — the "
+             "permission travels with the methodology. The buyer can also "
+             "enable it per request, and a global configuration policy still "
+             "applies as a fallback.")
     notes = fields.Text()
 
     _sql_constraints = [

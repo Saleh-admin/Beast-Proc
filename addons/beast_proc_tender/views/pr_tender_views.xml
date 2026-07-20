@@ -23,6 +23,15 @@
                         attrs="{'invisible': [('clarification_count', '=', 0)]}">
                     <field name="clarification_count" widget="statinfo" string="Clarifications"/>
                 </button>
+                <button name="action_view_vendor_recommendations" type="object"
+                        class="oe_stat_button" icon="fa-thumbs-up"
+                        attrs="{'invisible': [('vendor_recommendation_count', '=', 0)]}">
+                    <field name="vendor_recommendation_count" widget="statinfo" string="Recommended"/>
+                </button>
+            </xpath>
+            <xpath expr="//field[@name='spend_pool_id']" position="after">
+                <field name="allow_requester_recommendation"
+                       groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
             </xpath>
             <xpath expr="//page[@name='page_approvals']" position="after">
                 <page string="Tendering" name="page_tendering"
@@ -40,6 +49,21 @@
                             <field name="rfq_health_pct" widget="progressbar"/>
                         </tree>
                     </field>
+                </page>
+                <page string="Recommended Vendors" name="page_vendor_recommendations"
+                      attrs="{'invisible': [('vendor_recommendation_count', '=', 0)]}">
+                    <field name="vendor_recommendation_count" invisible="1"/>
+                    <field name="vendor_recommendation_ids" readonly="1" nolabel="1">
+                        <tree>
+                            <field name="recommended_on"/>
+                            <field name="vendor_name"/>
+                            <field name="vendor_profile_id"/>
+                            <field name="reason"/>
+                            <field name="recommended_by_id"/>
+                            <field name="attachment_count" string="Docs"/>
+                        </tree>
+                    </field>
+                    <div class="text-muted mt-2">Requester-recommended vendors are <b>considered</b> only — invited to onboard, not chosen. The QUO-001 qualification gate still bars them from tenders until they qualify.</div>
                 </page>
             </xpath>
         </field>

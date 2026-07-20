@@ -81,6 +81,7 @@
                             <group>
                                 <field name="mandatory_reviewer_ids" widget="many2many_tags"/>
                                 <field name="approval_requirement"/>
+                                <field name="allow_requester_recommendation"/>
                             </group>
                         </page>
                         <page string="Notes" name="notes">

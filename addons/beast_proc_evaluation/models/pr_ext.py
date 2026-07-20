@@ -60,6 +60,15 @@ class BeastProcRequest(models.Model):
             allowed = rec._allowed_evaluation_template_ids()
             rec.route_allowed_template_ids = allowed or all_templates
 
+    def _requester_recommendation_allowed(self):
+        """Extend the base gate (Batch E2): the suggested tender template's own
+        toggle also unlocks requester vendor recommendation, so the permission
+        can live on the template AND the PR (and the global config)."""
+        if super()._requester_recommendation_allowed():
+            return True
+        tmpl = self.suggested_evaluation_template_id
+        return bool(tmpl and tmpl.allow_requester_recommendation)
+
     @api.constrains('suggested_evaluation_template_id', 'route_id')
     def _check_suggested_template_allowed(self):
         for rec in self:
