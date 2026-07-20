@@ -11,7 +11,7 @@ new propagation code. Every model already inheriting the mixin receives the
 new columns automatically, keeping Finance's tracking a single unbroken
 mechanism (D4).
 """
-from odoo import fields, models
+from odoo import api, fields, models, _
 
 # The full BEAST dimension range: existing 1–8 + BEAST 9–10 (D4).
 BEAST_LEVEL_RANGE = range(1, 11)
@@ -46,3 +46,79 @@ class AccountAnalyticDefault(models.Model):
         'account.analytic.group.type', string='Group Type Level 9')
     analytic_group_type_id_10 = fields.Many2one(
         'account.analytic.group.type', string='Group Type Level 10')
+
+    # --- L2 curated dimension set (governed override layer over the tree) ---
+    beast_dimension_line_ids = fields.One2many(
+        'beast.fd.gl.dimension', 'default_id',
+        string='Dimensions (curated for this GL)',
+        help="The per-GL dimension set, auto-seeded from the registry tree and "
+             "editable here. Overrides win over the tree; deviations are "
+             "logged (FD-L2-DEVIATION).")
+    beast_deviation_count = fields.Integer(
+        compute='_compute_beast_deviations', string='Deviations from Tree')
+    beast_deviation_html = fields.Html(
+        compute='_compute_beast_deviations', sanitize=False,
+        string='Tree Deviations')
+
+    @api.depends('beast_dimension_line_ids.is_deviation',
+                 'beast_dimension_line_ids.deviation_kind')
+    def _compute_beast_deviations(self):
+        from odoo.tools import html_escape as esc
+        Kinds = dict(self.env['beast.fd.gl.dimension']._fields[
+            'deviation_kind'].selection)
+        for rec in self:
+            devs = rec.beast_dimension_line_ids.filtered('is_deviation')
+            rec.beast_deviation_count = len(devs)
+            if not devs:
+                rec.beast_deviation_html = (
+                    '<span class="text-muted">%s</span>'
+                    % esc(_('Aligned to the tree — no deviations.')))
+                continue
+            rows = ''.join(
+                '<li><b>%s</b>: %s%s</li>' % (
+                    esc(d.dimension_id.name),
+                    esc(Kinds.get(d.deviation_kind, d.deviation_kind)),
+                    esc(' — %s' % d.deviation_reason)
+                    if d.deviation_reason else '')
+                for d in devs)
+            rec.beast_deviation_html = (
+                '<div style="color:#856404;">⚠ %s</div><ul>%s</ul>'
+                % (esc(_('%d deviation(s) from the tree (logged):')
+                       % len(devs)), rows))
+
+    def _beast_seed_dimensions(self):
+        """Add one line per ENABLED registry dimension, applicable + mandatory
+        INHERITED from the tree (mandatory_override='inherit' — it follows the
+        tree live until FP&A overrides it). Idempotent: only adds dimensions not
+        already present (never clobbers an existing per-GL override)."""
+        Line = self.env['beast.fd.gl.dimension']
+        Dimension = self.env['beast.fd.dimension']
+        for rec in self:
+            present = rec.beast_dimension_line_ids.mapped('dimension_id')
+            for dim in Dimension.get_enabled(rec.company_id or self.env.company):
+                if dim in present:
+                    continue
+                Line.create({
+                    'default_id': rec.id,
+                    'dimension_id': dim.id,
+                    'applicable': True,
+                    'mandatory_override': 'inherit',
+                })
+        return True
+
+    def action_seed_dimensions(self):
+        """Button: (re)seed the curated set from the tree."""
+        self._beast_seed_dimensions()
+        return True
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        # A new GL-keyed rule starts aligned to the tree — only for defaults
+        # that carry a GL account (the dimension-rule records; a product- or
+        # partner-only analytic default is not a GL dimension rule) and only
+        # when the caller did not already provide its own dimension lines.
+        for rec in records:
+            if rec.account_id and not rec.beast_dimension_line_ids:
+                rec._beast_seed_dimensions()
+        return records

@@ -163,10 +163,47 @@ class BeastFdDimension(models.Model):
          'Level must be between 1 and 10.'),
     ]
 
+    @api.constrains('enabled', 'group_type_id', 'analytic_group_ids')
+    def _check_group_link(self):
+        """The tree invariant: every ENABLED dimension MUST be linked to an
+        analytic account group (a group type or explicit value groups) — its
+        value set. A dimension with no group has an unconstrained domain, which
+        the GL-first model forbids."""
+        for rec in self:
+            if rec.enabled and not (rec.group_type_id or rec.analytic_group_ids):
+                self.env['beast.error.code'].raise_error(
+                    'FD-001',
+                    reason=_('dimension "%s" is enabled but not linked to an '
+                             'analytic account group — every dimension must '
+                             'define its value set.') % rec.name,
+                    required_action=_('Set the Group Type or the Value Groups '
+                                      'on the dimension, or disable it.'),
+                    owner=_('Finance (Dimension Owner)'),
+                    reference=rec.name)
+
     @api.depends('level_index')
     def _compute_field_name(self):
         for rec in self:
             rec.field_name = 'analytic_account_ids_level_%d' % rec.level_index
+
+    @api.model
+    def _beast_backfill_group_link(self):
+        """Idempotent post-seed backfill: link any ENABLED dimension that has no
+        analytic-group link to the BEAST default group type, so the tree
+        invariant (_check_group_link) holds on UPGRADED databases where the
+        seeded rows predate the mandatory link (noupdate rows are not rewritten
+        by the seed). Fresh installs get the link inline on the seed records."""
+        gt = self.env.ref('beast_proc_mof.aag_type_beast',
+                          raise_if_not_found=False)
+        if not gt:
+            return False
+        orphans = self.sudo().search([
+            ('enabled', '=', True),
+            ('group_type_id', '=', False),
+            ('analytic_group_ids', '=', False)])
+        if orphans:
+            orphans.write({'group_type_id': gt.id})
+        return True
 
     def _is_effective(self, on_date=None):
         self.ensure_one()

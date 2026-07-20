@@ -31,8 +31,11 @@
                         <group string="Mapping onto the existing substrate">
                             <field name="level_index"/>
                             <field name="field_name"/>
-                            <field name="group_type_id"/>
-                            <field name="analytic_group_ids" widget="many2many_tags"/>
+                            <field name="group_type_id"
+                                   attrs="{'required': ['&amp;', ('enabled', '=', True), ('analytic_group_ids', '=', [])]}"/>
+                            <field name="analytic_group_ids" widget="many2many_tags"
+                                   attrs="{'required': ['&amp;', ('enabled', '=', True), ('group_type_id', '=', False)]}"/>
+                            <div class="text-muted" colspan="2">Every enabled dimension MUST be linked to an analytic account group (its value set) — set a Group Type or explicit Value Groups.</div>
                         </group>
                         <group string="Governance">
                             <field name="enabled"/>
@@ -115,11 +118,84 @@
         <field name="view_mode">tree</field>
     </record>
 
-    <!-- L2 surfaced: the EXISTING engine, read/write, unchanged (R-001) -->
+    <!-- L2 surfaced: the GL Account Defaults engine + the BEAST curated,
+         per-GL dimension set (auto-seeded from the tree, override-with-logging). -->
+    <record id="view_beast_fd_layer2_tree" model="ir.ui.view">
+        <field name="name">beast.fd.layer2.tree</field>
+        <field name="model">account.analytic.default</field>
+        <field name="arch" type="xml">
+            <tree>
+                <field name="account_id" string="GL Account"/>
+                <field name="product_id" optional="show"/>
+                <field name="partner_id" optional="hide"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="is_tag_required" string="Require all tags"/>
+                <field name="beast_deviation_count" string="Tree deviations"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_fd_layer2_form" model="ir.ui.view">
+        <field name="name">beast.fd.layer2.form</field>
+        <field name="model">account.analytic.default</field>
+        <field name="arch" type="xml">
+            <form string="GL Account Default">
+                <header>
+                    <button name="action_seed_dimensions" type="object"
+                            string="Seed dimensions from tree" icon="fa-sitemap"
+                            class="oe_highlight"
+                            help="Populate the dimension set from the registry tree (all enabled dimensions; mandatory from the tree). Idempotent — only adds missing dimensions."/>
+                </header>
+                <sheet>
+                    <group>
+                        <group string="GL rule (best-match key)">
+                            <field name="account_id" string="GL Account"/>
+                            <field name="product_id"/>
+                            <field name="partner_id"/>
+                        </group>
+                        <group string="Scope">
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="date_start"/>
+                            <field name="date_stop"/>
+                            <field name="is_tag_required"
+                                   string="Require all tags (fallback)"/>
+                        </group>
+                    </group>
+                    <group string="Dimensions (curated for this GL — overrides the tree)">
+                        <field name="beast_dimension_line_ids" nolabel="1">
+                            <tree editable="bottom"
+                                  decoration-warning="is_deviation == True"
+                                  decoration-muted="applicable == False">
+                                <field name="dimension_id"/>
+                                <field name="level_index"/>
+                                <field name="applicable" string="Applies"/>
+                                <field name="mandatory_override" string="Mandatory"/>
+                                <field name="mandatory_effective" string="Effective" optional="hide"/>
+                                <field name="value_group_id" string="Value list (override)"/>
+                                <field name="default_account_id" string="Static value (override)"/>
+                                <field name="deviation_kind" widget="badge"
+                                       decoration-warning="is_deviation == True"
+                                       decoration-muted="is_deviation == False"/>
+                                <field name="is_deviation" invisible="1"/>
+                                <field name="deviation_reason"/>
+                            </tree>
+                        </field>
+                    </group>
+                    <group string="Deviations from the tree (logged)">
+                        <field name="beast_deviation_html" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
     <record id="action_beast_fd_layer2" model="ir.actions.act_window">
-        <field name="name">Dimension Rules — Layer 2 (GL Account Defaults, existing engine)</field>
+        <field name="name">GL Account Defaults</field>
         <field name="res_model">account.analytic.default</field>
         <field name="view_mode">tree,form</field>
+        <field name="view_ids" eval="[(5, 0, 0),
+            (0, 0, {'view_mode': 'tree', 'view_id': ref('view_beast_fd_layer2_tree')}),
+            (0, 0, {'view_mode': 'form', 'view_id': ref('view_beast_fd_layer2_form')})]"/>
     </record>
 
     <!-- ============ Simulation ============ -->

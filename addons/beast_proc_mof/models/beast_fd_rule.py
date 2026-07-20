@@ -144,32 +144,73 @@ class BeastFdRule(models.Model):
                 date or fields.Date.context_today(self),
                 company.id,
             )
-        for dim in Dimension.get_enabled(company):
+
+        def _blank(dim):
             lvl = dim.level_index
-            spec = {
+            return lvl, {
                 'label': dim.name,
                 'field': dim.field_name or 'analytic_account_ids_level_%d' % lvl,
                 'visible': False, 'mandatory': False, 'default': False,
                 'domain': dim.value_domain(), 'applicable': False,
             }
-            if default:
-                group_type = getattr(
-                    default, 'analytic_group_type_id_%d' % lvl, False)
-                has_static = getattr(default, 'boolean_account_%d' % lvl, False)
-                static_value = getattr(
-                    default, 'analytic_account_ids_level_%d' % lvl, False)
-                if group_type:
-                    # GL activates this dimension → domain narrowed to the AAG
+
+        # No GL (or no matching GL rule) ⇒ nothing applies.
+        if not default:
+            for dim in Dimension.get_enabled(company):
+                lvl, spec = _blank(dim)
+                result[lvl] = spec
+            return result
+
+        curated = default.sudo().beast_dimension_line_ids
+        if curated:
+            # L2 GOVERNED SET: the per-GL curated dimension lines (auto-seeded
+            # from the tree, then overridden by FP&A) drive the resolution.
+            # Every applicable line's dimension applies — mandatory + value list
+            # come from the line (overrides win over the tree). A line the buyer
+            # removed (applicable=False) still emits a blank (not-applicable)
+            # spec so callers see the level.
+            covered = curated.mapped('dimension_id')
+            for line in curated:
+                dim = line.dimension_id
+                lvl, spec = _blank(dim)
+                if line.applicable:
                     spec['applicable'] = True
-                    spec['domain'] = [
-                        ('group_id.analytical_group_type_id', '=',
-                         group_type.id)]
-                if has_static and static_value:
-                    spec['applicable'] = True
-                    spec['default'] = static_value.id
-            if spec['applicable']:
-                spec['visible'] = True
-                spec['mandatory'] = dim.mandatory_default  # registry decides
+                    spec['visible'] = True
+                    # mandatory: the L2 override, else inherit the tree (live).
+                    spec['mandatory'] = line.mandatory_effective
+                    # domain: the per-GL value-list override, else the registry
+                    # group link (the tree's value set).
+                    if line.value_group_id:
+                        spec['domain'] = [
+                            ('group_id', '=', line.value_group_id.id)]
+                    # default: the line's static override, else the GL rule's
+                    # native per-level static account (keeps the existing
+                    # GL-defaults static-value mechanism working).
+                    if line.default_account_id:
+                        spec['default'] = line.default_account_id.id
+                    elif getattr(default, 'boolean_account_%d' % lvl, False):
+                        static_value = getattr(
+                            default, 'analytic_account_ids_level_%d' % lvl,
+                            False)
+                        if static_value:
+                            spec['default'] = static_value.id
+                result[lvl] = spec
+            # enabled tree dimensions the GL has no line for still appear.
+            for dim in Dimension.get_enabled(company):
+                if dim not in covered:
+                    lvl, spec = _blank(dim)
+                    result[lvl] = spec
+            return result
+
+        # FALLBACK — a legacy GL rule with no curated lines: the whole tree
+        # applies (pre-curation behaviour). Domain from the registry group link;
+        # mandatory from the registry flag OR the GL rule's is_tag_required.
+        require_all = bool(getattr(default, 'is_tag_required', False))
+        for dim in Dimension.get_enabled(company):
+            lvl, spec = _blank(dim)
+            spec['applicable'] = True
+            spec['visible'] = True
+            spec['mandatory'] = dim.mandatory_default or require_all
             result[lvl] = spec
         return result
 

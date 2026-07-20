@@ -67,9 +67,10 @@ class TestDimensionSubstrate(TransactionCase):
         self.assertEqual(sorted(Dimension.get_enabled(
             context_applicability='corporate').mapped('level_index')),
             [1, 2, 3])
-        # enabling a further dimension is pure configuration
+        # enabling a further dimension is pure configuration — but the tree
+        # invariant requires a group link on every enabled dimension.
         four = rows.filtered(lambda d: d.level_index == 4)
-        four.enabled = True
+        four.write({'enabled': True, 'group_type_id': self.group_type.id})
         self.assertEqual(len(Dimension.get_enabled()), 5)
         four.enabled = False
 
@@ -109,7 +110,11 @@ class TestRuleResolution(TransactionCase):
             'company_id': company.id})
         gtype = self.env['account.analytic.group.type'].create(
             {'name': 'MoF GType'})
-        self.dim1.write({'group_type_id': gtype.id, 'mandatory_default': True})
+        # deterministic value set: bind ONLY the group type (clear any ambient
+        # explicit value groups so value_domain uses the group-type branch)
+        self.dim1.write({'group_type_id': gtype.id,
+                         'analytic_group_ids': [(5, 0, 0)],
+                         'mandatory_default': True})
         self.env['account.analytic.default'].create({
             'account_id': gl.id, 'analytic_group_type_id_1': gtype.id})
         # no GL → dim1 not applicable, not mandatory
@@ -225,3 +230,112 @@ class TestRuleResolution(TransactionCase):
             module = getattr(klass, '__module__', '')
             if module.startswith('odoo.addons.beast_proc'):
                 self.fail('BEAST module unexpectedly extends account.move: %s' % module)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestGlDimensionLayer(TransactionCase):
+    """L1 tree invariant + L2 per-GL curated override layer with deviation log."""
+
+    def setUp(self):
+        super().setUp()
+        self.Rule = self.env['beast.fd.rule']
+        self.Default = self.env['account.analytic.default']
+        self.company = self.env.company
+        self.gl = self.env['account.account'].create({
+            'code': 'GLDIM1', 'name': 'GL Dim Layer',
+            'user_type_id': self.env.ref(
+                'account.data_account_type_expenses').id,
+            'company_id': self.company.id})
+        self.gtype = self.env['account.analytic.group.type'].create(
+            {'name': 'Dim Layer Type'})
+        self.agroup = self.env['account.analytic.group'].create({
+            'name': 'Dim Layer Group',
+            'analytical_group_type_id': self.gtype.id})
+        self.other_group = self.env['account.analytic.group'].create(
+            {'name': 'Other Group'})
+        self.dim1 = self.env.ref('beast_proc_mof.fd_dimension_1')
+
+    def _gl_rule(self):
+        return self.Default.create({'account_id': self.gl.id})
+
+    # (a) tree invariant
+    def test_enabled_dimension_requires_group_link(self):
+        dim5 = self.env.ref('beast_proc_mof.fd_dimension_5')  # disabled, no link
+        self.assertFalse(dim5.enabled)
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            dim5.write({'enabled': True})
+        # with a group link it is allowed
+        dim5.write({'enabled': True, 'group_type_id': self.gtype.id})
+        dim5.write({'enabled': False})
+
+    # (b) auto-seed from the tree
+    def test_create_autoseeds_from_tree(self):
+        rule = self._gl_rule()
+        seeded = rule.beast_dimension_line_ids
+        self.assertEqual(
+            sorted(seeded.mapped('dimension_id.level_index')),
+            sorted(self.env['beast.fd.dimension'].get_enabled(
+                self.company).mapped('level_index')))
+        self.assertTrue(all(l.mandatory_override == 'inherit' for l in seeded))
+        self.assertFalse(any(l.is_deviation for l in seeded))
+
+    # (c) matched GL + curated lines drive resolution; mandatory inherits tree
+    def test_resolution_uses_curated_and_inherits_mandatory(self):
+        self.dim1.write({'group_type_id': self.gtype.id,
+                         'analytic_group_ids': [(5, 0, 0)],
+                         'mandatory_default': False})
+        rule = self._gl_rule()
+        res = self.Rule.resolve_line(gl_account=self.gl)
+        lvl = self.dim1.level_index
+        self.assertTrue(res[lvl]['applicable'])
+        self.assertFalse(res[lvl]['mandatory'])  # tree default False
+        self.dim1.write({'mandatory_default': True})
+        res = self.Rule.resolve_line(gl_account=self.gl)
+        self.assertTrue(res[lvl]['mandatory'])  # inherited live from the tree
+        self.dim1.write({'mandatory_default': False})
+
+    # (d) overrides win over the tree and are logged as deviations
+    def test_overrides_and_deviation_log(self):
+        rule = self._gl_rule()
+        line1 = rule.beast_dimension_line_ids.filtered(
+            lambda l: l.dimension_id == self.dim1)
+        # make dim1 mandatory (override) + point it at another value list
+        line1.write({'mandatory_override': 'mandatory',
+                     'value_group_id': self.other_group.id})
+        self.assertTrue(line1.is_deviation)
+        res = self.Rule.resolve_line(gl_account=self.gl)
+        lvl = self.dim1.level_index
+        self.assertTrue(res[lvl]['mandatory'])
+        self.assertEqual(res[lvl]['domain'],
+                         [('group_id', '=', self.other_group.id)])
+        # removing a dimension (untick applies) is a deviation and drops it
+        dim2 = self.env.ref('beast_proc_mof.fd_dimension_2')
+        line2 = rule.beast_dimension_line_ids.filtered(
+            lambda l: l.dimension_id == dim2)
+        line2.write({'applicable': False})
+        res = self.Rule.resolve_line(gl_account=self.gl)
+        self.assertFalse(res[dim2.level_index]['applicable'])
+        # deviations were logged on the GL rule
+        devs = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'account.analytic.default'),
+            ('res_id', '=', rule.id),
+            ('action_code', '=', 'FD-L2-DEVIATION')])
+        self.assertTrue(len(devs) >= 2)
+        self.assertEqual(rule.beast_deviation_count, 2)
+
+    # (e) legacy GL rule with no curated lines → whole tree applies (fallback)
+    def test_legacy_no_lines_fallback(self):
+        rule = self._gl_rule()
+        rule.beast_dimension_line_ids.unlink()
+        rule.write({'is_tag_required': True})
+        res = self.Rule.resolve_line(gl_account=self.gl)
+        enabled = self.env['beast.fd.dimension'].get_enabled(self.company)
+        for dim in enabled:
+            self.assertTrue(res[dim.level_index]['applicable'])
+            self.assertTrue(res[dim.level_index]['mandatory'])  # is_tag_required
+
+    # (f) no GL → nothing applies
+    def test_no_gl_nothing_applies(self):
+        res = self.Rule.resolve_line()
+        self.assertTrue(res)  # rows exist for enabled dims
+        self.assertFalse(any(s['applicable'] for s in res.values()))
