@@ -1,6 +1,6 @@
 # BEAST PROC — Session Handoff
 
-**Last updated:** 2026-07-19 · **Branch:** `main` · **Suite:** 528 tests, 0 failed.
+**Last updated:** 2026-07-20 · **Branch:** `main` · **Suite:** 534 tests, 0 failed.
 
 This file lets a fresh Claude session (or a human) pick up exactly where we
 left off. Read this first, then `docs/handoff/memory/` for the full context
@@ -99,21 +99,13 @@ Tracked as tasks #36–42.
 ### ✅ Shipped this session (all committed, deployed, suite green)
 | Commit | What |
 |---|---|
+| `0d6c3f7` | **#38 — Workflow allowed tender templates.** `beast.workflow.route.allowed_template_ids` (m2m→`beast.evaluation.template`) added via `beast_proc_evaluation/workflow_route_ext.py` (`*_ext`; empty=all). PR `_allowed_evaluation_template_ids()` (route_id or live resolve → works in draft) → computed `route_allowed_template_ids` drives dynamic domains; `@api.constrains` on PR `suggested_evaluation_template_id` + eval `applied_template_id`; `_raise` guard in `action_apply_template`; auto-gen clamps a conflicting default to the route set. New `test_route_allowed_templates.py` (6). |
 | `3ee682b` | **Invitation-stats bug fix** (`@api.depends` were missing on `_compute_workspace`/`_compute_rfq_health`; PR counts depended only on `tender_event_ids`) + **ruling vote** (`beast.evaluation.ruling_committee_id`/`engagement_verdict`, "Committees & Verdict" page) |
 | `6c01f89` | **Bidding stage** — split Tendering; new `bidding` PR state + workflow stage (seq 65); `workflow_ext.advance()` config-aware/dual-mode; auto-advance release→bidding, close→evaluation; Open/Close Bidding buttons |
 | `2cc02c7` | **Config-first authority** — resolver on `beast.transaction.mixin` (`_beast_user_in_authority`), `_assert_group(param_key=...)`; keys `tender_award`/`tender_cancel`/`award_no_award`/`award_cancel`; `docs/CONFIG_AUTHORITY.md` |
 | (earlier) `43f7a29` | vendor invite → custom_vendor_portal onboarding + "see all vendors" views |
 
 ### ⏳ Remaining (in priority order)
-- **#38 — Workflow allowed tender templates + buyer picks.** All tenders
-  allowed; the WORKFLOW specifies which tender templates apply (a dept can
-  have several). Plan: add `allowed_template_ids` (m2m
-  `beast.evaluation.template`) to `beast.workflow.route` **from
-  beast_proc_evaluation** (route lives in `beast_proc_pr`, template lives
-  higher in `beast_proc_evaluation`, so extend the route from the higher
-  module — the `*_ext` pattern). Then constrain
-  `beast.evaluation.applied_template_id` to the resolved route's set (domain +
-  a validation), buyer picks on the tender space.
 - **#39 — Requester permissions (workflow-level).** `can suggest vendor`
   (BOTH invite-existing + onboard-new) and, SEPARATELY, `build survey from
   PR`. Buyer always can; requester gated by these flags. Set on the workflow
@@ -195,8 +187,8 @@ our previous conversation. To reconstruct the working context:
 ```
 Read HANDOFF.md and every file in docs/handoff/memory/ in this repo, then
 give me a 5-line summary of where the Evaluation-Engine program stands and
-what task #38 is. Then continue the program at task #38 (workflow allowed
-tender templates + buyer picks), following the config-first principle.
+what task #39 is. Then continue the program at task #39 (requester
+workflow-level permissions), following the config-first principle.
 ```
 
 **Optional — re-seed Claude's persistent memory on the new machine** so it
@@ -214,9 +206,9 @@ only if you need the exact records/config from the original machine).
 
 1. Read this file + `docs/handoff/memory/*.md`.
 2. `git log --oneline -8` to see the latest state.
-3. Run the full suite (§2) → expect 528 green.
+3. Run the full suite (§2) → expect 534 green.
 4. Start beast_dev (§2 step 3) and verify login 200.
-5. Pick up at **task #38** (workflow allowed tender templates + buyer picks).
+5. Pick up at **task #39** (requester permissions at the workflow level).
 6. On a new machine: follow **`docs/LAPTOP_SETUP.md`** — install Odoo 14
    Enterprise into `odoo/` + `enterprise/`, obtain
    `odoo-infra-staging-v2/custom_vendor_portal`, `cp
