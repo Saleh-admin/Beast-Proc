@@ -218,6 +218,21 @@ class TestPrSubmission(TransactionCase):
         self.assertTrue(self.env['beast.proc.request'].with_user(buyer).search(
             [('id', '=', pr.id)]))
 
+    def test_browse_catalogue_adds_line_from_pr(self):
+        """Batch D1: the prominent PR-level 'Browse Catalogue' entry point adds
+        a line from a picked catalogue item, with no pre-existing line."""
+        pr = self._pr()
+        n0 = len(pr.line_ids)
+        action = pr.action_browse_catalogue()
+        self.assertEqual(action['res_model'], 'beast.catalogue.search.wizard')
+        self.assertEqual(action['context']['default_request_id'], pr.id)
+        wiz = self.env['beast.catalogue.search.wizard'].with_context(
+            default_request_id=pr.id).create(
+            {'request_id': pr.id, 'selected_item_id': self.laptop.id})
+        wiz.action_use_selected()
+        self.assertEqual(len(pr.line_ids), n0 + 1)
+        self.assertIn(self.laptop, pr.line_ids.mapped('catalogue_item_id'))
+
     def test_missing_mandatory_dimension_blocks_fd_001(self):
         # GL-first: dim1 is applicable (GL activates it) + registry-mandatory,
         # and the line leaves it empty → FD-001.

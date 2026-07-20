@@ -253,6 +253,10 @@
                                  header → rule default). -->
                             <div class="mb-2"
                                  attrs="{'invisible': [('state', 'not in', ('draft', 'returned'))]}">
+                                <button name="action_browse_catalogue"
+                                        type="object" string="Browse Catalogue"
+                                        icon="fa-search" class="btn-primary"
+                                        help="Start here: pick items from the published catalogue to add lines. Can't find your item? Create it inline — it's usable immediately and routed to the category manager."/>
                                 <button name="%(action_beast_pr_apply_common_wizard)d"
                                         type="action" string="Apply Common Details"
                                         icon="fa-magic" class="btn-secondary"

@@ -15,7 +15,12 @@ class BeastCatalogueSearchWizard(models.TransientModel):
     _description = 'BEAST PROC Catalogue Search Wizard'
 
     line_id = fields.Many2one(
-        'beast.proc.request.line', string='Request Line', required=True)
+        'beast.proc.request.line', string='Request Line')
+    request_id = fields.Many2one(
+        'beast.proc.request', string='Request',
+        help="Set when the wizard is opened from the PR itself (Browse "
+             "Catalogue) rather than an existing line — the pick then ADDS a "
+             "new line to this request.")
     query = fields.Char(
         string='Search',
         help="Type naturally — the keyword / synonym search finds items by "
@@ -42,9 +47,17 @@ class BeastCatalogueSearchWizard(models.TransientModel):
     @api.model
     def default_get(self, fields_list):
         res = super().default_get(fields_list)
+        # opened from a line (per-line button) OR from the PR (Browse
+        # Catalogue). A line takes precedence; otherwise stay request-bound.
+        if not res.get('request_id') \
+                and self.env.context.get('active_model') == \
+                'beast.proc.request':
+            res['request_id'] = self.env.context.get('active_id')
         line = self.env['beast.proc.request.line'].browse(
-            self.env.context.get('active_id')
-            or res.get('line_id'))
+            res.get('line_id')
+            or (self.env.context.get('active_model') ==
+                'beast.proc.request.line'
+                and self.env.context.get('active_id')))
         if line.exists():
             res['line_id'] = line.id
             if line.name and not res.get('query'):
@@ -52,12 +65,35 @@ class BeastCatalogueSearchWizard(models.TransientModel):
                 res['new_name'] = line.name
         return res
 
+    def _request(self):
+        """The PR this wizard acts on — via the bound line or directly."""
+        self.ensure_one()
+        return self.line_id.request_id or self.request_id
+
+    def _target_line(self, default_name=None):
+        """Return the line to fill: the bound line, or a NEW line added to the
+        request when the wizard was opened from the PR (Browse Catalogue)."""
+        self.ensure_one()
+        if self.line_id:
+            return self.line_id
+        request = self.request_id
+        if not request:
+            self.env['beast.error.code'].raise_error(
+                'ATT-001', reason=_('No request to add the line to.'))
+        line = self.env['beast.proc.request.line'].create({
+            'request_id': request.id,
+            'name': default_name or self.new_name or self.query or _('New line'),
+        })
+        self.line_id = line.id
+        return line
+
     @api.onchange('query')
     def _onchange_query(self):
         self.new_name = self.query
+        request = self._request()
         items = self.env['beast.catalogue.item'].search_catalogue(
-            self.query or '', company=self.line_id.request_id.company_id,
-            context_type=self.line_id.request_id.context_type, limit=8)
+            self.query or '', company=request.company_id,
+            context_type=request.context_type, limit=8)
         if not (self.query or '').strip():
             self.match_html = False
             return
@@ -91,17 +127,17 @@ class BeastCatalogueSearchWizard(models.TransientModel):
                 'ATT-001',
                 reason=_('Pick a matching item, or create a new one.'),
                 required_action=_('Select an item or use Create New Item.'))
-        self.line_id.write({
+        line = self._target_line(default_name=self.selected_item_id.name)
+        line.write({
             'catalogue_item_id': self.selected_item_id.id,
-            'name': self.line_id.name or self.selected_item_id.name,
-            'uom_id': self.line_id.uom_id.id
-            or self.selected_item_id.uom_id.id,
+            'name': line.name or self.selected_item_id.name,
+            'uom_id': line.uom_id.id or self.selected_item_id.uom_id.id,
         })
         return {'type': 'ir.actions.act_window_close'}
 
     def action_create_new(self):
         self.ensure_one()
-        line = self.line_id
+        line = self._target_line()
         origin = '%s / %s' % (line.request_id.reference or '',
                               line.display_name or '')
         item = self.env['beast.catalogue.item'].create_provisional(
@@ -123,6 +159,25 @@ class BeastCatalogueSearchWizard(models.TransientModel):
             % (item.name, dict(item._fields['item_class'].selection).get(
                 item.item_class)))
         return {'type': 'ir.actions.act_window_close'}
+
+
+class BeastProcRequest(models.Model):
+    _inherit = 'beast.proc.request'
+
+    def action_browse_catalogue(self):
+        """Batch D1 — prominent catalogue-first entry point. Browse the
+        published catalogue and add a line from it; 'Can't find it?' creates a
+        usable provisional item inline. Opened from the PR (no line yet); the
+        pick ADDS a new line to this request."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('Browse Catalogue'),
+            'res_model': 'beast.catalogue.search.wizard',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'default_request_id': self.id},
+        }
 
 
 class BeastProcRequestLine(models.Model):
