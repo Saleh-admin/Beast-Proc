@@ -9,6 +9,26 @@ to the engine, so both entry points behave identically.
 """
 from odoo import api, fields, models, _
 
+# coordinate-chip styling shared by the HTML summary and the selectable cards
+_CHIP_STYLE = {
+    'exact': ('#d4edda', '#155724'), 'wildcard': ('#e2e3e5', '#41464b'),
+    'mismatch': ('#f8d7da', '#721c24'), 'open': ('#eef2f7', '#6b7280')}
+_CHIP_TEXT = {'exact': '%s ✓', 'wildcard': '%s *',
+              'mismatch': '%s ✗', 'open': '%s ·'}
+
+
+def _chips_html(detail):
+    from odoo.tools import html_escape as esc
+    out = []
+    for label, status in detail:
+        bg, fg = _CHIP_STYLE[status]
+        out.append(
+            '<span style="display:inline-block;margin:1px 3px 1px 0;'
+            'padding:0 7px;border-radius:9px;font-size:11px;background:%s;'
+            'color:%s;white-space:nowrap;">%s</span>'
+            % (bg, fg, esc(_CHIP_TEXT[status] % label)))
+    return ''.join(out)
+
 
 class BeastBudgetClearWizard(models.TransientModel):
     _name = 'beast.budget.clear.wizard'
@@ -85,6 +105,11 @@ class BeastBudgetClearWizard(models.TransientModel):
         help="Transparent match ranking (F.11): full matches scored best "
              "first, then PARTIAL matches (some AAs matched) — those are "
              "the budget-transfer targets, never directly clearable.")
+    candidate_ids = fields.One2many(
+        'beast.budget.clear.candidate', 'wizard_id',
+        string='Eligible Lines',
+        help="The scored budget-line candidates as SELECTABLE cards — click a "
+             "card to clear/transfer against that line.")
     recommended_line_id = fields.Many2one(
         'beast.budget.line', readonly=True,
         help="The top-ranked full match — the transfer helper prefills "
@@ -113,6 +138,7 @@ class BeastBudgetClearWizard(models.TransientModel):
         for wizard in self:
             wizard.candidate_summary = False
             wizard.recommended_line_id = False
+            wizard.candidate_ids = [(5, 0, 0)]
             if wizard.mode != 'internal':
                 continue
             company = self.env.company
@@ -134,6 +160,17 @@ class BeastBudgetClearWizard(models.TransientModel):
             wizard.candidate_summary = wizard._render_candidates(
                 entries, wizard.amount or 0.0,
                 version.currency_id)
+            # selectable cards (same ranking) — click one to pick the line
+            wizard.candidate_ids = [(5, 0, 0)] + [
+                (0, 0, {
+                    'sequence': i,
+                    'line_id': entry['line'].id,
+                    'kind': entry['kind'],
+                    'score': entry['score'],
+                    'covers': entry['covers'],
+                    'detail_html': _chips_html(entry['detail']),
+                })
+                for i, entry in enumerate(entries)]
 
     def _level_values(self):
         level_values = {}
@@ -435,4 +472,56 @@ class BeastBudgetClearWizard(models.TransientModel):
             'res_model': 'beast.budget.reservation',
             'res_id': reservation.id,
             'view_mode': 'form',
+        }
+
+
+class BeastBudgetClearCandidate(models.TransientModel):
+    """A selectable budget-line candidate card in the clearance wizard — the
+    scored full/partial matches surfaced by ``rank_with_partials``. Clicking a
+    card's Select button points the clearance/transfer at that budget line."""
+    _name = 'beast.budget.clear.candidate'
+    _description = 'BEAST PROC Budget Clearance Candidate (selectable)'
+    _order = 'sequence, id'
+
+    wizard_id = fields.Many2one(
+        'beast.budget.clear.wizard', required=True, ondelete='cascade',
+        index=True)
+    sequence = fields.Integer(default=10)
+    line_id = fields.Many2one('beast.budget.line', required=True)
+    currency_id = fields.Many2one(related='wizard_id.currency_id')
+    kind = fields.Selection(
+        [('full', 'Full match'), ('partial', 'Partial — transfer target')])
+    score = fields.Float()
+    covers = fields.Boolean(string='Covers amount')
+    available_amount = fields.Monetary(
+        related='line_id.available_amount', currency_field='currency_id')
+    needed_amount = fields.Monetary(
+        related='wizard_id.amount', currency_field='currency_id')
+    detail_html = fields.Html(sanitize=False, string='Coordinates')
+    selected = fields.Boolean(compute='_compute_selected')
+
+    @api.depends('wizard_id.override_line_id', 'wizard_id.recommended_line_id',
+                 'line_id')
+    def _compute_selected(self):
+        for rec in self:
+            chosen = (rec.wizard_id.override_line_id
+                      or rec.wizard_id.recommended_line_id)
+            rec.selected = bool(chosen) and chosen == rec.line_id
+
+    def action_select(self):
+        """Pick this line for the clearance/transfer. Selecting the recommended
+        line clears the override; any other line sets it (reason then required,
+        audited BUD-LINE-OVERRIDE). Reopens the wizard with the pick applied."""
+        self.ensure_one()
+        wizard = self.wizard_id
+        if self.line_id == wizard.recommended_line_id:
+            wizard.override_line_id = False
+        else:
+            wizard.override_line_id = self.line_id
+        return {
+            'type': 'ir.actions.act_window',
+            'res_model': 'beast.budget.clear.wizard',
+            'res_id': wizard.id,
+            'view_mode': 'form',
+            'target': 'new',
         }
