@@ -443,7 +443,7 @@
         <field name="name">beast.committee.tree</field>
         <field name="model">beast.committee</field>
         <field name="arch" type="xml">
-            <tree string="Committees"
+            <tree string="Committee Reviews"
                   decoration-success="state == 'constituted'"
                   decoration-muted="state == 'closed'">
                 <field name="tender_id"/>
@@ -458,7 +458,7 @@
         <field name="name">beast.committee.form</field>
         <field name="model">beast.committee</field>
         <field name="arch" type="xml">
-            <form string="Evaluation Committee">
+            <form string="Committee Review">
                 <header>
                     <button name="action_constitute" type="object"
                             string="Constitute" class="btn-primary"
@@ -601,11 +601,11 @@
     </record>
 
     <record id="action_beast_committee" model="ir.actions.act_window">
-        <field name="name">Committees</field>
+        <field name="name">Committee Reviews</field>
         <field name="res_model">beast.committee</field>
         <field name="view_mode">tree,form</field>
         <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">No committees yet</p>
+            <p class="o_view_nocontent_smiling_face">No committee reviews yet</p>
             <p>Constitute the evaluation committee: a single chair, a
                single non-voting secretary and at least the configured
                quorum of voting members — every member declares COI
@@ -704,7 +704,7 @@
     <menuitem id="menu_beast_evaluation_center" name="Evaluation Center"
               parent="menu_beast_evaluation" action="action_zeval01"
               sequence="10"/>
-    <menuitem id="menu_beast_committees" name="Committees"
+    <menuitem id="menu_beast_committees" name="Committee Reviews"
               parent="menu_beast_evaluation" action="action_beast_committee"
               sequence="20"/>
 

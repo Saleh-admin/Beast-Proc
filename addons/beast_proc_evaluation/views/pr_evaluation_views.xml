@@ -11,7 +11,7 @@
                 <button name="action_view_committees" type="object"
                         class="oe_stat_button" icon="fa-users"
                         attrs="{'invisible': [('committee_count', '=', 0)]}">
-                    <field name="committee_count" widget="statinfo" string="Committees"/>
+                    <field name="committee_count" widget="statinfo" string="Committee Reviews"/>
                 </button>
             </xpath>
             <xpath expr="//field[@name='spend_pool_id']" position="after">

@@ -13,7 +13,10 @@ from .committee import MEMBER_ROLES
 
 class BeastCommitteeTemplate(models.Model):
     _name = 'beast.committee.template'
-    _description = 'BEAST PROC Reusable Committee'
+    # The actual (standing) committee — a reusable body of people with a head.
+    # Live per-tender activity is recorded on beast.committee ("Committee
+    # Review"). Model id kept as-is; only the label changes.
+    _description = 'BEAST PROC Committee'
     _order = 'name'
 
     code = fields.Char(index=True, copy=False)
@@ -67,7 +70,7 @@ class BeastCommitteeTemplate(models.Model):
 
 class BeastCommitteeTemplateMember(models.Model):
     _name = 'beast.committee.template.member'
-    _description = 'BEAST PROC Reusable Committee Member'
+    _description = 'BEAST PROC Committee Member'
     _order = 'sequence, id'
 
     template_id = fields.Many2one(

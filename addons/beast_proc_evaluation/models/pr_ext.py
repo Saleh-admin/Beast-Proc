@@ -78,7 +78,7 @@ class BeastProcRequest(models.Model):
     def action_view_committees(self):
         self.ensure_one()
         return {
-            'type': 'ir.actions.act_window', 'name': 'Committees',
+            'type': 'ir.actions.act_window', 'name': 'Committee Reviews',
             'res_model': 'beast.committee', 'view_mode': 'tree,form',
             'domain': [('evaluation_id', 'in', self.evaluation_ids.ids)],
         }
@@ -92,7 +92,8 @@ class BeastProcRequest(models.Model):
                          'group': _('Evaluation'), 'sequence': 50})
             if self.committee_count:
                 acts.append({'key': 'committees',
-                             'name': _('Committees (%d)') % self.committee_count,
+                             'name': _('Committee Reviews (%d)')
+                             % self.committee_count,
                              'group': _('Evaluation'), 'sequence': 51})
             is_buyer = (
                 self.env.user.has_group('beast_proc_core.group_role_buyer')

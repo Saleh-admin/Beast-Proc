@@ -48,9 +48,9 @@
                         </tree>
                     </field>
                     <div class="text-muted">Mark exactly one member as
-                        <b>Chairperson</b> — that is the committee head. Live
-                        committees are generated from this reusable
-                        configuration, preserving the head.</div>
+                        <b>Chairperson</b> — that is the committee head. A
+                        <b>Committee Review</b> is generated from this committee
+                        per tender, preserving the head.</div>
                     <field name="description" placeholder="What this committee is for…"/>
                 </sheet>
             </form>
@@ -58,18 +58,18 @@
     </record>
 
     <record id="action_beast_committee_template" model="ir.actions.act_window">
-        <field name="name">Committees (reusable)</field>
+        <field name="name">Committees</field>
         <field name="res_model">beast.committee.template</field>
         <field name="view_mode">tree,form</field>
         <field name="help" type="html">
-            <p class="o_view_nocontent_smiling_face">Define a reusable committee</p>
+            <p class="o_view_nocontent_smiling_face">Define a committee</p>
             <p>A committee is a named set of members with a designated head.
                Configure it once here and attach it to evaluation templates —
-               live committees are generated from it per tender.</p>
+               a Committee Review is generated from it per tender.</p>
         </field>
     </record>
 
-    <menuitem id="menu_beast_committee_template" name="Committees (reusable)"
+    <menuitem id="menu_beast_committee_template" name="Committees"
               parent="beast_proc_core.menu_beast_configuration"
               action="action_beast_committee_template" sequence="15"
               groups="beast_proc_core.group_beast_admin"/>

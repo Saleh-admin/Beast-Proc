@@ -30,8 +30,13 @@ VOTING_ROLES = ('chair', 'voting')
 
 
 class BeastCommittee(models.Model):
+    # NB: the model id stays 'beast.committee' (no rename); the LABEL is
+    # "Committee Review" — this record is what a committee DID on one tender
+    # (its members-for-this-tender, votes, scores, COI, decision), not the
+    # standing committee itself. The standing body is beast.committee.template
+    # ("Committee").
     _name = 'beast.committee'
-    _description = 'BEAST PROC Evaluation Committee'
+    _description = 'BEAST PROC Committee Review'
     _inherit = ['beast.transaction.mixin', 'mail.thread']
     _order = 'id desc'
 
@@ -495,7 +500,7 @@ class BeastCommittee(models.Model):
 
 class BeastCommitteeMember(models.Model):
     _name = 'beast.committee.member'
-    _description = 'BEAST PROC Committee Member'
+    _description = 'BEAST PROC Committee Review Member'
     _order = 'committee_id, id'
 
     committee_id = fields.Many2one(
