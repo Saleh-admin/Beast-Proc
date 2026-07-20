@@ -24,21 +24,25 @@ class BeastProcRequest(models.Model):
     clarification_count = fields.Integer(
         compute='_compute_tender_related_counts')
 
+    # These badge counts show on the PR to ANY viewer (incl. Business/Budget
+    # Approvers), but beast.tender.event / .vendor.invitation / .bid.submission
+    # / .tender.clarification are gated to buyer/tender/eval roles — so read
+    # them with sudo (the counts leak nothing; the tender surfaces stay gated).
     @api.depends('tender_event_ids')
     def _compute_tender_event_count(self):
         for rec in self:
-            rec.tender_event_count = len(rec.tender_event_ids)
+            rec.tender_event_count = len(rec.sudo().tender_event_ids)
 
     @api.depends('tender_event_ids',
                  'tender_event_ids.invitation_ids',
                  'tender_event_ids.submission_ids',
                  'tender_event_ids.clarification_ids')
     def _compute_tender_related_counts(self):
-        Inv = self.env['beast.vendor.invitation']
-        Sub = self.env['beast.bid.submission']
-        Clar = self.env['beast.tender.clarification']
+        Inv = self.env['beast.vendor.invitation'].sudo()
+        Sub = self.env['beast.bid.submission'].sudo()
+        Clar = self.env['beast.tender.clarification'].sudo()
         for rec in self:
-            tids = rec.tender_event_ids.ids
+            tids = rec.sudo().tender_event_ids.ids
             rec.vendor_invitation_count = Inv.search_count(
                 [('tender_id', 'in', tids)]) if tids else 0
             rec.bid_submission_count = Sub.search_count(
@@ -78,7 +82,7 @@ class BeastProcRequest(models.Model):
             acts.append({'key': 'recommend_vendor',
                          'name': _('Recommend a Vendor'),
                          'group': _('Vendors'), 'sequence': 40})
-        if self.tender_event_ids:
+        if self.sudo().tender_event_ids:
             acts.append({'key': 'tender_workspace',
                          'name': _('Open Tender Workspace'),
                          'group': _('Tendering'), 'sequence': 41})

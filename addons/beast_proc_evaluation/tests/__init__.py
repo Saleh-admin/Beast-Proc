@@ -11,3 +11,4 @@ from . import test_engagement_distribution
 from . import test_committee_template
 from . import test_ruling_vote
 from . import test_route_allowed_templates
+from . import test_pr_access

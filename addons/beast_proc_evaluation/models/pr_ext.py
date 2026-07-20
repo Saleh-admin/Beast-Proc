@@ -62,16 +62,21 @@ class BeastProcRequest(models.Model):
                     % (tmpl.display_name,
                        ', '.join(allowed.mapped('code')) or _('(none)')))
 
+    # NB: beast.evaluation is NOT readable by group_beast_user (only eval
+    # roles). These counts must resolve for ANY user opening the PR (e.g. a
+    # Business/Budget Approver), so read the evaluations with sudo — the
+    # counts leak nothing, and the Evaluation tab itself stays gated to eval
+    # roles in the view.
     @api.depends('evaluation_ids')
     def _compute_evaluation_count(self):
         for rec in self:
-            rec.evaluation_count = len(rec.evaluation_ids)
+            rec.evaluation_count = len(rec.sudo().evaluation_ids)
 
     @api.depends('evaluation_ids')
     def _compute_committee_count(self):
-        Committee = self.env['beast.committee']
+        Committee = self.env['beast.committee'].sudo()
         for rec in self:
-            eids = rec.evaluation_ids.ids
+            eids = rec.sudo().evaluation_ids.ids
             rec.committee_count = Committee.search_count(
                 [('evaluation_id', 'in', eids)]) if eids else 0
 
@@ -80,16 +85,21 @@ class BeastProcRequest(models.Model):
         return {
             'type': 'ir.actions.act_window', 'name': 'Committee Reviews',
             'res_model': 'beast.committee', 'view_mode': 'tree,form',
-            'domain': [('evaluation_id', 'in', self.evaluation_ids.ids)],
+            'domain': [('evaluation_id', 'in', self.sudo().evaluation_ids.ids)],
         }
 
     # ---- Action HQ contributions ----
     def _hq_actions(self):
         acts = super()._hq_actions()
-        if self.evaluation_ids:
-            acts.append({'key': 'evaluation_workspace',
-                         'name': _('Open Evaluation Workspace'),
-                         'group': _('Evaluation'), 'sequence': 50})
+        if self.sudo().evaluation_ids:
+            # opening the evaluation workspace reads beast.evaluation, which is
+            # gated to eval roles — only offer it to users who can read it
+            can_read_eval = self.env['beast.evaluation'].check_access_rights(
+                'read', raise_exception=False)
+            if can_read_eval:
+                acts.append({'key': 'evaluation_workspace',
+                             'name': _('Open Evaluation Workspace'),
+                             'group': _('Evaluation'), 'sequence': 50})
             if self.committee_count:
                 acts.append({'key': 'committees',
                              'name': _('Committee Reviews (%d)')

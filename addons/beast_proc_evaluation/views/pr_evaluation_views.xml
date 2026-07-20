@@ -24,6 +24,7 @@
             </xpath>
             <xpath expr="//page[@name='page_approvals']" position="after">
                 <page string="Evaluation" name="page_evaluation"
+                      groups="beast_proc_core.group_role_tender_admin,beast_proc_core.group_role_bid_opener,beast_proc_core.group_role_committee_chair,beast_proc_core.group_role_committee_secretary,beast_proc_core.group_role_technical_evaluator,beast_proc_core.group_role_commercial_evaluator,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
                       attrs="{'invisible': [('evaluation_count', '=', 0)]}">
                     <field name="evaluation_count" invisible="1"/>
                     <field name="evaluation_ids" readonly="1" nolabel="1">
