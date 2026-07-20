@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- ==========================================================
+             Vendor performance KPI sets — Procurement Policy §5.4.
+             The vendor scorecard engine (beast.vendor.scorecard) reads
+             these as its criteria. Seeded PUBLISHED (weights total 100);
+             a version that has scored a vendor locks — change via New
+             Version. Triggers (PO closure, serious NCR, quarterly /
+             anniversary) are already wired in beast_proc_delivery.
+             ========================================================== -->
+
+        <!-- Post-Event evaluation (within 30 days of completion) E1–E9 -->
+        <record id="kpi_post_event" model="beast.vendor.kpi.template">
+            <field name="name">Post-Event Vendor Evaluation (Policy §5.4.3)</field>
+            <field name="state">published</field>
+        </record>
+        <record id="kpi_pe_e1" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_post_event"/>
+            <field name="criterion">E1 Delivery &amp; Timeliness</field><field name="weight">20</field>
+        </record>
+        <record id="kpi_pe_e2" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_post_event"/>
+            <field name="criterion">E2 Quality of Goods &amp; Services</field><field name="weight">20</field>
+        </record>
+        <record id="kpi_pe_e3" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_post_event"/>
+            <field name="criterion">E3 Contract &amp; Compliance</field><field name="weight">15</field>
+        </record>
+        <record id="kpi_pe_e4" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_post_event"/>
+            <field name="criterion">E4 Subcontractor Management</field><field name="weight">10</field>
+        </record>
+        <record id="kpi_pe_e5" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_post_event"/>
+            <field name="criterion">E5 Customer Service &amp; Relationship Management</field><field name="weight">10</field>
+        </record>
+        <record id="kpi_pe_e6" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_post_event"/>
+            <field name="criterion">E6 Health, Safety &amp; Environment</field><field name="weight">10</field>
+        </record>
+        <record id="kpi_pe_e7" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_post_event"/>
+            <field name="criterion">E7 Commercial Management</field><field name="weight">5</field>
+        </record>
+        <record id="kpi_pe_e8" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_post_event"/>
+            <field name="criterion">E8 Innovation &amp; Continuous Improvement</field><field name="weight">5</field>
+        </record>
+        <record id="kpi_pe_e9" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_post_event"/>
+            <field name="criterion">E9 Saudization &amp; Manpower Compliance</field><field name="weight">5</field>
+        </record>
+
+        <!-- Annual evaluation (end of event calendar year) A1–A8 -->
+        <record id="kpi_annual" model="beast.vendor.kpi.template">
+            <field name="name">Annual Vendor Evaluation (Policy §5.4.4)</field>
+            <field name="state">published</field>
+        </record>
+        <record id="kpi_an_a1" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_annual"/>
+            <field name="criterion">A1 Cumulative Delivery Performance</field><field name="weight">20</field>
+        </record>
+        <record id="kpi_an_a2" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_annual"/>
+            <field name="criterion">A2 Cumulative Quality Performance</field><field name="weight">20</field>
+        </record>
+        <record id="kpi_an_a3" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_annual"/>
+            <field name="criterion">A3 Regulatory &amp; Contract Compliance</field><field name="weight">10</field>
+        </record>
+        <record id="kpi_an_a4" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_annual"/>
+            <field name="criterion">A4 Relationship &amp; Strategic Value</field><field name="weight">10</field>
+        </record>
+        <record id="kpi_an_a5" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_annual"/>
+            <field name="criterion">A5 HSE Record</field><field name="weight">10</field>
+        </record>
+        <record id="kpi_an_a6" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_annual"/>
+            <field name="criterion">A6 Commercial Performance</field><field name="weight">10</field>
+        </record>
+        <record id="kpi_an_a7" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_annual"/>
+            <field name="criterion">A7 Innovation &amp; Continuous Improvement</field><field name="weight">10</field>
+        </record>
+        <record id="kpi_an_a8" model="beast.vendor.kpi.template.line">
+            <field name="template_id" ref="kpi_annual"/>
+            <field name="criterion">A8 Local Content &amp; Saudization</field><field name="weight">10</field>
+        </record>
+    </data>
+</odoo>

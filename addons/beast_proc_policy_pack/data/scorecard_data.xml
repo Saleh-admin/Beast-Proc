@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- ==========================================================
+             Standard Tender Scorecard — Procurement Policy §3.4.
+             Technical pass mark 70/100 and the 60/40 combined split are
+             Policy-fixed (set here, locked at tender level per task #38).
+             Attach to tender workflows via
+             beast.workflow.route.allowed_template_ids.
+             ========================================================== -->
+        <record id="tpl_tender_standard" model="beast.evaluation.template">
+            <field name="code">PP-TENDER-STD</field>
+            <field name="name">Standard Tender Scorecard (Policy §3.4)</field>
+            <field name="methodology">Two-envelope technical/commercial evaluation per the Procurement Policy: technical pass 70/100, combined 60% technical / 40% commercial, sealed commercial opened only after technical qualification.</field>
+            <field name="technical_pass_threshold">70</field>
+            <field name="combined_weights">60,40</field>
+            <field name="response_template_code">RT-STANDARD</field>
+        </record>
+
+        <!-- Technical criteria T1–T9 (weights total 100) -->
+        <record id="crit_t1" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">technical</field><field name="section">Experience</field>
+            <field name="name">T1 Relevant Experience &amp; Track Record</field><field name="weight">20</field>
+        </record>
+        <record id="crit_t2" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">technical</field><field name="section">Methodology</field>
+            <field name="name">T2 Technical Approach &amp; Methodology</field><field name="weight">20</field>
+        </record>
+        <record id="crit_t3" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">technical</field><field name="section">Team</field>
+            <field name="name">T3 Staff Expertise &amp; Key Personnel</field><field name="weight">15</field>
+        </record>
+        <record id="crit_t4" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">technical</field><field name="section">HSE</field>
+            <field name="name">T4 Safety Record &amp; HSE Capability</field><field name="weight">15</field>
+        </record>
+        <record id="crit_t5" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">technical</field><field name="section">Assurance</field>
+            <field name="name">T5 Certification &amp; Process Assurance</field><field name="weight">5</field>
+        </record>
+        <record id="crit_t6" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">technical</field><field name="section">Quality</field>
+            <field name="name">T6 Quality of Goods and Services</field><field name="weight">10</field>
+        </record>
+        <record id="crit_t7" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">technical</field><field name="section">Service</field>
+            <field name="name">T7 Customer Service &amp; Client Management</field><field name="weight">5</field>
+        </record>
+        <record id="crit_t8" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">technical</field><field name="section">ESG</field>
+            <field name="name">T8 Sustainability &amp; ESG Practices</field><field name="weight">5</field>
+        </record>
+        <record id="crit_t9" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">technical</field><field name="section">Capacity</field>
+            <field name="name">T9 Scalability &amp; Operational Capacity</field><field name="weight">5</field>
+        </record>
+
+        <!-- Commercial criteria C1–C5 (weights total 100) -->
+        <record id="crit_c1" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">commercial</field><field name="section">Price</field>
+            <field name="name">C1 Price Competitiveness</field><field name="weight">60</field>
+        </record>
+        <record id="crit_c2" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">commercial</field><field name="section">Terms</field>
+            <field name="name">C2 Commercial Terms &amp; Conditions</field><field name="weight">10</field>
+        </record>
+        <record id="crit_c3" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">commercial</field><field name="section">Local Content</field>
+            <field name="name">C3 Saudization &amp; Local Content</field><field name="weight">10</field>
+        </record>
+        <record id="crit_c4" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">commercial</field><field name="section">Transparency</field>
+            <field name="name">C4 Pricing Clarity &amp; Breakdown</field><field name="weight">10</field>
+        </record>
+        <record id="crit_c5" model="beast.evaluation.template.criterion">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="kind">commercial</field><field name="section">Strategic</field>
+            <field name="name">C5 Value Added &amp; Strategic Partnership Potential</field><field name="weight">10</field>
+        </record>
+
+        <!-- Two committees (weights total 100): Technical rules (higher
+             weight = primary shareholder), Commercial evaluated after. -->
+        <record id="com_technical" model="beast.evaluation.template.committee">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="name">Technical Evaluation Committee</field>
+            <field name="committee_type">Technical</field>
+            <field name="weight">60</field>
+            <field name="quorum_count">3</field>
+            <field name="is_approving" eval="True"/>
+            <field name="reviewer_role_xmlid">beast_proc_core.group_role_technical_evaluator</field>
+        </record>
+        <record id="com_commercial" model="beast.evaluation.template.committee">
+            <field name="template_id" ref="tpl_tender_standard"/>
+            <field name="name">Commercial Evaluation Committee</field>
+            <field name="committee_type">Commercial</field>
+            <field name="weight">40</field>
+            <field name="quorum_count">3</field>
+            <field name="is_approving" eval="True"/>
+            <field name="reviewer_role_xmlid">beast_proc_core.group_role_commercial_evaluator</field>
+        </record>
+    </data>
+</odoo>
