@@ -27,22 +27,6 @@ class BeastBudgetClearWizard(models.TransientModel):
                 res['arch'])
         return res
 
-    @api.onchange('gl_account_id')
-    def _onchange_gl_fill_static(self):
-        """When FP&A picks the GL, immediately reflect the GL's static
-        dimension defaults on the wizard's coordinate fields (fill-empty) so the
-        derivation is visible before applying — the same values the line
-        write-back will set."""
-        for wizard in self:
-            if not wizard.gl_account_id:
-                continue
-            resolved = self.env['beast.fd.rule'].resolve_line(
-                gl_account=wizard.gl_account_id)
-            for lvl in (1, 2):
-                field = 'analytic_account_ids_level_%d' % lvl
-                spec = resolved.get(lvl)
-                if spec and spec.get('default') and not wizard[field]:
-                    wizard[field] = spec['default']
 
     model_name = fields.Char(
         string='Source Model', required=True,
