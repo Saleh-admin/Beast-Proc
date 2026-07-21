@@ -70,8 +70,9 @@ class TestCommitteeSurveys(TransactionCase):
         self.assertAlmostEqual(eng.score, 90.0)
 
     def test_autogen_propagates_template_surveys_to_committee(self):
-        # add a vendor survey to the seeded EVT-HIGH technical committee
-        tmpl = self.env.ref('beast_proc_evaluation.evt_high')
+        # add a vendor survey to the HIGH-pool default template's technical
+        # committee (now the policy scorecard PP-TENDER-STD)
+        tmpl = self.env.ref('beast_proc_policy_pack.tpl_tender_standard')
         tech = tmpl.committee_ids.filtered(
             lambda c: c.committee_type == 'Technical')[:1]
         self.env['beast.evaluation.template.survey'].create({
@@ -120,7 +121,7 @@ class TestTemplateSuggestConfirm(TransactionCase):
         buyer = self._buyer()
         medium = self.env.ref('beast_proc_evaluation.evt_medium')
         pr = self.env['beast.proc.request'].create({
-            # HIGH pool would default to EVT-HIGH, but the requester suggests MEDIUM
+            # HIGH pool would default to PP-TENDER-STD, but the requester suggests EVT-MEDIUM
             'spend_pool_id': self.env.ref('beast_proc_core.spend_pool_high').id,
             'suggested_evaluation_template_id': medium.id})
         case = self.env['beast.sourcing.case'].create({'pr_id': pr.id})

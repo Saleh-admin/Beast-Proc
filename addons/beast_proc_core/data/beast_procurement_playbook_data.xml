@@ -27,7 +27,7 @@
             <field name="value_to">1000000</field>
             <field name="spend_pool_ids" eval="[(4, ref('spend_pool_medium'))]"/>
             <field name="committee_required" eval="True"/>
-            <field name="evaluation_template_code">EVT-MEDIUM</field>
+            <field name="evaluation_template_code">PP-TENDER-STD</field>
             <field name="required_doc_types">specification,quotation</field>
             <field name="description">Medium-value — competitive with committee.</field>
         </record>
@@ -39,7 +39,7 @@
             <field name="value_to">0</field>
             <field name="spend_pool_ids" eval="[(4, ref('spend_pool_high'))]"/>
             <field name="committee_required" eval="True"/>
-            <field name="evaluation_template_code">EVT-HIGH</field>
+            <field name="evaluation_template_code">PP-TENDER-STD</field>
             <field name="required_doc_types">scope_of_work,specification,quotation,justification</field>
             <field name="description">High-value — full committee, full document pack.</field>
         </record>

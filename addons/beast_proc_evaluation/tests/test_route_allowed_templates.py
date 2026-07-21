@@ -90,7 +90,7 @@ class TestRouteAllowedTemplates(TransactionCase):
             ev.with_user(self.buyer).action_apply_template()
 
     def test_autogen_clamps_conflicting_default_to_route_set(self):
-        # HIGH pool → playbook default EVT-HIGH; the route restricts to
+        # HIGH pool → playbook default PP-TENDER-STD; the route restricts to
         # tmpl_a, so auto-generation must clamp the default to the route set
         # (the workflow's authority wins) — and NOT trip the new constraint.
         high = self.env.ref('beast_proc_core.spend_pool_high')
