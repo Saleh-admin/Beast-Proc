@@ -22,7 +22,10 @@ baseline's ~45 nondeterministic demo-drift failures; all new tests green.
 - **Track A** (correctness) — A1 award-chair SoD + ruling-verdict gate · A2 PO close/completion
   wired · A3 frozen goalposts / quorum label / DoA seed stage-code / fast-track guardian gate.
 - **Track E** — E1a operational-addendum config · E1b cost-line model (Sheet-2 `Qty×Duration×Unit`)
-  + true-cost rollups.
+  + true-cost rollups · **E2** weighted commercial scorer (C1–C5, `is_price` criterion) +
+  anticipated-true-cost→C1 + lead-time criterion (commit `6800920`, zero-regression DIFF).
+  E2 follow-ups OPEN: default-scorecard wiring (`PP-TENDER-STD` vs `EVT-HIGH/MEDIUM` — policy
+  call) and seeding lead-time into the standard card (needs a TEC reweight).
 - **Batch F** — emergency path: procurement Raise-Emergency-Request wizard + ERR event-period
   link + auto-seeded fillable root-cause records.
 
@@ -94,10 +97,12 @@ Spec: `docs/TENDER_EVAL_REDESIGN.md` (Track E), `docs/POLICY_FIT_REVIEW_2026-07.
 
 ## 4. Workstream II — ANALYSIS & DECISIONS (parallel, non-code)
 
-- **DoA design decision (PARKED)** — `docs/PR_HUB_BLAST_RADIUS.md` B1 + memory
-  `beast-proc-doa-stage-design`. Policy §4.2.2: PR DoA = **Department-Head/delegate**, routed
-  by dept+value (PO/award value-band matrix is correct as-is). Decide: resolution-only change
-  (medium blast) vs stage merge (high blast). **Unblocks P1 DoA.**
+- **DoA design decision — LOCKED (policy-aligned, resolution-only).** See
+  `docs/WORKSTREAM_II_DECISIONS.md` §1. Keep stages; matrix `approver_source='department_head'`
+  (→ `pr.department_id.manager_id`) + standing `beast.doa.delegate` + requester-can't-approve
+  SoD invariant (V2608 line 358). Queued as the **P1-DoA batch**.
+- Full analysis specs (DoA, D2 external reviewers, methods/thresholds, SoD, deep-dives):
+  **`docs/WORKSTREAM_II_DECISIONS.md`**.
 - **D2 — external-reviewer access scope** (what external reviewers may see). **Unblocks E5.**
 - **D6 — ops-cost rate-catalog home** (festival `beast.event` vs addendum). Minor; unblocks
   the seeding detail of E-cost.
