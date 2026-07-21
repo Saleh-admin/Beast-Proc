@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'BEAST PROC Core',
-    'version': '14.0.1.0.1',
+    'version': '14.0.1.0.2',
     'category': 'BEAST PROC',
     'summary': 'Core framework: configuration engine, workflow engine, immutable audit & timeline, '
                'tasks/SLA, document controls, notifications, T-code registry, error standard',

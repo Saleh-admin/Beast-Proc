@@ -98,8 +98,7 @@ So "the existing M2o on the event we repurpose" = **`beast.tender.event.template
   `beast.cost.line` set) and **`anticipated_true_cost` = quoted total + operational_cost**.
   **D3 RESOLVED (2026-07-21):** true cost is NOT a winner-replacement — it feeds the
   **C1 Price Competitiveness** criterion's score (the existing `normalized_price` hook:
-  `lowest_true_cost / this_true_cost × 100`, `price_notes` basis). **Lead Time** becomes
-  its own weighted criterion (scored from the bid's delivery lead time). The **technical
+  `lowest_true_cost / this_true_cost × 100`, `price_notes` basis). The **technical
   criteria (T1–T9) are scored via the committee survey**. Everything combines through the
   existing criterion `kind/section/weight` engine + the **Technical 60% / Commercial 40%**
   combined weighting (policy §3.4.3). Highest Combined Final Score wins, subject to the
@@ -180,7 +179,6 @@ T9 Scalability & Operational Capacity 5% (T5–T7 share the remaining 20%).
 C1 Price Competitiveness 60% ← **Anticipated True Cost** (direct+indirect, whole-life) ·
 C2 Commercial Terms & Conditions 10% · C3 Saudization & Local Content 10% ·
 C4 Pricing Clarity & Breakdown · C5 Value-Added & Strategic Partnership.
-**+ Lead Time** as an added weighted commercial criterion (user requirement).
 
 **Combined Final Score:** Technical **60%** / Commercial **40%**; highest wins subject to
 thresholds.
@@ -233,7 +231,7 @@ and the resulting true-cost ranking — so you can click through it.)*
   (portal login + record rules exposing PR key fields + scope-package docs). Confirm the
   approach (portal vs internal logins) and what exactly external reviewers may see.
 - **D3 — Winner rule. RESOLVED:** multi-criteria weighted (policy §3.4). True Cost →
-  C1 Price criterion; Lead Time → its own weighted criterion; technical (T1–T9) →
+  C1 Price criterion; technical (T1–T9) →
   committee survey; Combined = Technical 60% / Commercial 40%; min-70 technical + M1–M5
   pass/fail gates.
 - **D4 — Committee surveys. RESOLVED:** keep — the survey is the technical scorer. Only

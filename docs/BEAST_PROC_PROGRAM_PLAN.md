@@ -23,9 +23,9 @@ baseline's ~45 nondeterministic demo-drift failures; all new tests green.
   wired · A3 frozen goalposts / quorum label / DoA seed stage-code / fast-track guardian gate.
 - **Track E** — E1a operational-addendum config · E1b cost-line model (Sheet-2 `Qty×Duration×Unit`)
   + true-cost rollups · **E2** weighted commercial scorer (C1–C5, `is_price` criterion) +
-  anticipated-true-cost→C1 + lead-time criterion (commit `6800920`, zero-regression DIFF).
-  E2 follow-ups OPEN: default-scorecard wiring (`PP-TENDER-STD` vs `EVT-HIGH/MEDIUM` — policy
-  call) and seeding lead-time into the standard card (needs a TEC reweight).
+  anticipated-true-cost→C1 (commit `6800920`). Default competitive scorecard repointed to
+  `PP-TENDER-STD` (migration `14.0.1.0.2` + playbook seed, commit `5a06a52`). Lead time
+  dropped — not a distinct policy criterion (user decision).
 - **Batch F** — emergency path: procurement Raise-Emergency-Request wizard + ERR event-period
   link + auto-seeded fillable root-cause records.
 

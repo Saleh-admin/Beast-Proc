@@ -46,7 +46,7 @@ inside* the existing gate, not as new PR stages.
 
 - **Track E**: operational addendum, spend-classification cost sheet, cost lines, event
   ops-cost rate catalog, true-cost rollups, C1←true-cost, **C2–C5 commercial scorer**,
-  Lead-Time criterion, M1–M5 gate, committee-survey technical scoring, external reviewers
+  M1–M5 gate, committee-survey technical scoring, external reviewers
   + reviewer portal. All on `tender.event`/`evaluation`/`bid.submission`/`ranking.line`/
   `committee`. The PR sees only: the existing `tender_event_ids`/`evaluation_ids` links and
   the existing `evaluation`-stage exit gate (which already reads eval-locked + committee-

@@ -87,7 +87,7 @@ DoA modelling, executive/committee authorities, and several missing sub-engines
 
 ## How Track E interacts
 
-- **Closes:** C1 ← true cost (direct+indirect); Lead Time as a criterion; keeps sealed
+- **Closes:** C1 ← true cost (direct+indirect); keeps sealed
   envelopes/committee/COI; external reviewers + category-package docs are net-new.
 - **Track E MUST be extended** to: (a) **score C2–C5** (commercial-criteria scorer) — else
   gap #1 persists for four criteria; (b) build the **M1–M5 gate** as a real mechanism

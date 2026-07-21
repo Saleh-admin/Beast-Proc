@@ -47,14 +47,6 @@ class TestCommercialScorer(TransactionCase):
         # price ratio 80 * 0.60 + C2 (unscored=0) * 0.40 = 48.0
         self.assertAlmostEqual(score, 48.0, places=2)
 
-    def test_lead_time_criterion_participates(self):
-        # lead time as its own weighted commercial criterion (user requirement)
-        self._crit('C1 Price', 'commercial', 70.0, is_price=True)
-        self._crit('Lead Time', 'commercial', 30.0)
-        score = self.ev._commercial_score(self.inv, price=100.0, lowest=100.0)
-        # price ratio 100 * 0.70 + lead time (unscored=0) * 0.30 = 70.0
-        self.assertAlmostEqual(score, 70.0, places=2)
-
     def test_is_price_copied_by_apply_template(self):
         tmpl = self.env['beast.evaluation.template'].sudo().create({
             'code': 'CS-TMPL', 'name': 'CS Template',
