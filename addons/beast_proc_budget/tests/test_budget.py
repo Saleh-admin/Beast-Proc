@@ -112,13 +112,22 @@ class TestBudgetClearance(TestBudgetBase):
         line = version.line_ids
         aa = self.env['account.analytic.account'].create({'name': 'BUD-AA-1'})
         line.analytic_account_ids_level_1 = aa
-        # set line value must match; empty levels are wildcards
+        # GL-PRIMARY (default): budgets are keyed by GL — an analytic account
+        # on the line does NOT gate the match (AAs record actuals). A GL match
+        # holds regardless of the given analytic value.
         self.assertTrue(line.matches(self.gl_account, 'OU-EVENTS', {1: aa}))
+        self.assertTrue(line.matches(self.gl_account, 'OU-EVENTS', {1: False}))
+        # a different GL never matches (GL is the gate)
+        other_gl = self.env['account.account'].create({
+            'code': 'OTHERGL', 'name': 'Other GL',
+            'user_type_id': self.gl_account.user_type_id.id,
+            'company_id': self.env.company.id})
+        self.assertFalse(line.matches(other_gl, 'OU-EVENTS', {1: aa}))
+        # "otherwise specified": with aa_gating ON, the analytic account gates
+        self.Param.set_param('beast_budget.aa_gating', 'True')
         self.assertFalse(line.matches(self.gl_account, 'OU-EVENTS', {1: False}))
-        # configured key subset: only level 2 keys the budget → level 1 ignored
-        self.Param.set_param('beast_budget.key_levels', '2')
-        self.assertTrue(line.matches(self.gl_account, 'OU-EVENTS', {}))
-        self.Param.set_param('beast_budget.key_levels', '1,2,3')
+        self.assertTrue(line.matches(self.gl_account, 'OU-EVENTS', {1: aa}))
+        self.Param.set_param('beast_budget.aa_gating', 'False')
 
     # ------------------------------------------------------------------
     # External mode (Day-1 default, D10)

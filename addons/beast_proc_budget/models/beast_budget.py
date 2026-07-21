@@ -343,6 +343,15 @@ class BeastBudgetLine(models.Model):
         return fulls + partials
 
     @api.model
+    def _aa_gating(self):
+        """Whether analytic accounts GATE budget matching (exclude a
+        mismatching line). Default OFF — budgets are keyed by GL; AAs record
+        actuals and only tiebreak WITHIN the same GL (rank scoring). Turn on
+        via beast_budget.aa_gating for deployments that budget per analytic."""
+        return self.env['ir.config_parameter'].sudo().get_param(
+            'beast_budget.aa_gating', 'False') in ('True', 'true', '1')
+
+    @api.model
     def _get_key_levels(self):
         """The configured dimension-subset key (D10/A9) — which analytic
         levels participate in budget matching. Registry-driven, never
@@ -423,18 +432,31 @@ class BeastBudgetLine(models.Model):
                 notes.append(_('Budget version %s auto-created.')
                              % version.code)
 
-        # 2. MATCH first
+        # 2. MATCH first — GL is the primary key. With a GL supplied, match a
+        #    line carrying that EXACT GL (never borrow a wildcard/AA-only line);
+        #    if none exists, fall through to CREATE a GL-keyed line. Only when
+        #    NO GL is supplied do we fall back to an explicit analytic match.
         level_values = {}
         if aa1:
             level_values[1] = aa1
         if aa2:
             level_values[2] = aa2
-        line = next(
-            (l for l in version.line_ids
-             if l.matches(gl_account=gl_account, level_values=level_values)
-             and (l.gl_account_id or l.analytic_account_ids_level_1
-                  or l.analytic_account_ids_level_2)),
-            None)
+        gl_id = gl_account.id if hasattr(gl_account, 'id') else gl_account
+        candidates = [
+            l for l in version.line_ids
+            if l.matches(gl_account=gl_account, level_values=level_values)
+            and (l.gl_account_id or l.analytic_account_ids_level_1
+                 or l.analytic_account_ids_level_2)]
+        if gl_id:
+            line = next((l for l in candidates
+                         if l.gl_account_id and l.gl_account_id.id == gl_id),
+                        None)
+        else:
+            line = next(
+                (l for l in candidates
+                 if (not aa1 or l.analytic_account_ids_level_1 == aa1)
+                 and (not aa2 or l.analytic_account_ids_level_2 == aa2)),
+                None)
         if line is not None:
             return line, 'matched', notes
 
@@ -534,13 +556,20 @@ class BeastBudgetLine(models.Model):
             return False
         if self.org_unit_ref and self.org_unit_ref != org_unit_ref:
             return False
-        for level in self._get_key_levels():
-            line_value = getattr(self, 'analytic_account_ids_level_%d' % level)
-            if not line_value:
-                continue  # wildcard
-            given = level_values.get(level, level_values.get(str(level)))
-            if line_value.id != _rid(given):
-                return False
+        # Budgets are keyed by GL; analytic accounts RECORD ACTUALS and do NOT
+        # gate the match by default — they only tiebreak WITHIN the same GL
+        # (rank_candidates scoring). Set beast_budget.aa_gating=True to make an
+        # analytic account on the budget line exclusionary ("unless otherwise
+        # specified").
+        if self._aa_gating():
+            for level in self._get_key_levels():
+                line_value = getattr(
+                    self, 'analytic_account_ids_level_%d' % level)
+                if not line_value:
+                    continue  # wildcard
+                given = level_values.get(level, level_values.get(str(level)))
+                if line_value.id != _rid(given):
+                    return False
         return True
 
 

@@ -217,8 +217,13 @@ class TestBudgetLineAutoGeneration(TransactionCase):
         self.today = fields.Date.context_today(env['res.users'].browse(env.uid))
         self.aa1 = env['account.analytic.account'].create(
             {'name': 'AUTO BU', 'code': 'AUTO-BU'})
-        self.gl = env['account.account'].search(
-            [('user_type_id', '!=', False)], limit=1)
+        # a DEDICATED GL (never a pre-existing account) so find-or-create has no
+        # matching budget line to collide with — GL is the primary budget key,
+        # so the test GL must be unique to assert the CREATE path deterministically.
+        self.gl = env['account.account'].create({
+            'code': 'AUTOGL01', 'name': 'AUTO Expense GL',
+            'user_type_id': env.ref('account.data_account_type_expenses').id,
+            'company_id': env.company.id})
         self.position = env['account.budget.post'].create({
             'name': 'AUTO Opex Position',
             'account_ids': [(6, 0, self.gl.ids)],
