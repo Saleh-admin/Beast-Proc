@@ -95,6 +95,13 @@ class BeastTenderEvent(models.Model):
         'beast.response.template', string='Response Template', tracking=True,
         help="Published, versioned response template — required before "
              "release; frozen (hashed) at release.")
+    operational_addendum_id = fields.Many2one(
+        'beast.operational.addendum', string='Operational Addendum',
+        tracking=True,
+        help="The cost-sheet RFP definition (qualitative questions + the "
+             "spend-classification cost structure) this event bids against — "
+             "set here at the event level. The Track-E successor to the "
+             "response template; the redesigned bidding page renders from it.")
     state = fields.Selection(
         TENDER_STATES, default='draft', required=True, index=True,
         tracking=True, copy=False,

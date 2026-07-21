@@ -287,6 +287,8 @@
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                         <group string="Content &amp; Deadlines (frozen at release)">
+                            <field name="operational_addendum_id"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'approved_release'))]}"/>
                             <field name="template_id"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'approved_release'))]}"/>
                             <field name="submission_deadline"
