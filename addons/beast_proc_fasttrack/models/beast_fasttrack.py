@@ -463,6 +463,22 @@ class BeastFastTrack(models.Model):
                     required_action=_('Fast Track applies to workflow-governed '
                                       'transactions only.'),
                     reference=rec.reference)
+            # Merge plan 7.2: the Guardian oversight is a real gate, not
+            # advisory — when Guardians were alerted, the rule's ack_mode
+            # (any / lead / all) must be satisfied BEFORE the transaction is
+            # redirected. Fast Tracks with no Guardian assignment carry no
+            # alerts and are unaffected.
+            if rec.guardian_alert_ids and not rec.guardian_ack_satisfied:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('the assigned Guardians have not acknowledged '
+                             'this Fast Track skip (ack mode: %s).')
+                           % (rec.guardian_rule_id.ack_mode or 'any'),
+                    required_action=_('Wait for the required Guardian '
+                                      'acknowledgement(s) before redirecting '
+                                      'the transaction.'),
+                    owner=_('Guardian'),
+                    reference=rec.reference)
             # Protected stages are enforced by the engine — never reimplemented here.
             instance.skip_to(rec.target_stage_code, fast_track=rec,
                              reason=rec.justification)

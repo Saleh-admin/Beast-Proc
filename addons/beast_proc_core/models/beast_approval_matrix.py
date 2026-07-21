@@ -54,14 +54,22 @@ class BeastApprovalMatrix(models.Model):
                    'claimable tickets)'),
         ('sequential', 'Sequential — every approver, in order'),
         ('parallel', 'Parallel — every approver, any order'),
-        ('quorum', 'Quorum'),
+        ('quorum', 'Quorum — enforced as Parallel (all approve)'),
     ], default='single', required=True,
         help="Single + a role = an OPEN ticket every role member sees and "
              "may CLAIM; single + a named user = an assigned approval. "
              "Sequential/parallel chains require every listed approver. "
              "When several rows match one stage, the STRICTEST mode wins "
-             "(any sequential row makes the whole request a chain).")
-    quorum_count = fields.Integer(default=0)
+             "(any sequential row makes the whole request a chain). "
+             "NOTE: Quorum is enforced as PARALLEL (all matched approvers "
+             "decide) — the underlying Approvals app carries a minimum only "
+             "at category level, never per request, so a per-request N-of-M "
+             "cannot be honored; quorum_count below is informational only.")
+    quorum_count = fields.Integer(
+        default=0,
+        help="Informational only: the underlying Approvals engine cannot "
+             "enforce a per-request quorum, so a Quorum row behaves as "
+             "Parallel (every matched approver decides).")
     # Resolution: role first, explicit user as migrated-seed fallback
     approver_group_id = fields.Many2one(
         'res.groups', string='Approver Role',

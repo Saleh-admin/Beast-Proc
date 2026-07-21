@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="view_beast_operational_addendum_tree" model="ir.ui.view">
+        <field name="name">beast.operational.addendum.tree</field>
+        <field name="model">beast.operational.addendum</field>
+        <field name="arch" type="xml">
+            <tree string="Operational Addenda"
+                  decoration-muted="state == 'archived'"
+                  decoration-success="state == 'published'">
+                <field name="name"/>
+                <field name="code"/>
+                <field name="rfp_title"/>
+                <field name="version"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_operational_addendum_form" model="ir.ui.view">
+        <field name="name">beast.operational.addendum.form</field>
+        <field name="model">beast.operational.addendum</field>
+        <field name="arch" type="xml">
+            <form string="Operational Addendum">
+                <header>
+                    <button name="action_publish" type="object" string="Publish"
+                            class="btn-primary"
+                            attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                    <button name="action_new_version" type="object"
+                            string="New Version"
+                            attrs="{'invisible': [('state', '=', 'draft')]}"/>
+                    <button name="action_archive_addendum" type="object"
+                            string="Archive"
+                            attrs="{'invisible': [('state', '=', 'archived')]}"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,published,archived"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" placeholder="Addendum name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="rfp_title"/>
+                            <field name="category_package_code"/>
+                            <field name="version"/>
+                        </group>
+                        <group>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="category_description"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Questions" name="questions">
+                            <field name="question_ids">
+                                <tree editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="question_type"/>
+                                    <field name="selection_options"
+                                           attrs="{'column_invisible': [('parent.state', '!=', 'draft')]}"/>
+                                    <field name="envelope"/>
+                                    <field name="section"/>
+                                    <field name="mandatory"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Spend Classifications" name="classifications">
+                            <field name="classification_ids">
+                                <tree editable="bottom">
+                                    <field name="sequence" widget="handle"/>
+                                    <field name="name"/>
+                                    <field name="spend_pool_id"/>
+                                    <field name="code"/>
+                                </tree>
+                                <form string="Spend Classification">
+                                    <group>
+                                        <field name="name"/>
+                                        <field name="spend_pool_id"/>
+                                        <field name="code"/>
+                                    </group>
+                                    <field name="line_ids">
+                                        <tree editable="bottom">
+                                            <field name="sequence" widget="handle"/>
+                                            <field name="name"/>
+                                            <field name="catalogue_item_id"/>
+                                            <field name="uom_id"/>
+                                        </tree>
+                                    </field>
+                                </form>
+                            </field>
+                        </page>
+                        <page string="Preview" name="preview">
+                            <field name="preview_text" readonly="1" nolabel="1"/>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_operational_addendum" model="ir.actions.act_window">
+        <field name="name">Operational Addenda</field>
+        <field name="res_model">beast.operational.addendum</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create an operational addendum</p>
+            <p>The reusable RFP definition (questions + spend-classification cost
+               structure) vendors bid against — the cost-sheet successor to the
+               response template.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_operational_addendum"
+              name="Operational Addenda (ZTND)"
+              parent="beast_proc_core.menu_beast_root"
+              action="action_beast_operational_addendum" sequence="58"/>
+
+</odoo>

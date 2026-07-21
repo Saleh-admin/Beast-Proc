@@ -340,19 +340,29 @@ class BeastCommittee(models.Model):
                                             rec.quorum_count))
         return True
 
-    def _assert_chair(self, what):
-        """APR-001 unless the acting user is THE active chair (su exempt)."""
+    def _chair_user_ids(self):
+        """The users entitled to act AS this committee's chair: the active
+        chair member(s) plus an active delegated member (flow 9.10).
+
+        Single source of truth for "who is the chair" — consumed by the
+        committee's own chair gate AND by the award endorsement gate
+        (beast_proc_award) so both agree on chair identity."""
         self.ensure_one()
-        if self.env.su or self.env.user.has_group(
-                'beast_proc_core.group_beast_admin'):
-            return
         chair = self.member_ids.filtered(
             lambda m: m.role == 'chair' and m.active)
         allowed = chair.mapped('user_id')
         # a delegated member acts with the chair's level of access
         if self.delegate_member_id and self.delegate_member_id.active:
             allowed |= self.delegate_member_id.user_id
-        if self.env.user not in allowed:
+        return allowed
+
+    def _assert_chair(self, what):
+        """APR-001 unless the acting user is THE active chair (su exempt)."""
+        self.ensure_one()
+        if self.env.su or self.env.user.has_group(
+                'beast_proc_core.group_beast_admin'):
+            return
+        if self.env.user not in self._chair_user_ids():
             self._raise(
                 'APR-001',
                 _('%s is reserved to the committee chairperson (or a '

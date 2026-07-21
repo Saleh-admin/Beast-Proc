@@ -362,6 +362,51 @@ class TestAward(TransactionCase):
         award.with_user(self.chair).action_endorse()
         self.assertEqual(award.state, 'endorsed')
 
+    def test_endorse_requires_the_actual_committee_chair(self):
+        """Holding the Chair ROLE is not enough — when the lead committee
+        names a chair member, only that chair (or delegate) may endorse.
+        Guards the previously-dead chair-identity check (SoD)."""
+        group = lambda x: self.env.ref(x).id  # noqa: E731
+        other_chair = self.env['res.users'].create({
+            'name': 'AWD Other Chair', 'login': 'awd_other_chair',
+            'email': 'awd_other_chair@beast.test',
+            'groups_id': [(6, 0, [
+                group('base.group_user'),
+                group('beast_proc_core.group_beast_user'),
+                group('beast_proc_core.group_role_committee_chair')])],
+        })
+        # self.chair becomes THE chair member of the lead committee
+        self.env['beast.committee.member'].sudo().create({
+            'committee_id': self.committee.id,
+            'user_id': self.chair.id, 'role': 'chair'})
+        award = self._recommendable_award()
+        award.with_user(self.buyer).action_recommend()
+        # other_chair holds the role group but is NOT this committee's chair
+        with self.assertRaises(BeastProcError) as err:
+            award.with_user(other_chair).action_endorse()
+        self.assertIn('APR-001', str(err.exception))
+        # the real committee chair can endorse
+        award.with_user(self.chair).action_endorse()
+        self.assertEqual(award.state, 'endorsed')
+
+    def test_rejected_ruling_committee_blocks_award(self):
+        """The binding engagement ruling vote is not decorative: a REJECTED
+        ruling committee blocks award readiness."""
+        self.committee.sudo().write({
+            'evaluation_id': self.evaluation.id,
+            'is_approving': True, 'weight': 100.0,
+            'decision': 'rejected', 'state': 'closed'})
+        self.evaluation.invalidate_cache()
+        self.assertEqual(self.evaluation.engagement_verdict, 'rejected')
+        with self.assertRaises(BeastProcError) as err:
+            self.award.with_user(self.buyer).action_propose()
+        self.assertIn('APR-001', str(err.exception))
+        # clearing the rejection (approve) lets the award proceed
+        self.committee.sudo().write({'decision': 'approved'})
+        self.evaluation.invalidate_cache()
+        self.award.with_user(self.buyer).action_propose()
+        self.assertEqual(self.award.state, 'draft')
+
     # ------------------------------------------------------------------
     # Submit → PR 'awarded' approval stage auto-opens the matrix request;
     # the approval decision locks the award (THE final authority step, D9)

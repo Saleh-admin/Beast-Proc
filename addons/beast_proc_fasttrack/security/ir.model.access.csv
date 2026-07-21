@@ -25,3 +25,6 @@ access_beast_breach_register_admin,beast.breach.register admin,model_beast_breac
 access_beast_err_user,beast.err user,model_beast_err,beast_proc_core.group_beast_user,1,0,0,0
 access_beast_err_guardian,beast.err guardian,model_beast_err,beast_proc_core.group_role_guardian,1,1,1,0
 access_beast_err_admin,beast.err admin,model_beast_err,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_err_reason_user,beast.err.reason user,model_beast_err_reason,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_err_reason_guardian,beast.err.reason guardian,model_beast_err_reason,beast_proc_core.group_role_guardian,1,1,1,1
+access_beast_err_reason_admin,beast.err.reason admin,model_beast_err_reason,beast_proc_core.group_beast_admin,1,1,1,1

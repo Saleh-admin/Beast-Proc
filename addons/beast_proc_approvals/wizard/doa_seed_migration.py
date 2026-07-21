@@ -18,9 +18,11 @@ class BeastDoaSeedMigration(models.TransientModel):
     _description = 'Migrate hr.department.approver to the PR-level approval matrix'
 
     target_stage_code = fields.Char(
-        default='award', required=True,
-        help="PR-lifecycle stage receiving the migrated authorities. Default: award — "
-             "the final authority step (D9).")
+        default='awarded', required=True,
+        help="PR-lifecycle stage receiving the migrated authorities. Default: "
+             "awarded — the PR's is_approval award stage (the final authority "
+             "step, D9). Must match the live workflow stage code or migrated "
+             "rows never resolve.")
     dry_run = fields.Boolean(default=True, help="Report without creating rows.")
     report = fields.Text(readonly=True)
     migrated_count = fields.Integer(readonly=True)

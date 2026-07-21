@@ -73,9 +73,15 @@
                             groups="beast_proc_core.group_role_po_issuer"
                             attrs="{'invisible': [('state', '!=', 'po_created')]}"
                             help="Only Procurement can transmit/commit: confirms the PO through the merged guard (issuer role + contract gate re-check), then marks the control issued. Audited PO-ISSUED."/>
+                    <button name="action_confirm_completion" type="object"
+                            string="Confirm Completion" class="btn-primary"
+                            groups="beast_proc_core.group_role_business_approver,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('state', 'not in', ('issued', 'acknowledged')), ('completion_confirmed_by_id', '!=', False)]}"
+                            help="The business owner confirms the PO scope is complete — required before the PO control can close (merge plan 5.3)."/>
                     <button name="action_close" type="object" string="Close"
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_po_issuer,beast_proc_core.group_beast_admin"
-                            attrs="{'invisible': [('state', 'not in', ('issued', 'acknowledged'))]}"/>
+                            attrs="{'invisible': ['|', ('state', 'not in', ('issued', 'acknowledged')), ('completion_confirmed_by_id', '=', False)]}"
+                            help="Closes the PO control once the business owner has confirmed completion. (The delivery closure file can also close it as part of the full close-out.)"/>
                     <button name="action_cancel" type="object" string="Cancel"
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_po_issuer,beast_proc_core.group_beast_admin"
                             attrs="{'invisible': [('state', 'in', ('closed', 'cancelled'))]}"
@@ -131,12 +137,20 @@
                         </page>
                         <page string="Acknowledgement" name="ack">
                             <group>
-                                <group>
+                                <group string="Vendor Acknowledgement">
                                     <field name="acknowledged_at"/>
                                     <field name="acknowledged_by_ref"/>
-                                </group>
-                                <group>
+                                    <field name="ack_decision"/>
+                                    <field name="mobilization_date"/>
+                                    <field name="ack_note"
+                                           attrs="{'invisible': [('ack_decision', 'in', (False, 'accept'))]}"/>
                                     <field name="ack_token" groups="beast_proc_core.group_beast_admin"/>
+                                </group>
+                                <group string="Completion &amp; Open Balances">
+                                    <field name="completion_confirmed_by_id"/>
+                                    <field name="completion_confirmed_at"/>
+                                    <field name="open_qty_balance"/>
+                                    <field name="open_value_balance"/>
                                 </group>
                             </group>
                         </page>

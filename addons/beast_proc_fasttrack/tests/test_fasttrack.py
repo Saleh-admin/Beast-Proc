@@ -308,8 +308,27 @@ class TestFastTrackExecute(TestFastTrackBase):
         with self.assertRaises(BeastProcError):
             ft.with_user(self.requester).action_execute_skip()
 
+    def _ack_one_guardian(self, ft):
+        """Satisfy the default 'any' ack mode so the skip may execute."""
+        alert = ft.guardian_alert_ids[0]
+        alert.with_user(alert.guardian_user_id).action_acknowledge()
+
+    def test_skip_blocked_until_guardian_ack(self):
+        """Merge plan 7.2: an active Fast Track cannot redirect the
+        transaction until the assigned Guardians acknowledge."""
+        ft = self._activate(self._make_ft(target_stage_code='sealed'))
+        self.assertTrue(ft.guardian_alert_ids)
+        self.assertFalse(ft.guardian_ack_satisfied)
+        with self.assertRaises(BeastProcError) as cm:
+            ft.with_user(self.head).action_execute_skip()
+        self.assertEqual(cm.exception.beast_code, 'APR-001')
+        self._ack_one_guardian(ft)
+        ft.with_user(self.head).action_execute_skip()
+        self.assertTrue(self._audits(ft, 'FT-EXECUTE'))
+
     def test_skip_non_protected_stamps_timeline(self):
         ft = self._activate(self._make_ft(target_stage_code='sealed'))
+        self._ack_one_guardian(ft)
         ft.with_user(self.head).action_execute_skip()
         timeline = self.env['beast.workflow.instance'].get_timeline(
             'res.partner', self.record.id)
@@ -328,9 +347,37 @@ class TestFastTrackExecute(TestFastTrackBase):
         cross a protected stage."""
         ft = self._activate(self._make_ft(target_stage_code='done'))
         self.assertEqual(ft.state, 'active')
+        self._ack_one_guardian(ft)   # reach the engine's protected-stage check
         with self.assertRaises(BeastProcError):
             ft.with_user(self.head).action_execute_skip()
         self.assertEqual(self.instance.current_stage_id.code, 'submitted')
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestErrReasonRecords(TestFastTrackBase):
+    """Batch F — the Emergency Recovery Review is event-period-linked and
+    auto-seeds a fillable 'why it happened' record per emergency procurement;
+    it cannot close until each root cause is recorded."""
+
+    def test_err_seeds_reasons_and_gates_close(self):
+        event = self.env['beast.event'].create({
+            'name': 'SS Test Event',
+            'date_start': '2026-12-11', 'date_end': '2026-12-13'})
+        ft = self._make_ft()
+        err = self.env['beast.err'].create({
+            'event_id': event.id, 'fasttrack_ids': [(6, 0, ft.ids)]})
+        # auto-seeded one reason per EPA + event period linked
+        self.assertEqual(len(err.reason_line_ids), 1)
+        self.assertEqual(err.reason_line_ids.fasttrack_id, ft)
+        self.assertEqual(err.event_date_start, fields.Date.to_date('2026-12-11'))
+        self.assertEqual(err.event_date_end, fields.Date.to_date('2026-12-13'))
+        # close blocked until the root cause is recorded
+        with self.assertRaises(BeastProcError) as cm:
+            err.action_close_review(outcome='Recovered; documented.')
+        self.assertEqual(cm.exception.beast_code, 'ATT-001')
+        err.reason_line_ids.why_it_happened = 'Late scope change by the BU.'
+        err.action_close_review(outcome='Recovered; documented.')
+        self.assertEqual(err.state, 'closed')
 
 
 @tagged('post_install', '-at_install', 'beast_proc')

@@ -85,11 +85,26 @@ class BeastPoPortal(CustomerPortal):
             return request.not_found()
         error = None
         if request.httprequest.method == 'POST':
+            # sudo: audited model action on the asserted own control;
+            # attribution carries the portal.vendor identity. The vendor's
+            # acknowledgement DECISION (merge plan 5.3): accept records the
+            # mobilization date and acknowledges; clarify/reject keep the PO
+            # ISSUED and open a buyer worklist task.
+            identity = control._portal_identity()
+            decision = (post.get('decision') or 'accept').strip()
+            note = post.get('note') or ''
+            mobilization = post.get('mobilization_date') or False
             try:
-                # sudo: audited model action on the asserted own control;
-                # attribution carries the portal.vendor identity.
-                control.action_acknowledge(
-                    portal_identity=control._portal_identity())
+                if decision == 'clarify':
+                    control.action_ack_clarify(
+                        note=note, portal_identity=identity)
+                elif decision == 'reject':
+                    control.action_ack_reject(
+                        note=note, portal_identity=identity)
+                else:  # accept — also the legacy plain-acknowledge default
+                    control.action_ack_accept(
+                        portal_identity=identity,
+                        mobilization_date=mobilization)
             except BeastProcError as exc:
                 error = str(exc)
         return request.render(

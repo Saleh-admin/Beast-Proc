@@ -1330,6 +1330,17 @@ class BeastEvaluation(models.Model):
         return tech / total * 100.0, comm / total * 100.0
 
     def _combined_weights(self):
+        # Frozen goalposts win: once the tender froze the T/C split at release
+        # approval, an admin editing the live config param (or reconfiguring
+        # committee weights) cannot move the ranking weighting after release.
+        frozen = (self.tender_id.combined_weights or '').strip()
+        if frozen:
+            try:
+                parts = [float(p) for p in frozen.split(',')[:2]]
+                if len(parts) == 2 and parts[0] > 0 and parts[1] > 0:
+                    return parts[0], parts[1]
+            except (TypeError, ValueError):
+                pass
         split = self._committee_weight_split()
         if split:
             return split

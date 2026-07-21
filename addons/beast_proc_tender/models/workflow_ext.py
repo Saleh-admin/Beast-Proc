@@ -161,6 +161,19 @@ class BeastWorkflowInstance(models.Model):
                                           'chair endorsement.'),
                         owner=_('Committee Chairperson'),
                         reference=tender.reference)
+                # The engagement ruling vote is binding: a rejected engagement
+                # stops here rather than flowing on to award.
+                if evaluation.engagement_verdict == 'rejected':
+                    Error.raise_error(
+                        'TND-001',
+                        reason=_('The ruling committee %s REJECTED the '
+                                 'engagement — the PR cannot leave Evaluation '
+                                 'toward award.')
+                        % (evaluation.ruling_committee_id.display_name or '-'),
+                        required_action=_('Re-open the engagement decision or '
+                                          'close the PR as No Award.'),
+                        owner=_('Committee Chairperson'),
+                        reference=tender.reference)
         return super().advance(reason=reason, fast_track=fast_track)
 
 

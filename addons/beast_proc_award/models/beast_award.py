@@ -302,6 +302,14 @@ class BeastAward(models.Model):
                     _('committee %s is "%s" (must be Closed — Chair '
                       'endorsement of the closure pack)')
                     % (committee.display_name, committee.state))
+            # The tender-engagement RULING VOTE is binding: the highest-weight
+            # approving committee's head decides. A rejected engagement cannot
+            # proceed to award (the ruling vote is not decorative).
+            if evaluation.engagement_verdict == 'rejected':
+                blockers.append(
+                    _('the ruling committee %s REJECTED the engagement '
+                      '(binding verdict)')
+                    % (evaluation.ruling_committee_id.display_name or '-'))
             if blockers:
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
@@ -620,9 +628,11 @@ class BeastAward(models.Model):
     def action_endorse(self):
         """Committee Chair only — the chair of ``evaluation.committee_id``.
 
-        The Chair role group is always required; when the committee record
-        exposes a chair identity (``chair_user_id`` / ``chair_id``,
-        Phase 7), the acting user must BE that chair.
+        The Chair role group is always required; and when the lead committee
+        has a chair (its member row with ``role == 'chair'``, or an active
+        delegate) the acting user must BE that chair. Chair identity is
+        resolved through the committee's own ``_chair_user_ids`` helper so
+        the award and the committee never disagree on who the chair is.
         """
         self._assert_group('beast_proc_core.group_role_committee_chair',
                            _('Endorsing an award recommendation'),
@@ -630,21 +640,17 @@ class BeastAward(models.Model):
         for rec in self:
             rec._assert_state(('recommended',), _('Endorsing'))
             committee = rec.evaluation_id.sudo().committee_id
-            chair_user = None
-            for field in ('chair_user_id', 'chair_id'):
-                if committee and field in committee._fields:
-                    value = committee[field]
-                    chair_user = getattr(value, 'user_id', value) or None
-                    break
-            if (chair_user and chair_user._name == 'res.users'
-                    and self.env.user != chair_user
+            chair_users = (committee._chair_user_ids() if committee
+                           else self.env['res.users'])
+            if (chair_users and self.env.user not in chair_users
                     and not self.env.user.has_group(
                         'beast_proc_core.group_beast_admin')):
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
                     reason=_('only the chair of committee %s (%s) may '
                              'endorse this award recommendation.')
-                           % (committee.display_name, chair_user.name),
+                           % (committee.display_name,
+                              ', '.join(chair_users.mapped('name'))),
                     required_action=_('Route the endorsement to the '
                                       'committee chairperson.'),
                     owner=_('Committee Chairperson'),

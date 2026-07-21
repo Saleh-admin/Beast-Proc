@@ -35,7 +35,7 @@ class TestDoaSeedMigration(TransactionCase):
         row = self.env['beast.approval.matrix'].search([
             ('legacy_ref', '=', 'hr.department.approver,%d' % self.legacy.id)])
         self.assertEqual(len(row), 1)
-        self.assertEqual(row.stage_code, 'award')                      # D9: final authority step
+        self.assertEqual(row.stage_code, 'awarded')                    # D9: the PR's real is_approval award stage
         self.assertEqual(row.department_id, self.dept)
         self.assertEqual(row.value_from, 1000)
         self.assertEqual(row.value_to, 250000)

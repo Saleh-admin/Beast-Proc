@@ -30,6 +30,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/invite_vendor_wizard_views.xml',
         'wizard/recommend_vendor_pr_ext_views.xml',
         'views/tender_views.xml',
+        'views/operational_addendum_views.xml',
         'views/pr_vendor_recommendation_views.xml',
         'views/pr_tender_views.xml',
         'views/portal_templates.xml',

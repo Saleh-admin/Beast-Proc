@@ -39,13 +39,34 @@
                         until this review is completed.
                     </div>
                     <group>
-                        <field name="event_id"/>
-                        <field name="fasttrack_ids" widget="many2many_tags"/>
+                        <group>
+                            <field name="event_id"/>
+                            <field name="fasttrack_ids" widget="many2many_tags"/>
+                        </group>
+                        <group string="Event Period">
+                            <field name="event_date_start"/>
+                            <field name="event_date_end"/>
+                        </group>
+                    </group>
+                    <group string="Why the Emergency Happened (root cause per request — mandatory)">
+                        <field name="reason_line_ids" nolabel="1"
+                               attrs="{'readonly': [('state', '=', 'closed')]}">
+                            <tree editable="bottom">
+                                <field name="fasttrack_id"/>
+                                <field name="pr_id"/>
+                                <field name="justification"/>
+                                <field name="root_cause"/>
+                                <field name="was_preventable"/>
+                                <field name="why_it_happened"
+                                       required="1"/>
+                                <field name="corrective_action"/>
+                            </tree>
+                        </field>
                     </group>
                     <group string="Recovery Review Outcome (mandatory)">
                         <field name="review_outcome" nolabel="1"
                                attrs="{'readonly': [('state', '=', 'closed')]}"
-                               placeholder="Findings of the emergency recovery review..."/>
+                               placeholder="Overall findings of the emergency recovery review..."/>
                     </group>
                     <group attrs="{'invisible': [('state', '!=', 'closed')]}">
                         <field name="reviewed_by_id"/>

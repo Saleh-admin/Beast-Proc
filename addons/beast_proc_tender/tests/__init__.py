@@ -6,3 +6,5 @@ from . import test_rfq_health
 from . import test_workspace
 from . import test_config_authority
 from . import test_buyer_prebid
+from . import test_operational_addendum
+from . import test_cost_line

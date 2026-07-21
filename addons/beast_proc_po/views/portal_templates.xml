@@ -133,20 +133,48 @@
                           t-attf-action="/vendor/beast/po/#{control.id}/acknowledge">
                         <input type="hidden" name="csrf_token"
                                t-att-value="request.csrf_token()"/>
-                        <button type="submit" class="btn btn-primary">
-                            Acknowledge Receipt
+                        <div class="form-group">
+                            <label for="mobilization_date">Committed mobilization / start date (on acceptance)</label>
+                            <input type="date" name="mobilization_date"
+                                   class="form-control" style="max-width:220px;"/>
+                        </div>
+                        <div class="form-group">
+                            <label for="note">Note (required to request clarification or reject)</label>
+                            <textarea name="note" class="form-control" rows="2"/>
+                        </div>
+                        <button type="submit" name="decision" value="accept"
+                                class="btn btn-primary">
+                            Accept &amp; Acknowledge
                         </button>
-                        <span class="text-muted ml8">
-                            Acknowledging confirms receipt of this purchase
-                            order. The acknowledgement is recorded on the
-                            BEAST audit trail.
-                        </span>
+                        <button type="submit" name="decision" value="clarify"
+                                class="btn btn-secondary ml8">
+                            Request Clarification
+                        </button>
+                        <button type="submit" name="decision" value="reject"
+                                class="btn btn-danger ml8">
+                            Reject
+                        </button>
+                        <div class="text-muted mt8">
+                            Accepting confirms receipt and your mobilization
+                            date. Request Clarification / Reject keep the PO
+                            open and notify the buyer. Every decision is
+                            recorded on the BEAST audit trail.
+                        </div>
                     </form>
+                    <div t-if="control.ack_decision in ('clarify', 'reject')"
+                         class="alert alert-warning mt16" role="status">
+                        Your last decision (<t t-esc="control.ack_decision"/>)
+                        was sent to the buyer, who will follow up.
+                    </div>
                 </div>
                 <div t-if="control.state in ('acknowledged', 'closed')"
                      class="alert alert-success mt16" role="status">
                     This purchase order was acknowledged
                     on <t t-esc="control.acknowledged_at"/>.
+                    <t t-if="control.mobilization_date">
+                        Committed mobilization date:
+                        <t t-esc="control.mobilization_date"/>.
+                    </t>
                 </div>
             </div>
         </t>

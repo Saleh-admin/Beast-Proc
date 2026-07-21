@@ -95,6 +95,14 @@ class TestEventEpaErr(TransactionCase):
         with self.assertRaises(BeastProcError), self.env.cr.savepoint():
             ft.with_user(self.guardian).action_close_review(
                 outcome='tried too early')
+        # the ERR now auto-seeds a fillable root-cause record per EPA and
+        # cannot close until each is explained (Batch F)
+        self.assertEqual(len(err.reason_line_ids), 1)
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            err.with_user(self.guardian).action_close_review(
+                outcome='Recovery reviewed; controls restored.')
+        err.reason_line_ids.sudo().write(
+            {'why_it_happened': 'Late scope change by the BU; documented.'})
         # close the ERR, then the EPA post-use review can close
         err.with_user(self.guardian).action_close_review(
             outcome='Recovery reviewed; controls restored.')

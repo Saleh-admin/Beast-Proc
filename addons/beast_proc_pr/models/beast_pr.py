@@ -127,6 +127,21 @@ class BeastProcRequest(models.Model):
         string='Why Emergency Procurement?',
         help="The routing engine's transparent explanation of whether "
              "Emergency Procurement is recommended for this request.")
+    # Procurement-initiated Emergency Request (policy §8.3): procurement may
+    # raise an emergency PR directly (Raise Emergency Request wizard); the
+    # emergency must obtain written Head-of-Procurement approval within 24h.
+    emergency_initiated = fields.Boolean(
+        string='Procurement-Initiated Emergency', readonly=True, copy=False,
+        help="Raised directly by Procurement via the Emergency Request "
+             "wizard (not by a business-unit requester).")
+    emergency_reason = fields.Text(
+        string='Emergency Reason', copy=False,
+        help="Why this emergency was raised — the initiation justification "
+             "(policy §8.3).")
+    emergency_hop_deadline = fields.Datetime(
+        string='HoP Approval Deadline (24h)', readonly=True, copy=False,
+        help="Policy §8.3: written Head-of-Procurement approval is due within "
+             "24h of raising the emergency.")
 
     @api.depends('need_date', 'amount_total', 'business_continuity',
                  'event_id', 'event_id.state')
