@@ -327,6 +327,46 @@ class BeastEvaluation(models.Model):
                        criterion.weight or 0.0, contribution))
         return total
 
+    def _commercial_score(self, invitation, price, lowest, trace=None):
+        """Weighted COMMERCIAL score across the tender's commercial criteria
+        (policy §3.4.2 C1–C5 + any lead-time criterion). The is_price
+        criterion (C1) is auto-scored from the normalized/true cost
+        (lowest = 100); every other commercial criterion is scored by the
+        commercial committee like a technical criterion.
+
+        Backward compatible: a tender with NO commercial criteria configured
+        keeps the legacy price-only commercial score (lowest / price x 100)."""
+        self.ensure_one()
+        price_ratio = (lowest / price * 100.0) if price else 0.0
+        comm_criteria = self.tender_id.criteria_ids.filtered(
+            lambda c: c.kind == 'commercial')
+        if not comm_criteria:
+            if trace is not None:
+                trace.append(
+                    _('no commercial criteria configured — commercial score '
+                      '= price competitiveness only: lowest %.2f / %.2f x 100 '
+                      '= %.2f') % (lowest, price, price_ratio))
+            return price_ratio
+        total = 0.0
+        for criterion in comm_criteria:
+            if criterion.is_price:
+                score = price_ratio
+                detail = _('price competitiveness (lowest %.2f / %.2f x 100)'
+                           ) % (lowest, price)
+            else:
+                originals = self._original_scores(invitation, criterion)
+                score = (sum(o.effective().score for o in originals)
+                         / len(originals)) if originals else 0.0
+                detail = _('avg effective %.2f over %s committee score(s)'
+                           ) % (score, len(originals) or 0)
+            contribution = score * (criterion.weight or 0.0) / 100.0
+            total += contribution
+            if trace is not None:
+                trace.append("'%s': %s x %.1f%% = %.2f" % (
+                    criterion.name, detail, criterion.weight or 0.0,
+                    contribution))
+        return total
+
     def _get_qualified_invitations(self):
         self.ensure_one()
         qualified = self.env['beast.vendor.invitation']
@@ -451,7 +491,8 @@ class BeastEvaluation(models.Model):
                 Criterion.create({
                     'tender_id': tender.id, 'name': crit.name,
                     'kind': crit.kind, 'weight': crit.weight,
-                    'section': crit.section, 'sequence': crit.sequence})
+                    'section': crit.section, 'sequence': crit.sequence,
+                    'is_price': crit.is_price})
         if template:
             self.sudo().write({
                 'technical_pass_threshold': template.technical_pass_threshold,
@@ -1473,6 +1514,13 @@ class BeastEvaluation(models.Model):
                 line = existing.get(invitation)
                 if line and line.price_override:
                     prices[invitation] = (line.normalized_price, None)
+                elif invitation.sudo().cost_line_ids:
+                    # Track E: the priced bid is the ANTICIPATED TRUE COST
+                    # (direct quoted + operational/indirect cost lines). sudo:
+                    # engine computation over bid content — the ranking actor
+                    # (committee chair) holds no beast.cost.line ACL.
+                    prices[invitation] = (
+                        invitation.sudo().anticipated_true_cost, 'true_cost')
                 else:
                     prices[invitation] = rec._commercial_price(
                         invitation, price_field)
@@ -1512,25 +1560,32 @@ class BeastEvaluation(models.Model):
                         'calculation_basis': '\n'.join(basis),
                     })
                     continue
-                price, submission = prices[invitation]
-                if submission is None:
+                price, price_src = prices[invitation]
+                if price_src is None:
                     line = existing.get(invitation)
                     basis.append(
-                        _('Commercial: MANUAL NORMALIZED PRICE %.2f '
-                          '(override — assumptions documented in the '
+                        _('Commercial price basis: MANUAL NORMALIZED PRICE '
+                          '%.2f (override — assumptions documented in the '
                           'price notes: %s).')
                         % (price, line.price_notes or ''))
+                elif price_src == 'true_cost':
+                    basis.append(
+                        _('Commercial price basis: ANTICIPATED TRUE COST '
+                          '%.2f (direct quoted cost + operational/indirect '
+                          'cost lines — Track E cost sheet).') % price)
                 else:
                     basis.append(
-                        _('Commercial: normalized price %.2f taken from '
-                          'the opened commercial response field "%s" '
-                          '(configuration %s).')
+                        _('Commercial price basis: normalized price %.2f '
+                          'taken from the opened commercial response field '
+                          '"%s" (configuration %s).')
                         % (price, price_field, PARAM_PRICE_FIELD))
-                comm_score = (lowest / price * 100.0) if price else 0.0
+                comm_trace = []
+                comm_score = rec._commercial_score(
+                    invitation, price, lowest, trace=comm_trace)
                 basis.append(
-                    _('Commercial score: lowest qualified normalized '
-                      'price %.2f gets 100; this line = %.2f / %.2f x 100 '
-                      '= %.2f.') % (lowest, lowest, price, comm_score))
+                    _('Commercial score (weighted commercial scorecard, '
+                      'C1 price + committee-scored C2..): %s => %.2f.')
+                    % ('; '.join(comm_trace), comm_score))
                 combined = (tech_score * tech_w / 100.0
                             + comm_score * comm_w / 100.0)
                 weight_source = (

@@ -144,6 +144,11 @@ class BeastEvaluationTemplateCriterion(models.Model):
     weight = fields.Float(
         required=True, default=0.0,
         help="Percentage weight within its kind (kind weights total 100).")
+    is_price = fields.Boolean(
+        string='Price Competitiveness (auto-scored)',
+        help="Marks the commercial PRICE criterion (C1) — score auto-derived "
+             "from the normalized/true cost (lowest = 100). Copied onto the "
+             "tender criterion when the template is applied.")
     description = fields.Text()
 
 

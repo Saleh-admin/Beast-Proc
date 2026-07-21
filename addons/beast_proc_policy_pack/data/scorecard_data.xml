@@ -69,6 +69,7 @@
             <field name="template_id" ref="tpl_tender_standard"/>
             <field name="kind">commercial</field><field name="section">Price</field>
             <field name="name">C1 Price Competitiveness</field><field name="weight">60</field>
+            <field name="is_price" eval="True"/>
         </record>
         <record id="crit_c2" model="beast.evaluation.template.criterion">
             <field name="template_id" ref="tpl_tender_standard"/>

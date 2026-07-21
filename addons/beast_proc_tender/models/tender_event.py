@@ -911,6 +911,12 @@ class BeastTenderCriterion(models.Model):
     weight = fields.Float(
         help="Percentage weight; weights must total 100 per kind at release "
              "(TND-001). Frozen after release.")
+    is_price = fields.Boolean(
+        string='Price Competitiveness (auto-scored)',
+        help="Marks the commercial PRICE criterion (C1). Its score is derived "
+             "automatically from the normalized/true cost (lowest = 100), not "
+             "manually scored. Other commercial criteria (C2–C5, lead time) "
+             "are scored by the commercial committee.")
 
     # Criteria are part of the frozen released content (flow 9.6 AC).
     def _assert_tender_editable(self, tenders):

@@ -154,7 +154,7 @@ class TestEvaluation(TransactionCase):
                 (0, 0, {'name': 'Team', 'kind': 'technical',
                         'weight': 40.0, 'sequence': 2}),
                 (0, 0, {'name': 'Price', 'kind': 'commercial',
-                        'weight': 100.0, 'sequence': 3}),
+                        'weight': 100.0, 'sequence': 3, 'is_price': True}),
             ],
         })
         invitations = {}
