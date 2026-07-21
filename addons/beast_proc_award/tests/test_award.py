@@ -463,3 +463,48 @@ class TestAward(TransactionCase):
                             'SUB ref recorded on the tender.'})
         bafo.action_close_bafo()
         self.assertEqual(bafo.state, 'closed')
+
+    # ------------------------------------------------------------------
+    # P1-DoA — department-head resolution + standing delegate + requester SoD
+    # ------------------------------------------------------------------
+    def test_doa_department_head_resolution_and_delegate(self):
+        dept = self.env['hr.department'].sudo().create({'name': 'DoA Dept'})
+        emp = self.env['hr.employee'].sudo().create({
+            'name': 'DoA Head', 'user_id': self.approver.id,
+            'department_id': dept.id})
+        dept.sudo().write({'manager_id': emp.id})
+        pr = self.env['beast.proc.request'].sudo().create(
+            {'department_id': dept.id})
+        row = self.env['beast.approval.matrix'].sudo().create({
+            'stage_code': 'business_review', 'value_from': 0, 'value_to': 0,
+            'approver_source': 'department_head'})
+        # department_head resolves the requesting department's manager
+        self.assertEqual(row.get_approver_users(record=pr), self.approver)
+        # a standing DoA delegate substitutes for the head
+        self.env['beast.doa.delegate'].sudo().create({
+            'delegator_user_id': self.approver.id,
+            'delegate_user_id': self.buyer.id})
+        self.assertEqual(row.get_approver_users(record=pr), self.buyer)
+
+    def test_requester_cannot_endorse_own_award(self):
+        award = self._recommendable_award()
+        award.with_user(self.buyer).action_recommend()
+        self.pr.sudo().write({'requester_id': self.chair.id})
+        with self.assertRaises(BeastProcError) as err:
+            award.with_user(self.chair).action_endorse()
+        self.assertIn('APR-001', str(err.exception))
+        # an independent chair CAN endorse
+        self.pr.sudo().write({'requester_id': self.buyer.id})
+        award.with_user(self.chair).action_endorse()
+        self.assertEqual(award.state, 'endorsed')
+
+    def test_requester_cannot_be_committee_member(self):
+        self.pr.sudo().write({'requester_id': self.buyer.id})
+        com = self.env['beast.committee'].sudo().create({
+            'tender_id': self.tender.id, 'name': 'SoD Committee'})
+        self.env['beast.committee.member'].sudo().create({
+            'committee_id': com.id, 'user_id': self.buyer.id,
+            'role': 'chair', 'coi_declared': True})
+        with self.assertRaises(BeastProcError) as err:
+            com.action_constitute()
+        self.assertIn('APR-001', str(err.exception))

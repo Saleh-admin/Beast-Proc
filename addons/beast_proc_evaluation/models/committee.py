@@ -214,6 +214,28 @@ class BeastCommittee(models.Model):
                     _('the committee has no members.'),
                     _('Add the chair, the secretary and the voting members '
                       'first.'), _('Committee Chairperson'))
+            # SoD (V2608 §358 / policy §478): the PR requester may not sit on
+            # the evaluation committee — the requester must never influence
+            # the result. ON by default; disabled via an inactive SOD-REQ-APPROVE rule.
+            pr = rec.tender_id.pr_id if rec.tender_id else False
+            requester = pr.requester_id if pr else False
+            if requester and not self.env.su:
+                sod = self.env['beast.sod.rule'].sudo().with_context(
+                    active_test=False).search(
+                    [('code', '=', 'SOD-REQ-APPROVE')], limit=1)
+                if (not sod) or sod.active:
+                    clash = members.filtered(
+                        lambda m: m.active and m.user_id == requester)
+                    if clash:
+                        rec._raise(
+                            'APR-001',
+                            _('the PR requester (%s) cannot be a member of '
+                              'the evaluation committee — the requester must '
+                              'not influence the result (SoD).')
+                            % requester.name,
+                            _('Replace the requester with an independent '
+                              'committee member.'),
+                            _('Committee Chairperson'))
             # 1. COI declaration incomplete → ATT-001 (protected invariant:
             #    quorum + COI before access).
             undeclared = members.filtered(lambda m: not m.coi_declared)

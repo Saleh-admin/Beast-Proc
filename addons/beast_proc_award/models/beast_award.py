@@ -625,6 +625,26 @@ class BeastAward(models.Model):
     # ------------------------------------------------------------------
     # Step 6 — Chair endorsement
     # ------------------------------------------------------------------
+    def _assert_requester_not_actor(self, what):
+        """SoD (V2608 §358 / policy §478): the PR requester can never
+        endorse or submit the award for their own PR. ON by default;
+        disabled via an inactive SOD-REQ-APPROVE rule."""
+        self.ensure_one()
+        requester = self.pr_id.requester_id
+        if requester and self.env.user == requester and not self.env.su:
+            sod = self.env['beast.sod.rule'].sudo().with_context(
+                active_test=False).search(
+                [('code', '=', 'SOD-REQ-APPROVE')], limit=1)
+            if (not sod) or sod.active:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('%s is barred for the PR requester (%s) — the '
+                             'requester cannot influence the award (SoD).')
+                           % (what, requester.name),
+                    required_action=_('Route the action to an independent '
+                                      'authorized user.'),
+                    owner=_('Head of Procurement'), reference=self.reference)
+
     def action_endorse(self):
         """Committee Chair only — the chair of ``evaluation.committee_id``.
 
@@ -639,6 +659,7 @@ class BeastAward(models.Model):
                            _('Committee Chairperson'))
         for rec in self:
             rec._assert_state(('recommended',), _('Endorsing'))
+            rec._assert_requester_not_actor(_('Endorsing the award'))
             committee = rec.evaluation_id.sudo().committee_id
             chair_users = (committee._chair_user_ids() if committee
                            else self.env['res.users'])
@@ -670,6 +691,7 @@ class BeastAward(models.Model):
     def action_submit_for_approval(self):
         for rec in self:
             rec._assert_state(('endorsed',), _('Submitting for DoA approval'))
+            rec._assert_requester_not_actor(_('Submitting the award for approval'))
             pr = rec.pr_id
             instance = pr.beast_instance_id
             if not instance or instance.status != 'running' \

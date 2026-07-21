@@ -70,7 +70,16 @@ class BeastApprovalMatrix(models.Model):
         help="Informational only: the underlying Approvals engine cannot "
              "enforce a per-request quorum, so a Quorum row behaves as "
              "Parallel (every matched approver decides).")
-    # Resolution: role first, explicit user as migrated-seed fallback
+    # Resolution: department-head (config-first DoA), else role, else seeded user
+    approver_source = fields.Selection([
+        ('auto', 'Role / Named approver (default)'),
+        ('department_head', 'Requesting Department Head (+ standing delegate)'),
+    ], default='auto', required=True,
+        help="How the approver is resolved. 'department_head' (policy §4.2.2) "
+             "derives the requesting PR's hr.department manager — escalating "
+             "to the parent department when the immediate one has no manager — "
+             "and honours any active standing beast.doa.delegate. 'auto' keeps "
+             "the role/named-approver resolution.")
     approver_group_id = fields.Many2one(
         'res.groups', string='Approver Role',
         domain=lambda self: [('category_id', '=',
@@ -179,12 +188,64 @@ class BeastApprovalMatrix(models.Model):
                 lambda r: not r.department_id or r.department_id.id == dept_id)
         return rows.sorted(key=lambda r: (r.sequence, r.id))
 
-    def get_approver_users(self, at=None):
-        """Resolve the concrete approver users of one row (alternate windows
-        preserved from the legacy mechanics)."""
+    def _resolve_department_head(self, record):
+        """The requesting department's head as a res.users — walking up the
+        parent departments until a manager with a login is found (higher
+        bands thus escalate to the parent department head). Config-first DoA
+        (policy §4.2.2)."""
+        users = self.env['res.users']
+        dept = getattr(record, 'department_id', False) if record is not None else False
+        seen = set()
+        while dept and dept.id not in seen:
+            seen.add(dept.id)
+            user = dept.manager_id.user_id if dept.manager_id else False
+            if user:
+                users |= user
+                break
+            dept = dept.parent_id
+        return users
+
+    def _apply_doa_delegate(self, users, record):
+        """Substitute an active, in-window standing DoA delegate for a
+        resolved department-head user (beast.doa.delegate)."""
+        Delegate = self.env['beast.doa.delegate'].sudo()
+        now = fields.Datetime.now()
+        dept = getattr(record, 'department_id', False) if record is not None else False
+        out = self.env['res.users']
+        for user in users:
+            d = Delegate.search([
+                ('delegator_user_id', '=', user.id), ('active', '=', True),
+                '|', ('date_from', '=', False), ('date_from', '<=', now),
+                '|', ('date_to', '=', False), ('date_to', '>=', now),
+                '|', ('department_id', '=', False),
+                ('department_id', '=', dept.id if dept else False),
+            ], order='department_id desc, id desc', limit=1)
+            out |= (d.delegate_user_id if d and d.delegate_user_id else user)
+        return out
+
+    def get_approver_users(self, at=None, record=None):
+        """Resolve the concrete approver users of one row. For a
+        ``department_head`` row the requesting ``record`` (the PR) supplies the
+        department; a standing DoA delegate substitutes for the head. Otherwise
+        role-first, then the seeded user (alternate windows preserved)."""
         self.ensure_one()
         at = at or fields.Datetime.now()
         users = self.env['res.users']
+        if self.approver_source == 'department_head':
+            head = self._resolve_department_head(record)
+            users |= self._apply_doa_delegate(head, record)
+            if not users:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Matrix row %s resolves the Department Head, but '
+                             'the requesting department has no manager (nor a '
+                             'parent with one) and no standing delegate.')
+                           % self.name,
+                    required_action=_('Set the department manager '
+                                      '(hr.department) or a standing DoA '
+                                      'delegate (ZDOA), or name an approver.'),
+                    owner=_('System Administrator'), reference=self.name)
+            return users
         if self.approver_group_id:
             assignments = self.env['beast.role.assignment'].search([
                 ('role_group_id', '=', self.approver_group_id.id)])
@@ -211,3 +272,38 @@ class BeastApprovalMatrix(models.Model):
                 owner=_('System Administrator'),
                 reference=self.name)
         return users
+
+
+class BeastDoaDelegate(models.Model):
+    """Standing Delegation of Authority — a validity-dated delegation of an
+    approver's DoA to another user (policy §4.2.2 "or their delegate under the
+    DoA"). Distinct from the per-decision beast.approval.delegate.wizard: this
+    is a persistent, optionally department-scoped standing arrangement the
+    department-head resolver honours."""
+    _name = 'beast.doa.delegate'
+    _description = 'BEAST PROC Standing DoA Delegate'
+    _order = 'delegator_user_id, id desc'
+
+    delegator_user_id = fields.Many2one(
+        'res.users', string='Delegator', required=True, index=True,
+        help="The authority holder (e.g. a department head) delegating.")
+    delegate_user_id = fields.Many2one(
+        'res.users', string='Delegate', required=True,
+        help="Who acts with the delegator's DoA while the delegation is active.")
+    department_id = fields.Many2one(
+        'hr.department', string='Scope Department',
+        help="Optional — limit the delegation to a department; empty = all.")
+    date_from = fields.Datetime(string='From')
+    date_to = fields.Datetime(string='To')
+    active = fields.Boolean(default=True)
+    company_id = fields.Many2one(
+        'res.company', default=lambda self: self.env.company)
+
+    @api.constrains('delegator_user_id', 'delegate_user_id')
+    def _check_distinct(self):
+        for rec in self:
+            if rec.delegate_user_id == rec.delegator_user_id:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('a DoA delegation to oneself changes nothing.'),
+                    required_action=_('Pick a different delegate.'))

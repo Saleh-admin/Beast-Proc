@@ -27,6 +27,9 @@ access_beast_sod_rule_user,beast.sod.rule user,model_beast_sod_rule,group_beast_
 access_beast_sod_rule_admin,beast.sod.rule admin,model_beast_sod_rule,group_beast_admin,1,1,1,0
 access_beast_approval_matrix_user,beast.approval.matrix user,model_beast_approval_matrix,group_beast_user,1,0,0,0
 access_beast_approval_matrix_admin,beast.approval.matrix admin,model_beast_approval_matrix,group_beast_admin,1,1,1,1
+access_beast_doa_delegate_user,beast.doa.delegate user,model_beast_doa_delegate,group_beast_user,1,0,0,0
+access_beast_doa_delegate_head,beast.doa.delegate head,model_beast_doa_delegate,group_role_head_procurement,1,1,1,1
+access_beast_doa_delegate_admin,beast.doa.delegate admin,model_beast_doa_delegate,group_beast_admin,1,1,1,1
 access_beast_task_user,beast.task user,model_beast_task,group_beast_user,1,1,1,0
 access_beast_task_admin,beast.task admin,model_beast_task,group_beast_admin,1,1,1,1
 access_beast_notification_rule_user,beast.notification.rule user,model_beast_notification_rule,group_beast_user,1,0,0,0

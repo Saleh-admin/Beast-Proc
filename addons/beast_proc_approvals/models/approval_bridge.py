@@ -153,6 +153,15 @@ class ApprovalRequest(models.Model):
     # ------------------------------------------------------------------
     # Decision callbacks — the app is UX; the engine re-validates and moves
     # ------------------------------------------------------------------
+    @api.model
+    def _doa_requester_sod_active(self):
+        """Requester-can't-approve SoD is ON by default (V2608 §358); an admin
+        disables it by deactivating a beast.sod.rule coded SOD-REQ-APPROVE."""
+        rule = self.env['beast.sod.rule'].sudo().with_context(
+            active_test=False).search(
+            [('code', '=', 'SOD-REQ-APPROVE')], limit=1)
+        return (not rule) or rule.active
+
     def _beast_assert_can_decide(self):
         """The legacy Approvals code silently no-ops when the clicking user
         holds no approver line (it filters for THEIR line and writes
@@ -161,6 +170,14 @@ class ApprovalRequest(models.Model):
         for request in self:
             if not request.beast_instance_id:
                 continue
+            # SoD (V2608 §358): the requester can never approve their own PR.
+            record = self.env[request.beast_instance_id.model_name].browse(
+                request.beast_instance_id.res_id)
+            requester = getattr(record, 'requester_id', False)
+            if requester and self._doa_requester_sod_active():
+                self.env['beast.sod.rule'].assert_different_user(
+                    record, requester, 'SOD-REQ-APPROVE',
+                    _('Approving your own PR'))
             line = request.approver_ids.filtered(
                 lambda a: a.user_id == self.env.user)
             if not line:
@@ -487,18 +504,34 @@ class BeastApprovalMatrixBridge(models.Model):
         else:
             effective_mode = 'single'
         required = effective_mode != 'single'
+        record = self.env[instance.model_name].browse(instance.res_id)
+        # SoD (V2608 §358): the requester never approves their own PR — exclude
+        # them from the resolved approver set (the decision guard also denies
+        # it, defence in depth).
+        requester = getattr(record, 'requester_id', False)
         approvers = []
         seen = self.env['res.users']
         seq = 0
         for row in rows.sorted(key=lambda r: (r.sequence, r.id)):
-            for user in row.get_approver_users():
+            # department_head rows resolve against the requesting PR
+            for user in row.get_approver_users(record=record):
+                if requester and user == requester and self._doa_requester_sod_active():
+                    continue
                 if user not in seen:
                     seen |= user
                     seq += 10
                     approvers.append((0, 0, {'user_id': user.id,
                                              'sequence': seq,
                                              'required': required}))
-        record = self.env[instance.model_name].browse(instance.res_id)
+        if not approvers:
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('No eligible approver for stage %s — the only '
+                         'matrix-resolved approver is the requester, who '
+                         'cannot approve their own PR (SoD).') % stage_code,
+                required_action=_('Configure an independent approver / a '
+                                  'standing DoA delegate for this band.'),
+                owner=_('System Administrator'))
         # sudo: opening the fronting request is plumbing too — the acting
         # user (owner, preserved below) need not hold approvals ACLs; the
         # DECISION path re-validates SoD + matrix authority (D1: the app is
