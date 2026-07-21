@@ -439,6 +439,35 @@ class BeastPoControl(models.Model):
         lines instead (name/description come from the PR line)."""
         return self.env.ref('beast_proc_po.product_beast_po_item')
 
+    def _resolve_po_taxes(self):
+        """The VAT tax(es) to stamp on generated PO lines (policy §4.3.2).
+
+        Config-first: ``beast_po.vat_tax_ids`` holds the comma-separated
+        account.tax id(s) of the deployment's VAT tax (the real KSA tax lives
+        in the localization, not in code). Empty/unset => no explicit tax
+        (the product/company default applies — none in a bare DB). Only
+        existing purchase-type taxes are honoured, so a stale id is ignored
+        rather than crashing PO generation."""
+        raw = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_po.vat_tax_ids', '')
+        ids = [int(x) for x in raw.replace(' ', '').split(',') if x.strip()]
+        if not ids:
+            return self.env['account.tax']
+        return self.env['account.tax'].sudo().browse(ids).exists().filtered(
+            lambda t: t.type_tax_use in ('purchase', 'none'))
+
+    def _wht_reference(self):
+        """The withholding tax reference for the PO note (informational).
+        WHT is withheld at payment (invoice stage — BEAST is read-only there,
+        R-010), so it is NOT netted into the PO's committed value; the PO
+        records which WHT applies. Config: ``beast_po.wht_tax_id``."""
+        raw = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_po.wht_tax_id', '')
+        if not (raw or '').strip().isdigit():
+            return self.env['account.tax']
+        return self.env['account.tax'].sudo().browse(
+            int(raw)).exists()
+
     def action_create_po(self):
         """Generate the Odoo purchase order from the frozen PR/award
         content — NO approval anything (D9: all approvals completed at PR
@@ -479,6 +508,12 @@ class BeastPoControl(models.Model):
                 'base.SAR', raise_if_not_found=False) \
                 or self.env.company.currency_id
             product = rec._po_service_product()
+            # VAT on the PO (policy §4.3.2 — the PO must show totals inclusive
+            # AND exclusive of VAT). Config-first: the real KSA VAT tax lives in
+            # the deployment (localization), referenced by config, never
+            # hardcoded. Empty config => the product/company default applies
+            # (none in a bare test DB, so the totals stay untaxed).
+            po_taxes = rec._resolve_po_taxes()
 
             # Awarded-amount alignment: distribute the award line value
             # proportionally over the PR line estimates (blocking control
@@ -501,6 +536,8 @@ class BeastPoControl(models.Model):
                     'price_unit': (line.price_estimate or 0.0) * factor,
                     'date_planned': date_planned or fields.Datetime.now(),
                 }
+                if po_taxes:
+                    vals['taxes_id'] = [(6, 0, po_taxes.ids)]
                 # DIMENSION WRITE-THROUGH (Spec §5.5 propagation start):
                 # copy analytic levels 1..10 from the PR line to the PO
                 # line — the existing PO→JE propagation then carries them
@@ -520,7 +557,18 @@ class BeastPoControl(models.Model):
                 'origin': pr.reference,
                 'order_line': line_vals,
                 'beast_po_control_id': rec.id,
+                # policy §4.3.2: PO content must carry payment terms — from the
+                # vendor's configured supplier payment term.
+                'payment_term_id':
+                    profile.partner_id.property_supplier_payment_term_id.id
+                    or False,
             })
+            wht = rec._wht_reference()
+            if wht:
+                note = _('Withholding tax applicable at payment settlement: '
+                         '%s — withheld at the invoice stage, NOT included in '
+                         'the PO committed total.') % wht.name
+                po.write({'notes': ('%s\n%s' % (po.notes or '', note)).strip()})
             if fell_back:
                 rec.message_post(body=_(
                     'No hr.department matched the PR org unit "%s" — the '

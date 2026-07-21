@@ -166,6 +166,32 @@ class TestPoControl(TransactionCase):
         return self.control.purchase_order_id
 
     # ------------------------------------------------------------------
+    # Policy §4.3.2 — PO content: VAT-inclusive totals + payment terms
+    # ------------------------------------------------------------------
+    def test_po_carries_configured_vat_and_payment_terms(self):
+        vat = self.env['account.tax'].sudo().create({
+            'name': 'VAT 15% (test)', 'amount': 15.0,
+            'amount_type': 'percent', 'type_tax_use': 'purchase'})
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_po.vat_tax_ids', str(vat.id))
+        term = self.env['account.payment.term'].sudo().create({
+            'name': 'Net 30 (test)',
+            'line_ids': [(0, 0, {'value': 'balance', 'days': 30})]})
+        self.profile.partner_id.sudo().property_supplier_payment_term_id = term
+        po = self._created_po()
+        # VAT-exclusive vs VAT-inclusive now differ (the §4.3.2 gap closed)
+        self.assertAlmostEqual(po.amount_untaxed, 100000.0, places=2)
+        self.assertAlmostEqual(po.amount_tax, 15000.0, places=2)
+        self.assertAlmostEqual(po.amount_total, 115000.0, places=2)
+        self.assertEqual(po.payment_term_id, term)
+
+    def test_po_untaxed_when_no_vat_configured(self):
+        # config-first + backward compatible: no VAT config → totals equal
+        po = self._created_po()
+        self.assertAlmostEqual(po.amount_tax, 0.0, places=2)
+        self.assertAlmostEqual(po.amount_total, po.amount_untaxed, places=2)
+
+    # ------------------------------------------------------------------
     # Readiness checklist
     # ------------------------------------------------------------------
     def test_readiness_all_pass_ready(self):
