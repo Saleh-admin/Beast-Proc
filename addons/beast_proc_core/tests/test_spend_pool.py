@@ -61,7 +61,10 @@ class TestSpendPool(TransactionCase):
 
     def test_playbook_carries_strategy_not_route(self):
         pb = self.env.ref('beast_proc_core.playbook_high')
-        self.assertEqual(pb.evaluation_template_code, 'EVT-HIGH')
+        # default competitive scorecard repointed to the policy-compliant
+        # PP-TENDER-STD (Batch E2 follow-up); the playbook still carries a
+        # STRATEGY template code, not a route.
+        self.assertEqual(pb.evaluation_template_code, 'PP-TENDER-STD')
         self.assertTrue(pb.committee_required)
         self.assertIn('scope_of_work', pb.required_doc_type_list())
         # a playbook has NO route field — route stays with the sourcing engine
