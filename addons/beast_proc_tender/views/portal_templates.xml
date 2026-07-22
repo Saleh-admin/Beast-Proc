@@ -124,6 +124,9 @@
                        class="btn btn-outline-primary">Engagement Surveys</a>
                     <a t-attf-href="/vendor/beast/tender/#{tender.id}/submit"
                        class="btn btn-primary">Submit Bid</a>
+                    <a t-if="tender.operational_addendum_id"
+                       t-attf-href="/vendor/beast/tender/#{tender.id}/costsheet"
+                       class="btn btn-primary">Fill Cost Sheet</a>
                     <a href="/vendor/beast/submissions"
                        class="btn btn-outline-secondary">My Submission Receipts</a>
                 </div>
@@ -498,6 +501,87 @@
                 <div class="mt16">
                     <a t-attf-href="/vendor/beast/invitations/#{invitation.id}">Back to invitation</a>
                 </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         Cost-sheet bidding page (Track E3)
+         ============================================================ -->
+    <template id="portal_beast_costsheet" name="BEAST Cost Sheet">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">Cost Sheet — Tender <t t-esc="tender.reference"/></h3>
+                <div t-if="saved" class="alert alert-success mt8" role="status">
+                    Your cost sheet was saved.
+                </div>
+                <div t-if="error" class="alert alert-danger mt8" role="alert">
+                    <pre class="mb-0" style="white-space: pre-wrap;"><t t-esc="error"/></pre>
+                </div>
+                <p t-if="not addendum" class="text-muted mt16">
+                    No operational addendum is set on this tender yet — there is
+                    nothing to price.
+                </p>
+                <form t-if="addendum" method="POST"
+                      t-attf-action="/vendor/beast/tender/#{tender.id}/costsheet">
+                    <input type="hidden" name="csrf_token"
+                           t-att-value="request.csrf_token()"/>
+                    <t t-if="addendum.question_ids">
+                        <h5 class="mt16">Questions</h5>
+                        <t t-foreach="addendum.question_ids" t-as="q">
+                            <div class="form-group">
+                                <label>
+                                    <t t-esc="q.name"/>
+                                    <span t-if="q.mandatory" class="text-danger"> *</span>
+                                </label>
+                                <input type="text" class="form-control"
+                                       t-attf-name="q_#{q.id}"/>
+                            </div>
+                        </t>
+                    </t>
+                    <h5 class="mt16">Cost Sheet</h5>
+                    <t t-foreach="addendum.classification_ids" t-as="cls">
+                        <div class="card mt8">
+                            <div class="card-header"><strong><t t-esc="cls.name"/></strong></div>
+                            <table class="table table-sm mb-0">
+                                <thead>
+                                    <tr class="active">
+                                        <th>Item</th>
+                                        <th class="text-right">Qty Needed</th>
+                                        <th class="text-right">Duration (days)</th>
+                                        <th class="text-right">Unit Cost / Day</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="cls.line_ids" t-as="ln">
+                                        <td><t t-esc="ln.name"/></td>
+                                        <td><input type="number" step="any"
+                                                   class="form-control form-control-sm text-right"
+                                                   t-attf-name="l_#{cls.id}_#{ln.id}_qty"/></td>
+                                        <td><input type="number" step="any" value="1"
+                                                   class="form-control form-control-sm text-right"
+                                                   t-attf-name="l_#{cls.id}_#{ln.id}_dur"/></td>
+                                        <td><input type="number" step="any"
+                                                   class="form-control form-control-sm text-right"
+                                                   t-attf-name="l_#{cls.id}_#{ln.id}_unit"/></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </t>
+                    <div class="mt16">
+                        <strong>Current Total Quoted Cost: </strong>
+                        <t t-esc="invitation.total_quoted_cost"
+                           t-options="{'widget': 'monetary', 'display_currency': invitation.cost_currency_id}"/>
+                    </div>
+                    <button type="submit" class="btn btn-primary mt8">
+                        Save Cost Sheet
+                    </button>
+                    <span class="text-muted ml8">
+                        Overall per line = Qty × Duration × Unit Cost. Saving
+                        replaces your previous priced lines.
+                    </span>
+                </form>
             </div>
         </t>
     </template>

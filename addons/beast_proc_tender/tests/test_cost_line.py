@@ -58,3 +58,29 @@ class TestCostLine(TransactionCase):
             'ops_category': 'travel', 'unit_cost': 3376.0})
         self.assertEqual(rate.ops_category, 'travel')
         self.assertAlmostEqual(rate.unit_cost, 3376.0, places=2)
+
+    def test_submit_cost_sheet_ingests_lines_and_answers(self):
+        """Track E3: the vendor cost-sheet submission stores question answers
+        and (re)builds the DIRECT priced lines; re-submitting replaces them."""
+        inv = self.invitation
+        inv.submit_cost_sheet(
+            answers={'1': 'Riyadh, KSA'},
+            cost_lines=[
+                {'name': 'Manager', 'qty_needed': 1.0,
+                 'duration_days': 10.0, 'unit_cost': 500.0},   # 5000
+                {'name': 'Male Cleaner', 'qty_needed': 4.0,
+                 'duration_days': 10.0, 'unit_cost': 100.0},   # 4000
+            ])
+        inv.invalidate_cache()
+        direct = inv.cost_line_ids.filtered(lambda l: l.line_kind == 'direct')
+        self.assertEqual(len(direct), 2)
+        self.assertAlmostEqual(inv.total_quoted_cost, 9000.0, places=2)
+        self.assertIn('Riyadh', inv.question_answers_json or '')
+        # re-submitting replaces the prior direct lines
+        inv.submit_cost_sheet(cost_lines=[
+            {'name': 'Manager', 'qty_needed': 1.0,
+             'duration_days': 10.0, 'unit_cost': 500.0}])
+        inv.invalidate_cache()
+        self.assertEqual(len(inv.cost_line_ids.filtered(
+            lambda l: l.line_kind == 'direct')), 1)
+        self.assertAlmostEqual(inv.total_quoted_cost, 5000.0, places=2)

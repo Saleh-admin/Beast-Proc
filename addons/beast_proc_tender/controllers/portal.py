@@ -117,6 +117,51 @@ class BeastTenderPortal(CustomerPortal):
                 'error': error,
             })
 
+    # ------------------------------------------------------------------
+    # Cost-sheet bidding page (Track E3): the vendor fills the operational
+    # addendum's questions + priced cost lines per spend classification.
+    # ------------------------------------------------------------------
+    @http.route(['/vendor/beast/tender/<int:tender_id>/costsheet'],
+                type='http', auth='user', methods=['GET', 'POST'],
+                website=True, sitemap=False)
+    def beast_tender_costsheet(self, tender_id, **post):
+        invitation = self._own_invitation_for_tender(tender_id)
+        if not invitation:
+            return request.not_found()
+        tender = invitation.tender_id
+        addendum = tender.operational_addendum_id
+        error = saved = None
+        if request.httprequest.method == 'POST' and addendum:
+            try:
+                answers = {str(q.id): post.get('q_%d' % q.id, '')
+                           for q in addendum.question_ids}
+                cost_lines = []
+                for cls in addendum.classification_ids:
+                    for ln in cls.line_ids:
+                        base = 'l_%d_%d' % (cls.id, ln.id)
+                        qty, unit = post.get(base + '_qty'), post.get(base + '_unit')
+                        if not (qty or unit):
+                            continue
+                        cost_lines.append({
+                            'classification_id': cls.id, 'name': ln.name,
+                            'catalogue_item_id': ln.catalogue_item_id.id
+                            if ln.catalogue_item_id else False,
+                            'qty_needed': float(qty or 0),
+                            'duration_days': float(post.get(base + '_dur') or 1),
+                            'unit_cost': float(unit or 0)})
+                # sudo: audited model action on the asserted own invitation.
+                invitation.submit_cost_sheet(
+                    answers=answers, cost_lines=cost_lines)
+                saved = True
+            except (BeastProcError, ValueError) as exc:
+                error = str(exc)
+        return request.render(
+            'beast_proc_tender.portal_beast_costsheet', {**PORTAL_LABELS,
+                'page_name': 'beast_invitations',
+                'invitation': invitation, 'tender': tender,
+                'addendum': addendum, 'error': error, 'saved': saved,
+            })
+
     @http.route(['/vendor/beast/invitation/<int:invitation_id>/acknowledge'],
                 type='http', auth='user', methods=['POST'], website=True,
                 sitemap=False)

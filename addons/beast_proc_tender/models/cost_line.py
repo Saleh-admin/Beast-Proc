@@ -17,6 +17,8 @@ Total Quoted + Total Operational = **Anticipated True Cost**, which feeds the C1
 Price Competitiveness criterion at ranking time (Track E2). The event-level rate
 variables live on ``beast.ops.cost.catalog.line``.
 """
+import json
+
 from odoo import api, fields, models, _
 
 LINE_KINDS = [
@@ -147,6 +149,10 @@ class BeastVendorInvitationCosts(models.Model):
         currency_field='cost_currency_id',
         help="Total Quoted + Total Operational — feeds the C1 Price "
              "Competitiveness criterion at ranking (Track E2).")
+    question_answers_json = fields.Text(
+        readonly=True, copy=False,
+        help="The vendor's answers to the operational-addendum questions "
+             "(JSON keyed by question id), captured on cost-sheet submit.")
 
     @api.depends('cost_line_ids.overall_cost', 'cost_line_ids.line_kind')
     def _compute_cost_totals(self):
@@ -158,3 +164,42 @@ class BeastVendorInvitationCosts(models.Model):
             rec.total_quoted_cost = direct
             rec.total_operational_cost = operational
             rec.anticipated_true_cost = direct + operational
+
+    def submit_cost_sheet(self, answers=None, cost_lines=None,
+                          portal_identity=None):
+        """Vendor submits the cost sheet (Track E3): store the question
+        answers and (re)build the DIRECT/quoted cost lines from the payload.
+
+        ``cost_lines`` is a list of dicts with keys ``classification_id``,
+        ``name``, ``catalogue_item_id`` (optional), ``qty_needed``,
+        ``duration_days``, ``unit_cost``. The operational (indirect) lines are
+        procurement's, left untouched here.
+        """
+        self.ensure_one()
+        Line = self.env['beast.cost.line'].sudo()
+        if answers is not None:
+            self.sudo().write({'question_answers_json': json.dumps(
+                answers, sort_keys=True, ensure_ascii=False)})
+        if cost_lines is not None:
+            self.cost_line_ids.filtered(
+                lambda l: l.line_kind == 'direct').sudo().unlink()
+            for cl in cost_lines:
+                Line.create({
+                    'invitation_id': self.id,
+                    'line_kind': 'direct',
+                    'classification_id': cl.get('classification_id') or False,
+                    'catalogue_item_id': cl.get('catalogue_item_id') or False,
+                    'name': cl.get('name') or _('Line item'),
+                    'qty_needed': cl.get('qty_needed') or 0.0,
+                    'duration_days': cl.get('duration_days') or 1.0,
+                    'unit_cost': cl.get('unit_cost') or 0.0,
+                })
+        self.invalidate_cache(
+            ['total_quoted_cost', 'anticipated_true_cost'], self.ids)
+        self.sudo().beast_audit(
+            'BID-COSTSHEET', portal_identity=portal_identity,
+            reason=_('Vendor cost sheet submitted: %s direct line(s), quoted '
+                     'total %s %s.') % (len(cost_lines or []),
+                                        self.total_quoted_cost,
+                                        self.cost_currency_id.name or ''))
+        return True
