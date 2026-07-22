@@ -44,7 +44,7 @@
                                     context="{'from_committee_survey': True}"/>
                         </tree>
                     </field>
-                    <div class="text-muted">Per-committee surveys — self (buyer/committee), vendor and engagement kinds; vendor/engagement surveys are fillable only by portal-approved vendors. Self/vendor surveys are weighted and drive the score; ENGAGEMENT surveys are non-scoring information capture and may be weightless (weight 0, excluded from the committee score). The minimum-to-pass is set on the survey. Use "Design" to open the drag-drop builder.</div>
+                    <div class="text-muted">Per-committee surveys — the SELF kind (buyer/committee scores) is the committee's technical scoring instrument and is weighted to drive the outcome. The vendor/engagement kinds are retained for standalone vendor-engagement records only; as of the cost-sheet redesign (E6) vendors no longer fill surveys through the bid portal — a bidder's qualitative input is captured via the operational-addendum questions on the cost sheet. ENGAGEMENT surveys are non-scoring information capture and may be weightless (weight 0, excluded from the committee score). The minimum-to-pass is set on the survey. Use "Design" to open the drag-drop builder.</div>
                 </page>
             </xpath>
         </field>

@@ -120,8 +120,6 @@
                        class="btn btn-outline-primary">Clarifications (Q&amp;A)</a>
                     <a t-attf-href="/vendor/beast/tender/#{tender.id}/addenda"
                        class="btn btn-outline-primary">Addenda</a>
-                    <a t-attf-href="/vendor/beast/tender/#{tender.id}/engagement"
-                       class="btn btn-outline-primary">Engagement Surveys</a>
                     <a t-attf-href="/vendor/beast/tender/#{tender.id}/submit"
                        class="btn btn-primary">Submit Bid</a>
                     <a t-if="tender.operational_addendum_id"
@@ -443,67 +441,9 @@
         </t>
     </template>
 
-    <!-- ============================================================
-         Engagement surveys — vendor fills each via Odoo's native survey
-         ============================================================ -->
-    <template id="portal_beast_engagement" name="BEAST Engagement Surveys">
-        <t t-call="portal.portal_layout">
-            <div class="container">
-                <h3 class="mt16">Engagement Surveys — Tender <t t-esc="tender.reference"/></h3>
-                <t t-call="beast_proc_tender.portal_beast_error"/>
-                <p class="text-muted">
-                    Complete each project-specific survey below. Only vendors
-                    approved on the portal can fill these.
-                </p>
-                <p t-if="not rows">No engagement surveys have been issued for this tender.</p>
-                <t t-if="rows" t-call="portal.portal_table">
-                    <thead>
-                        <tr class="active">
-                            <th>Survey</th>
-                            <th>Committee</th>
-                            <th>Weight</th>
-                            <th>Status</th>
-                            <th>Score</th>
-                            <th/>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr t-foreach="rows" t-as="row">
-                            <td><t t-esc="row['survey'].title"/></td>
-                            <td><t t-esc="row['line'].committee_id.name"/></td>
-                            <td><t t-esc="row['line'].weight"/>%</td>
-                            <td>
-                                <span t-if="row['state'] == 'done'" class="badge badge-success">Completed</span>
-                                <span t-elif="row['state'] == 'in_progress'" class="badge badge-info">In progress</span>
-                                <span t-else="" class="badge badge-secondary">Not started</span>
-                            </td>
-                            <td>
-                                <t t-if="row['state'] == 'done'">
-                                    <t t-esc="row['line'].result_score"/>% /
-                                    <t t-esc="row['line'].min_pass"/>% to pass
-                                </t>
-                                <t t-else="">—</t>
-                            </td>
-                            <td>
-                                <a t-if="row['can_fill'] and row['state'] != 'done'"
-                                   t-attf-href="/vendor/beast/tender/#{tender.id}/engagement/#{row['line'].id}/fill"
-                                   class="btn btn-sm btn-primary">
-                                    <t t-if="row['state'] == 'in_progress'">Continue</t>
-                                    <t t-else="">Fill</t>
-                                </a>
-                                <span t-if="not row['can_fill']" class="text-muted">
-                                    Approval required
-                                </span>
-                            </td>
-                        </tr>
-                    </tbody>
-                </t>
-                <div class="mt16">
-                    <a t-attf-href="/vendor/beast/invitations/#{invitation.id}">Back to invitation</a>
-                </div>
-            </div>
-        </t>
-    </template>
+    <!-- Track E6: the vendor-facing engagement-survey page was removed from
+         the bid flow — a vendor's qualitative input is now captured via the
+         operational-addendum questions on the cost sheet (below). -->
 
     <!-- ============================================================
          Cost-sheet bidding page (Track E3)

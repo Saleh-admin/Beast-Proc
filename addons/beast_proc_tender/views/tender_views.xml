@@ -245,11 +245,10 @@
                             groups="beast_proc_core.group_role_head_procurement"
                             attrs="{'invisible': [('state', 'in', ('awarded', 'cancelled'))]}"
                             help="Requires the documented cancellation reason below (Head of Procurement; guardian-flagged)."/>
-                    <button name="action_distribute_engagement" type="object"
-                            string="Distribute Engagement Surveys"
-                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_tender_admin"
-                            attrs="{'invisible': [('state', 'not in', ('released', 'clarification', 'submission_closed'))]}"
-                            help="Issue the per-committee engagement surveys to invited, approved vendors (they fill them through the portal)."/>
+                    <!-- Track E6: 'Distribute Engagement Surveys' removed — a
+                         vendor's qualitative input is captured via the
+                         operational-addendum questions on the cost sheet, not
+                         vendor-fill surveys. -->
                     <button name="action_open_evaluation_workspace" type="object"
                             string="Open Evaluation Workspace" class="oe_highlight"
                             attrs="{'invisible': [('state', 'not in', ('submission_closed', 'evaluation', 'awarded'))]}"

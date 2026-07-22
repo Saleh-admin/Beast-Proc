@@ -286,77 +286,12 @@ class BeastTenderPortal(CustomerPortal):
         return request.redirect('/vendor/beast/tender/%s/addenda' % tender_id)
 
     # ------------------------------------------------------------------
-    # Engagement surveys (vendor-facing, per committee; native survey fill)
+    # NOTE (Track E6): the vendor-facing engagement/survey FILL path was
+    # removed from the bid flow. A vendor's qualitative input is now captured
+    # via the operational-addendum questions on the cost sheet
+    # (/vendor/beast/tender/<id>/costsheet). Committee 'self'-scoring surveys
+    # and the standalone beast.vendor.engagement model are unaffected.
     # ------------------------------------------------------------------
-    def _tender_engagement_lines(self, tender):
-        evaluation = request.env['beast.evaluation'].sudo().search(
-            [('tender_id', '=', tender.id)], limit=1)
-        return evaluation.committee_ids.mapped('survey_line_ids').filtered(
-            lambda s: s.kind in ('vendor', 'engagement') and s.survey_id)
-
-    @http.route(['/vendor/beast/tender/<int:tender_id>/engagement'],
-                type='http', auth='user', website=True, sitemap=False)
-    def beast_tender_engagement(self, tender_id, error=None, **kw):
-        invitation = self._own_invitation_for_tender(tender_id)
-        if not invitation:
-            return request.not_found()
-        tender = invitation.tender_id
-        profile = invitation.vendor_profile_id
-        Engagement = request.env['beast.vendor.engagement'].sudo()
-        rows = []
-        for line in self._tender_engagement_lines(tender):
-            eng = Engagement.search([
-                ('vendor_profile_id', '=', profile.id),
-                ('survey_id', '=', line.survey_id.id),
-                ('tender_id', '=', tender.id)], limit=1)
-            # refresh the stored score from a completed native response
-            if eng and eng.user_input_id \
-                    and eng.user_input_id.state == 'done':
-                line.sudo().record_result(eng.user_input_id)
-            rows.append({
-                'line': line, 'survey': line.survey_id,
-                'can_fill': line.can_vendor_fill(profile),
-                'engagement': eng,
-                'state': eng.user_input_id.state
-                if (eng and eng.user_input_id) else 'todo',
-            })
-        return request.render(
-            'beast_proc_tender.portal_beast_engagement', {**PORTAL_LABELS,
-                'page_name': 'beast_invitations', 'invitation': invitation,
-                'tender': tender, 'rows': rows, 'error': error})
-
-    @http.route(['/vendor/beast/tender/<int:tender_id>'
-                 '/engagement/<int:line_id>/fill'],
-                type='http', auth='user', website=True, sitemap=False)
-    def beast_tender_engagement_fill(self, tender_id, line_id, **kw):
-        invitation = self._own_invitation_for_tender(tender_id)
-        if not invitation:
-            return request.not_found()
-        profile = invitation.vendor_profile_id
-        line = request.env['beast.committee.survey'].sudo().browse(
-            int(line_id))
-        if not line.exists() \
-                or line.committee_id.tender_id.id != invitation.tender_id.id:
-            return request.not_found()
-        try:
-            # gate: only an APPROVED portal vendor may fill
-            line.assert_vendor_can_fill(profile)
-        except BeastProcError as exc:
-            return self.beast_tender_engagement(tender_id, error=str(exc))
-        Engagement = request.env['beast.vendor.engagement'].sudo()
-        eng = Engagement.search([
-            ('vendor_profile_id', '=', profile.id),
-            ('survey_id', '=', line.survey_id.id),
-            ('tender_id', '=', invitation.tender_id.id)], limit=1)
-        ui = eng.user_input_id if eng else False
-        if not ui or ui.state == 'done':
-            # native survey answer token → deep-link to Odoo's survey flow
-            ui = line.survey_id.sudo()._create_answer(
-                partner=profile.partner_id)
-            Engagement.record_engagement(
-                profile, line.survey_id, user_input=ui,
-                tender=invitation.tender_id, committee=line.committee_id)
-        return request.redirect(ui.sudo().get_start_url())
 
     # ------------------------------------------------------------------
     # Sealed submission (multi-envelope)
