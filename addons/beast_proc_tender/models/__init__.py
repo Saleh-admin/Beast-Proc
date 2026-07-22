@@ -7,6 +7,7 @@ from . import clarification
 from . import addendum
 from . import bid_submission
 from . import cost_line
+from . import event_ext
 from . import workflow_ext
 from . import pr_vendor_recommendation
 from . import pr_ext

@@ -197,13 +197,20 @@ class BeastSourcingCase(models.Model):
             if existing:
                 continue
             pr = case.pr_id
-            tender = Tender.create({
+            tender_vals = {
                 'name': _('%s — %s') % (
                     dict(case._fields['selected_route'].selection).get(
                         case.selected_route, case.selected_route),
                     pr.reference or case.reference),
                 'sourcing_case_id': case.id,
-            })
+            }
+            # Inherit the operational addendum set once at the EVENT level
+            # (the tender template lives on the festival event).
+            festival = pr.event_id if 'event_id' in pr._fields else False
+            if festival and festival.operational_addendum_id:
+                tender_vals['operational_addendum_id'] = \
+                    festival.operational_addendum_id.id
+            tender = Tender.create(tender_vals)
             group = self.env.ref(
                 'beast_proc_core.group_role_tender_admin',
                 raise_if_not_found=False)

@@ -125,4 +125,16 @@
               parent="beast_proc_core.menu_beast_root"
               action="action_beast_operational_addendum" sequence="58"/>
 
+    <!-- Set the operational addendum (tender template) once at the EVENT level -->
+    <record id="view_beast_event_form_operational_addendum" model="ir.ui.view">
+        <field name="name">beast.event.form.operational.addendum</field>
+        <field name="model">beast.event</field>
+        <field name="inherit_id" ref="beast_proc_core.view_beast_event_form"/>
+        <field name="arch" type="xml">
+            <field name="analytic_account_id" position="after">
+                <field name="operational_addendum_id"/>
+            </field>
+        </field>
+    </record>
+
 </odoo>
