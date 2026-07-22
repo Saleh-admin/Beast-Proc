@@ -86,8 +86,8 @@
                         </thead>
                         <tbody>
                             <tr t-foreach="slots" t-as="s">
-                                <td><t t-esc="s['assignment'].criterion_id.name"/></td>
-                                <td><t t-esc="s['invitation'].vendor_profile_id.partner_id.name"/></td>
+                                <td><t t-esc="s['criterion']"/></td>
+                                <td><t t-esc="s['bidder']"/></td>
                                 <t t-if="s['scored']">
                                     <td colspan="4" class="text-muted">
                                         <em>Already scored</em></td>
@@ -95,16 +95,16 @@
                                 <t t-else="">
                                     <td><input type="number" step="any" min="0" max="100"
                                                class="form-control form-control-sm"
-                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation'].id}_score"/></td>
+                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation_id']}_score"/></td>
                                     <td><input type="text"
                                                class="form-control form-control-sm"
-                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation'].id}_reason"/></td>
+                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation_id']}_reason"/></td>
                                     <td><input type="text"
                                                class="form-control form-control-sm"
-                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation'].id}_ev"/></td>
+                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation_id']}_ev"/></td>
                                     <td class="text-center">
                                         <input type="checkbox" value="1"
-                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation'].id}_dq"/></td>
+                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation_id']}_dq"/></td>
                                 </t>
                             </tr>
                         </tbody>

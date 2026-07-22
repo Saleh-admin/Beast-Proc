@@ -65,14 +65,21 @@ class BeastReviewerPortal(http.Controller):
                     ('invitation_id', '=', inv.id),
                     ('evaluator_id', '=', request.env.user.id),
                     ('is_revision', '=', False)])
-                slots.append({'assignment': a, 'invitation': inv,
-                              'scored': bool(done)})
+                # Resolve the bidder LABEL under sudo: external reviewers have
+                # no beast.vendor.profile ACL (least exposure), so the template
+                # must never traverse invitation -> vendor_profile_id itself.
+                slots.append({
+                    'assignment': a, 'invitation_id': inv.id,
+                    'bidder': inv.vendor_profile_id.partner_id.name
+                    or inv.display_name,
+                    'criterion': a.criterion_id.name,
+                    'scored': bool(done)})
         return slots
 
     # ------------------------------------------------------------------
     # Routes
     # ------------------------------------------------------------------
-    @http.route(['/reviewer/beast'], type='http', auth='user', website=False)
+    @http.route(['/reviewer/beast'], type='http', auth='user', website=True)
     def reviewer_home(self, **kw):
         assignments = self._my_assignments()
         rows = []
@@ -88,7 +95,7 @@ class BeastReviewerPortal(http.Controller):
             'beast_proc_evaluation.portal_reviewer_home', {'rows': rows})
 
     @http.route(['/reviewer/beast/eval/<int:evaluation_id>'],
-                type='http', auth='user', website=False)
+                type='http', auth='user', website=True)
     def reviewer_eval(self, evaluation_id, **kw):
         mine = self._my_assignments().filtered(
             lambda a: a.evaluation_id.id == evaluation_id)
@@ -106,7 +113,7 @@ class BeastReviewerPortal(http.Controller):
         })
 
     @http.route(['/reviewer/beast/eval/<int:evaluation_id>/score'],
-                type='http', auth='user', website=False, methods=['POST'])
+                type='http', auth='user', website=True, methods=['POST'])
     def reviewer_score(self, evaluation_id, **post):
         mine = self._my_assignments().filtered(
             lambda a: a.evaluation_id.id == evaluation_id)

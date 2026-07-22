@@ -226,8 +226,11 @@ class BeastEvaluationScore(models.Model):
                 evidence_ref=rec.evidence_ref or False,
                 reason=_('%s scored "%s" for %s: %s%s. Reason: %s')
                        % (rec.evaluator_id.name, rec.criterion_id.name,
-                          rec.invitation_id.vendor_profile_id.partner_id
-                          .name, rec.score,
+                          # sudo: the bidder name is only a log-string detail —
+                          # an external reviewer scoring their assignment has no
+                          # beast.vendor.profile ACL (least exposure, E5b).
+                          rec.invitation_id.sudo().vendor_profile_id
+                          .partner_id.name, rec.score,
                           _(' (DISQUALIFYING)') if rec.is_disqualifying
                           else '', rec.reason))
         return records
