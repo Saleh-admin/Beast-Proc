@@ -56,13 +56,14 @@
             ]"/>
         </record>
 
-        <!-- Publish it (draft -> published; content becomes immutable). A raw
-             write is used here because demo load runs as superuser without the
-             Tender-Administrator role that action_publish() enforces. -->
-        <function model="beast.operational.addendum" name="write">
-            <value eval="[ref('demo_addendum_soundstorm_cleaning')]"/>
-            <value eval="{'state': 'published'}"/>
-        </function>
+        <!-- Publish it (draft -> published; content becomes immutable). A
+             state-only re-write on the same record is used because demo load
+             runs as superuser without the Tender-Administrator role that
+             action_publish() enforces; the immutability guard permits a
+             state-only change out of draft. -->
+        <record id="demo_addendum_soundstorm_cleaning" model="beast.operational.addendum">
+            <field name="state">published</field>
+        </record>
 
         <!-- The event, pointing at the published addendum as its tender template -->
         <record id="demo_event_soundstorm" model="beast.event">
