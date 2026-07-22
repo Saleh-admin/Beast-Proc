@@ -79,6 +79,10 @@ class BeastCommitteeTemplateMember(models.Model):
     sequence = fields.Integer(default=10)
     user_id = fields.Many2one('res.users', string='Member', required=True)
     role = fields.Selection(MEMBER_ROLES, required=True, default='voting')
+    member_kind = fields.Selection(
+        [('internal', 'Internal'), ('external', 'External')],
+        default='internal', required=True,
+        help="External = a portal reviewer (technical committee only).")
 
     _sql_constraints = [
         ('member_uniq', 'unique(template_id, user_id)',

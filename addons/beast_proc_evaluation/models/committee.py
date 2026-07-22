@@ -236,6 +236,21 @@ class BeastCommittee(models.Model):
                             _('Replace the requester with an independent '
                               'committee member.'),
                             _('Committee Chairperson'))
+            # External reviewers may NEVER sit on a COMMERCIAL committee
+            # (policy §3.3.3: no external party in commercial evaluation
+            # unless the Head of Procurement approves).
+            if 'commercial' in (rec.committee_type or '').lower():
+                external = members.filtered(
+                    lambda m: m.active and m.member_kind == 'external')
+                if external:
+                    rec._raise(
+                        'APR-001',
+                        _('external reviewer(s) %s cannot sit on a COMMERCIAL '
+                          'committee (policy §3.3.3).')
+                        % ', '.join(external.mapped('user_id.name')),
+                        _('Use external reviewers on the technical committee '
+                          'only, or remove them.'),
+                        _('Head of Procurement'))
             # 1. COI declaration incomplete → ATT-001 (protected invariant:
             #    quorum + COI before access).
             undeclared = members.filtered(lambda m: not m.coi_declared)
@@ -542,6 +557,12 @@ class BeastCommitteeMember(models.Model):
     user_id = fields.Many2one(
         'res.users', string='Member', required=True, ondelete='restrict')
     role = fields.Selection(MEMBER_ROLES, required=True, default='voting')
+    member_kind = fields.Selection(
+        [('internal', 'Internal'), ('external', 'External')],
+        default='internal', required=True,
+        help="External reviewers are portal users with read-only, "
+             "committee-scoped access (technical only — barred from the "
+             "commercial committee, policy §3.3.3).")
     coi_declared = fields.Boolean(
         string='COI Declared', copy=False,
         help="Conflict-of-interest declaration accepted — mandatory for "

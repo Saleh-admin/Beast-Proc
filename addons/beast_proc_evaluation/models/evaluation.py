@@ -523,7 +523,8 @@ class BeastEvaluation(models.Model):
                 for m in ctpl.member_ids.sorted(lambda x: (x.sequence, x.id)):
                     Member.create({
                         'committee_id': committee.id, 'user_id': m.user_id.id,
-                        'role': m.role})
+                        'role': m.role,
+                        'member_kind': m.member_kind})
             else:
                 reviewers = self._resolve_committee_reviewers(line) if line \
                     else self.env['res.users']

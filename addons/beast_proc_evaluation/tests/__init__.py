@@ -16,3 +16,4 @@ from . import test_requester_recommendation
 from . import test_engagement_mode
 
 from . import test_commercial_scorer
+from . import test_external_reviewer
