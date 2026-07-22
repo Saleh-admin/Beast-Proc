@@ -5,6 +5,14 @@ access_beast_tcode_user,beast.tcode user,model_beast_tcode,group_beast_user,1,0,
 access_beast_tcode_admin,beast.tcode admin,model_beast_tcode,group_beast_admin,1,1,1,0
 access_beast_document_user,beast.document user,model_beast_document,group_beast_user,1,1,1,0
 access_beast_document_admin,beast.document admin,model_beast_document,group_beast_admin,1,1,1,0
+access_beast_category_package_user,beast.category.package user,model_beast_category_package,group_beast_user,1,0,0,0
+access_beast_category_package_tadmin,beast.category.package tender admin,model_beast_category_package,group_role_tender_admin,1,1,1,1
+access_beast_category_package_head,beast.category.package head,model_beast_category_package,group_role_head_procurement,1,1,1,1
+access_beast_category_package_admin,beast.category.package admin,model_beast_category_package,group_beast_admin,1,1,1,1
+access_beast_category_package_line_user,beast.category.package.line user,model_beast_category_package_line,group_beast_user,1,0,0,0
+access_beast_category_package_line_tadmin,beast.category.package.line tender admin,model_beast_category_package_line,group_role_tender_admin,1,1,1,1
+access_beast_category_package_line_head,beast.category.package.line head,model_beast_category_package_line,group_role_head_procurement,1,1,1,1
+access_beast_category_package_line_admin,beast.category.package.line admin,model_beast_category_package_line,group_beast_admin,1,1,1,1
 access_beast_document_access_user,beast.document.access user,model_beast_document_access,group_beast_user,1,0,1,0
 access_beast_document_access_admin,beast.document.access admin,model_beast_document_access,group_beast_admin,1,0,1,0
 access_beast_audit_event_user,beast.audit.event user,model_beast_audit_event,group_beast_user,1,0,1,0

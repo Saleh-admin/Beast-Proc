@@ -44,6 +44,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/beast_tcode_views.xml',
         'views/beast_error_code_views.xml',
         'views/beast_document_views.xml',
+        'views/category_package_views.xml',
         'views/beast_config_views.xml',
         'views/beast_role_views.xml',
         'views/beast_task_views.xml',

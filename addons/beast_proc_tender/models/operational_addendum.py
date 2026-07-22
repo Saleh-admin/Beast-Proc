@@ -70,9 +70,11 @@ class BeastOperationalAddendum(models.Model):
              "(e.g. 'Cleaning for SoundStorm 2025 Site').")
     category_package_code = fields.Char(
         string='Category Package (Dept Code)',
-        help="Department / category package code (e.g. 'I.2.4'). The "
-             "record-based category package (required documents) is wired in "
-             "Track E4.")
+        help="Department / category package code (e.g. 'I.2.4').")
+    category_package_id = fields.Many2one(
+        'beast.category.package', string='Category Package',
+        help="The required-documents set for this RFP (Track E4). Resolvable "
+             "by context/department; may also be picked directly.")
     question_ids = fields.One2many(
         'beast.operational.addendum.question', 'addendum_id',
         string='Questions', copy=True)
@@ -106,7 +108,8 @@ class BeastOperationalAddendum(models.Model):
     def write(self, vals):
         content_fields = {
             'name', 'question_ids', 'classification_ids', 'version',
-            'rfp_title', 'category_description', 'category_package_code'}
+            'rfp_title', 'category_description', 'category_package_code',
+            'category_package_id'}
         for rec in self:
             if rec.state != 'draft' and content_fields & set(vals):
                 self.env['beast.error.code'].raise_error(
