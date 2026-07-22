@@ -265,8 +265,13 @@ class BeastEvaluation(models.Model):
     def _compute_closure_pack(self):
         Pack = self.env['beast.closure.pack']
         for rec in self:
-            rec.closure_pack_id = rec.committee_id and Pack.search(
-                [('committee_id', '=', rec.committee_id.id)], limit=1)
+            # NB: `committee_id and Pack.search(...)` would short-circuit to the
+            # EMPTY beast.committee recordset when no committee is set, which is
+            # the wrong model for this Many2one — assign a real (possibly empty)
+            # closure-pack recordset instead.
+            rec.closure_pack_id = Pack.search(
+                [('committee_id', '=', rec.committee_id.id)], limit=1) \
+                if rec.committee_id else Pack
 
     def _raise(self, code, reason, required_action, owner):
         self.env['beast.error.code'].raise_error(

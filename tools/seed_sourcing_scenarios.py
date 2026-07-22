@@ -244,6 +244,8 @@ try:
         or env['beast.committee'].create(
             {'tender_id': tender_c.id, 'name': 'Technical',
              'committee_type': 'Technical', 'evaluation_id': ev.id})
+    if not ev.committee_id:                     # link the main committee
+        ev.write({'committee_id': committee.id})
     scorer = env['res.users'].search([('login', '=', 'cycle_reviewer')], limit=1) \
         or env.ref('base.user_admin')
     if not env['beast.evaluation.assignment'].search([('evaluation_id', '=', ev.id)]):
