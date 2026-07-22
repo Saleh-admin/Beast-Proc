@@ -181,7 +181,7 @@
                                     <field name="weight"/>
                                     <field name="is_approving"/>
                                     <field name="decision"/>
-                                    <field name="score_pass"/>
+                                    <field name="score_pass" invisible="1"/>
                                 </tree>
                             </field>
                         </page>
@@ -527,9 +527,11 @@
                     <group string="Committee Decision (approving committees)"
                            attrs="{'invisible': [('is_approving', '=', False)]}">
                         <group>
-                            <field name="weighted_score" readonly="1"/>
-                            <field name="score_threshold" readonly="1"/>
-                            <field name="score_pass" readonly="1"/>
+                            <!-- survey-derived committee score hidden: internal
+                                 review runs off the fixed scorecard criteria -->
+                            <field name="weighted_score" readonly="1" invisible="1"/>
+                            <field name="score_threshold" readonly="1" invisible="1"/>
+                            <field name="score_pass" readonly="1" invisible="1"/>
                         </group>
                         <group>
                             <field name="decision" readonly="1"/>
