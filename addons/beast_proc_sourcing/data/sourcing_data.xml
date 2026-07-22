@@ -92,16 +92,12 @@
             <field name="action_type">route_band</field>
             <field name="outcome">{"route": "tender", "max_sar": 0}</field>
         </record>
-        <!-- Context routing: an EVENT-context requirement auto-takes the
-             competitive RFP route (the operational-addendum cost-sheet tender),
-             overriding the value band. Config-first: adjust the pinned route
-             here as policy requires. -->
-        <record id="rule_sourcing_route_event_context" model="beast.config.rule">
-            <field name="version_id" ref="config_sourcing_routes_v1"/>
-            <field name="sequence">50</field>
-            <field name="name">Event context → RFP (auto-route by context)</field>
-            <field name="action_type">route_condition</field>
-            <field name="outcome">{"name": "Event context", "match": {"context_type": "event"}, "effect": {"pin_route": "rfp"}}</field>
-        </record>
+        <!-- NOTE: sourcing is the sole route TRIGGER (framework → urgency →
+             value bands → conditions). 'event'/'context_type' are available as
+             PRECONDITION match-keys on route conditions (see
+             _route_condition_matches), so an admin can gate a route on event
+             context WITHOUT overriding the value band. We deliberately seed NO
+             event→route override — the operational addendum only fills the
+             tender the sourcing route produces; it never picks the route. -->
     </data>
 </odoo>
