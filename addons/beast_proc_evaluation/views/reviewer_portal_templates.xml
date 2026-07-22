@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ============================================================
+         External-reviewer portal (Track E5b)
+         Renders bidder IDENTITY only — never commercial cost data.
+         ============================================================ -->
+    <template id="portal_reviewer_home" name="BEAST Reviewer Home">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">My Reviews</h3>
+                <p t-if="not rows" class="text-muted mt16">
+                    You have no open scoring assignments.
+                </p>
+                <table t-if="rows" class="table mt8">
+                    <thead>
+                        <tr class="active">
+                            <th>Tender</th>
+                            <th>Committee</th>
+                            <th class="text-right">Assigned criteria</th>
+                            <th class="text-right">Scored</th>
+                            <th/>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="rows" t-as="r">
+                            <td><t t-esc="r['evaluation'].tender_id.reference"/></td>
+                            <td><t t-esc="r['evaluation'].committee_id.name"/></td>
+                            <td class="text-right"><t t-esc="r['criteria']"/></td>
+                            <td class="text-right"><t t-esc="r['scored']"/></td>
+                            <td>
+                                <a t-attf-href="/reviewer/beast/eval/#{r['evaluation'].id}"
+                                   class="btn btn-sm btn-primary">Open</a>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_reviewer_eval" name="BEAST Reviewer Scoring">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">Score — Tender <t t-esc="tender.reference"/></h3>
+                <div t-if="saved" class="alert alert-success mt8" role="status">
+                    Recorded <t t-esc="saved"/> score(s).
+                </div>
+                <div t-if="error" class="alert alert-danger mt8" role="alert">
+                    <pre class="mb-0" style="white-space: pre-wrap;"><t t-esc="error"/></pre>
+                </div>
+
+                <div class="card mt8">
+                    <div class="card-header"><strong>Scope</strong></div>
+                    <div class="card-body">
+                        <p class="mb-1"><strong>Context:</strong>
+                            <t t-esc="pr.context_type"/></p>
+                        <p t-if="pr.department_id" class="mb-1">
+                            <strong>Department:</strong>
+                            <t t-esc="pr.department_id.name"/></p>
+                        <p class="mb-1"><strong>Committee:</strong>
+                            <t t-esc="evaluation.committee_id.name"/></p>
+                        <div t-if="scope_docs" class="mt8">
+                            <strong>Scope documents</strong>
+                            <ul class="mb-0">
+                                <li t-foreach="scope_docs" t-as="d"><t t-esc="d"/></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <form method="POST" class="mt16"
+                      t-attf-action="/reviewer/beast/eval/#{evaluation.id}/score">
+                    <input type="hidden" name="csrf_token"
+                           t-att-value="request.csrf_token()"/>
+                    <table class="table table-sm mt8">
+                        <thead>
+                            <tr class="active">
+                                <th>Criterion</th>
+                                <th>Bidder</th>
+                                <th>Score (0–100)</th>
+                                <th>Reason</th>
+                                <th>Evidence ref</th>
+                                <th class="text-center">DQ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="slots" t-as="s">
+                                <td><t t-esc="s['assignment'].criterion_id.name"/></td>
+                                <td><t t-esc="s['invitation'].vendor_profile_id.partner_id.name"/></td>
+                                <t t-if="s['scored']">
+                                    <td colspan="4" class="text-muted">
+                                        <em>Already scored</em></td>
+                                </t>
+                                <t t-else="">
+                                    <td><input type="number" step="any" min="0" max="100"
+                                               class="form-control form-control-sm"
+                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation'].id}_score"/></td>
+                                    <td><input type="text"
+                                               class="form-control form-control-sm"
+                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation'].id}_reason"/></td>
+                                    <td><input type="text"
+                                               class="form-control form-control-sm"
+                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation'].id}_ev"/></td>
+                                    <td class="text-center">
+                                        <input type="checkbox" value="1"
+                                               t-attf-name="s_#{s['assignment'].id}_#{s['invitation'].id}_dq"/></td>
+                                </t>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <button type="submit" class="btn btn-primary">Submit Scores</button>
+                    <span class="text-muted ml8">
+                        A reason is mandatory. Extreme scores (&lt;=20 or &gt;=95)
+                        and disqualifications require an evidence reference. A
+                        blank score skips that slot.
+                    </span>
+                </form>
+            </div>
+        </t>
+    </template>
+
+</odoo>

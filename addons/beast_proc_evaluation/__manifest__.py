@@ -18,7 +18,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'author': 'MDLBEAST',
     'website': 'https://mdlbeast.com',
     'license': 'Other proprietary',
-    'depends': ['beast_proc_core', 'beast_proc_tender', 'survey'],
+    'depends': ['beast_proc_core', 'beast_proc_tender', 'survey', 'portal'],
     'data': [
         'security/ir.model.access.csv',
         'security/evaluation_security.xml',
@@ -31,6 +31,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/pr_evaluation_views.xml',
         'views/survey_views.xml',
         'views/survey_builder_views.xml',
+        'views/reviewer_portal_templates.xml',
     ],
     'qweb': [
         'static/src/xml/engagement_survey_builder.xml',

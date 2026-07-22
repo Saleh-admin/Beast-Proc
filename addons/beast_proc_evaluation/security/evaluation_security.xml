@@ -51,5 +51,46 @@
             <field name="groups" eval="[(4, ref('beast_proc_core.group_role_technical_evaluator'))]"/>
         </record>
 
+        <!-- ============================================================
+             External-reviewer portal (Track E5b): least exposure.
+             Every read is scoped to the reviewer's OWN assignments; the
+             reviewer never reaches another evaluator's scores, an
+             unassigned evaluation, or a tender they were not put on.
+             ============================================================ -->
+        <record id="rule_reviewer_own_assignment" model="ir.rule">
+            <field name="name">BEAST reviewer: own assignments only</field>
+            <field name="model_id" ref="model_beast_evaluation_assignment"/>
+            <field name="domain_force">[('evaluator_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_role_external_reviewer'))]"/>
+        </record>
+
+        <record id="rule_reviewer_own_score" model="ir.rule">
+            <field name="name">BEAST reviewer: own score rows only</field>
+            <field name="model_id" ref="model_beast_evaluation_score"/>
+            <field name="domain_force">[('evaluator_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_role_external_reviewer'))]"/>
+        </record>
+
+        <record id="rule_reviewer_assigned_evaluation" model="ir.rule">
+            <field name="name">BEAST reviewer: evaluations they are assigned to</field>
+            <field name="model_id" ref="model_beast_evaluation"/>
+            <field name="domain_force">[('assignment_ids.evaluator_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_role_external_reviewer'))]"/>
+        </record>
+
+        <record id="rule_reviewer_assigned_criterion" model="ir.rule">
+            <field name="name">BEAST reviewer: criteria of their assigned tenders</field>
+            <field name="model_id" ref="beast_proc_tender.model_beast_tender_criterion"/>
+            <field name="domain_force">[('tender_id.pr_id.evaluation_ids.assignment_ids.evaluator_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_role_external_reviewer'))]"/>
+        </record>
+
+        <record id="rule_reviewer_assigned_invitation" model="ir.rule">
+            <field name="name">BEAST reviewer: bidders of their assigned tenders</field>
+            <field name="model_id" ref="beast_proc_tender.model_beast_vendor_invitation"/>
+            <field name="domain_force">[('tender_id.pr_id.evaluation_ids.assignment_ids.evaluator_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_role_external_reviewer'))]"/>
+        </record>
+
     </data>
 </odoo>
