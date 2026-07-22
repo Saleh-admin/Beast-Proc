@@ -35,6 +35,9 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/pr_tender_views.xml',
         'views/portal_templates.xml',
     ],
+    'demo': [
+        'demo/soundstorm_cleaning_demo.xml',
+    ],
     'application': False,
     'installable': True,
     'auto_install': False,

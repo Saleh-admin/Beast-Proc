@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================================================================
+         Track E7 — SoundStorm Cleaning demo scenario.
+
+         A realistic, end-to-end starting point for the cost-sheet era: an
+         event with its operational addendum (the "tender template"), the
+         cleaning category package (required documents), operational-cost rate
+         variables, and a ready-to-source PR. Playwright drives the rest of the
+         cycle (route -> tender -> cost-sheet bid -> evaluation -> award -> PO).
+
+         Modelled on the SS24 Category-Package Cheat Sheet.
+         ================================================================ -->
+    <data noupdate="1">
+
+        <!-- Required-documents set for cleaning (Track E4) -->
+        <record id="demo_pkg_cleaning" model="beast.category.package">
+            <field name="name">Cleaning Services — Required Documents</field>
+            <field name="context_type">event</field>
+            <field name="line_ids" eval="[
+                (0, 0, {'doc_type': 'certificate', 'name': 'Valid Commercial Registration (CR)', 'mandatory': True, 'sequence': 1}),
+                (0, 0, {'doc_type': 'certificate', 'name': 'GOSI Certificate', 'mandatory': True, 'sequence': 2}),
+                (0, 0, {'doc_type': 'report', 'name': 'Health &amp; Safety Plan', 'mandatory': True, 'sequence': 3}),
+                (0, 0, {'doc_type': 'specification', 'name': 'Cleaning Method Statement', 'mandatory': True, 'sequence': 4}),
+                (0, 0, {'doc_type': 'declaration', 'name': 'Sustainability / Waste-Segregation Declaration', 'mandatory': False, 'sequence': 5}),
+            ]"/>
+        </record>
+
+        <!-- Operational addendum (created DRAFT so its children are editable) -->
+        <record id="demo_addendum_soundstorm_cleaning" model="beast.operational.addendum">
+            <field name="name">SoundStorm Cleaning</field>
+            <field name="code">OADD-SS-CLEAN</field>
+            <field name="rfp_title">Cleaning</field>
+            <field name="category_description">Site-wide cleaning for SoundStorm 2025 (BOH, VIB &amp; Artist Village, FOH) across the event period.</field>
+            <field name="category_package_code">I.2.4</field>
+            <field name="category_package_id" ref="demo_pkg_cleaning"/>
+            <field name="question_ids" eval="[
+                (0, 0, {'name': 'Point of Origin (mobilization base)', 'question_type': 'text', 'envelope': 'technical', 'mandatory': True, 'sequence': 1}),
+                (0, 0, {'name': 'Mobilization &amp; Ramp-up Plan', 'question_type': 'text', 'envelope': 'technical', 'mandatory': True, 'sequence': 2}),
+                (0, 0, {'name': 'Health &amp; Safety Approach', 'question_type': 'text', 'envelope': 'technical', 'mandatory': True, 'sequence': 3}),
+                (0, 0, {'name': 'Sustainability / Waste Segregation', 'question_type': 'text', 'envelope': 'technical', 'mandatory': False, 'sequence': 4}),
+            ]"/>
+            <field name="classification_ids" eval="[
+                (0, 0, {'name': '01 BOH', 'sequence': 1, 'line_ids': [
+                    (0, 0, {'name': 'Cleaning Manager', 'sequence': 1}),
+                    (0, 0, {'name': 'Supervisor', 'sequence': 2}),
+                    (0, 0, {'name': 'Male Cleaner', 'sequence': 3}),
+                    (0, 0, {'name': 'Female Cleaner', 'sequence': 4}),
+                ]}),
+                (0, 0, {'name': '02 VIB &amp; Artist Village', 'sequence': 2, 'line_ids': [
+                    (0, 0, {'name': 'Supervisor', 'sequence': 1}),
+                    (0, 0, {'name': 'Male Cleaner', 'sequence': 2}),
+                    (0, 0, {'name': 'Consumables (per day)', 'sequence': 3}),
+                    (0, 0, {'name': 'Bins - 240 L', 'sequence': 4}),
+                ]}),
+            ]"/>
+        </record>
+
+        <!-- Publish it (draft -> published; content becomes immutable). A raw
+             write is used here because demo load runs as superuser without the
+             Tender-Administrator role that action_publish() enforces. -->
+        <function model="beast.operational.addendum" name="write">
+            <value eval="[ref('demo_addendum_soundstorm_cleaning')]"/>
+            <value eval="{'state': 'published'}"/>
+        </function>
+
+        <!-- The event, pointing at the published addendum as its tender template -->
+        <record id="demo_event_soundstorm" model="beast.event">
+            <field name="code">SS25</field>
+            <field name="name">SoundStorm 2025</field>
+            <field name="date_start">2025-12-04</field>
+            <field name="date_end">2025-12-14</field>
+            <field name="operational_addendum_id" ref="demo_addendum_soundstorm_cleaning"/>
+        </record>
+
+        <!-- Event operational-cost rate variables (indirect-cost presets) -->
+        <record id="demo_rate_flight" model="beast.ops.cost.catalog.line">
+            <field name="name">Flight (RT) - Region 3 (MENA, S Asia)</field>
+            <field name="ops_category">travel</field>
+            <field name="unit_cost">3376.0</field>
+            <field name="event_id" ref="demo_event_soundstorm"/>
+        </record>
+        <record id="demo_rate_hotel" model="beast.ops.cost.catalog.line">
+            <field name="name">Hotel Room (per night)</field>
+            <field name="ops_category">accommodation</field>
+            <field name="unit_cost">450.0</field>
+            <field name="event_id" ref="demo_event_soundstorm"/>
+        </record>
+
+        <!-- A ready-to-source PR for the cleaning need -->
+        <record id="demo_pr_soundstorm_cleaning" model="beast.proc.request">
+            <field name="requester_id" ref="base.user_admin"/>
+            <field name="company_id" ref="base.main_company"/>
+            <field name="context_type">event</field>
+            <field name="event_id" ref="demo_event_soundstorm"/>
+            <field name="org_unit_ref">OPS-CLEANING</field>
+            <field name="description">Site-wide cleaning services for SoundStorm 2025 (BOH, VIB &amp; Artist Village, FOH) across the full event period. Priced via the operational cost sheet against the SoundStorm Cleaning addendum.</field>
+        </record>
+
+    </data>
+</odoo>
