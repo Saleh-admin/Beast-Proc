@@ -150,8 +150,9 @@ class BeastResponseTemplate(models.Model):
     # Lifecycle
     # ------------------------------------------------------------------
     def _assert_tender_admin(self, what):
-        if not (self.env.user.has_group('beast_proc_core.group_role_tender_admin')
-                or self.env.user.has_group('beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_tender_admin',
+                param_key='response_template.publish'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('%s requires the Tender Administrator role.') % what,

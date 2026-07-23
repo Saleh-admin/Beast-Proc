@@ -214,9 +214,9 @@ class BeastPoControl(models.Model):
     def _assert_issuer(self, what):
         """Procurement-only invariant (flow 9.13 step 5): only the
         Procurement PO Issuer role can transmit/commit."""
-        if not (self.env.user.has_group('beast_proc_core.group_role_po_issuer')
-                or self.env.user.has_group(
-                    'beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_po_issuer',
+                param_key='po.issue'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('only Procurement issues purchase orders — %s '

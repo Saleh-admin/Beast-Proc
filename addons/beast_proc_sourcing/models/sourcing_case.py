@@ -721,8 +721,9 @@ class BeastSourcingCase(models.Model):
                                           '"route_deviation" governs this '
                                           'authority).'),
                         reference=self.reference)
-            elif not self.env.user.has_group(
-                    'beast_proc_core.group_role_head_procurement'):
+            elif not self._beast_user_in_authority(
+                    'beast_proc_core.group_role_head_procurement',
+                    param_key='sourcing.route_deviation'):
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
                     reason=_('route deviation requires the configured '
@@ -791,8 +792,9 @@ class BeastSourcingCase(models.Model):
                          '(case state: %s).') % self.state,
                 required_action=_('Confirm the sourcing route first.'),
                 reference=self.reference)
-        if not (self.env.user.has_group('beast_proc_core.group_role_buyer')
-                or self.env.user.has_group('beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_buyer',
+                param_key='sourcing.strategy_approve'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('Approving the sourcing strategy requires the '

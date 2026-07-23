@@ -154,10 +154,9 @@ class BeastVendorProfile(models.Model):
                                   '(Head of Procurement) — direct edits are not '
                                   'permitted.'),
                 owner=_('Head of Procurement'))
-        if 'classification' in vals and not self.env.su                 and not (self.env.user.has_group(
-                    'beast_proc_core.group_role_vendor_performance_owner')
-                    or self.env.user.has_group(
-                        'beast_proc_core.group_beast_admin')):
+        if 'classification' in vals and not self._beast_user_in_authority(
+                'beast_proc_core.group_role_vendor_performance_owner',
+                param_key='vendor.classification'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('the vendor classification is the Vendor '
@@ -250,10 +249,9 @@ class BeastVendorProfile(models.Model):
     def action_renew_qualification(self):
         """Merge plan 6.2: EXPLICIT renewal — never a silent rollover."""
         from datetime import timedelta
-        if not (self.env.user.has_group(
-                'beast_proc_core.group_role_vendor_performance_owner')
-                or self.env.user.has_group(
-                    'beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_vendor_performance_owner',
+                param_key='vendor.renew_qualification'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('renewing a qualification is the Vendor '
@@ -361,8 +359,9 @@ class BeastVendorProfile(models.Model):
     # Restriction — independent approval authority (Head of Procurement)
     # ------------------------------------------------------------------
     def _check_restriction_authority(self, reason):
-        if not self.env.user.has_group(
-                'beast_proc_core.group_role_head_procurement'):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_head_procurement',
+                param_key='vendor.restrict'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('restriction requires independent approval authority'),

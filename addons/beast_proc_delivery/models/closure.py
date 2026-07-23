@@ -298,10 +298,9 @@ class BeastProcurementClosure(models.Model):
                                       'then close.'),
                     reference=rec.display_name)
             # merge plan 5.5: THE closure authority
-            if not (self.env.user.has_group(
-                    'beast_proc_core.group_role_closeout_approver')
-                    or self.env.user.has_group(
-                        'beast_proc_core.group_beast_admin')):
+            if not self._beast_user_in_authority(
+                    'beast_proc_core.group_role_closeout_approver',
+                    param_key='closure.approve'):
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
                     reason=_('closing a procurement file is the CLOSEOUT '

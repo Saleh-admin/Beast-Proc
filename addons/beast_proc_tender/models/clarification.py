@@ -59,8 +59,9 @@ class BeastTenderClarification(models.Model):
     def action_publish_answer(self):
         """Publish the answer to ALL bidders equally. Blocked after
         submission close (TND-001) and without an answer text."""
-        if not (self.env.user.has_group('beast_proc_core.group_role_tender_admin')
-                or self.env.user.has_group('beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_tender_admin',
+                param_key='clarification.publish'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('publishing clarification answers requires the '

@@ -530,6 +530,9 @@ class BeastContractIndex(models.Model):
         """Merge plan 5.2: termination is a LEGAL decision with a
         mandatory reason — guardian-flagged."""
         for rec in self:
+            # NB: NOT routed through _beast_user_in_authority — this legal
+            # decision is strict SoD (the resolver exempts su, which this gate
+            # must not; admin exemption is kept explicit below).
             if not (self.env.user.has_group(
                     'beast_proc_core.group_role_legal_contract_manager')
                     or self.env.user.has_group(
@@ -758,6 +761,9 @@ class BeastContractIndex(models.Model):
         the exact legal entity is validated; the PO gate reads this
         confirmation for internal/external operating modes."""
         for rec in self:
+            # NB: NOT routed through _beast_user_in_authority — this legal
+            # decision is strict SoD (the resolver exempts su, which this gate
+            # must not; admin exemption is kept explicit below).
             if not (self.env.user.has_group(
                     'beast_proc_core.group_role_legal_contract_manager')
                     or self.env.user.has_group(

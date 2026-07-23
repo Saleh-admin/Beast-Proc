@@ -177,8 +177,9 @@ class BeastVendorScorecard(models.Model):
         return True
 
     def action_approve(self):
-        if not self.env.user.has_group(
-                'beast_proc_core.group_role_vendor_performance_owner'):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_vendor_performance_owner',
+                param_key='vendor.scorecard_approve'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('Scorecard approval requires the Vendor Performance '

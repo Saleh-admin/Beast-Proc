@@ -47,8 +47,9 @@ class BeastTenderAddendum(models.Model):
                 for rec in self]
 
     def action_issue(self):
-        if not (self.env.user.has_group('beast_proc_core.group_role_tender_admin')
-                or self.env.user.has_group('beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_tender_admin',
+                param_key='addendum.issue'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('issuing an addendum requires the Tender '

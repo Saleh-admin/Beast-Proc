@@ -113,9 +113,9 @@ class BeastReceipt(models.Model):
     # ------------------------------------------------------------------
     def _assert_receiver_group(self, what):
         """Receiver authorization (flow 9.14 blocking control, APR-001)."""
-        user = self.env.user
-        if not (user.has_group('beast_proc_core.group_role_goods_receiver')
-                or user.has_group('beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_goods_receiver',
+                param_key='receipt.receive'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('%s requires the Goods Receiver / Service Entry '
