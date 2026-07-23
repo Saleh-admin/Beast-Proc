@@ -32,6 +32,7 @@ SPLIT AWARDS → ONE PO PER VENDOR: one control per ``beast.award.line``
 import json
 import logging
 import uuid
+from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
@@ -47,6 +48,21 @@ CONTROL_STATES = [
     ('closed', 'Closed'),
     ('cancelled', 'Cancelled'),
 ]
+
+#: Committed spend counts once the PO leaves procurement (decision locked
+#: 2026-07-23): a generated-but-unissued PO can still be edited or scrapped,
+#: so it commits nothing yet. ONE definition — the contract ceiling and the
+#: home dashboard previously disagreed on exactly this boundary.
+COMMITTED_STATES = ('issued', 'acknowledged', 'closed')
+#: "Open PO" for live KPIs — an actual PO outstanding with a vendor.
+OPEN_PO_STATES = ('issued', 'acknowledged')
+#: Aging (quarterly straggler report) watches anything not finished —
+#: deliberately broader than OPEN_PO_STATES so stuck pre-issue controls
+#: surface too.
+AGING_OPEN_DOMAIN = [('state', 'not in', ('closed', 'cancelled'))]
+#: Aging horizon config key (kept under the historical beast_delivery
+#: namespace — it is business-configured there).
+PARAM_AGING_DAYS = 'beast_delivery.aging_days'
 
 ITEM_STATES = [
     ('pending', 'Pending'),
@@ -164,6 +180,33 @@ class BeastPoControl(models.Model):
     cancel_reason = fields.Text(readonly=True, copy=False)
     company_id = fields.Many2one(
         related='pr_id.company_id', store=True, readonly=True)
+
+    # ------------------------------------------------------------------
+    # Shared spend / aging definitions (Track C3+C4) — the contract
+    # ceiling, home dashboard and delivery aging report all consume THESE
+    # instead of re-deriving their own state filters.
+    # ------------------------------------------------------------------
+    def committed_value(self):
+        """The one committed-amount reading of a control: the live PO total
+        once a PO exists, else the awarded line amount."""
+        self.ensure_one()
+        return self.po_amount_total or self.award_line_id.amount or 0.0
+
+    @api.model
+    def committed_spend(self, extra_domain=None):
+        """Total committed spend (COMMITTED_STATES) over an optional extra
+        domain — e.g. ``[('pr_id', '=', pr.id)]`` for a contract ceiling."""
+        domain = [('state', 'in', COMMITTED_STATES)] + (extra_domain or [])
+        return sum(control.committed_value()
+                   for control in self.search(domain))
+
+    @api.model
+    def aging_cutoff(self):
+        """Aging horizon (config ``beast_delivery.aging_days``, default 90):
+        controls created before this datetime count as aged."""
+        days = int(self.env['ir.config_parameter'].sudo().get_param(
+            PARAM_AGING_DAYS, '90'))
+        return fields.Datetime.now() - timedelta(days=days)
 
     # ------------------------------------------------------------------
     # ORM / computes

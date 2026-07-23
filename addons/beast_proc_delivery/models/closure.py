@@ -17,15 +17,13 @@ blocked (with the blocker note) or ready; closing a READY record:
 The invoice rule reads accounting ONLY (D3) — closure never blocks or
 unblocks an invoice; it waits for Odoo to resolve it.
 """
-from datetime import timedelta
-
 import base64
 
 from odoo import api, fields, models, _
+from odoo.addons.beast_proc_po.models.po_control import AGING_OPEN_DOMAIN
 
 PARAM_INVOICE_RULE = 'beast_delivery.closure_invoice_rule'
 PARAM_REQUIRE_SCORECARD = 'beast_delivery.require_closure_scorecard'
-PARAM_AGING_DAYS = 'beast_delivery.aging_days'
 
 CHECK_LABELS = {
     'deliveries_complete': 'Deliveries complete (all milestones accepted)',
@@ -422,27 +420,26 @@ class BeastProcurementClosure(models.Model):
                              '(left to its own workflow).') % pr.reference)
 
     # ------------------------------------------------------------------
-    # Quarterly open-PO aging (flow 9.17 AC)
+    # Quarterly open-PO aging (flow 9.17 AC) — the horizon and the "still
+    # open" definition are the SHARED ones on beast.po.control
+    # (aging_cutoff / AGING_OPEN_DOMAIN, Track C4).
     # ------------------------------------------------------------------
     @api.model
-    def _aging_cutoff(self):
-        days = int(self.env['ir.config_parameter'].sudo().get_param(
-            PARAM_AGING_DAYS, '90'))
-        return fields.Datetime.now() - timedelta(days=days)
+    def _aging_domain(self):
+        cutoff = self.env['beast.po.control'].aging_cutoff()
+        return AGING_OPEN_DOMAIN + [
+            ('create_date', '<', fields.Datetime.to_string(cutoff))]
 
     @api.model
     def action_open_aging_view(self):
         """Window action: PO controls still open past the configured
         aging horizon."""
-        cutoff = self._aging_cutoff()
         return {
             'type': 'ir.actions.act_window',
             'name': _('Open PO Aging'),
             'res_model': 'beast.po.control',
             'view_mode': 'tree,form',
-            'domain': [('state', 'not in', ('closed', 'cancelled')),
-                       ('create_date', '<',
-                        fields.Datetime.to_string(cutoff))],
+            'domain': self._aging_domain(),
             'context': {'search_default_group_state': 1},
         }
 
@@ -450,11 +447,8 @@ class BeastProcurementClosure(models.Model):
     def _cron_quarterly_aging(self):
         """Quarterly reminder: one buyer-role task listing the aged open
         PO controls (flow 9.17 AC: quarterly open PO aging report)."""
-        cutoff = self._aging_cutoff()
-        aged = self.env['beast.po.control'].sudo().search([
-            ('state', 'not in', ('closed', 'cancelled')),
-            ('create_date', '<', fields.Datetime.to_string(cutoff)),
-        ])
+        aged = self.env['beast.po.control'].sudo().search(
+            self._aging_domain())
         if not aged:
             return True
         group = self.env.ref('beast_proc_core.group_role_buyer',

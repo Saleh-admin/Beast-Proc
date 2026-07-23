@@ -128,16 +128,15 @@ class BeastContractIndex(models.Model):
         compute='_compute_ceiling_usage', string='Ceiling Used %')
 
     def _compute_ceiling_usage(self):
+        # committed_spend: the ONE shared definition on beast.po.control
+        # (COMMITTED_STATES = issued/acknowledged/closed — a generated but
+        # unissued PO no longer consumes ceiling; decision 2026-07-23).
         has_po = 'beast.po.control' in self.env
         for rec in self:
             used = 0.0
             if has_po and rec.pr_id:
-                controls = self.env['beast.po.control'].sudo().search([
-                    ('pr_id', '=', rec.pr_id.id),
-                    ('state', 'not in', ('draft', 'cancelled'))])
-                for control in controls:
-                    used += (control.po_amount_total
-                             or control.award_line_id.amount or 0.0)
+                used = self.env['beast.po.control'].sudo().committed_spend(
+                    [('pr_id', '=', rec.pr_id.id)])
             rec.ceiling_used_amount = used
             rec.ceiling_usage_pct = (
                 used / rec.ceiling_amount * 100.0

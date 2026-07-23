@@ -8,6 +8,7 @@ on those records (directive: no dead numbers). Delivery-phase models
 defensively even though the manifest guarantees install order.
 """
 from odoo import fields, models, _
+from odoo.addons.beast_proc_po.models.po_control import OPEN_PO_STATES
 
 #: PR states considered "open" (canonical set, Ticket §18.2)
 PR_CLOSED_STATES = ('closed', 'rejected', 'cancelled')
@@ -116,7 +117,8 @@ class BeastHomeDashboard(models.TransientModel):
         return [('state', '=', 'budget_check')]
 
     def _domain_open_pos(self):
-        return [('state', 'in', ('issued', 'acknowledged'))]
+        # the shared "open PO" definition (beast.po.control.OPEN_PO_STATES)
+        return [('state', 'in', OPEN_PO_STATES)]
 
     def _domain_active_contracts(self):
         return [('state', 'in', ('signed', 'active'))]
@@ -176,11 +178,9 @@ class BeastHomeDashboard(models.TransientModel):
                     for control in controls:
                         days = (now - control.create_date).days
                         age = max(age, days)
-                    spent_states = ('issued', 'acknowledged', 'closed')
-                    for control in self.env['beast.po.control'].search(
-                            [('state', 'in', spent_states)]):
-                        spend += control.po_amount_total \
-                            or control.award_line_id.amount or 0.0
+                    # the ONE shared committed-spend definition (issued/
+                    # acknowledged/closed) on beast.po.control
+                    spend = self.env['beast.po.control'].committed_spend()
                 except Exception:
                     pass
             rec.open_po_max_age = age
