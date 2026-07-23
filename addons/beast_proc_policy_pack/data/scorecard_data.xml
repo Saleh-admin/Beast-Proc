@@ -13,7 +13,10 @@
             <field name="name">Standard Tender Scorecard (Policy §3.4)</field>
             <field name="methodology">Two-envelope technical/commercial evaluation per the Procurement Policy: technical pass 70/100, combined 60% technical / 40% commercial, sealed commercial opened only after technical qualification.</field>
             <field name="technical_pass_threshold">70</field>
-            <field name="combined_weights">60,40</field>
+            <!-- NB: the Policy's 60/40 combined split is NOT set here — the
+                 tender freezes its split from the global config parameter
+                 beast_evaluation.combined_weights at release (the retired
+                 per-template weights field was never read). -->
             <field name="response_template_code">RT-STANDARD</field>
         </record>
 

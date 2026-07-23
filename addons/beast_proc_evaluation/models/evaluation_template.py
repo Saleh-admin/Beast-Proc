@@ -38,11 +38,6 @@ class BeastEvaluationTemplate(models.Model):
     context_applicability = fields.Selection(
         [('corporate', 'Corporate'), ('event', 'Events'), ('both', 'Both')],
         default='both', required=True)
-    spend_pool_code = fields.Char(
-        string='Spend Pool Code',
-        help="Optional soft link to the beast.spend.pool this template "
-             "serves (mirror of the pool's evaluation_template_code).")
-
     criterion_ids = fields.One2many(
         'beast.evaluation.template.criterion', 'template_id',
         string='Criteria', copy=True)
@@ -53,22 +48,9 @@ class BeastEvaluationTemplate(models.Model):
     technical_pass_threshold = fields.Float(
         default=70.0,
         help="Minimum technical score to qualify commercially.")
-    min_score = fields.Float(
-        string='Minimum Overall Score',
-        help="Minimum combined score for an award recommendation; "
-             "0 = no floor.")
-    combined_weights = fields.Char(
-        string='Technical/Commercial Weights', default='70,30',
-        help="Combined-score weighting 'tech,commercial' (must total 100).")
     response_template_code = fields.Char(
         string='Response / Survey Template Code',
         help="Soft link to a beast.response.template (the survey).")
-    mandatory_reviewer_ids = fields.Many2many(
-        'res.users', 'beast_eval_template_reviewer_rel',
-        'template_id', 'user_id', string='Mandatory Reviewers')
-    approval_requirement = fields.Char(
-        help="Note describing the approval requirement (playbook-ready; the "
-             "matrix stays the approval engine).")
     allow_requester_recommendation = fields.Boolean(
         string='Requester May Recommend Vendors',
         help="When set, a requester whose PR suggests this tender template may "

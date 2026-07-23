@@ -13,7 +13,6 @@ class TestEvaluationTemplate(TransactionCase):
 
     def test_seeded_templates_and_pool_resolution(self):
         high = self.env.ref('beast_proc_evaluation.evt_high')
-        self.assertEqual(high.spend_pool_code, 'HIGH')
         self.assertEqual(len(high.committee_ids), 2)
         self.assertAlmostEqual(sum(high.committee_ids.mapped('weight')), 100.0)
         # technical criteria total 100

@@ -8,9 +8,7 @@
             <field name="code">EVT-LOW</field>
             <field name="name">Low Value Procurement</field>
             <field name="methodology">Low Value Procurement</field>
-            <field name="spend_pool_code">LOW</field>
             <field name="technical_pass_threshold">60</field>
-            <field name="combined_weights">50,50</field>
             <field name="response_template_code">RT-STANDARD</field>
         </record>
         <record id="evt_low_c1" model="beast.evaluation.template.criterion">
@@ -28,9 +26,7 @@
             <field name="code">EVT-MEDIUM</field>
             <field name="name">Medium Value Procurement</field>
             <field name="methodology">Medium Value Procurement</field>
-            <field name="spend_pool_code">MEDIUM</field>
             <field name="technical_pass_threshold">70</field>
-            <field name="combined_weights">70,30</field>
             <field name="response_template_code">RT-STANDARD</field>
         </record>
         <record id="evt_medium_c1" model="beast.evaluation.template.criterion">
@@ -60,10 +56,7 @@
             <field name="code">EVT-HIGH</field>
             <field name="name">High Value Procurement</field>
             <field name="methodology">High Value Procurement</field>
-            <field name="spend_pool_code">HIGH</field>
             <field name="technical_pass_threshold">75</field>
-            <field name="min_score">70</field>
-            <field name="combined_weights">70,30</field>
             <field name="response_template_code">RT-STANDARD</field>
         </record>
         <record id="evt_high_c1" model="beast.evaluation.template.criterion">

@@ -288,8 +288,6 @@
                                    attrs="{'readonly': [('state', '!=', 'draft')]}"
                                    options="{'no_create': True}"/>
                             <field name="total_score"/>
-                            <field name="engagement_score"
-                                   attrs="{'readonly': [('state', '=', 'approved')]}"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                         </group>
                     </group>

@@ -49,13 +49,13 @@ AWARD_STATES = [
     ('cancelled', 'Cancelled'),
 ]
 
+#: The two bases the proposal actions actually set. (best_value / bafo /
+#: split / multi_vendor were declared but never assigned nor branched on —
+#: retired as dead options; re-add one only together with the logic that
+#: differentiates it.)
 BASIS_TYPES = [
     ('highest_combined', 'Highest Combined Score'),
     ('lowest_compliant', 'Lowest Compliant'),
-    ('best_value', 'Best Value'),
-    ('bafo', 'BAFO (Best and Final Offer)'),
-    ('split', 'Split Award'),
-    ('multi_vendor', 'Multi-Vendor'),
 ]
 
 #: Chatter-technical fields the immutability guard tolerates (posting a

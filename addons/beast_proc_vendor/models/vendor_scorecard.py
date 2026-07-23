@@ -69,10 +69,6 @@ class BeastVendorScorecard(models.Model):
         help="Versioned, locked KPI set — Apply Template copies its "
              "criteria; the template locks the first time a scorecard "
              "approves against it.")
-    engagement_score = fields.Float(
-        digits=(6, 2),
-        help="Engagement metric (responsiveness/participation, 0-100) — "
-             "recorded alongside the weighted performance total.")
     company_id = fields.Many2one('res.company', default=lambda self: self.env.company)
 
     def action_apply_template(self):
