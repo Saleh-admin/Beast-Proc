@@ -17,9 +17,10 @@ an evidence reference (ATT-001 — evidence mandate).
 """
 from odoo import api, fields, models, _
 
-#: Extreme-score evidence mandate boundaries (flow 9.8 blocking control).
-EXTREME_LOW = 20.0
-EXTREME_HIGH = 95.0
+from odoo.addons.beast_proc_core.models.scoring_rules import (
+    EXTREME_LOW_DEFAULT as EXTREME_LOW,
+    EXTREME_HIGH_DEFAULT as EXTREME_HIGH,
+)
 
 
 class BeastEvaluationScore(models.Model):
@@ -118,14 +119,15 @@ class BeastEvaluationScore(models.Model):
 
     @api.constrains('score', 'evidence_ref', 'is_disqualifying')
     def _check_evidence_mandate(self):
+        low, high = self.env['beast.scoring.rules'].extreme_bounds()
         for rec in self:
             if rec.score < 0.0 or rec.score > 100.0:
                 # out-of-scale is _check_score_scale's violation (THR-001);
                 # constraint execution order is not guaranteed, so the
                 # evidence mandate only judges in-scale scores.
                 continue
-            extreme = (rec.score <= EXTREME_LOW
-                       or rec.score >= EXTREME_HIGH)
+            extreme = self.env['beast.scoring.rules'].is_extreme(
+                rec.score, low, high)
             if ((extreme or rec.is_disqualifying)
                     and not (rec.evidence_ref or '').strip()):
                 self.env['beast.error.code'].raise_error(
@@ -133,7 +135,7 @@ class BeastEvaluationScore(models.Model):
                     reason=_('an evidence reference is mandatory for '
                              'disqualification and extreme scores (<=%s '
                              'or >=%s) — score given: %s%s.')
-                           % (EXTREME_LOW, EXTREME_HIGH, rec.score,
+                           % (low, high, rec.score,
                               _(' with disqualifying flag')
                               if rec.is_disqualifying else ''),
                     required_action=_('Attach/reference the supporting '
@@ -291,7 +293,8 @@ class BeastEvaluationScore(models.Model):
             'reason': reason,
             'evidence_ref': evidence_ref or root.evidence_ref,
             'is_disqualifying': root.is_disqualifying
-            if new_score <= EXTREME_LOW else False,
+            if new_score <= self.env['beast.scoring.rules'].extreme_bounds()[0]
+            else False,
             'is_revision': True,
             'original_score_id': root.id,
             'moderation_id': moderation.id,

@@ -18,3 +18,4 @@ from . import beast_document
 from . import category_package
 from . import beast_comment
 from . import beast_mixins
+from . import scoring_rules

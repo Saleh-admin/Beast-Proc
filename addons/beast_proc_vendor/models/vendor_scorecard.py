@@ -109,9 +109,11 @@ class BeastVendorScorecard(models.Model):
     # Controls
     # ------------------------------------------------------------------
     def _validate_scoring(self):
+        Rules = self.env['beast.scoring.rules']
+        low, high = Rules.extreme_bounds()
         for rec in self:
             total_weight = sum(rec.line_ids.mapped('weight'))
-            if float_compare(total_weight, 100.0, precision_digits=2) != 0:
+            if not Rules.weights_total_100(total_weight):
                 self.env['beast.error.code'].raise_error(
                     'THR-001',
                     reason=_('Scorecard criteria weights must total 100 '
@@ -119,12 +121,8 @@ class BeastVendorScorecard(models.Model):
                     required_action=_('Adjust the criterion weights so they '
                                       'sum to exactly 100.'),
                     reference=rec.display_name)
-            low = float(self.env['ir.config_parameter'].sudo().get_param(
-                'beast_vendor.extreme_low', '20'))
-            high = float(self.env['ir.config_parameter'].sudo().get_param(
-                'beast_vendor.extreme_high', '95'))
             for line in rec.line_ids:
-                if (line.score <= low or line.score >= high) \
+                if Rules.is_extreme(line.score, low, high) \
                         and not (line.evidence_ref or '').strip():
                     self.env['beast.error.code'].raise_error(
                         'ATT-001',
@@ -355,7 +353,7 @@ class BeastVendorKpiTemplate(models.Model):
     def action_publish(self):
         for rec in self:
             total = sum(rec.line_ids.mapped('weight'))
-            if abs(total - 100.0) > 0.001:
+            if not self.env['beast.scoring.rules'].weights_total_100(total):
                 self.env['beast.error.code'].raise_error(
                     'THR-001',
                     reason=_('KPI weights total %.2f — they must total '

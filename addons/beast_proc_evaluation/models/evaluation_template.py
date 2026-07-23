@@ -72,11 +72,13 @@ class BeastEvaluationTemplate(models.Model):
     def _check_criteria_weights(self):
         """Weights must total 100 per kind — same discipline as the tender
         criteria (only enforced when criteria of that kind exist)."""
+        Rules = self.env['beast.scoring.rules']
         for tmpl in self:
             for kind, _label in CRITERION_KINDS:
                 lines = tmpl.criterion_ids.filtered(
                     lambda c: c.kind == kind)
-                if lines and abs(sum(lines.mapped('weight')) - 100.0) > 0.01:
+                if lines and not Rules.weights_total_100(
+                        sum(lines.mapped('weight'))):
                     raise ValidationError(_(
                         "Template '%s': %s criteria weights must total 100 "
                         "(currently %.2f).")
@@ -91,8 +93,9 @@ class BeastEvaluationTemplate(models.Model):
             # (non-scoring information capture, E3 engagement mode) and are
             # excluded from the total-100 discipline.
             scoring = tmpl.committee_ids.filtered(lambda c: c.weight > 0)
-            if len(scoring) > 1 and abs(
-                    sum(scoring.mapped('weight')) - 100.0) > 0.01:
+            if len(scoring) > 1 and not self.env[
+                    'beast.scoring.rules'].weights_total_100(
+                    sum(scoring.mapped('weight'))):
                 raise ValidationError(_(
                     "Template '%s': scoring committee weights must total 100 "
                     "when more than one scoring committee is defined "
