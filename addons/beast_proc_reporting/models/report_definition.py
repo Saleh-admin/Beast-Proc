@@ -64,17 +64,11 @@ class BeastReportDefinition(models.Model):
         help="Catalogue taxonomy (merge plan 7.3) — the browse axis of "
              "the report catalogue.")
     description = fields.Text()
-    selection_fields = fields.Text(
-        string='Selection Screen (JSON)',
-        help='JSON list describing the selection screen, e.g. '
-             '[{"field": "state", "label": "Status", "type": "selection"}].')
     default_domain = fields.Char(
         default='[]',
         help="Default filter applied on execution (Odoo domain literal).")
     groupby_default = fields.Char(
         help="Comma-separated default grouping, e.g. 'state'.")
-    measure_fields = fields.Char(
-        help="Comma-separated numeric measures, e.g. 'amount_total'.")
     state = fields.Selection(
         DEFINITION_STATES, default='draft', required=True, index=True,
         tracking=True, copy=False)

@@ -80,7 +80,6 @@
             <field name="description">Open requests grouped by Corporate/Event context.</field>
             <field name="default_domain">[('state', 'not in', ('closed', 'rejected', 'cancelled'))]</field>
             <field name="groupby_default">context_type</field>
-            <field name="measure_fields">amount_total</field>
             <field name="state">published</field>
         </record>
         <record id="definition_zrep_bud_001" model="beast.report.definition">
@@ -90,7 +89,6 @@
             <field name="category">budget</field>
             <field name="description">All budget reservations with state and amount.</field>
             <field name="groupby_default">state</field>
-            <field name="measure_fields">amount</field>
             <field name="state">published</field>
         </record>
         <record id="definition_zrep_bud_002" model="beast.report.definition">
@@ -101,7 +99,6 @@
             <field name="description">Reservations that never converted into commitments.</field>
             <field name="default_domain">[('state', 'in', ('released', 'expired'))]</field>
             <field name="groupby_default">state</field>
-            <field name="measure_fields">amount</field>
             <field name="state">published</field>
         </record>
         <record id="definition_zrep_src_002" model="beast.report.definition">

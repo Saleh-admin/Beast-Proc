@@ -1,22 +1,19 @@
 # -*- coding: utf-8 -*-
-"""Dimension applicability rules — three layers, stricter-wins (Spec v3 §5.3).
+"""Dimension resolution — GL-first (2026-07 redesign).
 
-* **L1 — global** (this model, layer='l1'): company-wide visible/hidden,
-  mandatory/optional, defaults; optionally conditioned on PR context
-  (Corporate/Event), entity, category. Evaluated first.
-* **L2 — GL account**: the EXISTING ``account.analytic.default`` best-match
-  engine, completely unchanged — surfaced read/write in ZMOF01. Its per-level
-  group types imply mandate+domain; its static accounts imply defaults.
-* **L3 — AA-group-sequence** (this model, layer='l3'): behind feature flag
-  ``beast_mof.enable_layer3`` (default OFF — client: "we can do without it").
-  After GL resolution, dimension 0's analytic account group refines the set.
+A dimension derives SOLELY from the GL account's GL Account Defaults
+(``account.analytic.default``, the native multi-level-AA best-match engine)
+crossed with the registry flags, plus the governed per-GL L2 override layer
+(``beast.fd.gl.dimension`` curated lines).
 
-Conflicts resolve to the STRICTER outcome: mandatory beats optional; hidden
-beats visible — unless that leaves a dimension mandatory+hidden, which is a
-configuration validation error surfaced in Simulate, never at runtime.
+The former L1 (context/department/category) / L3 (AA-group-sequence) RULE
+LAYER is retired: its record fields, stricter-wins merge and specificity
+ordering were removed once ``resolve_line`` stopped reading them. This model
+remains as the resolution SERVICE (``resolve_line`` / ``validate_configuration``
+and the Simulate wizard below); it holds no configuration records.
 
 Every resolved rule set is snapshotted onto the transaction at submission
-(version preservation): later rule changes never mutate in-flight PRs.
+(version preservation): later config changes never mutate in-flight PRs.
 """
 from odoo import api, fields, models, _
 
@@ -25,79 +22,7 @@ LAYER3_FLAG = 'beast_mof.enable_layer3'
 
 class BeastFdRule(models.Model):
     _name = 'beast.fd.rule'
-    _description = 'BEAST PROC Dimension Rule (L1 global / L3 refinement)'
-    _order = 'layer, sequence, id'
-
-    layer = fields.Selection([
-        ('l1', 'Layer 1 — Global'),
-        ('l3', 'Layer 3 — AA Group Sequence (flagged)'),
-    ], default='l1', required=True, index=True)
-    sequence = fields.Integer(default=10)
-    dimension_id = fields.Many2one('beast.fd.dimension', required=True, ondelete='cascade')
-    company_id = fields.Many2one('res.company', help="Empty = all companies.")
-    context_applicability = fields.Selection([
-        ('corporate', 'Corporate'), ('event', 'Events'), ('both', 'Both')],
-        default='both', required=True)
-    category = fields.Char(help="Procurement category condition; empty = always.")
-    department_id = fields.Many2one(
-        'hr.department', string='Department',
-        help="Condition: the rule applies only to requests of this "
-             "department; empty = all departments. A department-scoped "
-             "rule is MORE SPECIFIC — its value/default outranks a rule "
-             "conditioned on applicability alone.")
-    value_mode = fields.Selection([
-        ('dynamic', 'Dynamic — any value of the value group'),
-        ('static', 'Static — one fixed analytic account of the group'),
-    ], default='dynamic', required=True,
-        help="Dynamic: the user picks any account of the value group (the "
-             "domain narrows to it). Static: the configured account is "
-             "AUTO-SET on the request when this rule's conditions match.")
-    value_group_id = fields.Many2one(
-        'account.analytic.group', string='Value Group',
-        help="The analytic value group this rule resolves the dimension "
-             "to; empty keeps the dimension registry's own domain.")
-    static_account_id = fields.Many2one(
-        'account.analytic.account', string='Static Value',
-        domain="[('group_id', '=', value_group_id)]",
-        help="Static mode: the fixed analytic account (must belong to the "
-             "value group when one is set) auto-set on matching requests.")
-    trigger_group_id = fields.Many2one(
-        'account.analytic.group', string='Trigger AA Group (L3)',
-        help="L3 only: applies when dimension 0's analytic account belongs to this group.")
-    visible = fields.Selection([
-        ('inherit', 'Inherit'), ('visible', 'Visible'), ('hidden', 'Hidden')],
-        default='inherit', required=True)
-    mandatory = fields.Selection([
-        ('inherit', 'Inherit'), ('mandatory', 'Mandatory'), ('optional', 'Optional')],
-        default='inherit', required=True)
-    default_account_id = fields.Many2one('account.analytic.account', string='Default Value')
-    active = fields.Boolean(default=True)
-    version_id = fields.Many2one('beast.config.version', string='Configuration Version')
-
-    @api.constrains('value_mode', 'static_account_id', 'value_group_id')
-    def _check_static_value(self):
-        for rule in self:
-            if rule.value_mode == 'static' and not rule.static_account_id:
-                self.env['beast.error.code'].raise_error(
-                    'FD-001',
-                    reason=_('A STATIC rule needs its fixed analytic '
-                             'account (dimension "%s").')
-                    % rule.dimension_id.name,
-                    required_action=_('Pick the Static Value (an account '
-                                      'of the value group), or switch the '
-                                      'rule to Dynamic.'),
-                    owner=_('Finance (Dimension Owner)'))
-            if rule.static_account_id and rule.value_group_id and \
-                    rule.static_account_id.group_id != rule.value_group_id:
-                self.env['beast.error.code'].raise_error(
-                    'FD-001',
-                    reason=_('The static value "%s" does not belong to the '
-                             'value group "%s".')
-                    % (rule.static_account_id.display_name,
-                       rule.value_group_id.display_name),
-                    required_action=_('Pick an analytic account inside the '
-                                      'configured value group.'),
-                    owner=_('Finance (Dimension Owner)'))
+    _description = 'BEAST PROC Dimension Resolution (GL-first)'
 
     # ------------------------------------------------------------------
     # Resolution
@@ -243,63 +168,6 @@ class BeastFdRule(models.Model):
                     spec['default'] = static_value.id
             result[lvl] = spec
         return result
-
-    @api.model
-    def _matching_rules(self, layer, dimension, company,
-                        context_applicability, category, department=None):
-        dept_id = department.id if hasattr(department, 'id') else department
-        rules = self.search([
-            ('layer', '=', layer),
-            ('dimension_id', '=', dimension.id),
-            ('active', '=', True),
-        ])
-        return rules.filtered(
-            lambda r: (not r.company_id or r.company_id == company)
-            and r.context_applicability in ('both', context_applicability)
-            and (not r.category or r.category == (category or ''))
-            and (not r.department_id or (dept_id
-                                         and r.department_id.id == dept_id)))
-
-    @api.model
-    def _rule_specificity(self, rule):
-        """How many conditions the rule carries — global 0, applicability
-        1, applicability + department 2, etc. The MOST specific matching
-        rule supplies the value group / default."""
-        return sum((
-            bool(rule.company_id),
-            rule.context_applicability != 'both',
-            bool(rule.category),
-            bool(rule.department_id),
-        ))
-
-    @api.model
-    def _apply_rule(self, spec, rule, best=None):
-        """Merge one rule into a level spec: visible/mandatory keep the
-        stricter-wins merge; the VALUE (group domain / static or default
-        account) goes to the most specific rule (ties: later in sequence
-        order wins)."""
-        if rule.visible == 'hidden':
-            spec['visible'] = False
-        elif rule.visible == 'visible' and not spec['visible']:
-            spec['visible'] = True
-        if rule.mandatory == 'mandatory':
-            spec['mandatory'] = True
-        elif rule.mandatory == 'optional' and not spec['mandatory']:
-            spec['mandatory'] = False
-        if best is None:
-            best = {'default': -1, 'domain': -1}
-        score = self._rule_specificity(rule)
-        if rule.value_group_id and score >= best['domain']:
-            spec['domain'] = [('group_id', '=', rule.value_group_id.id)]
-            best['domain'] = score
-        static_value = (rule.value_mode == 'static'
-                        and rule.static_account_id)
-        if static_value and score >= best['default']:
-            spec['default'] = rule.static_account_id.id
-            best['default'] = score
-        elif rule.default_account_id and score >= best['default']:
-            spec['default'] = rule.default_account_id.id
-            best['default'] = score
 
     @api.model
     def validate_configuration(self, company=None, context_applicability='corporate',

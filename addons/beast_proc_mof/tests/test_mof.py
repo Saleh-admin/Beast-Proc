@@ -130,21 +130,6 @@ class TestRuleResolution(TransactionCase):
             [('group_id.analytical_group_type_id', '=', gtype.id)])
         self.dim1.write({'mandatory_default': False})
 
-    def test_static_rule_requires_account_in_group(self):
-        group = self.env['account.analytic.group'].create(
-            {'name': 'Guarded Group'})
-        outsider = self.env['account.analytic.account'].create(
-            {'name': 'Outside-AA'})
-        with self.assertRaises(BeastProcError):
-            self.Rule.create({
-                'layer': 'l1', 'dimension_id': self.dim1.id,
-                'value_mode': 'static'})
-        with self.assertRaises(BeastProcError):
-            self.Rule.create({
-                'layer': 'l1', 'dimension_id': self.dim1.id,
-                'value_mode': 'static', 'value_group_id': group.id,
-                'static_account_id': outsider.id})
-
     def test_crosswalk_engine_and_config_fix(self):
         """Merge plan 7.5: external codes resolve through the crosswalk;
         unknown codes raise guidance; the config-fix action opens an
@@ -171,8 +156,6 @@ class TestRuleResolution(TransactionCase):
             ('model_name', '=', dimension._name),
             ('res_id', '=', dimension.id),
             ('action_code', '=', 'FD-CONFIG-FIX')]))
-        # the explanation panel renders (rules or the empty-state row)
-        self.assertIn('<table', dimension.rule_explanation_html)
 
     def test_smart_question_set_resolution(self):
         """Merge plan 7.5: an item without its own question set resolves

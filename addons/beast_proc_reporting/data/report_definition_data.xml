@@ -12,10 +12,8 @@
             <field name="name">PR Register</field>
             <field name="dataset_id" ref="dataset_prs"/>
             <field name="description">All purchase requests with amounts, context and lifecycle state.</field>
-            <field name="selection_fields">[{"field": "state", "label": "Status", "type": "selection"}, {"field": "context_type", "label": "Context", "type": "selection"}, {"field": "create_date", "label": "Created", "type": "date_range"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">state</field>
-            <field name="measure_fields">amount_total</field>
             <field name="state">published</field>
         </record>
 
@@ -24,10 +22,8 @@
             <field name="name">Sourcing Routes &amp; Deviations</field>
             <field name="dataset_id" ref="dataset_sourcing"/>
             <field name="description">Sourcing cases by selected route, highlighting route deviations.</field>
-            <field name="selection_fields">[{"field": "route_deviation", "label": "Deviation Only", "type": "boolean"}, {"field": "selected_route", "label": "Selected Route", "type": "selection"}, {"field": "buyer_id", "label": "Buyer", "type": "many2one"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">selected_route</field>
-            <field name="measure_fields">amount_sar</field>
             <field name="state">published</field>
         </record>
 
@@ -36,7 +32,6 @@
             <field name="name">Tender Pipeline</field>
             <field name="dataset_id" ref="dataset_tenders"/>
             <field name="description">Tender events across the pipeline by state and method.</field>
-            <field name="selection_fields">[{"field": "state", "label": "Status", "type": "selection"}, {"field": "method", "label": "Method", "type": "selection"}, {"field": "submission_deadline", "label": "Deadline", "type": "date_range"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">state</field>
             <field name="state">published</field>
@@ -47,7 +42,6 @@
             <field name="name">Submissions &amp; Late Bids</field>
             <field name="dataset_id" ref="dataset_submissions"/>
             <field name="description">Latest bid submissions per envelope with late-bid flags.</field>
-            <field name="selection_fields">[{"field": "is_late", "label": "Late Only", "type": "boolean"}, {"field": "envelope", "label": "Envelope", "type": "selection"}, {"field": "tender_id", "label": "Tender", "type": "many2one"}]</field>
             <field name="default_domain">[("latest", "=", True)]</field>
             <field name="groupby_default">state</field>
             <field name="state">published</field>
@@ -58,10 +52,8 @@
             <field name="name">Award Register</field>
             <field name="dataset_id" ref="dataset_awards"/>
             <field name="description">Awards with basis, value and non-lowest flags.</field>
-            <field name="selection_fields">[{"field": "state", "label": "Status", "type": "selection"}, {"field": "basis_type", "label": "Basis", "type": "selection"}, {"field": "non_lowest_applicable", "label": "Non-Lowest Only", "type": "boolean"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">state</field>
-            <field name="measure_fields">amount_total</field>
             <field name="state">published</field>
         </record>
 
@@ -70,10 +62,8 @@
             <field name="name">Contract Gate Status</field>
             <field name="dataset_id" ref="dataset_contracts"/>
             <field name="description">Contract index by gate state — formal-contract requirements vs signature progress.</field>
-            <field name="selection_fields">[{"field": "state", "label": "Status", "type": "selection"}, {"field": "requires_formal_contract", "label": "Gate Required Only", "type": "boolean"}, {"field": "date_to", "label": "Expiry", "type": "date_range"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">state</field>
-            <field name="measure_fields">ceiling_amount</field>
             <field name="state">published</field>
         </record>
 
@@ -82,10 +72,8 @@
             <field name="name">PO Controls &amp; Aging</field>
             <field name="dataset_id" ref="dataset_purchase_orders"/>
             <field name="description">PO control records: issue, acknowledgement and closure aging.</field>
-            <field name="selection_fields">[{"field": "state", "label": "Status", "type": "selection"}, {"field": "vendor_profile_id", "label": "Vendor", "type": "many2one"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">state</field>
-            <field name="measure_fields">po_amount_total</field>
             <field name="state">published</field>
         </record>
 
@@ -94,7 +82,6 @@
             <field name="name">Vendor Qualification &amp; Restrictions</field>
             <field name="dataset_id" ref="dataset_vendors"/>
             <field name="description">Vendor master by qualification status, classification and restriction.</field>
-            <field name="selection_fields">[{"field": "qualification_status", "label": "Qualification", "type": "selection"}, {"field": "restriction", "label": "Restriction", "type": "selection"}, {"field": "classification", "label": "Classification", "type": "selection"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">qualification_status</field>
             <field name="state">published</field>
@@ -105,7 +92,6 @@
             <field name="name">Fast Track &amp; Exceptions</field>
             <field name="dataset_id" ref="dataset_controls"/>
             <field name="description">Fast Track register with Guardian oversight state.</field>
-            <field name="selection_fields">[{"field": "state", "label": "Status", "type": "selection"}, {"field": "requested_by_id", "label": "Requested By", "type": "many2one"}, {"field": "expiry_datetime", "label": "Expiry", "type": "date_range"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">state</field>
             <field name="state">published</field>
@@ -116,7 +102,6 @@
             <field name="name">Audit Events</field>
             <field name="dataset_id" ref="dataset_audit"/>
             <field name="description">Complete audit log (dataset restricted to Auditor/Administrator).</field>
-            <field name="selection_fields">[{"field": "family", "label": "Family", "type": "char"}, {"field": "action_code", "label": "Action Code", "type": "char"}, {"field": "user_id", "label": "User", "type": "many2one"}, {"field": "event_at", "label": "Event Time", "type": "date_range"}]</field>
             <field name="default_domain">[]</field>
             <field name="groupby_default">family</field>
             <field name="state">published</field>

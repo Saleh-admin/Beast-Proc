@@ -11,7 +11,6 @@
                 <field name="name"/>
                 <field name="dataset_id"/>
                 <field name="groupby_default"/>
-                <field name="measure_fields"/>
                 <field name="published_by_id"/>
                 <field name="state" widget="badge"/>
                 <button name="action_execute" type="object" string="Execute"
@@ -59,7 +58,6 @@
                         <group>
                             <field name="default_domain"/>
                             <field name="groupby_default"/>
-                            <field name="measure_fields"/>
                             <field name="published_by_id"/>
                             <field name="published_at"/>
                         </group>
@@ -67,10 +65,6 @@
                     <notebook>
                         <page string="Description">
                             <field name="description"/>
-                        </page>
-                        <page string="Selection Screen">
-                            <field name="selection_fields"
-                                   placeholder='[{"field": "state", "label": "Status", "type": "selection"}]'/>
                         </page>
                         <page string="Variants">
                             <field name="variant_ids">
