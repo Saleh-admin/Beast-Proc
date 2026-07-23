@@ -464,9 +464,72 @@ class BeastApprovalMatrixBridge(models.Model):
     # Request creation for a workflow stage
     # ------------------------------------------------------------------
     @api.model
+    def _record_dimension(self, record, field_name):
+        """A matrix dimension sourced from the governed record (None when
+        the record lacks the field or carries no value)."""
+        if record is None or field_name not in record._fields:
+            return None
+        return record[field_name] or None
+
+    @api.model
+    def resolve_effective_chain(self, stage_code, amount_sar, record=None,
+                                apply_requester_sod=True):
+        """THE single matrix resolution (Track C6) — the real approval
+        request and the PR form's DoA preview both consume this, so the
+        preview can never drift from what request-time resolution does.
+
+        Every matrix dimension is sourced from the governed record itself
+        (company, context, org unit, category, risk, department — sourced
+        when the record carries the field); approvers resolve AGAINST the
+        record (department_head rows) and the requester-SoD exclusion
+        (V2608 §358) applies.
+
+        Returns ``(rows, effective_mode, approver_users)`` — rows most
+        specific first, strictest-wins mode, ordered/deduped users.
+        """
+        # sudo: resolving the approval MATRIX is rule-authority config
+        # lookup, not user data — a requester may trigger a stage advance
+        # (they hold no matrix ACL, and B2 hides the matrix from them).
+        rows = self.sudo().resolve(
+            stage_code, amount_sar,
+            company=self._record_dimension(record, 'company_id'),
+            context_applicability=self._record_dimension(
+                record, 'context_type'),
+            org_unit_ref=self._record_dimension(record, 'org_unit_ref'),
+            category=self._record_dimension(record, 'category'),
+            risk=self._record_dimension(record, 'risk'),
+            department=self._record_dimension(record, 'department_id'))
+        modes = set(rows.mapped('mode'))
+        if 'sequential' in modes:
+            effective_mode = 'sequential'
+        elif modes & {'parallel', 'quorum'}:
+            effective_mode = 'parallel'
+        else:
+            effective_mode = 'single'
+        # SoD (V2608 §358): the requester never approves their own PR —
+        # exclude them from the resolved approver set (the decision guard
+        # also denies it, defence in depth).
+        requester = record is not None and getattr(
+            record, 'requester_id', False)
+        # NB: the SoD switch lives on approval.request — the pre-C6 matrix
+        # code called it on self and would have crashed the moment the
+        # requester actually appeared among the resolved approvers (latent
+        # bug surfaced by this consolidation).
+        drop_requester = (
+            apply_requester_sod and requester
+            and self.env['approval.request']._doa_requester_sod_active())
+        users = self.env['res.users']
+        for row in rows.sorted(key=lambda r: (r.sequence, r.id)):
+            # department_head rows resolve against the requesting record
+            for user in row.get_approver_users(record=record):
+                if drop_requester and user == requester:
+                    continue
+                users |= user
+        return rows, effective_mode, users
+
+    @api.model
     def create_request_for(self, instance, stage_code, amount_sar,
-                           context_applicability=None, org_unit_ref=None, category=None,
-                           risk=None, name=None, department=None):
+                           name=None):
         """Resolve the matrix and open the fronting Approvals-app request.
 
         The rows' ``mode`` decides the chain semantics:
@@ -478,14 +541,9 @@ class BeastApprovalMatrixBridge(models.Model):
                         (category-level only), so it is treated as parallel —
                         the stricter interpretation.
         """
-        # sudo: resolving the approval MATRIX is rule-authority config lookup,
-        # not user data — a requester may trigger a stage advance (they hold no
-        # matrix ACL, and B2 hides the matrix from them). The request creation
-        # below still runs as the acting user; only the config read is elevated.
-        rows = self.sudo().resolve(stage_code, amount_sar,
-                                   context_applicability=context_applicability,
-                                   org_unit_ref=org_unit_ref, category=category,
-                                   risk=risk, department=department)
+        record = self.env[instance.model_name].browse(instance.res_id)
+        rows, effective_mode, users = self.resolve_effective_chain(
+            stage_code, amount_sar, record=record)
         if not rows:
             self.env['beast.error.code'].raise_error(
                 'APR-001',
@@ -496,33 +554,12 @@ class BeastApprovalMatrixBridge(models.Model):
         self.sync_approval_categories()
         cat = self.env['approval.category'].search(
             [('beast_stage_code', '=', stage_code)], limit=1)
-        modes = set(rows.mapped('mode'))
-        if 'sequential' in modes:
-            effective_mode = 'sequential'
-        elif modes & {'parallel', 'quorum'}:
-            effective_mode = 'parallel'
-        else:
-            effective_mode = 'single'
         required = effective_mode != 'single'
-        record = self.env[instance.model_name].browse(instance.res_id)
-        # SoD (V2608 §358): the requester never approves their own PR — exclude
-        # them from the resolved approver set (the decision guard also denies
-        # it, defence in depth).
-        requester = getattr(record, 'requester_id', False)
-        approvers = []
-        seen = self.env['res.users']
-        seq = 0
-        for row in rows.sorted(key=lambda r: (r.sequence, r.id)):
-            # department_head rows resolve against the requesting PR
-            for user in row.get_approver_users(record=record):
-                if requester and user == requester and self._doa_requester_sod_active():
-                    continue
-                if user not in seen:
-                    seen |= user
-                    seq += 10
-                    approvers.append((0, 0, {'user_id': user.id,
-                                             'sequence': seq,
-                                             'required': required}))
+        seen = users
+        approvers = [
+            (0, 0, {'user_id': user.id, 'sequence': (index + 1) * 10,
+                    'required': required})
+            for index, user in enumerate(users)]
         if not approvers:
             self.env['beast.error.code'].raise_error(
                 'APR-001',

@@ -57,14 +57,8 @@ class BeastWorkflowInstance(models.Model):
             if field in record._fields and record[field]:
                 amount = record[field]
                 break
+        # every matrix dimension is sourced from the record inside
+        # resolve_effective_chain (Track C6 — one resolution for the real
+        # request AND the DoA preview)
         return self.env['beast.approval.matrix'].create_request_for(
-            self,
-            stage.code,
-            amount_sar=amount,
-            context_applicability=('context_type' in record._fields
-                                   and record.context_type or None),
-            org_unit_ref=('org_unit_ref' in record._fields
-                          and record.org_unit_ref or None),
-            department=('department_id' in record._fields
-                        and record.department_id or None),
-        )
+            self, stage.code, amount_sar=amount)

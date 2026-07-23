@@ -867,11 +867,18 @@ class BeastProcRequest(models.Model):
         items = []
         for stage in workflow.stage_ids.filtered('is_approval').sorted(
                 'sequence'):
-            rows = Matrix.resolve(
-                stage.code, amount, company=self.company_id,
-                context_applicability=self.context_type or None,
-                org_unit_ref=self.org_unit_ref or None,
-                department=self.department_id or None)
+            # THE same resolution the real request uses (Track C6):
+            # record-sourced dimensions, record-bound approvers, requester
+            # SoD — the preview can no longer drift from request time.
+            try:
+                rows, effective_mode, users = Matrix.resolve_effective_chain(
+                    stage.code, amount, record=self)
+            except Exception:  # noqa: BLE001 — preview never blocks drafting
+                items.append('<li><b>%s</b> — %s</li>'
+                             % (stage.name,
+                                _('unresolvable — assign the approver role '
+                                  '(ZROL01)')))
+                continue
             if not rows:
                 items.append(
                     '<li class="text-warning"><b>%s</b> — %s</li>'
@@ -879,23 +886,13 @@ class BeastProcRequest(models.Model):
                        _('no matrix row covers this band — configure '
                          'ZAPR01')))
                 continue
-            modes = set(rows.mapped('mode'))
-            if 'sequential' in modes:
-                mode_label = _('sequential')
-            elif modes & {'parallel', 'quorum'}:
-                mode_label = _('parallel')
-            else:
-                mode_label = _('single — any listed approver')
-            try:
-                names, seen = [], self.env['res.users']
-                for row in rows:
-                    for user in row.get_approver_users():
-                        if user not in seen:
-                            seen |= user
-                            names.append(user.name)
-                who = ', '.join(names)
-            except Exception:  # noqa: BLE001 — preview never blocks drafting
-                who = _('unresolvable — assign the approver role (ZROL01)')
+            mode_label = {
+                'sequential': _('sequential'),
+                'parallel': _('parallel'),
+            }.get(effective_mode, _('single — any listed approver'))
+            who = ', '.join(users.mapped('name')) or _(
+                'no eligible approver — the only matrix-resolved approver '
+                'is you (SoD): configure an independent approver')
             items.append('<li><b>%s</b> — %s: %s</li>'
                          % (stage.name, mode_label, who))
         return (
