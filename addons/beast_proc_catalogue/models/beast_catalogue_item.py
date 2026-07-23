@@ -26,7 +26,7 @@ class BeastCatalogueItem(models.Model):
     _description = 'BEAST PROC Catalogue Item'
     # analytic.account.mixin: the item carries its FP&A-assigned financial
     # dimension defaults (levels 1-10) — copied onto PR lines with the GL
-    _inherit = ['analytic.account.mixin']
+    _inherit = ['beast.authority.mixin', 'analytic.account.mixin']
     _order = 'code'
 
     code = fields.Char(readonly=True, copy=False, index=True,
@@ -305,10 +305,9 @@ class BeastCatalogueItem(models.Model):
     # Lifecycle — explicit, role-gated actions (master data, no engine)
     # ------------------------------------------------------------------
     def _check_publisher_role(self):
-        if self.env.su:
-            return  # superuser bypass — standard Odoo semantics
-        if not (self.env.user.has_group('beast_proc_core.group_role_category_manager')
-                or self.env.user.has_group('beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_category_manager',
+                param_key='catalogue.publish'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('Publishing or archiving catalogue items requires the '

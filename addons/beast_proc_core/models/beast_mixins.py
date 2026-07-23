@@ -14,8 +14,52 @@ import json
 from odoo import api, fields, models, _
 
 
+class BeastAuthorityMixin(models.AbstractModel):
+    """Config-first authority resolution (2026-07-19 directive: hard coding
+    anything can kill the process — every role gate stays reconfigurable).
+    A role gate resolves the groups that satisfy it from ir.config_parameter:
+      * per-action override  'beast_authority.<param_key>'
+      * per-role override     'beast_authority.role.<group_xmlid>'
+    (comma-separated group xmlids). Unset falls back to the shipped group,
+    so default behaviour is unchanged. Callers still allow beast admin / su.
+
+    Deliberately field-free: master-data models (catalogue request/item, budget
+    transfer, master/access request) can gate config-first WITHOUT inheriting
+    the full transaction surface (workflow/timeline/document tabs).
+    ``beast.transaction.mixin`` inherits this, so every transaction model keeps
+    the resolver too.
+    """
+    _name = 'beast.authority.mixin'
+    _description = 'BEAST PROC Authority Mixin'
+
+    def _beast_authority_xmlids(self, group_xmlid, param_key=None):
+        ICP = self.env['ir.config_parameter'].sudo()
+        raw = ''
+        if param_key:
+            raw = ICP.get_param('beast_authority.%s' % param_key, '')
+        if not raw:
+            raw = ICP.get_param(
+                'beast_authority.role.%s' % group_xmlid, '')
+        xmlids = [x.strip() for x in raw.split(',') if x.strip()]
+        return xmlids or [group_xmlid]
+
+    def _beast_user_in_authority(self, group_xmlid, param_key=None):
+        """True when the current user satisfies the (configurable) role gate,
+        or is a beast admin. su is treated as authorised (sanctioned hook)."""
+        if self.env.su:
+            return True
+        if self.env.user.has_group('beast_proc_core.group_beast_admin'):
+            return True
+        for xmlid in self._beast_authority_xmlids(group_xmlid, param_key):
+            if self.env.ref(xmlid, raise_if_not_found=False) \
+                    and self.env.user.has_group(xmlid):
+                return True
+        return False
+
+
 class BeastTransactionMixin(models.AbstractModel):
     _name = 'beast.transaction.mixin'
+    _inherit = ['beast.authority.mixin']
     _description = 'BEAST PROC Transaction Mixin'
 
     beast_document_ids = fields.One2many(
@@ -76,39 +120,6 @@ class BeastTransactionMixin(models.AbstractModel):
     def beast_audit(self, action_code, **kw):
         self.ensure_one()
         return self.env['beast.audit.event'].log(self._name, self.id, action_code, **kw)
-
-    # ------------------------------------------------------------------
-    # Config-first authority resolution (2026-07-19 directive: hard coding
-    # anything can kill the process — every role gate stays reconfigurable).
-    # A role gate resolves the groups that satisfy it from ir.config_parameter:
-    #   * per-action override  'beast_authority.<param_key>'
-    #   * per-role override     'beast_authority.role.<group_xmlid>'
-    # (comma-separated group xmlids). Unset falls back to the shipped group,
-    # so default behaviour is unchanged. Callers still allow beast admin / su.
-    # ------------------------------------------------------------------
-    def _beast_authority_xmlids(self, group_xmlid, param_key=None):
-        ICP = self.env['ir.config_parameter'].sudo()
-        raw = ''
-        if param_key:
-            raw = ICP.get_param('beast_authority.%s' % param_key, '')
-        if not raw:
-            raw = ICP.get_param(
-                'beast_authority.role.%s' % group_xmlid, '')
-        xmlids = [x.strip() for x in raw.split(',') if x.strip()]
-        return xmlids or [group_xmlid]
-
-    def _beast_user_in_authority(self, group_xmlid, param_key=None):
-        """True when the current user satisfies the (configurable) role gate,
-        or is a beast admin. su is treated as authorised (sanctioned hook)."""
-        if self.env.su:
-            return True
-        if self.env.user.has_group('beast_proc_core.group_beast_admin'):
-            return True
-        for xmlid in self._beast_authority_xmlids(group_xmlid, param_key):
-            if self.env.ref(xmlid, raise_if_not_found=False) \
-                    and self.env.user.has_group(xmlid):
-                return True
-        return False
 
     def beast_override(self, action_code, reason, old_value=None,
                        new_value=None):

@@ -16,6 +16,9 @@ executes:
   exists, then the control cancels.
 """
 from odoo import api, fields, models, _
+from odoo.addons.beast_proc_core.models.beast_workflow import (
+    BUSINESS_REVIEW_STAGE_CODE,
+)
 
 CHANGE_CLASSES = [
     ('administrative', 'Administrative'),
@@ -179,7 +182,7 @@ class BeastPoChange(models.Model):
         instance = pr.beast_instance_id
         reason = _('MATERIAL PO change: %s') % self.description
         if instance and instance.status == 'running':
-            pr.beast_return_to('business_review', reason)
+            pr.beast_return_to(BUSINESS_REVIEW_STAGE_CODE, reason)
         index = self.env['beast.contract.index'].sudo().search(
             [('pr_id', '=', pr.id),
              ('requires_formal_contract', '=', True)], limit=1) \

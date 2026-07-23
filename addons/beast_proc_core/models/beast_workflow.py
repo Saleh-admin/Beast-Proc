@@ -17,6 +17,12 @@ the fast-track reference from day one so the invariant is structural).
 """
 from odoo import api, fields, models, _
 
+#: Stage code wired into cross-module behaviour (PR re-approval returns:
+#: amend wizard, MATERIAL PO changes, beyond-tolerance PO amendments). The
+#: stage itself stays a configurable ``beast.workflow.stage`` row — this
+#: constant only names its code once instead of inlining the literal.
+BUSINESS_REVIEW_STAGE_CODE = 'business_review'
+
 TIMELINE_STATUSES = [
     ('completed', 'Completed'),
     ('current', 'Current — YOU ARE HERE NOW'),

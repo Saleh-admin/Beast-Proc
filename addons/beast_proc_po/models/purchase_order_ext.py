@@ -48,6 +48,9 @@ else the exception register (soft dependency on beast_proc_fasttrack:
 import logging
 
 from odoo import api, fields, models, _
+from odoo.addons.beast_proc_core.models.beast_workflow import (
+    BUSINESS_REVIEW_STAGE_CODE,
+)
 from odoo.tools import float_compare
 
 _logger = logging.getLogger(__name__)
@@ -345,7 +348,7 @@ class PurchaseOrder(models.Model):
         reason = _('PO amendment beyond tolerance: %s') % detail
         if instance and instance.status == 'running':
             try:
-                pr.beast_return_to('business_review', reason)
+                pr.beast_return_to(BUSINESS_REVIEW_STAGE_CODE, reason)
             except Exception as exc:  # noqa: BLE001 — detection must never
                 # block the amendment write (flow 9.15); the failure is
                 # escalated through the register/chatter instead.

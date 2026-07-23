@@ -19,7 +19,7 @@ from odoo import api, fields, models, _
 class BeastMasterRequest(models.Model):
     _name = 'beast.master.request'
     _description = 'BEAST PROC Master Data Request'
-    _inherit = ['mail.thread', 'mail.activity.mixin']
+    _inherit = ['beast.authority.mixin', 'mail.thread', 'mail.activity.mixin']
     _order = 'id desc'
 
     reference = fields.Char(readonly=True, copy=False, default='/')
@@ -84,8 +84,7 @@ class BeastMasterRequest(models.Model):
     # Flow
     # ------------------------------------------------------------------
     def _assert_group(self, xmlid, label):
-        if not (self.env.user.has_group(xmlid) or self.env.user.has_group(
-                'beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(xmlid):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('This step belongs to the %s role.') % label,
@@ -264,7 +263,7 @@ class BeastMasterRequest(models.Model):
 class BeastAccessRequest(models.Model):
     _name = 'beast.access.request'
     _description = 'BEAST PROC BU/Event Access Request'
-    _inherit = ['mail.thread', 'mail.activity.mixin']
+    _inherit = ['beast.authority.mixin', 'mail.thread', 'mail.activity.mixin']
     _order = 'id desc'
 
     reference = fields.Char(readonly=True, copy=False, default='/')
@@ -309,10 +308,9 @@ class BeastAccessRequest(models.Model):
             else self.event_value_id
 
     def _assert_authority(self):
-        if not (self.env.user.has_group(
-                'beast_proc_core.group_role_business_approver')
-                or self.env.user.has_group(
-                    'beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_business_approver',
+                param_key='access.decision'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('Access decisions belong to the Business Approver '

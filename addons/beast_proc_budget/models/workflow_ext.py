@@ -21,10 +21,11 @@ silently for a team that does not know about it.
 """
 from odoo import models, _
 
+from odoo.addons.beast_proc_core.models.beast_role import FPA_GROUP_XMLID
+
 from .beast_budget import RESERVING_STATES
 
 BUDGET_STAGE_CODE = 'budget_check'
-FPA_GROUP_XMLID = 'beast_proc_core.group_role_budget_approver'
 
 
 class BeastWorkflowInstance(models.Model):

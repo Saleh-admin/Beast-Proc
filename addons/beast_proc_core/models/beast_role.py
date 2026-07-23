@@ -15,6 +15,11 @@ tuned, but the engine always runs.
 """
 from odoo import api, fields, models, _
 
+#: Canonical xmlid of the FP&A / Budget Approver role group (declared in the
+#: security XML). Named once here — budget and catalogue previously each
+#: carried their own copy of the literal.
+FPA_GROUP_XMLID = 'beast_proc_core.group_role_budget_approver'
+
 
 class BeastRoleAssignment(models.Model):
     _name = 'beast.role.assignment'

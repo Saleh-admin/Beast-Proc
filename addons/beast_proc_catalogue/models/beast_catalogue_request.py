@@ -11,6 +11,7 @@ engine governs transactions only). Creation raises a Category-Manager task
 with a 16-working-hour SLA plus the CAT-REQUEST audit event.
 """
 from odoo import api, fields, models, _
+from odoo.addons.beast_proc_core.models.beast_role import FPA_GROUP_XMLID
 
 REQUEST_SLA_HOURS = 16
 
@@ -18,6 +19,7 @@ REQUEST_SLA_HOURS = 16
 class BeastCatalogueRequest(models.Model):
     _name = 'beast.catalogue.request'
     _description = 'BEAST PROC Catalogue New-Item Request'
+    _inherit = ['beast.authority.mixin']
     _order = 'id desc'
 
     name = fields.Char(string='Requested Item', required=True)
@@ -115,12 +117,9 @@ class BeastCatalogueRequest(models.Model):
                 rec._name, rec.id, 'CAT-REQUEST-REVIEW', new_value='in_review')
         return True
 
-    FPA_GROUP = 'beast_proc_core.group_role_budget_approver'
-
     def _assert_fpa(self):
-        if not (self.env.user.has_group(self.FPA_GROUP)
-                or self.env.user.has_group(
-                    'beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                FPA_GROUP_XMLID, param_key='budget.fpa'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('The financial mapping of a new catalogue item '
@@ -143,7 +142,7 @@ class BeastCatalogueRequest(models.Model):
         a budget exception for the additional amount)."""
         Item = self.env['beast.catalogue.item']
         Task = self.env['beast.task'].sudo()
-        fpa_group = self.env.ref(self.FPA_GROUP, raise_if_not_found=False)
+        fpa_group = self.env.ref(FPA_GROUP_XMLID, raise_if_not_found=False)
         for rec in self:
             if rec.state not in ('new', 'in_review'):
                 self.env['beast.error.code'].raise_error(
@@ -381,11 +380,9 @@ class BeastCatalogueRequest(models.Model):
         searchable SYNONYM on the target, so the catalogue grows richer
         without duplicates; waiting PR lines link to the target."""
         for rec in self:
-            if self.env.su or self.env.user.has_group(
-                    'beast_proc_core.group_beast_admin'):
-                pass
-            elif not self.env.user.has_group(
-                    'beast_proc_core.group_role_category_manager'):
+            if not self._beast_user_in_authority(
+                    'beast_proc_core.group_role_category_manager',
+                    param_key='catalogue.merge'):
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
                     reason=_('Merging a catalogue request requires the '

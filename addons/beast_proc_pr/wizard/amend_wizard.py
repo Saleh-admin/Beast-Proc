@@ -7,6 +7,9 @@ the engine (content reopens in the 'returned' state), and the resubmission
 runs the FULL approval chain again against a version comparison that shows
 exactly what changed."""
 from odoo import fields, models, _
+from odoo.addons.beast_proc_core.models.beast_workflow import (
+    BUSINESS_REVIEW_STAGE_CODE,
+)
 
 AMENDABLE_STATES = ('sourcing', 'tendering', 'evaluation')
 
@@ -46,5 +49,5 @@ class BeastPrAmendWizard(models.TransientModel):
         self.env['beast.notification.rule'].sudo().fire(
             'PR-AMEND', pr, body=note)
         pr.sudo().write({'return_instruction': note})
-        pr.beast_return_to('business_review', note)
+        pr.beast_return_to(BUSINESS_REVIEW_STAGE_CODE, note)
         return {'type': 'ir.actions.act_window_close'}

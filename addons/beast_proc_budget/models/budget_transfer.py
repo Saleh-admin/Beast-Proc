@@ -26,6 +26,7 @@ TRANSFER_STATES = [
 class BeastBudgetTransfer(models.Model):
     _name = 'beast.budget.transfer'
     _description = 'BEAST PROC Budget Transfer (line to line)'
+    _inherit = ['beast.authority.mixin']
     _order = 'id desc'
     _rec_name = 'reference'
 
@@ -71,11 +72,9 @@ class BeastBudgetTransfer(models.Model):
         return super().create(vals_list)
 
     def _check_authority(self):
-        if self.env.su:
-            return
-        user = self.env.user
-        if not (user.has_group('beast_proc_core.group_role_budget_approver')
-                or user.has_group('beast_proc_core.group_beast_admin')):
+        if not self._beast_user_in_authority(
+                'beast_proc_core.group_role_budget_approver',
+                param_key='budget.transfer'):
             self.env['beast.error.code'].raise_error(
                 'BUD-001',
                 reason=_('Budget transfers are an FP&A action: only the '
