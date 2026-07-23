@@ -65,6 +65,13 @@
                     <button name="action_cancel" type="object" string="Cancel"
                             states="draft"
                             confirm="Cancel this purchase request? The record and its audit trail are preserved."/>
+                    <!-- Emergency is a REQUEST, never automatic: red button,
+                         mandatory reason, eligibility window (event dates /
+                         corporate lead time), HoP approves the opened EPA. -->
+                    <button name="action_request_emergency" type="object"
+                            string="Emergency request" class="btn-danger"
+                            attrs="{'invisible': ['|', ('emergency_initiated', '=', True), ('state', 'in', ('awarded', 'contracted', 'po_issued', 'delivered', 'closed', 'rejected', 'cancelled'))]}"
+                            confirm="Request EMERGENCY treatment for this PR? The reason is mandatory, eligibility is checked against the event dates / lead time, and the Head of Procurement must approve the fast track within 24 hours."/>
                     <field name="state" widget="statusbar"
                            statusbar_visible="draft,submitted,business_review,budget_check,doa_approval,approved,sourcing,tendering,bidding,evaluation,awarded,contracted,po_issued,delivered,closed"/>
                 </header>
@@ -110,6 +117,13 @@
                         <field name="epa_recommendation_basis" readonly="1" nolabel="1" class="oe_inline"/>
                     </div>
                     <field name="epa_recommended" invisible="1"/>
+                    <div class="alert alert-danger mb8 o_form_readonly" role="alert"
+                         attrs="{'invisible': [('emergency_initiated', '=', False)]}">
+                        <strong>EMERGENCY requested. </strong>
+                        <field name="emergency_reason" readonly="1" nolabel="1" class="oe_inline"/>
+                        <span> — written HoP decision due by </span>
+                        <field name="emergency_hop_deadline" readonly="1" nolabel="1" class="oe_inline"/>
+                    </div>
                     <!-- live advisory mirror of the submit validations —
                          fix problems BEFORE the error roundtrip -->
                     <div class="alert alert-light border mb8" role="status"
@@ -137,7 +151,13 @@
                             <field name="event_id"
                                    attrs="{'invisible': [('context_type', '!=', 'event')],
                                            'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
-                            <field name="business_continuity"/>
+                            <!-- set by the red Emergency-request button (the
+                                 routing engine reads it); never hand-ticked -->
+                            <field name="business_continuity" readonly="1"/>
+                            <field name="emergency_reason"
+                                   attrs="{'readonly': [('emergency_initiated', '=', True)]}"
+                                   placeholder="Why is this an emergency? Mandatory before pressing the red button."/>
+                            <field name="emergency_initiated" invisible="1"/>
                             <field name="company_id" groups="base.group_multi_company"/>
                             <!-- F.2: master-data gaps are filed, not worked
                                  around — the pickers stay closed lists -->

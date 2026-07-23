@@ -17,6 +17,5 @@ access_beast_scope_document_wizard_user,beast.scope.document.wizard user,model_b
 access_beast_workflow_route_user,beast.workflow.route user,model_beast_workflow_route,beast_proc_core.group_beast_user,1,0,0,0
 access_beast_workflow_route_admin,beast.workflow.route admin,model_beast_workflow_route,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_fd_override_wizard_user,beast.fd.override.wizard user,model_beast_fd_override_wizard,beast_proc_core.group_beast_user,1,1,1,1
-access_beast_emergency_request_wizard_user,beast.emergency.request.wizard user,model_beast_emergency_request_wizard,beast_proc_core.group_beast_user,1,1,1,1
 access_beast_action_hq_user,beast.action.hq user,model_beast_action_hq,beast_proc_core.group_beast_user,1,1,1,1
 access_beast_action_hq_line_user,beast.action.hq.line user,model_beast_action_hq_line,beast_proc_core.group_beast_user,1,1,1,1

@@ -50,6 +50,34 @@
                             <field name="event_ref"/>
                         </group>
                     </group>
+                    <group string="Event Essentials">
+                        <group>
+                            <label for="preprod_date_start" string="Pre-Production Dates"/>
+                            <div class="o_row">
+                                <field name="preprod_date_start" nolabel="1"/> —
+                                <field name="preprod_date_end" nolabel="1"/>
+                            </div>
+                            <label for="live_date_start" string="Event Live Dates"/>
+                            <div class="o_row">
+                                <field name="live_date_start" nolabel="1"/> —
+                                <field name="live_date_end" nolabel="1"/>
+                            </div>
+                            <label for="loadout_date_start" string="Load-Out Dates"/>
+                            <div class="o_row">
+                                <field name="loadout_date_start" nolabel="1"/> —
+                                <field name="loadout_date_end" nolabel="1"/>
+                            </div>
+                        </group>
+                        <group>
+                            <field name="emergency_lead_days"/>
+                            <div class="text-muted" colspan="2">
+                                A request whose need-by falls inside the
+                                lead-time window before pre-production
+                                (through load-out) may ask for EMERGENCY
+                                treatment — the red button on the PR.
+                            </div>
+                        </group>
+                    </group>
                     <field name="notes" placeholder="Notes..."/>
                 </sheet>
                 <div class="oe_chatter">

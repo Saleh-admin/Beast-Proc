@@ -12,6 +12,8 @@ overlay modules attach to ``_on_event_closed`` (e.g. the fast-track module
 raises an Emergency Recovery Review when the event carried active Emergency
 Procurement — req 10). Core defines the hook; overlays extend it.
 """
+from datetime import timedelta
+
 from odoo import api, fields, models, _
 
 EVENT_STATES = [
@@ -45,6 +47,22 @@ class BeastEvent(models.Model):
         "(matches the analytic value used for matrix scoping / reporting).")
     date_start = fields.Date(tracking=True)
     date_end = fields.Date(tracking=True)
+    # --- Event Essentials (SS24 category cheat-sheet; emergency redesign) ---
+    # The three operational date RANGES every category package quotes:
+    # pre-production build-up, the live days, and load-out/teardown.
+    preprod_date_start = fields.Date(
+        string='Pre-Production From', tracking=True)
+    preprod_date_end = fields.Date(string='Pre-Production To', tracking=True)
+    live_date_start = fields.Date(string='Event Live From', tracking=True)
+    live_date_end = fields.Date(string='Event Live To', tracking=True)
+    loadout_date_start = fields.Date(string='Load-Out From', tracking=True)
+    loadout_date_end = fields.Date(string='Load-Out To', tracking=True)
+    emergency_lead_days = fields.Integer(
+        string='Emergency Lead Time (days)',
+        help="A PR whose need-by falls within this many days before the "
+             "event's first production date (through load-out) is ELIGIBLE "
+             "to request emergency treatment. 0 = use the global default "
+             "(beast_fasttrack.epa_lead_days).")
     company_id = fields.Many2one(
         'res.company', default=lambda self: self.env.company)
     closed_at = fields.Datetime(readonly=True, copy=False)
@@ -84,3 +102,21 @@ class BeastEvent(models.Model):
         """Extension hook — overlays create their outstanding governance
         processes here (fast-track raises the Emergency Recovery Review)."""
         return True
+
+    def emergency_window(self):
+        """(window_start, window_end) of emergency eligibility: from
+        ``emergency_lead_days`` before the first production date (pre-prod
+        start, else live start, else the plain start date) through the last
+        operational date (load-out end, else the plain end, else live end).
+        (False, False) when the event carries no dates at all."""
+        self.ensure_one()
+        first = (self.preprod_date_start or self.live_date_start
+                 or self.date_start)
+        last = (self.loadout_date_end or self.date_end
+                or self.live_date_end or first)
+        if not first:
+            return False, False
+        days = self.emergency_lead_days or int(
+            self.env['ir.config_parameter'].sudo().get_param(
+                'beast_fasttrack.epa_lead_days', '7'))
+        return first - timedelta(days=days), last

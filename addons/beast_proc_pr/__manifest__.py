@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'BEAST PROC Purchase Requests',
-    'version': '14.0.1.0.0',
+    'version': '14.0.1.1.0',
     'category': 'BEAST PROC',
     'summary': 'PR header/lines, Corporate/Event context, catalogue selection, smart questions, dimension capture, submission snapshot (flow 9.1, ZPR01/04/05)',
     'description': """
@@ -32,7 +32,6 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/catalogue_search_wizard_views.xml',
         'views/scope_document_wizard_views.xml',
         'views/dimension_override_wizard_views.xml',
-        'views/emergency_request_wizard_views.xml',
         'views/action_hq_views.xml',
         'views/workflow_route_views.xml',
         'views/beast_pr_views.xml',

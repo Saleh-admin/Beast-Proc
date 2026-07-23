@@ -12,6 +12,7 @@ After submission the captured content is FROZEN (version preservation);
 only a targeted return (state ``returned``) reopens it for correction.
 """
 import json
+from datetime import timedelta
 
 from lxml import etree
 
@@ -127,17 +128,19 @@ class BeastProcRequest(models.Model):
         string='Why Emergency Procurement?',
         help="The routing engine's transparent explanation of whether "
              "Emergency Procurement is recommended for this request.")
-    # Procurement-initiated Emergency Request (policy §8.3): procurement may
-    # raise an emergency PR directly (Raise Emergency Request wizard); the
-    # emergency must obtain written Head-of-Procurement approval within 24h.
+    # Emergency Request (policy §8.3, redesigned 2026-07-23): EMERGENCY IS A
+    # REQUEST, never automatic — the red button on the PR asks for it, an
+    # eligibility window (the event's production dates / the corporate lead
+    # time) gates it, and the Head of Procurement still approves the EPA.
     emergency_initiated = fields.Boolean(
-        string='Procurement-Initiated Emergency', readonly=True, copy=False,
-        help="Raised directly by Procurement via the Emergency Request "
-             "wizard (not by a business-unit requester).")
+        string='Emergency Requested', readonly=True, copy=False,
+        help="Emergency treatment was REQUESTED on this PR (the red button). "
+             "The request opens a draft Emergency Fast Track (EPA) — nothing "
+             "is skipped until the Head of Procurement approves it.")
     emergency_reason = fields.Text(
         string='Emergency Reason', copy=False,
-        help="Why this emergency was raised — the initiation justification "
-             "(policy §8.3).")
+        help="Why this is an emergency — mandatory before requesting "
+             "(policy §8.3); reviewed at the Emergency Recovery Review.")
     emergency_hop_deadline = fields.Datetime(
         string='HoP Approval Deadline (24h)', readonly=True, copy=False,
         help="Policy §8.3: written Head-of-Procurement approval is due within "
@@ -155,6 +158,108 @@ class BeastProcRequest(models.Model):
             result = self.env['beast.fasttrack'].recommend_for(rec)
             rec.epa_recommended = result.get('recommended', False)
             rec.epa_recommendation_basis = result.get('basis', False)
+
+    def _emergency_window(self):
+        """(window_start, window_end) governing THIS PR's emergency
+        eligibility: the linked event's production window (Event Essentials
+        + lead days) for event requests; for corporate requests, today
+        through the configured lead time (a need-by further out leaves time
+        for the normal cycle)."""
+        self.ensure_one()
+        if self.context_type == 'event' and self.event_id:
+            return self.event_id.emergency_window()
+        today = fields.Date.context_today(self)
+        days = int(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_fasttrack.epa_lead_days', '7'))
+        return today, today + timedelta(days=days)
+
+    def action_request_emergency(self):
+        """The red 'Emergency request' button. EMERGENCY IS A REQUEST, not
+        automatic: a mandatory reason + the eligibility window gate it, the
+        request is guardian-audited, and a DRAFT Emergency Fast Track (EPA)
+        opens against the PR — the Head of Procurement approves (or refuses)
+        it within the policy's 24h written-approval window."""
+        self.ensure_one()
+        Error = self.env['beast.error.code']
+        if self.emergency_initiated:
+            Error.raise_error(
+                'THR-001',
+                reason=_('emergency treatment was already requested on this '
+                         'PR.'),
+                required_action=_('Follow the open Emergency Fast Track '
+                                  'instead.'),
+                reference=self.reference)
+        reason = (self.emergency_reason or '').strip()
+        if not reason:
+            Error.raise_error(
+                'ATT-001',
+                reason=_('an emergency request carries a mandatory reason '
+                         '(policy §8.3).'),
+                required_action=_('Fill in the Emergency Reason first.'),
+                owner=_('Requester'), reference=self.reference)
+        if not self.need_date:
+            Error.raise_error(
+                'THR-001',
+                reason=_('an emergency request needs the need-by date — '
+                         'eligibility is judged against it.'),
+                required_action=_('Set the Need By date first.'),
+                owner=_('Requester'), reference=self.reference)
+        win_start, win_end = self._emergency_window()
+        if not win_start:
+            Error.raise_error(
+                'THR-001',
+                reason=_('event %s carries no dates — the emergency window '
+                         'cannot be judged.') % self.event_id.display_name,
+                required_action=_('Configure the Event Essentials dates '
+                                  '(pre-production / live / load-out) on '
+                                  'the event.'),
+                owner=_('Event Owner'), reference=self.reference)
+        if not (win_start <= self.need_date <= win_end):
+            Error.raise_error(
+                'THR-001',
+                reason=_('the need-by date (%s) falls outside the emergency '
+                         'window %s → %s — the normal cycle has time to '
+                         'run.') % (self.need_date, win_start, win_end),
+                required_action=_('Run the standard procurement cycle, or '
+                                  'correct the need-by date if it is '
+                                  'wrong.'),
+                owner=_('Requester'), reference=self.reference)
+        hours = int(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_fasttrack.emergency_hop_hours', '24'))
+        deadline = fields.Datetime.now() + timedelta(hours=hours)
+        self.write({'business_continuity': True,
+                    'emergency_initiated': True,
+                    'emergency_hop_deadline': deadline})
+        self.beast_audit(
+            'PR-EMERGENCY-INIT', new_value=self.reference,
+            reason=_('Emergency treatment requested by %s: %s. Written '
+                     'Head-of-Procurement approval due by %s (policy '
+                     '§8.3).') % (self.env.user.name, reason, deadline),
+            guardian_flag=True)
+        # the request and the fast track are ONE mechanism: open the draft
+        # EPA against this PR and put the 24h clock on the HoP worklist
+        # (soft dependency — pr does not depend on the fasttrack module)
+        if 'beast.fasttrack' in self.env:
+            self.env['beast.fasttrack'].sudo().create({
+                'model_name': self._name,
+                'res_id': self.id,
+                'requested_by_id': self.env.uid,
+                'justification': reason,
+            })
+            hop = self.env.ref('beast_proc_core.group_role_head_procurement',
+                               raise_if_not_found=False)
+            self.env['beast.task'].sudo().create({
+                'name': _('Emergency request on %s — written HoP decision '
+                          'due') % self.reference,
+                'model_name': self._name,
+                'res_id': self.id,
+                'role_group_id': hop and hop.id or False,
+                'deadline': deadline,
+                'description': _('Requested by %s: %s') % (
+                    self.env.user.name, reason),
+            })
+        return True
+
     spend_pool_id = fields.Many2one(
         'beast.spend.pool', string='Spend Classification', tracking=True,
         help="Spend classification (Domain → Category → Subcategory) for "
