@@ -273,6 +273,26 @@ class BeastProcRequest(models.Model):
             })
         return True
 
+    classification_summary = fields.Char(
+        compute='_compute_classification_summary',
+        string='Classification (lines)',
+        help="Line-level classification summary (R1): the single line "
+             "classification, or 'Multiple classifications'. Display only — "
+             "it never overwrites line-level truth (requester spec §3).")
+
+    @api.depends('line_ids.spend_pool_id', 'spend_pool_id')
+    def _compute_classification_summary(self):
+        for rec in self:
+            pools = rec.line_ids.mapped('spend_pool_id')
+            if not pools:
+                rec.classification_summary = (
+                    rec.spend_pool_id.display_name or False)
+            elif len(pools) == 1:
+                rec.classification_summary = pools.display_name
+            else:
+                rec.classification_summary = _(
+                    'Multiple classifications (%d)') % len(pools)
+
     spend_pool_id = fields.Many2one(
         'beast.spend.pool', string='Spend Classification', tracking=True,
         help="Spend classification (Domain → Category → Subcategory) for "
@@ -1299,6 +1319,15 @@ class BeastProcRequest(models.Model):
             # event-context requests carry the event as their org key
             self.write({'org_unit_ref': self.event_ref})
 
+        # 2a. R1 classification-first intake (feature/migration boundary,
+        #     handoff §8.2): once switched on, every line classifies and
+        #     its L1 domain is financially ready. OFF by default so legacy
+        #     header-only requests keep submitting until the R1 rollout.
+        if self.env['ir.config_parameter'].sudo().get_param(
+                'beast_pr.line_classification_required', 'False') \
+                in ('True', 'true', '1'):
+            self.line_ids._assert_line_classified()
+
         # 2b. BU/Event access control (merge plan 3.2): a NON-EMPTY access
         #     list makes the target controlled — the requester must hold a
         #     grant (beast.access.request); empty list = open (default)
@@ -1590,6 +1619,19 @@ class BeastProcRequestLine(models.Model):
         help="Linked new-item request when the item does not exist yet. The "
              "line blocks submission until the request is approved and the "
              "created item is selected.")
+    # R1.2 (classification-first intake): every line carries ONE spend
+    # classification. A catalogue item SUPPLIES it (read-only on the line —
+    # reclassification is a governed Procurement action, requester spec §2.1);
+    # a descriptive line picks it from the selectable nodes (§2.2). The
+    # header spend_pool_id stays as the legacy compatibility/summary value
+    # (handoff §8.2 strategy 1-2).
+    spend_pool_id = fields.Many2one(
+        'beast.spend.pool', string='Spend Classification', index=True,
+        domain="[('selectable', '=', True)]",
+        help="The line's spend classification (full path shown). Supplied "
+             "by the catalogue item when one is selected; required on "
+             "descriptive lines once classification-first intake is "
+             "enforced (beast_pr.line_classification_required).")
     name = fields.Char(string='Description')
     description = fields.Text(string='Additional Specification')
     # transaction-specific info the requester supplies per selected item
@@ -1866,6 +1908,75 @@ class BeastProcRequestLine(models.Model):
                      'fill-empty).') % self.display_name)
         return True
 
+    # ------------------------------------------------------------------
+    # R1.2 — line classification (classification-first intake)
+    # ------------------------------------------------------------------
+    @api.model
+    def _item_supplied_pool(self, item):
+        """The classification a catalogue item supplies to its line."""
+        return item and item.suggested_spend_pool_id or False
+
+    def _sync_pool_from_item(self, vals):
+        """Server-side (not just onchange): a line carrying a catalogue
+        item takes the ITEM's classification — reclassifying a catalogued
+        line is a governed Procurement action, never a silent edit
+        (requester spec §2.1/§4)."""
+        if not vals.get('catalogue_item_id'):
+            return vals
+        item = self.env['beast.catalogue.item'].browse(
+            vals['catalogue_item_id'])
+        pool = self._item_supplied_pool(item)
+        if pool:
+            vals = dict(vals, spend_pool_id=pool.id)
+        return vals
+
+    def effective_line_gl(self):
+        """Server-side GL resolution (spec §4.1/§8.3): the explicit line
+        GL, else the catalogue item's mapping, else the classification's
+        L1 domain default."""
+        self.ensure_one()
+        if self.gl_account_id:
+            return self.gl_account_id
+        if self.catalogue_item_id.gl_account_id:
+            return self.catalogue_item_id.gl_account_id
+        if self.spend_pool_id:
+            return self.spend_pool_id.effective_gl_account()
+        return self.env['account.account']
+
+    def _assert_line_classified(self):
+        """The R1 consumption gate, enforced at submission when
+        classification-first intake is switched on
+        (``beast_pr.line_classification_required`` — the handoff §8.2
+        feature/migration boundary): every line carries a classification
+        and its L1 domain is financially ready."""
+        Err = self.env['beast.error.code']
+        for line in self:
+            if not line.spend_pool_id:
+                Err.raise_error(
+                    'DEPT-001',
+                    reason=_('line "%s" carries no spend classification — '
+                             'every requirement line classifies against '
+                             'the spend tree.') % (line.name or line.id),
+                    required_action=_('Pick the classification (or a '
+                                      'catalogue item, which supplies '
+                                      'it).'),
+                    reference=line.request_id.reference)
+            top = line.spend_pool_id.top_domain()
+            ready = getattr(top, 'default_gl_account_id', False) and \
+                getattr(top, 'fallback_product_id', True)
+            if not ready:
+                Err.raise_error(
+                    'FD-001',
+                    reason=_('spend domain "%s" is not financially ready — '
+                             'it carries no default GL, so line "%s" '
+                             'cannot resolve its accounting.')
+                           % (top.display_name, line.name or line.id),
+                    required_action=_('Configure the domain\'s Financial '
+                                      'Control (default GL + fallback '
+                                      'product), then submit.'),
+                    owner=_('Finance (Dimension Owner)'),
+                    reference=line.request_id.reference)
+
     @api.onchange('catalogue_item_id')
     def _onchange_catalogue_item_id(self):
         for line in self:
@@ -1874,6 +1985,7 @@ class BeastProcRequestLine(models.Model):
                 line.name = item.name
                 line.uom_id = item.uom_id
                 line.gl_account_id = item.gl_account_id
+                line.spend_pool_id = self._item_supplied_pool(item)
                 line.smart_questions_done = not item.smart_question_survey_id
                 # FP&A's financial mapping travels with the item: dimension
                 # defaults fill empty line levels (explicit values win)
@@ -1994,6 +2106,8 @@ class BeastProcRequestLine(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        # R1.2: the catalogue item supplies the classification server-side
+        vals_list = [self._sync_pool_from_item(vals) for vals in vals_list]
         lines = super().create(vals_list)
         lines._check_editable()
         return lines
@@ -2001,6 +2115,8 @@ class BeastProcRequestLine(models.Model):
     def write(self, vals):
         if PROTECTED_LINE_FIELDS & set(vals):
             self._check_editable()
+        if vals.get('catalogue_item_id'):
+            vals = self._sync_pool_from_item(vals)
         return super().write(vals)
 
     def unlink(self):

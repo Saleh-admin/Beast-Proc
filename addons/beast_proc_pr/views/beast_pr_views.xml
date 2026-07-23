@@ -290,6 +290,14 @@
                                     <field name="sequence" widget="handle"/>
                                     <field name="catalogue_item_id"
                                            options="{'no_create': True}"/>
+                                    <!-- R1: one classification per line —
+                                         the catalogue item supplies it
+                                         (read-only then); descriptive
+                                         lines pick a selectable node -->
+                                    <field name="spend_pool_id"
+                                           optional="show"
+                                           options="{'no_create': True}"
+                                           attrs="{'readonly': [('catalogue_item_id', '!=', False)]}"/>
                                     <field name="name" string="Description"
                                            attrs="{'readonly': [('catalogue_item_id', '!=', False)]}"/>
                                     <field name="quantity"/>

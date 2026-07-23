@@ -9,3 +9,4 @@ from . import test_next_action
 from . import test_action_hq
 from . import test_workflow_route
 from . import test_emergency_request
+from . import test_line_classification

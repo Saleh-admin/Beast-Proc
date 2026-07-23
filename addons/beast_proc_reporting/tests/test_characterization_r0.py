@@ -60,19 +60,27 @@ class TestCharacterizationR0(TransactionCase):
         self.assertTrue(reservation.reference)
 
     def test_header_spend_pool_pr_remains_valid(self):
-        """Pre-R1 classification shape: the pool lives on the PR HEADER;
-        lines carry none. R1 adds line classification and must keep
-        header-only records readable (they become compatibility/summary
-        values, spec §8.2)."""
+        """Legacy classification shape (reviewed deliberately at R1.2):
+        line-level classification EXISTS now, but a header-only PR stays
+        valid — its lines carry no pool, the summary falls back to the
+        header value, and the submit gate stays OFF by default (the
+        handoff §8.2 feature/migration boundary)."""
         pool = self.env.ref('beast_proc_core.spend_pool_high')
         pr = self.env['beast.proc.request'].create({
-            'context_type': 'corporate', 'spend_pool_id': pool.id})
+            'context_type': 'corporate', 'spend_pool_id': pool.id,
+            'line_ids': [(0, 0, {'name': 'legacy line',
+                                 'quantity': 1.0})]})
         self.assertEqual(pr.spend_pool_id, pool)
-        Line = self.env['beast.proc.request.line']
-        self.assertNotIn(
-            'spend_pool_id', Line._fields,
-            'R1 landed line-level classification — REVIEW this '
-            'characterization deliberately instead of deleting it')
+        self.assertIn('spend_pool_id',
+                      self.env['beast.proc.request.line']._fields)
+        self.assertFalse(pr.line_ids.spend_pool_id)
+        self.assertEqual(pr.classification_summary, pool.display_name)
+        self.assertEqual(
+            self.env['ir.config_parameter'].sudo().get_param(
+                'beast_pr.line_classification_required', 'False'),
+            'False',
+            'the classification gate must stay OFF until the R1 rollout '
+            'flips it consciously')
 
     def test_published_addendum_immutable_and_versioned(self):
         """Pre-R4 addendum contract: publish freezes content; the version
