@@ -4,3 +4,4 @@ from . import beast_pr_version
 from . import workflow_route
 from . import action_hq
 from . import master_requests
+from . import budget_allocation

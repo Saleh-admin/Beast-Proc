@@ -19,3 +19,7 @@ access_beast_workflow_route_admin,beast.workflow.route admin,model_beast_workflo
 access_beast_fd_override_wizard_user,beast.fd.override.wizard user,model_beast_fd_override_wizard,beast_proc_core.group_beast_user,1,1,1,1
 access_beast_action_hq_user,beast.action.hq user,model_beast_action_hq,beast_proc_core.group_beast_user,1,1,1,1
 access_beast_action_hq_line_user,beast.action.hq.line user,model_beast_action_hq_line,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_budget_allocation_user,beast.budget.allocation user,model_beast_budget_allocation,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_budget_allocation_fpa,beast.budget.allocation fpa,model_beast_budget_allocation,beast_proc_core.group_role_budget_approver,1,1,1,0
+access_beast_budget_allocation_buyer,beast.budget.allocation buyer,model_beast_budget_allocation,beast_proc_core.group_role_buyer,1,1,1,0
+access_beast_budget_allocation_admin,beast.budget.allocation admin,model_beast_budget_allocation,beast_proc_core.group_beast_admin,1,1,1,1
