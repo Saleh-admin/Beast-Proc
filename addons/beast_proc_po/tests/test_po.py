@@ -504,15 +504,27 @@ class TestPoControl(TransactionCase):
         self.assertTrue(beyond.guardian_flag)
         # NOT blocked (purchase_order_revision owns the mechanics)
         self.assertAlmostEqual(po.amount_total, 130000.0, places=2)
-        # buyer worklist task for the PR re-approval
+        # buyer worklist task pointing at the change-control gate
         task = self.env['beast.task'].sudo().search([
             ('model_name', '=', self.pr._name),
             ('res_id', '=', self.pr.id),
-            ('name', 'like', 'PR re-approval required for amendment%'),
+            ('name', 'like', 'Change control required for amendment%'),
         ])
         self.assertTrue(task)
         self.assertEqual(task.role_group_id,
                          self.env.ref('beast_proc_core.group_role_buyer'))
+        # change-control OWNS the re-approval: detection auto-opens ONE
+        # draft material change (repeat edits post on it, never duplicate)
+        change = self.env['beast.po.change'].sudo().search([
+            ('control_id', '=', control.id),
+            ('classification', '=', 'material')])
+        self.assertEqual(len(change), 1)
+        self.assertEqual(change.state, 'draft')
+        po.order_line.write({'price_unit': 140000.0})   # further drift
+        change = self.env['beast.po.change'].sudo().search([
+            ('control_id', '=', control.id),
+            ('classification', '=', 'material')])
+        self.assertEqual(len(change), 1)
 
     def test_revision_copy_stamps_control(self):
         control = self._issued_control()

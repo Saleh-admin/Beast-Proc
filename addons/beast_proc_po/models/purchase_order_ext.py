@@ -40,17 +40,15 @@ FLOW 9.15 (amendment slice): value changes on a CONFIRMED BEAST PO are
 never blocked here — ``purchase_order_revision`` remains the amendment
 mechanism (R-003) — but every change is measured against the award-line
 baseline: within ``beast_po.amendment_tolerance_pct`` → audited PO-AMEND;
-beyond → guardian-flagged audit + buyer task + PR re-approval
-(``beast_return_to('business_review')``) when the PR instance still runs,
-else the exception register (soft dependency on beast_proc_fasttrack:
+beyond → guardian-flagged audit + buyer task + an auto-opened DRAFT
+material ``beast.po.change`` (change-control OWNS the PR re-approval — its
+material execution performs the single ``beast_return_to``); failures land
+in the exception register (soft dependency on beast_proc_fasttrack:
 ``'beast.exception.register' in env`` — no hard dep).
 """
 import logging
 
 from odoo import api, fields, models, _
-from odoo.addons.beast_proc_core.models.beast_workflow import (
-    BUSINESS_REVIEW_STAGE_CODE,
-)
 from odoo.tools import float_compare
 
 _logger = logging.getLogger(__name__)
@@ -300,7 +298,11 @@ class PurchaseOrder(models.Model):
     def _beast_register_amendment(self, before, after):
         """Tolerance evaluation against the AWARD-LINE baseline. Never
         blocks (purchase_order_revision owns the mechanics); beyond
-        tolerance → guardian audit + buyer task + PR re-approval."""
+        tolerance → guardian audit + buyer task + an auto-opened DRAFT
+        material change-control record. Change-control (beast.po.change)
+        OWNS the PR re-approval (decision 2026-07-23) — detection no longer
+        returns the PR itself, so one real-world change can never fire the
+        re-approval twice (detector + material execution)."""
         self.ensure_one()
         control = self.beast_po_control_id
         baseline = control.award_line_id.amount \
@@ -334,30 +336,40 @@ class PurchaseOrder(models.Model):
                                    raise_if_not_found=False)
         Task = self.env['beast.task'].sudo()
         Task.create({
-            'name': _('PR re-approval required for amendment — %s (%s)')
+            'name': _('Change control required for amendment — %s (%s)')
                     % (self.name, control.reference),
             'model_name': control.pr_id._name,
             'res_id': control.pr_id.id,
             'role_group_id': buyer_group and buyer_group.id or False,
             'sla_hours': 8,
             'deadline': Task.add_working_hours(fields.Datetime.now(), 8),
-            'description': detail,
+            'description': detail + _(' Assess and execute the auto-opened '
+                                      'MATERIAL change control — its '
+                                      'execution runs the PR re-approval.'),
         })
-        pr = control.pr_id
-        instance = pr.beast_instance_id
-        reason = _('PO amendment beyond tolerance: %s') % detail
-        if instance and instance.status == 'running':
-            try:
-                pr.beast_return_to(BUSINESS_REVIEW_STAGE_CODE, reason)
-            except Exception as exc:  # noqa: BLE001 — detection must never
-                # block the amendment write (flow 9.15); the failure is
-                # escalated through the register/chatter instead.
-                self._beast_log_exception(control, '%s (return_to failed: '
-                                          '%s)' % (reason, exc))
-        else:
-            self._beast_log_exception(control, reason + _(
-                ' (PR workflow instance not running — re-approval must be '
-                'routed manually).'))
+        # one governed gate: reuse the control's open material change if the
+        # buyer already recorded one; otherwise open the draft for them.
+        try:
+            Change = self.env['beast.po.change'].sudo()
+            open_change = Change.search([
+                ('control_id', '=', control.id),
+                ('classification', '=', 'material'),
+                ('state', 'in', ('draft', 'assessed'))], limit=1)
+            if open_change:
+                open_change.message_post(body=detail)
+            else:
+                Change.create({
+                    'control_id': control.id,
+                    'classification': 'material',
+                    'description': _('Auto-opened by beyond-tolerance '
+                                     'detection: %s') % detail,
+                })
+        except Exception as exc:  # noqa: BLE001 — detection must never
+            # block the amendment write (flow 9.15); the failure is
+            # escalated through the register/chatter instead.
+            self._beast_log_exception(control, _(
+                'PO amendment beyond tolerance: %s (change-control '
+                'auto-open failed: %s)') % (detail, exc))
         return True
 
     def _beast_log_exception(self, control, description):
