@@ -94,6 +94,37 @@ class TestLineClassification(TransactionCase):
         pr.line_ids.write({'spend_pool_id': self.sub.id})
         pr.line_ids._assert_line_classified()
 
+    def test_event_linkage_rules(self):
+        """R1.3 (event/MSA spec §2): event context needs its Event; a
+        corporate request's declared linkage is binding both ways; the
+        Event freezes with the submitted content."""
+        event = self.env['beast.event'].create({'name': 'R13 Event'})
+        # event context without the operational Event
+        pr = self.env['beast.proc.request'].create(
+            {'context_type': 'event'})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            pr._assert_event_linkage()
+        pr.event_id = event
+        pr._assert_event_linkage()
+        # corporate declared event-related without an Event
+        bu = self.env['beast.proc.request'].create(
+            {'context_type': 'corporate', 'event_related': 'yes'})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            bu._assert_event_linkage()
+        bu.event_id = event
+        bu._assert_event_linkage()
+        # general business must NOT carry an Event
+        general = self.env['beast.proc.request'].create(
+            {'context_type': 'corporate', 'event_related': 'no',
+             'event_id': event.id})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            general._assert_event_linkage()
+        # the Event freezes with the submitted content (protected header)
+        pr.sudo().with_context(beast_workflow_engine=True).write(
+            {'state': 'submitted'})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            pr.write({'event_id': False})
+
     def test_classification_summary(self):
         pr = self._pr([
             {'name': 'a', 'quantity': 1.0, 'spend_pool_id': self.sub.id}])

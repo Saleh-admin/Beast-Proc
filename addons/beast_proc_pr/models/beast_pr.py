@@ -56,7 +56,7 @@ SUBMISSION_DOC_SLOTS = [
 
 PROTECTED_HEADER_FIELDS = {
     'requester_id', 'company_id', 'context_type', 'org_unit_ref', 'event_ref',
-    'department_id',
+    'department_id', 'event_id',
     'need_date', 'description', 'currency_id', 'line_ids',
 } | {'analytic_account_ids_level_%d' % i for i in range(1, 11)} \
   | {slot[0] for slot in SUBMISSION_DOC_SLOTS}
@@ -116,6 +116,15 @@ class BeastProcRequest(models.Model):
              "model, distinct from the analytic dimension). Closing the "
              "Event triggers outstanding governance such as the Emergency "
              "Recovery Review.")
+    # R1.3 (event/MSA spec §2.2): a CORPORATE request explicitly declares
+    # whether it supports an event — Yes makes the Event mandatory, No
+    # keeps it empty and disables Event addendum resolution.
+    event_related = fields.Selection(
+        [('no', 'No — general business requirement'),
+         ('yes', 'Yes — this supports an event')],
+        string='Connected to an Event?', default='no', tracking=True,
+        help="Business-Unit procurement declares its event linkage "
+             "explicitly. Event-context requests always carry the Event.")
     business_continuity = fields.Boolean(
         string='Business Continuity',
         help="Flags a business-continuity-critical requirement — a signal "
@@ -1267,6 +1276,40 @@ class BeastProcRequest(models.Model):
     # ------------------------------------------------------------------
     # Submission — flow 9.1 blocking validations, in order
     # ------------------------------------------------------------------
+    def _assert_event_linkage(self):
+        """R1.3 (event/MSA spec §2): event context always carries the
+        operational Event; a corporate request declares its linkage — Yes
+        makes the Event mandatory, No means NO event (Event addendum
+        resolution stays off for general business)."""
+        self.ensure_one()
+        Err = self.env['beast.error.code']
+        ref = self.reference
+        if self.context_type == 'event' and not self.event_id:
+            Err.raise_error(
+                'DEPT-001',
+                reason=_('an Event-context request cannot be submitted '
+                         'without its operational Event.'),
+                required_action=_('Select the Event, then submit.'),
+                reference=ref)
+        if self.context_type == 'corporate':
+            if self.event_related == 'yes' and not self.event_id:
+                Err.raise_error(
+                    'DEPT-001',
+                    reason=_('the request declares it supports an event — '
+                             'the Event is mandatory.'),
+                    required_action=_('Select the Event (or switch to '
+                                      '"general business requirement").'),
+                    reference=ref)
+            if self.event_related == 'no' and self.event_id:
+                Err.raise_error(
+                    'DEPT-001',
+                    reason=_('a general business requirement carries NO '
+                             'Event — the linkage decides Event addendum '
+                             'applicability.'),
+                    required_action=_('Clear the Event, or declare the '
+                                      'request event-related.'),
+                    reference=ref)
+
     def action_submit(self):
         self.ensure_one()
         # the submission machinery's own writes (dimension defaults,
@@ -1327,6 +1370,14 @@ class BeastProcRequest(models.Model):
                 'beast_pr.line_classification_required', 'False') \
                 in ('True', 'true', '1'):
             self.line_ids._assert_line_classified()
+
+        # 2a-bis. R1.3 event linkage (event/MSA spec §2, same rollout
+        #     boundary): event context always carries the operational
+        #     Event; a corporate request declares its linkage.
+        if self.env['ir.config_parameter'].sudo().get_param(
+                'beast_pr.event_link_required', 'False') \
+                in ('True', 'true', '1'):
+            self._assert_event_linkage()
 
         # 2b. BU/Event access control (merge plan 3.2): a NON-EMPTY access
         #     list makes the target controlled — the requester must hold a

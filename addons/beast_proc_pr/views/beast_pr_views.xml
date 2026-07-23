@@ -148,8 +148,14 @@
                                    attrs="{'invisible': [('context_type', '=', 'event')],
                                            'required': [('context_type', '=', 'corporate')],
                                            'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            <!-- R1.3: BU procurement declares its event
+                                 linkage; the Event shows for event context
+                                 OR an event-related corporate request -->
+                            <field name="event_related" widget="radio"
+                                   attrs="{'invisible': [('context_type', '!=', 'corporate')],
+                                           'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                             <field name="event_id"
-                                   attrs="{'invisible': [('context_type', '!=', 'event')],
+                                   attrs="{'invisible': ['&amp;', ('context_type', '!=', 'event'), ('event_related', '!=', 'yes')],
                                            'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
                             <!-- set by the red Emergency-request button (the
                                  routing engine reads it); never hand-ticked -->
