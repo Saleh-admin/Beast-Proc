@@ -59,10 +59,10 @@ class BeastVendorImprovementPlan(models.Model):
                 for p in self]
 
     def _assert_owner(self, what):
-        if not (self.env.user.has_group(
-                'beast_proc_core.group_role_vendor_performance_owner')
-                or self.env.user.has_group(
-                    'beast_proc_core.group_beast_admin')):
+        # hop: this model has no transaction mixin — resolve via the profile
+        if not self.vendor_profile_id._beast_user_in_authority(
+                'beast_proc_core.group_role_vendor_performance_owner',
+                param_key='vendor.improvement'):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('%s is the Vendor Performance Owner role '

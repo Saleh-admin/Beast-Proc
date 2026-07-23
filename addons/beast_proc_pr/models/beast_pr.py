@@ -1851,11 +1851,9 @@ class BeastProcRequestLine(models.Model):
             # such write is audited by the wizard.
             if self.env.context.get('beast_budget_gl_writeback') \
                     and line.request_id.state == 'budget_check' \
-                    and (self.env.su
-                         or self.env.user.has_group(
-                             'beast_proc_core.group_role_budget_approver')
-                         or self.env.user.has_group(
-                             'beast_proc_core.group_beast_admin')):
+                    and line.request_id._beast_user_in_authority(
+                        'beast_proc_core.group_role_budget_approver',
+                        param_key='budget.gl_writeback'):
                 continue
             if line.request_id.state not in ('draft', 'returned'):
                 self.env['beast.error.code'].raise_error(

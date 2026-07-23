@@ -59,6 +59,10 @@ class BeastOverrideLog(models.Model):
         Overrider role (or admin / sanctioned system path) and a reason;
         writes the log row + a guardian-flagged OVERRIDE audit event."""
         Error = self.env['beast.error.code']
+        # NOT routed through _beast_user_in_authority: record() runs on
+        # ARBITRARY target records (some without the transaction mixin, e.g.
+        # beast.event), so there is no reliable mixin-carrying record to hop
+        # through. The overrider gate stays explicit.
         if not (self.env.su
                 or self.env.user.has_group(
                     'beast_proc_core.group_role_overrider')
