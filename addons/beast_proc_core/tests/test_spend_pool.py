@@ -14,6 +14,24 @@ class TestSpendPool(TransactionCase):
         self.Pool = self.env['beast.spend.pool']
         self.Playbook = self.env['beast.procurement.playbook']
 
+    def test_r1_top_domain_and_selectable(self):
+        """R1.1: every node resolves its L1 anchor; requester
+        selectability defaults on and is a plain config flag."""
+        dom = self.Pool.create(
+            {'code': 'R1-DOM', 'name': 'R1 Domain', 'level': 'domain'})
+        cat = self.Pool.create(
+            {'code': 'R1-CAT', 'name': 'R1 Category', 'level': 'category',
+             'parent_id': dom.id})
+        sub = self.Pool.create(
+            {'code': 'R1-SUB', 'name': 'R1 Sub', 'level': 'subcategory',
+             'parent_id': cat.id})
+        self.assertEqual(sub.top_domain(), dom)
+        self.assertEqual(cat.top_domain(), dom)
+        self.assertEqual(dom.top_domain(), dom)
+        self.assertTrue(sub.selectable)
+        cat.selectable = False   # grouping-only node — plain config
+        self.assertFalse(cat.selectable)
+
     def test_seeded_classification_hierarchy(self):
         low = self.env.ref('beast_proc_core.spend_pool_low')
         cat = self.env.ref('beast_proc_core.spend_cat_transitional')

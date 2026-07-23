@@ -43,6 +43,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/po_change_views.xml',
         'views/pr_postaward_views.xml',
         'views/portal_templates.xml',
+        'views/spend_pool_ext_views.xml',
     ],
     'application': False,
     'installable': True,

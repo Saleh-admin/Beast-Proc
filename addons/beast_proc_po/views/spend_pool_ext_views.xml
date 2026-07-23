@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- L1 financial control, product half (R1.1): only the domain carries
+         the hidden fallback product; descendants inherit. Anchored on the
+         CORE form (po does not depend on catalogue, whose inherited view
+         carries the GL half). -->
+    <record id="view_beast_spend_pool_form_po" model="ir.ui.view">
+        <field name="name">beast.spend.pool.form.po</field>
+        <field name="model">beast.spend.pool</field>
+        <field name="inherit_id" ref="beast_proc_core.view_beast_spend_pool_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='unspsc_segment']/.." position="after">
+                <group string="Financial Control — Technical Product (L1)"
+                       attrs="{'invisible': [('level', '!=', 'domain')]}">
+                    <field name="fallback_product_id"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

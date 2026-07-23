@@ -64,10 +64,27 @@ class BeastSpendPool(models.Model):
     child_ids = fields.One2many('beast.spend.pool', 'parent_id', 'Children')
     child_count = fields.Integer(compute='_compute_child_count')
 
-    # --- ownership & taxonomy ---
+    # --- requester selectability (R1, classification-first intake) ---
+    selectable = fields.Boolean(
+        default=True,
+        help="Requesters may classify a PR line against this node. Untick "
+             "to keep a node as a grouping/reporting level only — the "
+             "hierarchical picker hides non-selectable nodes.")
+
+    # --- ownership & taxonomy (L1 spec §2: the top-level Spend Domain is
+    #     the procurement-control anchor; ownership fields apply there and
+    #     may be refined on descendants) ---
     category_manager_id = fields.Many2one(
         'res.users', string='Category Manager',
         help="Owns sourcing strategy and consolidation for this node.")
+    procurement_lead_id = fields.Many2one(
+        'res.users', string='Procurement Lead',
+        help="Procurement execution lead for this classification "
+             "(L1 spec §2 — Ownership).")
+    estimation_coordinator_id = fields.Many2one(
+        'res.users', string='Operational Estimation Coordinator',
+        help="Coordinates internal operational estimation for requirements "
+             "classified here (estimation spec §6.6).")
     external_code = fields.Char(
         string='External Taxonomy Code',
         help="Reference code from an external taxonomy (e.g. UNSPSC).")
@@ -152,6 +169,18 @@ class BeastSpendPool(models.Model):
         return super()._name_search(
             name, args=args, operator=operator, limit=limit,
             name_get_uid=name_get_uid)
+
+    def top_domain(self):
+        """The L1 Spend Domain this node belongs to (self when already a
+        domain). The L1 domain is the financial and procurement-control
+        anchor: the default GL and the hidden fallback product live ONLY
+        there (extended additively by the modules owning those concepts);
+        descendants inherit (L1 spec §2, master handoff §4.1)."""
+        self.ensure_one()
+        node = self
+        while node.parent_id:
+            node = node.parent_id
+        return node
 
     def descendant_ids(self):
         """This node plus every descendant (for roll-ups and playbook

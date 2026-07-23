@@ -61,10 +61,13 @@
                             <field name="parent_id"
                                    domain="[('level','in',['domain','category'])]"/>
                             <field name="active"/>
+                            <field name="selectable"/>
                             <field name="company_ids" widget="many2many_tags"/>
                         </group>
                         <group string="Ownership &amp; Taxonomy">
                             <field name="category_manager_id"/>
+                            <field name="procurement_lead_id"/>
+                            <field name="estimation_coordinator_id"/>
                             <field name="external_code"/>
                             <field name="unspsc_segment"/>
                         </group>

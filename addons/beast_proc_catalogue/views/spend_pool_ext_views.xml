@@ -13,6 +13,14 @@
                     <field name="item_count" widget="statinfo" string="Items"/>
                 </button>
             </xpath>
+            <!-- L1 financial control (R1.1): only the domain carries the
+                 default GL; descendants inherit -->
+            <xpath expr="//field[@name='unspsc_segment']/.." position="after">
+                <group string="Financial Control (L1)"
+                       attrs="{'invisible': [('level', '!=', 'domain')]}">
+                    <field name="default_gl_account_id"/>
+                </group>
+            </xpath>
             <xpath expr="//page[@name='keywords']" position="before">
                 <page string="Catalogue Items" name="catalogue_items">
                     <field name="catalogue_item_ids">

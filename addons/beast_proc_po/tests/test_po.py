@@ -533,3 +533,40 @@ class TestPoControl(TransactionCase):
         self.assertEqual(revision.beast_po_control_id, control)
         self.assertEqual(revision.parent_id, po)
         self.assertTrue(self._audits(control, 'PO-REVISION'))
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestSpendPoolFallbackProduct(TransactionCase):
+    """R1.1 — the hidden fallback product lives ONLY on the L1 domain;
+    descendants inherit; readiness pairs it with the GL half."""
+
+    def setUp(self):
+        super().setUp()
+        self.Pool = self.env['beast.spend.pool']
+        self.product = self.env['product.product'].create({
+            'name': 'R1 Fallback Service', 'type': 'service'})
+        self.dom = self.Pool.create({
+            'code': 'R1P-DOM', 'name': 'R1P Domain', 'level': 'domain',
+            'fallback_product_id': self.product.id})
+        self.sub = self.Pool.create({
+            'code': 'R1P-CAT', 'name': 'R1P Category', 'level': 'category',
+            'parent_id': self.dom.id})
+
+    def test_descendants_inherit_the_fallback_product(self):
+        self.assertEqual(self.sub.effective_fallback_product(), self.product)
+
+    def test_fallback_settable_only_on_the_domain(self):
+        from odoo.exceptions import ValidationError
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.sub.write({'fallback_product_id': self.product.id})
+
+    def test_financial_control_readiness_pairs_both_anchors(self):
+        # product alone is not ready — the GL half lives in catalogue
+        # (installed in this test DB, so the getattr resolves the field)
+        self.assertFalse(self.sub.financial_control_ready())
+        gl = self.env['account.account'].create({
+            'code': 'R1PGL1', 'name': 'R1P GL',
+            'user_type_id': self.env.ref(
+                'account.data_account_type_expenses').id})
+        self.dom.write({'default_gl_account_id': gl.id})
+        self.assertTrue(self.sub.financial_control_ready())
