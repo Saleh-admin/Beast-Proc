@@ -24,6 +24,11 @@ FT_STATES = [
 APPROVAL_SLA_PARAM = 'beast_fasttrack.approval_sla_hours'
 APPROVAL_SLA_DEFAULT = 8.0
 
+#: Stages where the vendor gets identified/selected — a Fast Track may
+#: compress this cycle but never remove the universal pick-a-vendor floor
+#: (emergency redesign: skipping past these requires ≥1 identified vendor).
+VENDOR_SELECTION_STAGES = ('sourcing', 'tendering', 'bidding', 'evaluation')
+
 
 class BeastFastTrack(models.Model):
     _name = 'beast.fasttrack'
@@ -194,11 +199,12 @@ class BeastFastTrack(models.Model):
 
     def write(self, vals):
         """Own-draft guard: while draft / pending approval, only the requester,
-        the Head of Procurement or a BEAST administrator may modify."""
+        the (config-first) Fast-Track edit authority or a BEAST administrator
+        may modify."""
         if not self.env.su:
-            user = self.env.user
-            privileged = (user.has_group('beast_proc_core.group_role_head_procurement')
-                          or user.has_group('beast_proc_core.group_beast_admin'))
+            privileged = self._beast_user_in_authority(
+                'beast_proc_core.group_role_head_procurement',
+                param_key='fasttrack.edit')
             for rec in self:
                 if (rec.state in ('draft', 'pending_approval') and not privileged
                         and rec.requested_by_id.id != self.env.uid):
@@ -383,8 +389,9 @@ class BeastFastTrack(models.Model):
                     'APR-001',
                     reason=_('Only a Fast Track pending approval can be approved.'),
                     reference=rec.reference)
-            if not self.env.su and not self.env.user.has_group(
-                    'beast_proc_core.group_role_head_procurement'):
+            if not self._beast_user_in_authority(
+                    'beast_proc_core.group_role_head_procurement',
+                    param_key='fasttrack.approve'):
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
                     reason=_('Fast Track approval is reserved to the Head of Procurement.'),
@@ -439,6 +446,45 @@ class BeastFastTrack(models.Model):
     # ------------------------------------------------------------------
     # Lifecycle — execute (the ENGINE enforces protected stages)
     # ------------------------------------------------------------------
+    def _assert_vendor_identified(self, instance):
+        """Emergency redesign: even the simplest emergency path REQUIRES at
+        least one identified vendor. When the skip jumps over the
+        vendor-selection stages, evidence must exist — a vendor
+        recommendation on the PR or a live tender invitation — else the
+        fast track could bypass the universal minimum-vendor floor
+        entirely."""
+        self.ensure_one()
+        target = instance.workflow_id.get_stage(self.target_stage_code)
+        current = instance.current_stage_id
+        if not target or not current:
+            return
+        skipped = instance._stages_sorted().filtered(
+            lambda s: current.sequence < s.sequence < target.sequence)
+        if not any(s.code in VENDOR_SELECTION_STAGES for s in skipped):
+            return
+        record = self.target_record()
+        if not record or record._name != 'beast.proc.request':
+            return
+        if 'beast.pr.vendor.recommendation' in self.env and self.env[
+                'beast.pr.vendor.recommendation'].sudo().search_count([
+                ('request_id', '=', record.id),
+                ('vendor_profile_id', '!=', False)]):
+            return
+        if 'beast.vendor.invitation' in self.env and self.env[
+                'beast.vendor.invitation'].sudo().search_count([
+                ('tender_id.sourcing_case_id.pr_id', '=', record.id)]):
+            return
+        self.env['beast.error.code'].raise_error(
+            'THR-001',
+            reason=_('the Fast Track skips the vendor-selection stages but '
+                     'NO vendor is identified for %s — even an emergency '
+                     'names at least one vendor.') % record.display_name,
+            required_action=_('Record a vendor recommendation on the PR '
+                              '(or invite a vendor on the tender) before '
+                              'executing the skip.'),
+            owner=_('Requester / Buyer'),
+            reference=self.reference)
+
     def action_execute_skip(self):
         for rec in self:
             if rec.state != 'active':
@@ -480,6 +526,7 @@ class BeastFastTrack(models.Model):
                     owner=_('Guardian'),
                     reference=rec.reference)
             # Protected stages are enforced by the engine — never reimplemented here.
+            rec._assert_vendor_identified(instance)
             instance.skip_to(rec.target_stage_code, fast_track=rec,
                              reason=rec.justification)
             rec.beast_audit('FT-EXECUTE',

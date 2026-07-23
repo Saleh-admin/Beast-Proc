@@ -121,6 +121,7 @@ var WorkflowDesigner = AbstractAction.extend({
                     owner_group_xmlid: s.owner_group_xmlid || false,
                     is_approval: !!s.is_approval,
                     protected: !!s.protected,
+                    skippable: s.skippable === undefined ? true : !!s.skippable,
                     auto_advance: !!s.auto_advance,
                     sla_hours: parseFloat(s.sla_hours) || 0,
                     parallel_group: s.parallel_group || false,
@@ -444,6 +445,7 @@ var WorkflowDesigner = AbstractAction.extend({
         var st = {
             id: false, code: '', name: isApproval ? _t('New Approval') : _t('New Stage'),
             owner_group_xmlid: '', is_approval: isApproval, protected: false,
+            skippable: true,
             auto_advance: false, sla_hours: 0, parallel_group: '',
             description: '', _uid: ++uidCounter,
         };

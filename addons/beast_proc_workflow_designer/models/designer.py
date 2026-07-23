@@ -16,8 +16,8 @@ from odoo import _, api, models
 from odoo.exceptions import AccessError, UserError
 
 STAGE_FIELDS = ('code', 'name', 'owner_group_xmlid', 'is_approval',
-                'protected', 'auto_advance', 'sla_hours', 'parallel_group',
-                'description')
+                'protected', 'skippable', 'auto_advance', 'sla_hours',
+                'parallel_group', 'description')
 RULE_FIELDS = ('stage_code', 'sequence', 'value_from', 'value_to', 'mode',
                'quorum_count', 'risk', 'context_applicability',
                'approver_group_id', 'approver_user_id')
@@ -176,6 +176,7 @@ class BeastWorkflowDefinition(models.Model):
             'id': s.id, 'sequence': s.sequence, 'code': s.code,
             'name': s.name, 'owner_group_xmlid': s.owner_group_xmlid or '',
             'is_approval': s.is_approval, 'protected': s.protected,
+            'skippable': s.skippable,
             'auto_advance': s.auto_advance, 'sla_hours': s.sla_hours,
             'parallel_group': s.parallel_group or '',
             'description': s.description or '',

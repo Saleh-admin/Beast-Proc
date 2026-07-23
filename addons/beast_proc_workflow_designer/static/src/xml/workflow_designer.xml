@@ -173,6 +173,11 @@
                 <label class="form-check-label" for="wfd_protected">
                     Protected (never skippable — not even by Fast Track)</label></div>
             <div class="form-check mb8">
+                <input type="checkbox" class="form-check-input" data-field="skippable"
+                       id="wfd_skippable" t-att-checked="st.skippable ? 'checked' : undefined"/>
+                <label class="form-check-label" for="wfd_skippable">
+                    Skippable (an approved Fast Track's simplest path may skip it)</label></div>
+            <div class="form-check mb8">
                 <input type="checkbox" class="form-check-input" data-field="auto_advance"
                        id="wfd_auto" t-att-checked="st.auto_advance ? 'checked' : undefined"/>
                 <label class="form-check-label" for="wfd_auto">Auto-advance</label></div>

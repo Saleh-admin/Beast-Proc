@@ -78,6 +78,14 @@ class BeastWorkflowStage(models.Model):
     protected = fields.Boolean(
         default=False,
         help="Protected invariant stage: cannot be skipped, even by Fast Track.")
+    skippable = fields.Boolean(
+        default=True,
+        help="An approved Emergency Fast Track may skip this stage "
+             "(emergency redesign: the simplest path skips every stage "
+             "marked skippable). Protected stages can never be skipped "
+             "regardless of this flag. Default True preserves the "
+             "historical skip-anything-unprotected behaviour — tighten it "
+             "per stage in the workflow designer.")
     auto_advance = fields.Boolean(
         default=False,
         help="Pass-through milestone: the timeline records the stage, then "
@@ -223,6 +231,20 @@ class BeastWorkflowInstance(models.Model):
                          'even by Fast Track.') % ', '.join(protected.mapped('name')),
                 required_action=_('Complete the protected stage(s); Fast Track may only '
                                   'parallelize or skip non-protected steps.'),
+                owner=_('BEAST PROC Guardian'))
+        # emergency redesign: the simplest path skips every stage MARKED
+        # skippable — an unprotected stage the business un-flagged is still
+        # a real stop (config-first: the flag lives on the stage row).
+        not_skippable = between.filtered(lambda s: not s.skippable)
+        if not_skippable:
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('Stage(s) %s are not marked skippable — the Fast '
+                         'Track simplest path runs through them.')
+                       % ', '.join(not_skippable.mapped('name')),
+                required_action=_('Target an earlier stage (complete the '
+                                  'non-skippable steps), or reconfigure the '
+                                  'stage in the workflow designer.'),
                 owner=_('BEAST PROC Guardian'))
         if self.current_stage_id:
             self._set_timeline_status(self.current_stage_id, 'completed', reason)
