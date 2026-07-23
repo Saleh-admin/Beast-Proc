@@ -41,11 +41,15 @@ SUBMISSION_STATES = [
 ]
 
 #: Roles that legitimately see every envelope (baseline; Phase 7 refines).
+#: Resolved config-first through ``beast.authority.mixin`` — one
+#: ``beast_authority.tender.envelope_full_access`` param overrides the set
+#: (admin/su are honoured by the resolver itself, so only the two shipped
+#: roles are listed).
 FULL_ACCESS_GROUPS = (
     'beast_proc_core.group_role_tender_admin',
     'beast_proc_core.group_role_bid_opener',
-    'beast_proc_core.group_beast_admin',
 )
+FULL_ACCESS_PARAM_KEY = 'tender.envelope_full_access'
 
 
 class BeastBidSubmission(models.Model):
@@ -389,7 +393,9 @@ class BeastBidSubmission(models.Model):
         rule already hides commercial rows, and the refused ATTEMPT must
         still be loggable when a form action reaches a hidden row."""
         user = self.env.user
-        full_access = any(user.has_group(g) for g in FULL_ACCESS_GROUPS)
+        full_access = any(
+            self._beast_user_in_authority(g, param_key=FULL_ACCESS_PARAM_KEY)
+            for g in FULL_ACCESS_GROUPS)
         for rec in self.sudo():
             if (rec.envelope == 'commercial' and not full_access
                     and user.has_group(

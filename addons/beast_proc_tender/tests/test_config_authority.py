@@ -46,3 +46,31 @@ class TestConfigAuthority(TransactionCase):
         self.ICP.set_param('beast_authority.role.%s' % HEAD, TENDER_ADMIN)
         self.tender.with_user(self.user).action_mark_awarded()
         self.assertEqual(self.tender.state, 'awarded')
+
+    def test_envelope_full_access_override(self):
+        """The envelope full-access set resolves config-first too: by
+        default a technical evaluator stays blocked (TND-001) on a
+        commercial envelope; one 'beast_authority.tender.envelope_full_access'
+        param re-points the full-access set without a code change."""
+        TECH = 'beast_proc_core.group_role_technical_evaluator'
+        ref = self.env.ref
+        tech_user = self.env['res.users'].create({
+            'name': 'CA Tech Eval', 'login': 'ca_tech_eval',
+            'email': 'ca_tech@beast.test',
+            'groups_id': [(6, 0, [ref('base.group_user').id,
+                                  ref('beast_proc_core.group_beast_user').id,
+                                  ref(TECH).id])]})
+        partner = self.env['res.partner'].create({'name': 'CA Vendor'})
+        vendor = self.env['beast.vendor.profile'].create({
+            'partner_id': partner.id, 'qualification_status': 'qualified'})
+        invitation = self.env['beast.vendor.invitation'].create({
+            'tender_id': self.tender.id, 'vendor_profile_id': vendor.id})
+        submission = self.env['beast.bid.submission'].create({
+            'invitation_id': invitation.id, 'envelope': 'commercial'})
+        # default: the shipped full-access set excludes the evaluator
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            submission.with_user(tech_user).check_envelope_access()
+        # config-first: the business re-points the full-access set
+        self.ICP.set_param(
+            'beast_authority.tender.envelope_full_access', TECH)
+        submission.with_user(tech_user).check_envelope_access()
