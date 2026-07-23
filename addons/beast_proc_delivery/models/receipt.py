@@ -250,10 +250,12 @@ class BeastReceipt(models.Model):
     # Certification (SoD: receiver ≠ certifier)
     # ------------------------------------------------------------------
     def _assert_certifier_group(self):
-        user = self.env.user
-        if not (user.has_group('beast_proc_core.group_role_goods_receiver')
-                or user.has_group('beast_proc_core.group_role_buyer')
-                or user.has_group('beast_proc_core.group_beast_admin')):
+        if not (self._beast_user_in_authority(
+                    'beast_proc_core.group_role_goods_receiver',
+                    param_key='receipt.certify')
+                or self._beast_user_in_authority(
+                    'beast_proc_core.group_role_buyer',
+                    param_key='receipt.certify')):
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('Certifying a receipt requires the Goods Receiver '

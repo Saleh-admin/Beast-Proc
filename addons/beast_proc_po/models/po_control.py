@@ -769,10 +769,9 @@ class BeastPoControl(models.Model):
         for rec in self:
             requester = rec.pr_id.requester_id
             allowed = (self.env.user == requester
-                       or self.env.user.has_group(
-                           'beast_proc_core.group_role_business_approver')
-                       or self.env.user.has_group(
-                           'beast_proc_core.group_beast_admin'))
+                       or self._beast_user_in_authority(
+                           'beast_proc_core.group_role_business_approver',
+                           param_key='po.confirm_completion'))
             if not allowed:
                 self.env['beast.error.code'].raise_error(
                     'APR-001',

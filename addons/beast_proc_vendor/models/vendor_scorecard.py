@@ -155,13 +155,11 @@ class BeastVendorScorecard(models.Model):
                 continue
             # merge plan 6.2: only the ASSIGNED evaluator (or the
             # performance owner role) submits
-            if not self.env.su and rec.evaluator_id \
+            if rec.evaluator_id \
                     and self.env.user != rec.evaluator_id \
-                    and not self.env.user.has_group(
-                        'beast_proc_core.'
-                        'group_role_vendor_performance_owner') \
-                    and not self.env.user.has_group(
-                        'beast_proc_core.group_beast_admin'):
+                    and not self._beast_user_in_authority(
+                        'beast_proc_core.group_role_vendor_performance_owner',
+                        param_key='vendor.scorecard_submit'):
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
                     reason=_('this scorecard is assigned to evaluator %s '

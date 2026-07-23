@@ -430,13 +430,12 @@ class BeastEvaluation(models.Model):
         (req: requester suggests, buyer confirms). Records the confirmation;
         the template was already applied at auto-generation."""
         for rec in self:
-            if not (self.env.su
-                    or self.env.user.has_group(
-                        'beast_proc_core.group_role_buyer')
-                    or self.env.user.has_group(
-                        'beast_proc_core.group_role_tender_admin')
-                    or self.env.user.has_group(
-                        'beast_proc_core.group_beast_admin')):
+            if not (self._beast_user_in_authority(
+                        'beast_proc_core.group_role_buyer',
+                        param_key='evaluation.template_confirm')
+                    or self._beast_user_in_authority(
+                        'beast_proc_core.group_role_tender_admin',
+                        param_key='evaluation.template_confirm')):
                 rec._raise(
                     'APR-001',
                     _('Confirming the tender template requires the Buyer or '
@@ -561,12 +560,12 @@ class BeastEvaluation(models.Model):
         tender space. Allowed only pre-invitation + before the evaluation
         starts (regenerating committees is destructive)."""
         self.ensure_one()
-        if not (self.env.su
-                or self.env.user.has_group('beast_proc_core.group_role_buyer')
-                or self.env.user.has_group(
-                    'beast_proc_core.group_role_tender_admin')
-                or self.env.user.has_group(
-                    'beast_proc_core.group_beast_admin')):
+        if not (self._beast_user_in_authority(
+                    'beast_proc_core.group_role_buyer',
+                    param_key='evaluation.template_apply')
+                or self._beast_user_in_authority(
+                    'beast_proc_core.group_role_tender_admin',
+                    param_key='evaluation.template_apply')):
             self._raise('APR-001',
                         _('Applying the tender template is a buyer action.'),
                         _('Route to the buyer / tender admin.'),

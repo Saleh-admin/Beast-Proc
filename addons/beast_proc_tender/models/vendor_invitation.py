@@ -269,11 +269,12 @@ class BeastVendorInvitation(models.Model):
         """Only the buyer / tender admin / admin (or a system hook) may set
         the pre-bid vendor decision (APR-001)."""
         self.ensure_one()
-        if self.env.su \
-                or self.env.user.has_group('beast_proc_core.group_beast_admin') \
-                or self.env.user.has_group('beast_proc_core.group_role_buyer') \
-                or self.env.user.has_group(
-                    'beast_proc_core.group_role_tender_admin'):
+        if self._beast_user_in_authority(
+                'beast_proc_core.group_role_buyer',
+                param_key='invitation.prebid_vet') \
+                or self._beast_user_in_authority(
+                    'beast_proc_core.group_role_tender_admin',
+                    param_key='invitation.prebid_vet'):
             return
         self.env['beast.error.code'].raise_error(
             'APR-001',
