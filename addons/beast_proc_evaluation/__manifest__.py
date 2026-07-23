@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'BEAST PROC Evaluation & Committee',
-    'version': '14.0.1.0.0',
+    'version': '14.0.1.1.0',
     'category': 'BEAST PROC',
     'summary': 'Technical/commercial scorecards, COI, sealed-envelope blackout, moderation, quorum, voting, closure pack (flows 9.8-9.10, ZEVAL01)',
     'description': """
@@ -29,7 +29,6 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/evaluation_template_views.xml',
         'views/evaluation_views.xml',
         'views/pr_evaluation_views.xml',
-        'views/survey_views.xml',
         'views/survey_builder_views.xml',
         'views/reviewer_portal_templates.xml',
     ],

@@ -236,7 +236,6 @@ class BeastTenderEvent(models.Model):
                  'submission_ids', 'submission_ids.invitation_id')
     def _compute_workspace(self):
         from odoo.tools import html_escape as esc
-        Engagement = self.env['beast.vendor.engagement'].sudo()
         for rec in self:
             invs = rec.invitation_ids
             invited = len(invs)
@@ -245,16 +244,6 @@ class BeastTenderEvent(models.Model):
             awaiting_onboarding = invs.filtered(
                 lambda i: i.vendor_profile_id.portal_state != 'approved')
             submitted_inv_ids = set(rec.submission_ids.mapped('invitation_id').ids)
-            engaged_vendor_ids = set(Engagement.search([
-                ('tender_id', '=', rec.id),
-                ('user_input_id', '!=', False)]).mapped('vendor_profile_id').ids)
-            evaluation = self.env['beast.evaluation'].sudo().search(
-                [('tender_id', '=', rec.id)], limit=1)
-            committees = evaluation.committee_ids if evaluation \
-                else self.env['beast.committee']
-            csurvey_lines = committees.mapped('survey_line_ids') \
-                if 'survey_line_ids' in committees._fields \
-                else self.env['beast.committee.survey']
             progress = int(round(100.0 * len(submitted_inv_ids) / invited)) \
                 if invited else 0
 
@@ -273,9 +262,7 @@ class BeastTenderEvent(models.Model):
                 tile(_('Declined'), len(declined), '#856404'),
                 tile(_('Awaiting onboarding'), len(awaiting_onboarding),
                      '#856404'),
-                tile(_('Engagement done'), len(engaged_vendor_ids)),
                 tile(_('Bids submitted'), len(submitted_inv_ids)),
-                tile(_('Committee surveys'), len(csurvey_lines), '#6d5a8c'),
                 tile(_('Progress'), '%d%%' % progress,
                      '#28a745' if progress == 100 else '#17a2b8'),
             ])
@@ -287,7 +274,6 @@ class BeastTenderEvent(models.Model):
                     vp.portal_state, vp.portal_state or '-') \
                     if vp.portal_state else _('not on portal')
                 approved = vp.portal_state == 'approved'
-                engaged = vp.id in engaged_vendor_ids
                 bid = inv.id in submitted_inv_ids
 
                 def yn(ok):
@@ -295,21 +281,21 @@ class BeastTenderEvent(models.Model):
                             if ok else '<span style="color:#999;">&#8212;</span>')
                 rows.append(
                     '<tr><td>%s</td><td>%s</td>'
-                    '<td style="%s">%s</td><td>%s</td><td>%s</td><td>%s</td></tr>'
+                    '<td style="%s">%s</td><td>%s</td><td>%s</td></tr>'
                     % (esc(vp.partner_id.display_name or vp.display_name),
                        esc(dict(inv._fields['state'].selection).get(
                            inv.state, inv.state)),
                        '' if approved else 'color:#856404;', esc(onboarding),
-                       yn(engaged), yn(bid),
+                       yn(bid),
                        yn(inv.state == 'acknowledged')))
             table = (
                 '<table class="table table-sm"><thead><tr>'
-                '<th>%s</th><th>%s</th><th>%s</th><th>%s</th><th>%s</th>'
+                '<th>%s</th><th>%s</th><th>%s</th><th>%s</th>'
                 '<th>%s</th></tr></thead><tbody>%s</tbody></table>' % (
                     _('Vendor'), _('Invitation'), _('Onboarding'),
-                    _('Engaged'), _('Bid'), _('Accepted'),
+                    _('Bid'), _('Accepted'),
                     ''.join(rows) or
-                    '<tr><td colspan="6" class="text-muted">%s</td></tr>'
+                    '<tr><td colspan="5" class="text-muted">%s</td></tr>'
                     % _('No vendors invited yet.')))
             rec.workspace_html = (
                 '<div style="font-size:18px;font-weight:700;color:#0f766e;">'
@@ -342,9 +328,9 @@ class BeastTenderEvent(models.Model):
 
     # Track E6: action_distribute_engagement (issuing vendor-fill surveys to
     # bidders) was removed — a vendor's qualitative input is captured via the
-    # operational-addendum questions on the cost sheet, not surveys. Committee
-    # 'self'-scoring surveys and the standalone beast.vendor.engagement model
-    # are unaffected.
+    # operational-addendum questions on the cost sheet, not surveys. The
+    # committee-survey scoring layer and beast.vendor.engagement were retired
+    # with it (Track C1): scoring runs solely on the criteria engine.
 
     clarification_ids = fields.One2many(
         'beast.tender.clarification', 'tender_id', string='Clarifications')

@@ -114,20 +114,6 @@ class BeastCommittee(models.Model):
         help="A member the chair has delegated to; the delegate then acts "
              "with the chair's level of access.")
 
-    # --- weighted score from the committee's weighted surveys (native survey
-    #     scoring: text answers are not scored; min-to-pass on the survey) ---
-    weighted_score = fields.Float(
-        compute='_compute_committee_score', string='Weighted Score',
-        help="Weight-normalised aggregate of this committee's survey results.")
-    score_threshold = fields.Float(
-        compute='_compute_committee_score', string='Pass Threshold',
-        help="Weight-normalised minimum-to-pass across the committee's "
-             "surveys (each survey's Success %).")
-    score_pass = fields.Selection(
-        [('pass', 'Passing'), ('fail', 'Failing'),
-         ('undetermined', 'Not yet scored')],
-        compute='_compute_committee_score', string='Score Outcome')
-
     # Multiple committees per tender/evaluation are now supported (weighted
     # committee-based evaluation, reqs 13-14) — the old unique(tender_id)
     # constraint is intentionally removed.
@@ -437,31 +423,23 @@ class BeastCommittee(models.Model):
         return True
 
     # ------------------------------------------------------------------
-    # Weighted score + chair approve/reject (req: all surveys weighted;
-    # min-to-pass on the survey; chair acting against the score needs a
-    # reason; only approving committees decide)
+    # Chair approve/reject against the AUTHORITATIVE criteria engine (the
+    # parallel committee-survey scoring layer is retired): a chair acting
+    # against the computed outcome needs a reason; only approving
+    # committees decide.
     # ------------------------------------------------------------------
-    @api.depends('survey_line_ids.weight', 'survey_line_ids.result_score',
-                 'survey_line_ids.survey_id.scoring_success_min')
-    def _compute_committee_score(self):
-        for rec in self:
-            lines = rec.survey_line_ids.filtered(lambda s: s.weight > 0)
-            total_w = sum(lines.mapped('weight'))
-            if not lines or total_w <= 0:
-                rec.weighted_score = 0.0
-                rec.score_threshold = 0.0
-                rec.score_pass = 'undetermined'
-                continue
-            rec.weighted_score = sum(
-                l.weight * (l.result_score or 0.0) for l in lines) / total_w
-            # survey config read via sudo (committee chairs/members need not
-            # hold survey.survey read ACL)
-            rec.score_threshold = sum(
-                l.weight * (l.survey_id.sudo().scoring_success_min or 0.0)
-                for l in lines) / total_w
-            rec.score_pass = ('pass'
-                              if rec.weighted_score >= rec.score_threshold
-                              else 'fail')
+    def _criteria_outcome(self):
+        """Pass/fail/undetermined from the criteria engine: 'pass' when at
+        least one vendor clears the frozen technical threshold, 'fail' when
+        criterion scores exist but no vendor does, 'undetermined' before any
+        criterion score is recorded. Read under sudo — the outcome is an
+        aggregate gate input, and committee members need not hold the
+        evaluation read ACL (same rationale as the retired survey compute)."""
+        self.ensure_one()
+        ev = self.evaluation_id.sudo()
+        if not ev or not ev.score_ids:
+            return 'undetermined'
+        return 'pass' if ev.qualified_invitation_ids else 'fail'
 
     def _assert_approving(self):
         self.ensure_one()
@@ -480,12 +458,13 @@ class BeastCommittee(models.Model):
             rec._assert_approving()
             rec._assert_chair(_('Approving the committee outcome'))
             text = (reason or rec.decision_reason or '').strip()
-            if rec.score_pass == 'fail' and not text:
+            if rec._criteria_outcome() == 'fail' and not text:
                 rec._raise(
                     'ATT-001',
-                    _('Approving against a FAILING score (%.1f%% < %.1f%%) '
-                      'requires a documented reason.')
-                    % (rec.weighted_score, rec.score_threshold),
+                    _('Approving against a FAILING technical evaluation (no '
+                      'vendor met the %.1f%% pass threshold) requires a '
+                      'documented reason.')
+                    % rec.evaluation_id.sudo().technical_pass_threshold,
                     _('State why the failing outcome is being approved.'),
                     _('Committee Chairperson'))
             rec.sudo().write({'decision': 'approved',
@@ -503,12 +482,14 @@ class BeastCommittee(models.Model):
             rec._assert_approving()
             rec._assert_chair(_('Rejecting the committee outcome'))
             text = (reason or rec.decision_reason or '').strip()
-            if rec.score_pass == 'pass' and not text:
+            if rec._criteria_outcome() == 'pass' and not text:
                 rec._raise(
                     'ATT-001',
-                    _('Rejecting against a PASSING score (%.1f%% >= %.1f%%) '
-                      'requires a documented reason.')
-                    % (rec.weighted_score, rec.score_threshold),
+                    _('Rejecting against a PASSING technical evaluation '
+                      '(%d vendor(s) met the %.1f%% pass threshold) requires '
+                      'a documented reason.')
+                    % (len(rec.evaluation_id.sudo().qualified_invitation_ids),
+                       rec.evaluation_id.sudo().technical_pass_threshold),
                     _('State why the passing outcome is being rejected.'),
                     _('Committee Chairperson'))
             rec.sudo().write({'decision': 'rejected',

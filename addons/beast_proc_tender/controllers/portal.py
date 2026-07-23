@@ -289,8 +289,8 @@ class BeastTenderPortal(CustomerPortal):
     # NOTE (Track E6): the vendor-facing engagement/survey FILL path was
     # removed from the bid flow. A vendor's qualitative input is now captured
     # via the operational-addendum questions on the cost sheet
-    # (/vendor/beast/tender/<id>/costsheet). Committee 'self'-scoring surveys
-    # and the standalone beast.vendor.engagement model are unaffected.
+    # (/vendor/beast/tender/<id>/costsheet). The committee-survey scoring
+    # layer and beast.vendor.engagement were later retired too (Track C1).
     # ------------------------------------------------------------------
 
     # ------------------------------------------------------------------

@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
 
+    <!-- Track C1: drop the retired committee-survey / vendor-engagement
+         inherited views BEFORE the base committee form below is rewritten —
+         the stale inheritors reference deleted fields and would fail the
+         combined-arch validation during upgrade (search-based so a fresh
+         install, where they never existed, loads clean). -->
+    <delete model="ir.ui.view"
+            search="[('name', 'in', ['beast.committee.form.surveys',
+                                     'beast.vendor.profile.form.engagement'])]"/>
+
     <!-- ============================================================
          Evaluation Center (ZEVAL01)
          ============================================================ -->
@@ -181,7 +190,6 @@
                                     <field name="weight"/>
                                     <field name="is_approving"/>
                                     <field name="decision"/>
-                                    <field name="score_pass" invisible="1"/>
                                 </tree>
                             </field>
                         </page>
@@ -527,13 +535,6 @@
                     <group string="Committee Decision (approving committees)"
                            attrs="{'invisible': [('is_approving', '=', False)]}">
                         <group>
-                            <!-- survey-derived committee score hidden: internal
-                                 review runs off the fixed scorecard criteria -->
-                            <field name="weighted_score" readonly="1" invisible="1"/>
-                            <field name="score_threshold" readonly="1" invisible="1"/>
-                            <field name="score_pass" readonly="1" invisible="1"/>
-                        </group>
-                        <group>
                             <field name="decision" readonly="1"/>
                             <field name="decided_by_id" readonly="1"/>
                             <field name="decided_at" readonly="1"/>
@@ -542,7 +543,7 @@
                         </group>
                         <field name="decision_reason"
                                attrs="{'readonly': [('decision', '!=', 'pending')]}"
-                               placeholder="Required only when the decision goes AGAINST the computed score (approve a fail / reject a pass)."/>
+                               placeholder="Required only when the decision goes AGAINST the criteria outcome (approve a fail / reject a pass)."/>
                     </group>
                     <notebook>
                         <page string="Members &amp; COI" name="members">

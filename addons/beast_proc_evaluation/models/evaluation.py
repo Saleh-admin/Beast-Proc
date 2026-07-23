@@ -472,7 +472,7 @@ class BeastEvaluation(models.Model):
 
     def _apply_template(self, template, playbook=None, regenerate=False):
         """Apply a tender-configuration template: response template + criteria
-        + committees (with reviewers, is_approving, surveys). regenerate=True
+        + committees (with reviewers, is_approving). regenerate=True
         clears the existing draft criteria/committees first (used when the
         buyer re-picks the template on the tender space, pre-invite only)."""
         self.ensure_one()
@@ -480,7 +480,6 @@ class BeastEvaluation(models.Model):
         Criterion = self.env['beast.tender.criterion'].sudo()
         Committee = self.env['beast.committee'].sudo()
         Member = self.env['beast.committee.member'].sudo()
-        CommitteeSurvey = self.env['beast.committee.survey'].sudo()
         if regenerate:
             self.committee_ids.sudo().unlink()
             tender.sudo().criteria_ids.unlink()
@@ -536,17 +535,6 @@ class BeastEvaluation(models.Model):
                     Member.create({
                         'committee_id': committee.id, 'user_id': user.id,
                         'role': 'chair' if index == 0 else 'voting'})
-            for sline in (line.survey_line_ids if line
-                          else self.env['beast.evaluation.template.survey']):
-                # engagement surveys are non-scoring — a 0 weight must NOT be
-                # coerced to the 100.0 scoring default (E3 engagement mode).
-                sweight = sline.weight
-                if not sweight and sline.kind != 'engagement':
-                    sweight = 100.0
-                CommitteeSurvey.create({
-                    'committee_id': committee.id,
-                    'survey_id': sline.survey_id.id, 'kind': sline.kind,
-                    'weight': sweight, 'sequence': sline.sequence})
             is_technical = line and (line.committee_type or '').lower() \
                 == 'technical'
             if lead is None or is_technical:
