@@ -1310,6 +1310,64 @@ class BeastProcRequest(models.Model):
                                       'request event-related.'),
                     reference=ref)
 
+    def _assert_allocations_balanced(self):
+        """R1.5 balancing invariant (handoff §8.2): when a request funds
+        through the allocation ledger, the ledger must BALANCE before the
+        budget stage completes — Σ(line allocations) = line subtotal and
+        Σ(lines) = the request total. Ledger presence triggers ledger
+        rules; a legacy request with no allocations keeps the historic
+        single-reservation path untouched."""
+        Allocation = self.env['beast.budget.allocation']
+        Err = self.env['beast.error.code']
+        for rec in self:
+            active = Allocation.search([
+                ('request_id', '=', rec.id),
+                ('state', 'in', ('draft', 'reserved', 'consumed'))])
+            if not active:
+                continue    # legacy funding path
+            unlined = active.filtered(
+                lambda a: not a.request_line_id
+                and a.source != 'migration')
+            if unlined:
+                Err.raise_error(
+                    'BUD-001',
+                    reason=_('allocation(s) %s fund no request line — new '
+                             'intake allocates per line.')
+                           % ', '.join(unlined.mapped('reference')),
+                    required_action=_('Assign each allocation to its '
+                                      'request line.'),
+                    reference=rec.reference)
+            # a request funded ONLY by migrated PR-level allocations keeps
+            # the legacy shape: no per-line balance exists to check — the
+            # request-total reconciliation below still applies
+            legacy_only = not active.filtered('request_line_id')
+            if not legacy_only:
+                for line in rec.line_ids:
+                    allocated = Allocation.line_allocated(line)
+                    if abs(allocated - line.subtotal) > 0.01:
+                        Err.raise_error(
+                            'BUD-001',
+                            reason=_('line "%s" is unbalanced: allocated '
+                                     '%s %.2f vs line subtotal %s %.2f.')
+                                   % (line.name or line.id,
+                                      rec.currency_id.name, allocated,
+                                      rec.currency_id.name, line.subtotal),
+                            required_action=_('Adjust the allocations so '
+                                              'every line is funded '
+                                              'exactly.'),
+                            reference=rec.reference)
+            total_allocated = Allocation.request_allocated(rec)
+            if abs(total_allocated - rec.amount_total) > 0.01:
+                Err.raise_error(
+                    'BUD-001',
+                    reason=_('the ledger allocates %s %.2f but the request '
+                             'totals %s %.2f.')
+                           % (rec.currency_id.name, total_allocated,
+                              rec.currency_id.name, rec.amount_total),
+                    required_action=_('Reconcile the allocations to the '
+                                      'approved request total.'),
+                    reference=rec.reference)
+
     def action_submit(self):
         self.ensure_one()
         # the submission machinery's own writes (dimension defaults,

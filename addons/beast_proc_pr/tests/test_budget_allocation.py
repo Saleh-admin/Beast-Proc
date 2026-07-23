@@ -97,3 +97,70 @@ class TestBudgetAllocation(TransactionCase):
         released.write({'state': 'released', 'released_amount': 99.0})
         self.assertEqual(
             self.Allocation.request_allocated(self.pr), 850.0)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestAllocationReservation(TestBudgetAllocation):
+    """R1.5 — atomic/idempotent reservation + the balancing gate."""
+
+    def setUp(self):
+        super().setUp()
+        self.budget_line.write({'amount': 1000.0})
+
+    def test_reserve_is_atomic_and_idempotent(self):
+        alloc = self._alloc(amount=600.0)
+        alloc.action_reserve()
+        self.assertEqual(alloc.state, 'reserved')
+        self.assertEqual(alloc.reservation_id.state, 'cleared')
+        self.assertEqual(alloc.reservation_id.amount, 600.0)
+        reservation = alloc.reservation_id
+        alloc.action_reserve()          # idempotent — nothing changes
+        self.assertEqual(alloc.reservation_id, reservation)
+        self.assertEqual(self.budget_line.available_amount, 400.0)
+
+    def test_parallel_overdraft_is_impossible(self):
+        """The race the handoff §8.2 forbids: two allocations that each
+        fit alone but not together — the second reservation must fail
+        against the committed balance (the FOR UPDATE row lock serializes
+        genuinely parallel transactions onto this same arithmetic)."""
+        first = self._alloc(amount=600.0)
+        second = self._alloc(amount=600.0)
+        first.action_reserve()
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            second.action_reserve()
+        self.assertEqual(second.state, 'draft')
+        self.assertEqual(self.budget_line.available_amount, 400.0)
+
+    def test_release_returns_the_funds(self):
+        alloc = self._alloc(amount=600.0)
+        alloc.action_reserve()
+        self.assertEqual(self.budget_line.available_amount, 400.0)
+        alloc.action_release(reason='quantity reduced')
+        self.assertEqual(alloc.state, 'released')
+        self.assertEqual(alloc.released_amount, 600.0)
+        self.assertEqual(self.budget_line.available_amount, 1000.0)
+
+    def test_balancing_gate(self):
+        # line subtotal = 1000 (qty 1 × estimate 1000)
+        pr = self.pr
+        # no allocations → legacy path, gate silent
+        pr._assert_allocations_balanced()
+        # partial funding → unbalanced line
+        self._alloc(amount=400.0)
+        with self.assertRaises(BeastProcError) as err, \
+                self.env.cr.savepoint():
+            pr._assert_allocations_balanced()
+        self.assertIn('unbalanced', str(err.exception))
+        # exact funding across TWO allocations → balanced
+        self._alloc(amount=600.0)
+        pr._assert_allocations_balanced()
+
+    def test_unlined_intake_allocation_blocks(self):
+        alloc = self._alloc(amount=1000.0)
+        alloc.write({'request_line_id': False})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self.pr._assert_allocations_balanced()
+        # a migrated legacy allocation is exempt (historic reservations
+        # were PR-level)
+        alloc.write({'source': 'migration'})
+        self.pr._assert_allocations_balanced()

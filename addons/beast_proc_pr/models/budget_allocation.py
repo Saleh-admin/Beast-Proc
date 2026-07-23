@@ -206,6 +206,93 @@ class BeastBudgetAllocation(models.Model):
         return super().write(vals)
 
     # ------------------------------------------------------------------
+    # Reservation lifecycle (R1.5 — atomic, idempotent, race-safe)
+    # ------------------------------------------------------------------
+    def action_reserve(self):
+        """Reserve THIS allocation's amount on its budget line.
+
+        * idempotent — an already-reserved/consumed allocation returns
+          untouched;
+        * race-safe — the budget line row is LOCKED (FOR UPDATE) before
+          availability is judged, so two parallel reservations serialize
+          instead of double-spending one balance (handoff §8.2:
+          "insufficient balance cannot be bypassed through parallel
+          requests");
+        * all-or-nothing per allocation — insufficient available balance
+          raises BUD-001; no partial reservation exists."""
+        Error = self.env['beast.error.code']
+        Reservation = self.env['beast.budget.reservation']
+        for rec in self:
+            if rec.reservation_id and rec.state in ('reserved', 'consumed'):
+                continue
+            if rec.state != 'draft':
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('allocation %s is %s — only a draft '
+                             'allocation reserves.') % (rec.reference,
+                                                        rec.state),
+                    required_action=_('Create a new allocation (amendment '
+                                      'lineage) instead.'),
+                    reference=rec.reference)
+            # serialize concurrent availability judgements on this line
+            self.env.cr.execute(
+                'SELECT id FROM beast_budget_line WHERE id = %s FOR UPDATE',
+                (rec.budget_line_id.id,))
+            rec.budget_line_id.invalidate_cache(
+                ['reserved_amount', 'available_amount'],
+                rec.budget_line_id.ids)
+            available = rec.budget_line_id.available_amount
+            if available < rec.amount - 0.01:
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('insufficient budget on line "%s": allocation '
+                             '%s needs %s %.2f, available %s %.2f — '
+                             'all-or-nothing, no partial reservation.')
+                           % (rec.budget_line_id.name, rec.reference,
+                              rec.currency_id.name, rec.amount,
+                              rec.currency_id.name, available),
+                    required_action=_('Fund the line (budget transfer) or '
+                                      'allocate against another line.'),
+                    reference=rec.reference)
+            reservation = Reservation.create({
+                'model_name': rec.request_id._name,
+                'res_id': rec.request_id.id,
+                'amount': rec.amount,
+                'budget_version_id': rec.budget_version_id.id,
+                'budget_line_id': rec.budget_line_id.id,
+                'kind': 'official',
+                'state': 'cleared',
+            })
+            rec.write({'reservation_id': reservation.id,
+                       'state': 'reserved'})
+            rec.request_id.beast_audit(
+                'ALLOC-RESERVE', new_value=rec.reference,
+                reason=_('Allocation %s reserved %s %.2f on budget line '
+                         '"%s" (reservation %s).')
+                       % (rec.reference, rec.currency_id.name, rec.amount,
+                          rec.budget_line_id.name, reservation.reference))
+        return True
+
+    def action_release(self, reason=None):
+        """Return this allocation's funds (amendment, quantity reduction,
+        cancellation) — releases the backing reservation and closes the
+        ledger row."""
+        for rec in self:
+            if rec.state == 'released':
+                continue
+            if rec.reservation_id and rec.reservation_id.state in (
+                    'cleared', 'consumed'):
+                rec.reservation_id.action_release()
+            rec.write({'state': 'released',
+                       'released_amount': rec.amount
+                       - (rec.consumed_amount or 0.0)})
+            rec.request_id.beast_audit(
+                'ALLOC-RELEASE', new_value=rec.reference,
+                reason=reason or _('Allocation %s released.')
+                % rec.reference)
+        return True
+
+    # ------------------------------------------------------------------
     # Ledger sums (the R1.5 gate + reporting consume these)
     # ------------------------------------------------------------------
     @api.model
