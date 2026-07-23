@@ -3,7 +3,13 @@
 
 Overall Cost = Qty × Duration × Unit; direct lines → Total Quoted, operational
 lines → Total Operational, and Anticipated True Cost = quoted + operational.
+The cost sheet is BID CONTENT: submission obeys the bid lifecycle
+(acknowledged invitation, open window, deadline) and freezes after it.
 """
+from datetime import timedelta
+
+from odoo import fields
+from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -23,6 +29,13 @@ class TestCostLine(TransactionCase):
         profile.sudo().write({'qualification_status': 'qualified'})
         self.invitation = env['beast.vendor.invitation'].sudo().create({
             'tender_id': self.tender.id, 'vendor_profile_id': profile.id})
+        # the sanctioned bid lifecycle: deadline set while draft (the freeze
+        # guard), window open, invitation acknowledged
+        self.tender.sudo().write({
+            'submission_deadline':
+                fields.Datetime.now() + timedelta(days=2)})
+        self.tender.sudo().write({'state': 'released'})
+        self.invitation.sudo().write({'state': 'acknowledged'})
 
     def test_overall_cost_formula(self):
         line = self.env['beast.cost.line'].sudo().create({
@@ -84,3 +97,36 @@ class TestCostLine(TransactionCase):
         self.assertEqual(len(inv.cost_line_ids.filtered(
             lambda l: l.line_kind == 'direct')), 1)
         self.assertAlmostEqual(inv.total_quoted_cost, 5000.0, places=2)
+
+    # ------------------------------------------------------------------
+    # Bid-lifecycle gates (hardening, external review 2026-07-23): the
+    # cost sheet feeds the C1 price criterion — it must be impossible to
+    # rewrite it outside the submission window.
+    # ------------------------------------------------------------------
+    def _lines(self):
+        return [{'name': 'Manager', 'qty_needed': 1.0,
+                 'duration_days': 10.0, 'unit_cost': 500.0}]
+
+    def test_costsheet_blocked_after_deadline(self):
+        self.tender.sudo().with_context(beast_addendum_change=True).write({
+            'submission_deadline':
+                fields.Datetime.now() - timedelta(minutes=5)})
+        with self.assertRaises(BeastProcError) as err, self.env.cr.savepoint():
+            self.invitation.submit_cost_sheet(cost_lines=self._lines())
+        self.assertIn('TND-001', str(err.exception))
+
+    def test_costsheet_frozen_once_submissions_close(self):
+        self.tender.sudo().write({'state': 'submission_closed'})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self.invitation.submit_cost_sheet(cost_lines=self._lines())
+        self.tender.sudo().write({'state': 'evaluation'})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self.invitation.submit_cost_sheet(cost_lines=self._lines())
+
+    def test_costsheet_requires_acknowledged_invitation(self):
+        self.invitation.sudo().write({'state': 'invited'})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self.invitation.submit_cost_sheet(cost_lines=self._lines())
+        self.invitation.sudo().write({'state': 'declined'})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self.invitation.submit_cost_sheet(cost_lines=self._lines())

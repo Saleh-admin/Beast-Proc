@@ -119,3 +119,45 @@ class TestEmergencyRequest(TransactionCase):
         pr = self._pr(requester_id=self.requester.id)
         pr.with_user(self.requester).action_request_emergency()
         self.assertTrue(pr.emergency_initiated)
+
+    def test_terminal_state_blocks_request_server_side(self):
+        """Hardening (external review 2026-07-23): the button's visibility
+        rule is UX — the STATE gate lives on the server, so an RPC call on
+        an awarded/terminal PR is refused too."""
+        for state in ('awarded', 'closed', 'cancelled'):
+            pr = self._pr()
+            # state is the engine's alone — use its sanctioned context
+            pr.sudo().with_context(beast_workflow_engine=True).write(
+                {'state': state})
+            with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+                pr.action_request_emergency()
+
+    def test_late_hop_decision_is_a_guardian_flagged_breach(self):
+        """Policy §8.3: a written HoP decision AFTER the 24h deadline is not
+        blocked (a decision beats none) but is audited as a breach."""
+        if 'beast.fasttrack' not in self.env:
+            self.skipTest('beast_proc_fasttrack not installed')
+        ref = self.env.ref
+        head = self.env['res.users'].create({
+            'name': 'EMG Head', 'login': 'beast_emg_head',
+            'email': 'beast_emg_head@beast.test',
+            'groups_id': [(6, 0, [
+                ref('base.group_user').id,
+                ref('beast_proc_core.group_beast_user').id,
+                ref('beast_proc_core.group_role_head_procurement').id])]})
+        pr = self._pr()
+        pr.action_request_emergency()
+        epa = self.env['beast.fasttrack'].sudo().search([
+            ('model_name', '=', pr._name), ('res_id', '=', pr.id)])
+        # decision arrives after the 24h window
+        pr.sudo().write({'emergency_hop_deadline':
+                         fields.Datetime.now() - timedelta(hours=1)})
+        epa.sudo().write({'state': 'pending_approval'})
+        epa.with_user(head).action_approve()
+        self.assertEqual(epa.state, 'active')
+        breach = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'beast.fasttrack'),
+            ('res_id', '=', epa.id),
+            ('action_code', '=', 'FT-APPROVE-LATE')])
+        self.assertTrue(breach)
+        self.assertTrue(breach.guardian_flag)

@@ -76,10 +76,15 @@ class BeastFrozenChildMixin(models.AbstractModel):
 
     @api.model_create_multi
     def create(self, vals_list):
-        records = super().create(vals_list)
-        records._frozen_parent_assert(
-            records.mapped(self._frozen_parent_field))
-        return records
+        # validate the PROSPECTIVE parents BEFORE insertion (hardening,
+        # external review 2026-07-23): a caller catching the error without
+        # a savepoint must never retain a prohibited row.
+        parent_model = self._fields[self._frozen_parent_field].comodel_name
+        parents = self.env[parent_model].browse([
+            vals[self._frozen_parent_field] for vals in vals_list
+            if vals.get(self._frozen_parent_field)])
+        self._frozen_parent_assert(parents)
+        return super().create(vals_list)
 
     def write(self, vals):
         self._frozen_parent_assert(self.mapped(self._frozen_parent_field))

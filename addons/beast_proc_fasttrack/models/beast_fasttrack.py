@@ -401,6 +401,19 @@ class BeastFastTrack(models.Model):
             self.env['beast.sod.rule'].assert_different_user(
                 rec, rec.requested_by_id, 'FT-APPROVE',
                 _('Fast Track approval'))
+            # policy §8.3: the written HoP decision is due within 24h of the
+            # emergency request — a LATE decision is not blocked (a decision
+            # beats none) but IS a guardian-flagged breach (hardening,
+            # external review 2026-07-23: the deadline used to be advisory).
+            target = rec.target_record()
+            deadline = target and getattr(
+                target, 'emergency_hop_deadline', False)
+            if deadline and fields.Datetime.now() > deadline:
+                rec.beast_audit(
+                    'FT-APPROVE-LATE', guardian_flag=True,
+                    reason=_('Written HoP decision recorded AFTER the 24h '
+                             'policy deadline (%s) — breach logged for the '
+                             'Emergency Recovery Review.') % deadline)
             rec.write({
                 'state': 'approved',
                 'approved_by_id': self.env.uid,
@@ -432,6 +445,23 @@ class BeastFastTrack(models.Model):
                     'APR-001',
                     reason=_('Only a Fast Track pending approval can be rejected.'),
                     reference=rec.reference)
+            # the rejection is the SAME authority decision as the approval
+            # (hardening, external review 2026-07-23: previously the button
+            # was hidden but the method was RPC-callable by any writer)
+            if not self._beast_user_in_authority(
+                    'beast_proc_core.group_role_head_procurement',
+                    param_key='fasttrack.approve'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Fast Track rejection is reserved to the Head '
+                             'of Procurement.'),
+                    required_action=_('Route the decision task to the Head '
+                                      'of Procurement.'),
+                    owner=_('Head of Procurement'),
+                    reference=rec.reference)
+            self.env['beast.sod.rule'].assert_different_user(
+                rec, rec.requested_by_id, 'FT-APPROVE',
+                _('Fast Track rejection'))
             if not rec_reason:
                 self.env['beast.error.code'].raise_error(
                     'APR-001',
@@ -487,6 +517,18 @@ class BeastFastTrack(models.Model):
 
     def action_execute_skip(self):
         for rec in self:
+            # expiry is enforced SYNCHRONOUSLY — the cron is housekeeping,
+            # never the authority boundary (hardening, external review
+            # 2026-07-23: an expired-but-uncronned FT could still execute).
+            if (rec.state == 'active' and rec.expiry_datetime
+                    and rec.expiry_datetime < fields.Datetime.now()):
+                rec.write({'state': 'expired'})
+                rec.beast_audit(
+                    'FT-EXPIRE',
+                    reason=_('Temporary Fast Track authority expired (%s) — '
+                             'caught at execution time.')
+                           % rec.expiry_datetime,
+                    fast_track=True)
             if rec.state != 'active':
                 self.env['beast.error.code'].raise_error(
                     'APR-001',

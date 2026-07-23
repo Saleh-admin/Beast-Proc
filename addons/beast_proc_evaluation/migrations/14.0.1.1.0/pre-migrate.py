@@ -6,6 +6,11 @@ be cleared BEFORE the registry loads, because Odoo 14's module-data garbage
 collector crashes on ir.model.fields.selection rows whose model is no longer
 registered (KeyError in _process_ondelete). Fresh installs never run this
 (no prior version), so it only fires on upgrading databases.
+
+The DATA is preserved: recorded survey scores / engagements are historical
+procurement evidence, so the tables are RENAMED to legacy_* (inert, outside
+the ORM, queryable for retention/audit) rather than dropped (hardening,
+external review 2026-07-23).
 """
 
 RETIRED_MODELS = (
@@ -51,4 +56,10 @@ def migrate(cr, version):
                AND res_id NOT IN (SELECT id FROM ir_model_access))
     """)
     for table in RETIRED_TABLES:
-        cr.execute('DROP TABLE IF EXISTS "%s" CASCADE' % table)
+        # archive, never destroy: completed evaluation evidence stays
+        # queryable under legacy_* for the retention period
+        cr.execute("SELECT 1 FROM information_schema.tables "
+                   "WHERE table_name = %s", (table,))
+        if cr.fetchone():
+            cr.execute('ALTER TABLE "%s" RENAME TO "legacy_%s"'
+                       % (table, table))

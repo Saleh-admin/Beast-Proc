@@ -181,6 +181,19 @@ class BeastProcRequest(models.Model):
         it within the policy's 24h written-approval window."""
         self.ensure_one()
         Error = self.env['beast.error.code']
+        # server-side state gate (hardening, external review 2026-07-23:
+        # the button's visibility rule is UX, never the control) — once the
+        # PR is awarded or terminal there is nothing left to fast-track.
+        if self.state in ('awarded', 'contracted', 'po_issued', 'delivered',
+                          'closed', 'rejected', 'cancelled'):
+            Error.raise_error(
+                'THR-001',
+                reason=_('a %s PR cannot request emergency treatment — the '
+                         'cycle it would compress is already decided.')
+                       % self.state,
+                required_action=_('Raise a new PR for a new emergency '
+                                  'need.'),
+                reference=self.reference)
         if self.emergency_initiated:
             Error.raise_error(
                 'THR-001',

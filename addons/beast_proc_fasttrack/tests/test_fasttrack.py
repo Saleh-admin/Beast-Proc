@@ -262,6 +262,23 @@ class TestFastTrackApprove(TestFastTrackBase):
         self.assertEqual(ft.state, 'rejected')
         self.assertTrue(self._audits(ft, 'FT-REJECT'))
 
+    def test_reject_carries_the_same_authority_as_approve(self):
+        """Hardening (external review 2026-07-23): rejection used to be
+        RPC-callable by any writer — it now carries the HoP authority gate
+        and the SoD rule, exactly like approval."""
+        ft = self._make_ft()
+        ft.with_user(self.requester).action_submit()
+        # a plain user holds no decision authority
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            ft.with_user(self.plain_user).action_reject(
+                reason='drive-by rejection')
+        # the requester (who carries the HoP group in this fixture) is
+        # stopped by SoD — nobody decides their own fast track
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            ft.with_user(self.requester).action_reject(
+                reason='self-withdrawal')
+        self.assertEqual(ft.state, 'pending_approval')
+
 
 @tagged('post_install', '-at_install', 'beast_proc')
 class TestGuardianRuleConstraint(TestFastTrackBase):
@@ -307,6 +324,24 @@ class TestFastTrackExecute(TestFastTrackBase):
         ft = self._make_ft()
         with self.assertRaises(BeastProcError):
             ft.with_user(self.requester).action_execute_skip()
+
+    def test_expired_ft_cannot_execute_before_cron(self):
+        """Hardening (external review 2026-07-23): expiry is enforced
+        synchronously at execution — the cron is housekeeping, never the
+        authority boundary."""
+        ft = self._activate(self._make_ft())
+        ft.sudo().write({'expiry_datetime':
+                         fields.Datetime.now() - timedelta(minutes=1)})
+        # plain try/except: Odoo's assertRaises wraps the block in a
+        # SAVEPOINT, which would roll back the synchronous expire-write we
+        # are asserting persists alongside the refusal
+        try:
+            ft.with_user(self.requester).action_execute_skip()
+            self.fail('an expired Fast Track must not execute')
+        except BeastProcError as exc:
+            self.assertIn('unexpired', str(exc))
+        self.assertEqual(ft.state, 'expired')
+        self.assertTrue(self._audits(ft, 'FT-EXPIRE'))
 
     def _ack_one_guardian(self, ft):
         """Satisfy the default 'any' ack mode so the skip may execute."""

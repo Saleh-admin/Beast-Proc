@@ -122,28 +122,33 @@ class BeastReviewerPortal(http.Controller):
         Score = request.env['beast.evaluation.score']  # act AS the reviewer
         created = 0
         try:
-            for a in mine:
-                prefix = 's_%s_' % a.id
-                for key in [k for k in post
-                            if k.startswith(prefix) and k.endswith('_score')]:
-                    raw = (post.get(key) or '').strip()
-                    if raw == '':
-                        continue  # left blank -> reviewer skipped this slot
-                    inv_id = int(key[len(prefix):-len('_score')])
-                    Score.create({
-                        'assignment_id': a.id,
-                        'invitation_id': inv_id,
-                        'score': float(raw),
-                        'reason': (post.get('s_%s_%s_reason'
-                                            % (a.id, inv_id)) or '').strip(),
-                        'evidence_ref': (post.get('s_%s_%s_ev'
-                                                  % (a.id, inv_id))
-                                         or '').strip() or False,
-                        'is_disqualifying': post.get('s_%s_%s_dq'
-                                                     % (a.id, inv_id))
-                        in ('1', 'on', 'true'),
-                    })
-                    created += 1
+            # all-or-nothing (hardening, external review 2026-07-23): one
+            # invalid row must not leave the earlier rows committed — same
+            # savepoint pattern as the sealed-submission controller.
+            with request.env.cr.savepoint():
+                for a in mine:
+                    prefix = 's_%s_' % a.id
+                    for key in [k for k in post
+                                if k.startswith(prefix)
+                                and k.endswith('_score')]:
+                        raw = (post.get(key) or '').strip()
+                        if raw == '':
+                            continue  # left blank -> reviewer skipped it
+                        inv_id = int(key[len(prefix):-len('_score')])
+                        Score.create({
+                            'assignment_id': a.id,
+                            'invitation_id': inv_id,
+                            'score': float(raw),
+                            'reason': (post.get('s_%s_%s_reason'
+                                                % (a.id, inv_id)) or '').strip(),
+                            'evidence_ref': (post.get('s_%s_%s_ev'
+                                                      % (a.id, inv_id))
+                                             or '').strip() or False,
+                            'is_disqualifying': post.get('s_%s_%s_dq'
+                                                         % (a.id, inv_id))
+                            in ('1', 'on', 'true'),
+                        })
+                        created += 1
         except (UserError, AccessError, ValidationError, ValueError) as exc:
             msg = exc.args[0] if exc.args else str(exc)
             return request.redirect('/reviewer/beast/eval/%s?error=%s' % (

@@ -165,6 +165,53 @@ class BeastVendorInvitationCosts(models.Model):
             rec.total_operational_cost = operational
             rec.anticipated_true_cost = direct + operational
 
+    def _assert_costsheet_open(self):
+        """The cost sheet is bid content — it feeds the C1 price criterion —
+        so it obeys the bid lifecycle (hardening, external review 2026-07-23):
+        an acknowledged, undeclined invitation; the bid window open; the
+        submission deadline not passed. Once the window closes the lines are
+        immutable — evaluation reads a frozen price basis."""
+        self.ensure_one()
+        Error = self.env['beast.error.code']
+        tender = self.tender_id
+        if self.state in ('declined', 'cancelled'):
+            Error.raise_error(
+                'TND-001',
+                reason=_('invitation %s is %s — a declined/cancelled vendor '
+                         'has no cost sheet to submit.')
+                       % (self.display_name, self.state),
+                required_action=_('Contact the tender administrator.'),
+                owner=_('Tender Administrator'),
+                reference=tender.reference)
+        if self.state != 'acknowledged':
+            Error.raise_error(
+                'TND-001',
+                reason=_('the invitation must be ACKNOWLEDGED before bid '
+                         'content is submitted (state: %s).') % self.state,
+                required_action=_('Acknowledge the invitation first.'),
+                owner=_('Vendor'), reference=tender.reference)
+        if tender.state not in ('released', 'clarification'):
+            Error.raise_error(
+                'TND-001',
+                reason=_('the bid window of tender %s is not open (state: '
+                         '%s) — cost sheets are frozen outside the '
+                         'submission window.') % (tender.reference,
+                                                  tender.state),
+                required_action=_('Bid content is immutable once '
+                                  'submissions close.'),
+                owner=_('Tender Administrator'),
+                reference=tender.reference)
+        deadline = tender.submission_deadline
+        if deadline and fields.Datetime.now() > deadline:
+            Error.raise_error(
+                'TND-001',
+                reason=_('the submission deadline (%s) has passed — the '
+                         'cost sheet is frozen.') % deadline,
+                required_action=_('Late changes require a formal addendum '
+                                  'reopening the window.'),
+                owner=_('Tender Administrator'),
+                reference=tender.reference)
+
     def submit_cost_sheet(self, answers=None, cost_lines=None,
                           portal_identity=None):
         """Vendor submits the cost sheet (Track E3): store the question
@@ -176,6 +223,7 @@ class BeastVendorInvitationCosts(models.Model):
         procurement's, left untouched here.
         """
         self.ensure_one()
+        self._assert_costsheet_open()
         Line = self.env['beast.cost.line'].sudo()
         if answers is not None:
             self.sudo().write({'question_answers_json': json.dumps(
