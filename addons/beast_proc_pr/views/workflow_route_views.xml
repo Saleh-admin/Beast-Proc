@@ -10,7 +10,6 @@
                 <field name="context_type"/>
                 <field name="department_id"/>
                 <field name="workflow_code"/>
-                <field name="allowed_sourcing_routes" optional="show"/>
                 <field name="required_doc_types" optional="hide"/>
                 <field name="active" optional="hide"/>
             </tree>
@@ -34,8 +33,6 @@
                         </group>
                         <group string="Resolved path &amp; governance">
                             <field name="workflow_code"/>
-                            <field name="allowed_sourcing_routes"
-                                   placeholder="rfp,tender (empty = all)"/>
                             <field name="required_doc_types"
                                    placeholder="scope_of_work,specification"/>
                             <field name="allow_dimension_override"/>

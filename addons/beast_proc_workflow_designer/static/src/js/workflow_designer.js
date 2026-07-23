@@ -148,7 +148,6 @@ var WorkflowDesigner = AbstractAction.extend({
                     sequence: parseInt(r.sequence, 10) || 10,
                     context_type: r.context_type || false,
                     department_id: r.department_id || false,
-                    allowed_sourcing_routes: r.allowed_sourcing_routes || false,
                     required_doc_types: r.required_doc_types || false,
                     allow_dimension_override: !!r.allow_dimension_override,
                     active: r.active === undefined ? true : !!r.active,
@@ -348,7 +347,7 @@ var WorkflowDesigner = AbstractAction.extend({
         var r = {
             id: false, name: _t('New route'), sequence: 10,
             context_type: '', department_id: false,
-            allowed_sourcing_routes: '', required_doc_types: '',
+            required_doc_types: '',
             allow_dimension_override: false, _uid: ++uidCounter,
         };
         this.state.routes.push(r);

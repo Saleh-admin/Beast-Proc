@@ -33,8 +33,6 @@ Reservation lifecycle owned by the engine:
 * ``release_for``         — release on cancellation / rejection (closure
   already releases through the Phase-10 chain).
 """
-import json
-
 from odoo import api, fields, models, _
 from odoo.tools import float_compare
 
@@ -630,7 +628,7 @@ class BeastBudgetValidation(models.AbstractModel):
 
     @api.model
     def _persist(self, record, result):
-        if 'budget_validation_json' not in record._fields:
+        if 'budget_validation_status' not in record._fields:
             return
         lines = [_('Budget validation — %s checkpoint: %s (amount %s %.2f)')
                  % (result['checkpoint'], result['status'].upper(),
@@ -639,7 +637,6 @@ class BeastBudgetValidation(models.AbstractModel):
             lines.append(' %s %s — %s' % (
                 self.ICONS.get(c['status'], '?'), c['name'], c['message']))
         record.sudo().write({
-            'budget_validation_json': json.dumps(result, default=str),
             'budget_validation_status': result['status'],
             'budget_validation_summary': '\n'.join(lines),
         })

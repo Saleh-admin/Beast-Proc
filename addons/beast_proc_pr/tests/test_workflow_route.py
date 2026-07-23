@@ -46,7 +46,6 @@ class TestWorkflowRoute(TransactionCase):
         route = self.Route.create({
             'name': 'Corp route', 'context_type': 'corporate',
             'workflow_code': 'BEAST.PR',
-            'allowed_sourcing_routes': 'rfp,tender',
             'required_doc_types': 'specification'})
         item = self.env.ref(
             'beast_proc_catalogue.catalogue_item_sample_laptop')
@@ -71,8 +70,6 @@ class TestWorkflowRoute(TransactionCase):
                         {'name': 'WR-AA3', 'code': 'WRAA3'}).id})]})
         pr.action_submit()
         self.assertEqual(pr.route_id, route)
-        self.assertEqual(route.allowed_sourcing_route_list(),
-                         ['rfp', 'tender'])
         self.assertEqual(route.required_doc_type_list(), ['specification'])
         # the PR still runs the resolved workflow (BEAST.PR here)
         self.assertTrue(pr.beast_instance_id)

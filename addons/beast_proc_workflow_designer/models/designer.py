@@ -25,7 +25,7 @@ RULE_FIELDS = ('stage_code', 'sequence', 'value_from', 'value_to', 'mode',
 #: designer works without beast_proc_pr installed). allowed_template_ids is
 #: handled separately (m2m, only when beast_proc_evaluation is installed).
 ROUTE_FIELDS = ('name', 'sequence', 'context_type', 'department_id',
-                'allowed_sourcing_routes', 'required_doc_types',
+                'required_doc_types',
                 'allow_dimension_override', 'active', 'notes')
 #: per-stage entry-notification rules (beast.notification.rule), keyed by
 #: trigger_code 'WF-ENTER:<stage_code>' — same shared-by-stage-code semantics
@@ -211,7 +211,6 @@ class BeastWorkflowDefinition(models.Model):
                 'context_type': r.context_type or '',
                 'department_id': r.department_id.id or False,
                 'department_name': r.department_id.name or '',
-                'allowed_sourcing_routes': r.allowed_sourcing_routes or '',
                 'required_doc_types': r.required_doc_types or '',
                 'allow_dimension_override': r.allow_dimension_override,
                 'active': r.active,

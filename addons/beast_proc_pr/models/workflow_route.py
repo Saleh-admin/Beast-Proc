@@ -14,14 +14,6 @@ the existing flow.
 """
 from odoo import api, fields, models, _
 
-#: sourcing route codes (kept in sync with beast_proc_sourcing ROUTES)
-SOURCING_ROUTE_CODES = [
-    ('framework_calloff', 'Framework Call-off'),
-    ('direct_low', 'Direct Award — Low Value'),
-    ('direct_urgent', 'Direct Award — Urgent'),
-    ('rfq', 'RFQ'), ('rfp', 'RFP'), ('tender', 'Tender'),
-]
-
 
 class BeastWorkflowRoute(models.Model):
     _name = 'beast.workflow.route'
@@ -42,10 +34,6 @@ class BeastWorkflowRoute(models.Model):
     workflow_code = fields.Char(
         string='Workflow', default='BEAST.PR', required=True,
         help="Code of the beast.workflow.definition this route runs.")
-    allowed_sourcing_routes = fields.Char(
-        string='Allowed Sourcing Paths',
-        help="Comma-separated sourcing route codes available for this flow "
-             "(empty = all). E.g. 'rfp,tender'.")
     required_doc_types = fields.Char(
         string='Required Scope-Package Docs',
         help="Comma-separated beast.document doc_type codes required for "
@@ -85,11 +73,6 @@ class BeastWorkflowRoute(models.Model):
             if score > best_score:
                 best, best_score = route, score
         return best
-
-    def allowed_sourcing_route_list(self):
-        self.ensure_one()
-        return [c.strip() for c in (self.allowed_sourcing_routes or '').split(',')
-                if c.strip()]
 
     def required_doc_type_list(self):
         self.ensure_one()

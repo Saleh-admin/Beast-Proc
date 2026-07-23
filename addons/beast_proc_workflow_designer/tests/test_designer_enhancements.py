@@ -56,7 +56,6 @@ class TestDesignerEnhancements(TransactionCase):
                         'is_approval': False}],
             'routes': [{'id': False, 'name': 'Event route',
                         'context_type': 'event', 'department_id': dept.id,
-                        'allowed_sourcing_routes': 'rfp,tender',
                         'required_doc_types': 'specification',
                         'allow_dimension_override': True, 'sequence': 10}],
         }
@@ -66,7 +65,7 @@ class TestDesignerEnhancements(TransactionCase):
         self.assertEqual(len(route), 1)
         self.assertEqual(route.context_type, 'event')
         self.assertEqual(route.department_id, dept)
-        self.assertEqual(route.allowed_sourcing_routes, 'rfp,tender')
+        self.assertEqual(route.required_doc_types, 'specification')
         self.assertTrue(route.allow_dimension_override)
         # and the builder reloads it
         data = self.Def.with_user(self.admin).designer_load(wf.id)

@@ -6,7 +6,7 @@
         <field name="model">beast.workflow.route</field>
         <field name="inherit_id" ref="beast_proc_pr.view_beast_workflow_route_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//field[@name='allowed_sourcing_routes']" position="after">
+            <xpath expr="//field[@name='workflow_code']" position="after">
                 <field name="allowed_template_ids" widget="many2many_tags"
                        placeholder="Empty = all tender templates allowed"/>
             </xpath>

@@ -264,7 +264,6 @@ class BeastProcRequest(models.Model):
         ('rebudget', 'Rebudget Required'), ('fail', 'Fail')],
         readonly=True, copy=False, string='Budget Validation')
     budget_validation_summary = fields.Text(readonly=True, copy=False)
-    budget_validation_json = fields.Text(readonly=True, copy=False)
     next_action_hint = fields.Char(
         compute='_compute_next_action_hint',
         help="The one line that answers 'what now, and who?' — always "
@@ -433,8 +432,9 @@ class BeastProcRequest(models.Model):
     #: stages a user advances from the PR form. Approval stages complete
     #: through the approval decision; 'sourcing' completes through the
     #: sourcing case (route strategy); terminal stages never advance.
-    ADVANCEABLE_STAGES = ('submitted', 'tendering', 'bidding', 'evaluation',
-                          'approved')
+    #: ('approved' is auto_advance — a recorded milestone, never a resting
+    #: stage — so it does not belong here.)
+    ADVANCEABLE_STAGES = ('submitted', 'tendering', 'bidding', 'evaluation')
 
     @api.depends('state')
     def _compute_can_advance(self):
@@ -465,7 +465,8 @@ class BeastProcRequest(models.Model):
     #: needs a human step (mirrors ADVANCEABLE_STAGES minus draft/approvals).
     NEXT_ACTION_HANDOFFS = {
         'submitted': ('start_business_review', 'Start Business Review'),
-        'approved': ('begin_sourcing', 'Begin Sourcing'),
+        # 'approved' is auto_advance (straight to sourcing) — no human
+        # hand-off exists for it.
         # Tendering locks vendors + sets bid dates → Bidding; the buyer then
         # officially closes bidding → Evaluation (split confirmed 2026-07-19).
         'tendering': ('open_bidding', 'Open Bidding'),
@@ -523,7 +524,7 @@ class BeastProcRequest(models.Model):
         if self.next_action_code == 'submit':
             return self.action_submit()
         if self.next_action_code in (
-                'start_business_review', 'begin_sourcing',
+                'start_business_review',
                 'open_bidding', 'close_bidding', 'record_award'):
             if not self.next_action_ready:
                 self.env['beast.error.code'].raise_error(

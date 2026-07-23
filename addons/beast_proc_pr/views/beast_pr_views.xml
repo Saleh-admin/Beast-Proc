@@ -24,11 +24,6 @@
                             attrs="{'invisible': ['|', ('next_action_code', '!=', 'start_business_review'), ('next_action_ready', '=', False)]}"
                             confirm="Complete intake and open Business Review?"/>
                     <button name="action_do_next" type="object"
-                            string="Begin Sourcing" class="oe_highlight"
-                            groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
-                            attrs="{'invisible': ['|', ('next_action_code', '!=', 'begin_sourcing'), ('next_action_ready', '=', False)]}"
-                            confirm="Begin the sourcing stage for this request?"/>
-                    <button name="action_do_next" type="object"
                             string="Open Bidding" class="oe_highlight"
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
                             attrs="{'invisible': ['|', ('next_action_code', '!=', 'open_bidding'), ('next_action_ready', '=', False)]}"

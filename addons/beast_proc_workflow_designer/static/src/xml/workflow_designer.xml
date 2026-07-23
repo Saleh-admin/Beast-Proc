@@ -270,10 +270,6 @@
                             <t t-esc="d.name"/></option>
                     </t>
                 </select></div>
-            <div class="form-group"><label>Allowed Sourcing Routes</label>
-                <input class="form-control" data-field="allowed_sourcing_routes"
-                       t-att-value="rt.allowed_sourcing_routes"
-                       placeholder="rfp,tender (empty = all)"/></div>
             <div class="form-group"><label>Required Scope-Package Docs</label>
                 <input class="form-control" data-field="required_doc_types"
                        t-att-value="rt.required_doc_types"
