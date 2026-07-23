@@ -31,6 +31,19 @@
             <field name="category_id" ref="module_category_beast_proc"/>
             <field name="implied_ids" eval="[(4, ref('group_role_buyer'))]"/>
         </record>
+        <!-- Policy-mandated collective authorities (decision N3, R0):
+             Procurement Committee ratifies emergencies (policy M2) and
+             approves 30-50% subcontracting (S2); the Executive Procurement
+             Committee owns >50% subcontracting exceptions (S3). Membership
+             is business-configured; nothing hard-codes people. -->
+        <record id="group_role_procurement_committee" model="res.groups">
+            <field name="name">Procurement Committee</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+        </record>
+        <record id="group_role_executive_procurement_committee" model="res.groups">
+            <field name="name">Executive Procurement Committee</field>
+            <field name="category_id" ref="module_category_beast_proc"/>
+        </record>
         <record id="group_role_budget_approver" model="res.groups">
             <field name="name">FP&amp;A Reviewer / Budget Approver</field>
             <field name="category_id" ref="module_category_beast_proc"/>
