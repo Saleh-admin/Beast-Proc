@@ -412,8 +412,17 @@ class BeastFastTrack(models.Model):
                 rec.beast_audit(
                     'FT-APPROVE-LATE', guardian_flag=True,
                     reason=_('Written HoP decision recorded AFTER the 24h '
-                             'policy deadline (%s) — breach logged for the '
-                             'Emergency Recovery Review.') % deadline)
+                             'policy deadline (%s).') % deadline)
+                # the breach is a first-class exception-register entry —
+                # the register (and the FT audit trail the ERR reviews)
+                # carry it; the audit event alone would understate it
+                self.env['beast.exception.register'].log_exception(
+                    'fast_track', rec.model_name, rec.res_id,
+                    _('LATE written HoP decision on %s — due %s, decided '
+                      '%s by %s (policy §8.3 breach).')
+                    % (rec.reference, deadline, fields.Datetime.now(),
+                       self.env.user.name),
+                    severity='high')
             rec.write({
                 'state': 'approved',
                 'approved_by_id': self.env.uid,

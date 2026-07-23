@@ -1310,6 +1310,26 @@ class BeastEvaluation(models.Model):
                                   invitation.vendor_profile_id
                                   .partner_id.name))
                     opened_subs |= submission
+                # Track E: the COST SHEET is the cost-sheet-era price
+                # vehicle — it joins the same ceremony (hardening, external
+                # review 2026-07-23): its fingerprint is stamped here and
+                # ranking consumes the anticipated true cost only while the
+                # live content still matches (sealed-hash reconciliation
+                # equivalent).
+                if invitation.sudo().cost_line_ids:
+                    fingerprint = invitation.sudo()._cost_sheet_fingerprint()
+                    invitation.sudo().write(
+                        {'cost_sheet_hash': fingerprint})
+                    Audit.log(
+                        invitation._name, invitation.id, 'OPEN-COSTSHEET',
+                        new_value=fingerprint,
+                        reason=_('Cost sheet opened with the commercial '
+                                 'ceremony by %s (technically qualified '
+                                 'vendor %s) — fingerprint recorded for '
+                                 'reconciliation at ranking.')
+                               % (self.env.user.name,
+                                  invitation.vendor_profile_id
+                                  .partner_id.name))
             sealed_forever = rec._eligible_invitations() - qualified
             rec.write({
                 'commercial_opened': True,
@@ -1512,8 +1532,44 @@ class BeastEvaluation(models.Model):
                     # (direct quoted + operational/indirect cost lines). sudo:
                     # engine computation over bid content — the ranking actor
                     # (committee chair) holds no beast.cost.line ACL.
+                    # Hardening (external review 2026-07-23): the cost sheet
+                    # is consumed ONLY through the ceremony fingerprint —
+                    # unstamped = never opened (sealed forever, like an
+                    # unopened envelope); a mismatch = tampering after the
+                    # opening and never prices silently.
+                    inv_sudo = invitation.sudo()
+                    if not inv_sudo.cost_sheet_hash:
+                        rec._raise(
+                            'TND-001',
+                            _('the cost sheet of %s was never opened with '
+                              'the commercial ceremony — it has no C1 '
+                              'price basis.')
+                            % invitation.vendor_profile_id.partner_id.name,
+                            _('Only ceremony-opened bid content is '
+                              'rankable.'), _('Bid Opener'))
+                    if inv_sudo._cost_sheet_fingerprint() \
+                            != inv_sudo.cost_sheet_hash:
+                        rec.beast_audit(
+                            'SEC-COSTSHEET-TAMPER', guardian_flag=True,
+                            new_value=inv_sudo.cost_sheet_hash,
+                            reason=_('FINGERPRINT MISMATCH at ranking: the '
+                                     'cost sheet of %s no longer matches '
+                                     'the hash stamped at the commercial '
+                                     'opening — ranking aborted, Guardian '
+                                     'alerted.')
+                                   % invitation.vendor_profile_id
+                                   .partner_id.name)
+                        rec._raise(
+                            'TND-001',
+                            _('fingerprint mismatch on the cost sheet of '
+                              '%s — the content changed after the '
+                              'commercial opening. Ranking is aborted and '
+                              'the incident is guardian-flagged.')
+                            % invitation.vendor_profile_id.partner_id.name,
+                            _('Investigate the integrity incident before '
+                              'ranking.'), _('Committee Chairperson'))
                     prices[invitation] = (
-                        invitation.sudo().anticipated_true_cost, 'true_cost')
+                        inv_sudo.anticipated_true_cost, 'true_cost')
                 else:
                     prices[invitation] = rec._commercial_price(
                         invitation, price_field)

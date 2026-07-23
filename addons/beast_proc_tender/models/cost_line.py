@@ -17,9 +17,15 @@ Total Quoted + Total Operational = **Anticipated True Cost**, which feeds the C1
 Price Competitiveness criterion at ranking time (Track E2). The event-level rate
 variables live on ``beast.ops.cost.catalog.line``.
 """
+import hashlib
 import json
 
 from odoo import api, fields, models, _
+
+#: tender states in which cost lines may still change (setup + bid window);
+#: from submission close onward the C1 price basis is immutable.
+COSTSHEET_MUTABLE_TENDER_STATES = (
+    'draft', 'approved_release', 'released', 'clarification')
 
 LINE_KINDS = [
     ('direct', 'Direct (Quoted)'),
@@ -65,6 +71,60 @@ class BeastCostLine(models.Model):
     _name = 'beast.cost.line'
     _description = 'BEAST PROC Cost Line'
     _order = 'invitation_id, line_kind, sequence, id'
+
+    @api.model
+    def _assert_costsheet_mutable(self, invitations):
+        """Model-boundary freeze (hardening, external review 2026-07-23):
+        cost lines ARE the C1 price basis, so once the tender leaves the
+        bid window they are immutable for EVERYONE with write ACLs — not
+        just for the gated vendor submission path. The one escape hatch is
+        the governed correction context: config-first authority + a
+        mandatory reason + a guardian-flagged audit per invitation."""
+        if self.env.context.get('beast_costsheet_submit'):
+            return  # the vendor path — _assert_costsheet_open already ran
+        frozen = invitations.filtered(
+            lambda i: i.tender_id.state
+            not in COSTSHEET_MUTABLE_TENDER_STATES)
+        if not frozen:
+            return
+        reason = (self.env.context.get(
+            'beast_cost_line_override_reason') or '').strip()
+        if reason and frozen[0]._beast_user_in_authority(
+                'beast_proc_core.group_role_head_procurement',
+                param_key='tender.costsheet_correction'):
+            for inv in frozen:
+                inv.sudo().beast_audit(
+                    'COSTSHEET-OVERRIDE', guardian_flag=True,
+                    reason=_('Frozen cost sheet modified under the governed '
+                             'correction authority by %s: %s')
+                           % (self.env.user.name, reason))
+            return
+        self.env['beast.error.code'].raise_error(
+            'TND-001',
+            reason=_('the cost sheet of %s is FROZEN — submissions are '
+                     'closed and these lines are the C1 price basis.')
+                   % ', '.join(frozen.mapped('display_name')),
+            required_action=_('A correction requires the Head of '
+                              'Procurement authority with a recorded '
+                              'reason (beast_cost_line_override_reason).'),
+            owner=_('Head of Procurement'),
+            reference=frozen[0].tender_id.reference)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        invitations = self.env['beast.vendor.invitation'].browse([
+            vals['invitation_id'] for vals in vals_list
+            if vals.get('invitation_id')])
+        self._assert_costsheet_mutable(invitations.sudo())
+        return super().create(vals_list)
+
+    def write(self, vals):
+        self._assert_costsheet_mutable(self.sudo().mapped('invitation_id'))
+        return super().write(vals)
+
+    def unlink(self):
+        self._assert_costsheet_mutable(self.sudo().mapped('invitation_id'))
+        return super().unlink()
 
     invitation_id = fields.Many2one(
         'beast.vendor.invitation', required=True, ondelete='cascade',
@@ -153,6 +213,31 @@ class BeastVendorInvitationCosts(models.Model):
         readonly=True, copy=False,
         help="The vendor's answers to the operational-addendum questions "
              "(JSON keyed by question id), captured on cost-sheet submit.")
+    cost_sheet_hash = fields.Char(
+        readonly=True, copy=False, string='Cost-Sheet Fingerprint',
+        help="SHA-256 of the cost-sheet content, stamped by the commercial "
+             "opening ceremony — ranking consumes the ANTICIPATED TRUE COST "
+             "only when the live content still matches this fingerprint "
+             "(the cost-sheet equivalent of the sealed-envelope hash "
+             "reconciliation).")
+
+    def _cost_sheet_fingerprint(self):
+        """Canonical SHA-256 over the cost-sheet content (answers + every
+        line's pricing facts) — deterministic, order-independent input to
+        the ceremony stamp / ranking reconciliation."""
+        self.ensure_one()
+        payload = json.dumps({
+            'answers': self.question_answers_json or '',
+            'lines': [{
+                'kind': line.line_kind,
+                'name': line.name or '',
+                'classification': line.classification_id.id or 0,
+                'qty': line.qty_needed,
+                'duration': line.duration_days,
+                'unit': line.unit_cost,
+            } for line in self.cost_line_ids.sorted('id')],
+        }, sort_keys=True, ensure_ascii=False)
+        return hashlib.sha256(payload.encode('utf-8')).hexdigest()
 
     @api.depends('cost_line_ids.overall_cost', 'cost_line_ids.line_kind')
     def _compute_cost_totals(self):
@@ -224,13 +309,15 @@ class BeastVendorInvitationCosts(models.Model):
         """
         self.ensure_one()
         self._assert_costsheet_open()
-        Line = self.env['beast.cost.line'].sudo()
+        Line = self.env['beast.cost.line'].sudo().with_context(
+            beast_costsheet_submit=True)
         if answers is not None:
             self.sudo().write({'question_answers_json': json.dumps(
                 answers, sort_keys=True, ensure_ascii=False)})
         if cost_lines is not None:
             self.cost_line_ids.filtered(
-                lambda l: l.line_kind == 'direct').sudo().unlink()
+                lambda l: l.line_kind == 'direct').sudo().with_context(
+                beast_costsheet_submit=True).unlink()
             for cl in cost_lines:
                 Line.create({
                     'invitation_id': self.id,

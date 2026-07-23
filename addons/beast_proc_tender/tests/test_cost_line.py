@@ -130,3 +130,44 @@ class TestCostLine(TransactionCase):
         self.invitation.sudo().write({'state': 'declined'})
         with self.assertRaises(BeastProcError), self.env.cr.savepoint():
             self.invitation.submit_cost_sheet(cost_lines=self._lines())
+
+    def test_lines_frozen_at_model_boundary_after_close(self):
+        """Direct CRUD (any backend writer) freezes with the window — the
+        submit-method gate alone is not the control (hardening, external
+        review 2026-07-23)."""
+        self.invitation.submit_cost_sheet(cost_lines=self._lines())
+        line = self.invitation.cost_line_ids[0]
+        self.tender.sudo().write({'state': 'submission_closed'})
+        Line = self.env['beast.cost.line'].sudo()
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            Line.create({'invitation_id': self.invitation.id,
+                         'line_kind': 'direct', 'name': 'Injected',
+                         'qty_needed': 1, 'duration_days': 1,
+                         'unit_cost': 1.0})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            line.sudo().write({'unit_cost': 1.0})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            line.sudo().unlink()
+        # the governed correction path: authority + reason → audited pass
+        line.sudo().with_context(
+            beast_cost_line_override_reason='Unit-cost typo, HoP-approved'
+        ).write({'unit_cost': 450.0})
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'beast.vendor.invitation'),
+            ('res_id', '=', self.invitation.id),
+            ('action_code', '=', 'COSTSHEET-OVERRIDE')]))
+
+    def test_fingerprint_reconciles_content(self):
+        """The ceremony stamp equals the live fingerprint until the content
+        changes — the ranking-side tamper reconciliation input."""
+        self.invitation.submit_cost_sheet(cost_lines=self._lines())
+        inv = self.invitation.sudo()
+        stamp = inv._cost_sheet_fingerprint()
+        inv.write({'cost_sheet_hash': stamp})
+        self.assertEqual(inv._cost_sheet_fingerprint(), inv.cost_sheet_hash)
+        self.tender.sudo().write({'state': 'submission_closed'})
+        inv.cost_line_ids[0].with_context(
+            beast_cost_line_override_reason='test mutation'
+        ).write({'unit_cost': 999.0})
+        self.assertNotEqual(inv._cost_sheet_fingerprint(),
+                            inv.cost_sheet_hash)
