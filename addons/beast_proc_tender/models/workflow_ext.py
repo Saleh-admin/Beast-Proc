@@ -55,6 +55,27 @@ class BeastWorkflowInstance(models.Model):
             [('sourcing_case_id', '=', case.id),
              ('state', '!=', 'cancelled')], order='id desc', limit=1)
 
+    def _require_tender_state(self, tender, allowed_states, case, *,
+                              no_tender_reason, no_tender_action,
+                              wrong_state_reason, wrong_state_action):
+        """The tender exit-gate skeleton (Track C8) — Tendering and Bidding
+        both gate on 'a live tender exists AND its state is in the allowed
+        set'; only the allowed set and the wording differ per branch."""
+        Error = self.env['beast.error.code']
+        if not tender:
+            Error.raise_error(
+                'TND-001', reason=no_tender_reason,
+                required_action=no_tender_action,
+                owner=_('Tender Administrator'),
+                reference=case.reference)
+        if tender.state not in allowed_states:
+            Error.raise_error(
+                'TND-001',
+                reason=wrong_state_reason % (tender.reference, tender.state),
+                required_action=wrong_state_action,
+                owner=_('Tender Administrator'),
+                reference=tender.reference)
+
     def advance(self, reason=None, fast_track=None):
         Error = self.env['beast.error.code']
         for instance in self:
@@ -75,58 +96,46 @@ class BeastWorkflowInstance(models.Model):
             has_bidding = 'bidding' in stage.workflow_id.stage_ids.mapped(
                 'code')
             if stage.code == 'tendering':
-                if not tender:
-                    Error.raise_error(
-                        'TND-001',
-                        reason=_('Route %s runs the tender chain: the '
-                                 'Tendering stage exits only through a '
-                                 'tender event, and case %s has none.')
-                        % (case.selected_route, case.reference),
-                        required_action=_('Create and release the tender '
-                                          '(Tender Monitor), collect bids '
-                                          'and close submissions.'),
-                        owner=_('Tender Administrator'),
-                        reference=case.reference)
-                required = (RELEASED_STATES if has_bidding
-                            else SUBMISSIONS_CLOSED_STATES)
-                if tender.state not in required:
-                    Error.raise_error(
-                        'TND-001',
-                        reason=(_('The Tendering stage exits into Bidding once '
-                                  'the tender is RELEASED (vendors locked, bid '
-                                  'window open). Tender %s is %s.')
-                                if has_bidding else
-                                _('The Tendering stage exits only when '
-                                  'submissions are CLOSED and the valid bids '
-                                  'sealed (flow 9.7). Tender %s is %s.'))
-                        % (tender.reference, tender.state),
-                        required_action=(
-                            _('Lock the vendors, set the bid dates and '
-                              'release the tender.') if has_bidding else
-                            _('Release the tender, collect the bids and close '
-                              'the submission window first.')),
-                        owner=_('Tender Administrator'),
-                        reference=tender.reference)
+                self._require_tender_state(
+                    tender,
+                    RELEASED_STATES if has_bidding
+                    else SUBMISSIONS_CLOSED_STATES,
+                    case,
+                    no_tender_reason=_(
+                        'Route %s runs the tender chain: the Tendering '
+                        'stage exits only through a tender event, and case '
+                        '%s has none.')
+                    % (case.selected_route, case.reference),
+                    no_tender_action=_('Create and release the tender '
+                                       '(Tender Monitor), collect bids '
+                                       'and close submissions.'),
+                    wrong_state_reason=(
+                        _('The Tendering stage exits into Bidding once '
+                          'the tender is RELEASED (vendors locked, bid '
+                          'window open). Tender %s is %s.')
+                        if has_bidding else
+                        _('The Tendering stage exits only when '
+                          'submissions are CLOSED and the valid bids '
+                          'sealed (flow 9.7). Tender %s is %s.')),
+                    wrong_state_action=(
+                        _('Lock the vendors, set the bid dates and '
+                          'release the tender.') if has_bidding else
+                        _('Release the tender, collect the bids and close '
+                          'the submission window first.')))
             elif stage.code == 'bidding':
-                if not tender:
-                    Error.raise_error(
-                        'TND-001',
-                        reason=_('The Bidding stage runs a tender event, and '
-                                 'case %s has none.') % case.reference,
-                        required_action=_('Create and release the tender.'),
-                        owner=_('Tender Administrator'),
-                        reference=case.reference)
-                if tender.state not in SUBMISSIONS_CLOSED_STATES:
-                    Error.raise_error(
-                        'TND-001',
-                        reason=_('Bidding exits only when the buyer OFFICIALLY '
-                                 'closes bidding — submissions CLOSED and the '
-                                 'valid bids sealed (flow 9.7). Tender %s is '
-                                 '%s.') % (tender.reference, tender.state),
-                        required_action=_('Close the submission window '
-                                          '(Close Bidding) first.'),
-                        owner=_('Tender Administrator'),
-                        reference=tender.reference)
+                self._require_tender_state(
+                    tender, SUBMISSIONS_CLOSED_STATES, case,
+                    no_tender_reason=_('The Bidding stage runs a tender '
+                                       'event, and case %s has none.')
+                    % case.reference,
+                    no_tender_action=_('Create and release the tender.'),
+                    wrong_state_reason=_(
+                        'Bidding exits only when the buyer OFFICIALLY '
+                        'closes bidding — submissions CLOSED and the '
+                        'valid bids sealed (flow 9.7). Tender %s is '
+                        '%s.'),
+                    wrong_state_action=_('Close the submission window '
+                                         '(Close Bidding) first.'))
             else:  # evaluation
                 evaluation = tender and self.env['beast.evaluation'].sudo(
                     ).search([('tender_id', '=', tender.id)],

@@ -835,7 +835,9 @@ class BeastAward(models.Model):
 class BeastAwardLine(models.Model):
     _name = 'beast.award.line'
     _description = 'BEAST PROC Award Line'
+    _inherit = ['beast.frozen.child.mixin']
     _order = 'award_id, id'
+    _frozen_parent_field = 'award_id'
 
     award_id = fields.Many2one(
         'beast.award', required=True, ondelete='cascade', index=True)
@@ -880,33 +882,20 @@ class BeastAwardLine(models.Model):
     scope_note = fields.Char(
         help="Which lots / items this vendor is awarded (split awards).")
 
-    def _check_award_editable(self):
-        for line in self:
-            if line.award_id.state == 'approved' and not \
-                    self.env.context.get('beast_award_lock'):
+    def _frozen_parent_assert(self, awards):
+        if self.env.context.get('beast_award_lock'):
+            return
+        for award in awards:
+            if award.state == 'approved':
                 self.env['beast.error.code'].raise_error(
                     'TND-001',
                     reason=_('the award record is immutable — the lines of '
                              'approved award %s are frozen.')
-                           % line.award_id.reference,
+                           % award.reference,
                     required_action=_('An administrator may cancel the '
                                       'award; a new award requires a new '
                                       'recommendation cycle.'),
-                    reference=line.award_id.reference)
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        lines = super().create(vals_list)
-        lines._check_award_editable()
-        return lines
-
-    def write(self, vals):
-        self._check_award_editable()
-        return super().write(vals)
-
-    def unlink(self):
-        self._check_award_editable()
-        return super().unlink()
+                    reference=award.reference)
 
 
 class BeastBafoRound(models.Model):

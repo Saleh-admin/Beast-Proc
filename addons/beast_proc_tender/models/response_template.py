@@ -275,7 +275,9 @@ class BeastResponseTemplate(models.Model):
 class BeastResponseTemplateField(models.Model):
     _name = 'beast.response.template.field'
     _description = 'BEAST PROC Response Template Field'
+    _inherit = ['beast.frozen.child.mixin']
     _order = 'sequence, id'
+    _frozen_parent_field = 'template_id'
 
     template_id = fields.Many2one(
         'beast.response.template', required=True, ondelete='cascade',
@@ -304,7 +306,9 @@ class BeastResponseTemplateField(models.Model):
         return [opt.strip() for opt in raw.split('\n') if opt.strip()]
 
     # Fields of a non-draft template are immutable (version chain integrity).
-    def _assert_template_editable(self, templates):
+    # copy() of a template targets a fresh DRAFT record, so the version
+    # bump path passes this guard naturally.
+    def _frozen_parent_assert(self, templates):
         for template in templates:
             if template.state != 'draft':
                 self.env['beast.error.code'].raise_error(
@@ -316,20 +320,3 @@ class BeastResponseTemplateField(models.Model):
                                       'edit the draft copy.'),
                     owner=_('Tender Administrator'),
                     reference=template.display_name)
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        templates = self.env['beast.response.template'].browse(
-            [v['template_id'] for v in vals_list if v.get('template_id')])
-        # copy() of a template targets a fresh DRAFT record, so the version
-        # bump path passes this guard naturally.
-        self._assert_template_editable(templates)
-        return super().create(vals_list)
-
-    def write(self, vals):
-        self._assert_template_editable(self.mapped('template_id'))
-        return super().write(vals)
-
-    def unlink(self):
-        self._assert_template_editable(self.mapped('template_id'))
-        return super().unlink()

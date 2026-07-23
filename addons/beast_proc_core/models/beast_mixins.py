@@ -57,6 +57,39 @@ class BeastAuthorityMixin(models.AbstractModel):
         return False
 
 
+class BeastFrozenChildMixin(models.AbstractModel):
+    """Immutability dispatch for CHILD LINES of a freezable parent
+    (Track C9): award lines / tender criteria / response-template fields all
+    carried the identical create/write/unlink → assert-parent-editable
+    boilerplate. A model inheriting this sets ``_frozen_parent_field`` (the
+    m2o to the freezing parent) and implements ``_frozen_parent_assert``
+    (raise when a parent is frozen — the predicate, bypass context and
+    error wording stay model-specific)."""
+    _name = 'beast.frozen.child.mixin'
+    _description = 'BEAST PROC Frozen-Parent Child Guard'
+
+    #: m2o field naming the parent whose freeze governs this line
+    _frozen_parent_field = None
+
+    def _frozen_parent_assert(self, parents):
+        raise NotImplementedError
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        records = super().create(vals_list)
+        records._frozen_parent_assert(
+            records.mapped(self._frozen_parent_field))
+        return records
+
+    def write(self, vals):
+        self._frozen_parent_assert(self.mapped(self._frozen_parent_field))
+        return super().write(vals)
+
+    def unlink(self):
+        self._frozen_parent_assert(self.mapped(self._frozen_parent_field))
+        return super().unlink()
+
+
 class BeastTransactionMixin(models.AbstractModel):
     _name = 'beast.transaction.mixin'
     _inherit = ['beast.authority.mixin']

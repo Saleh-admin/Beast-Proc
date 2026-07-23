@@ -14,15 +14,13 @@ the PR itself.
 """
 from odoo import api, fields, models, _
 
+from .receipt import RECEIPT_STATES
+
 #: Milestone states mirror the canonical Receipt status set (Ticket §18.2)
-#: — the milestone reflects the outcome of the receipts recorded against it.
-MILESTONE_STATES = [
-    ('pending', 'Pending'),
-    ('partial', 'Partial'),
-    ('accepted', 'Accepted'),
-    ('rejected', 'Rejected'),
-    ('conditional', 'Conditional'),
-]
+#: — the milestone reflects the outcome of the receipts recorded against it,
+#: so the selection IS the receipt one (Track C10b: the two lists used to be
+#: byte-identical copies that could drift).
+MILESTONE_STATES = RECEIPT_STATES
 
 
 class BeastDeliveryPlan(models.Model):

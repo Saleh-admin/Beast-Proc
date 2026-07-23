@@ -194,7 +194,8 @@ class BeastTenderEvent(models.Model):
         tech = self.criteria_ids.filtered(lambda c: c.kind == 'technical')
         comm = self.criteria_ids.filtered(lambda c: c.kind == 'commercial')
         weights_ok = bool(self.criteria_ids) and all(
-            abs(sum(g.mapped('weight')) - 100.0) <= 0.01
+            self.env['beast.scoring.rules'].weights_total_100(
+                sum(g.mapped('weight')))
             for g in (tech, comm) if g)
         checks.append((
             _('Evaluation criteria & weights set'), weights_ok,
@@ -537,7 +538,7 @@ class BeastTenderEvent(models.Model):
                                   'totalling 100 per kind).'),
                 owner=_('Tender Administrator'), reference=self.reference)
         for kind, total in totals.items():
-            if abs(total - 100.0) > 0.001:
+            if not self.env['beast.scoring.rules'].weights_total_100(total):
                 self.env['beast.error.code'].raise_error(
                     'TND-001',
                     reason=_('%s criteria weights total %s — weights must '
@@ -828,7 +829,9 @@ class BeastTenderEvent(models.Model):
 class BeastTenderCriterion(models.Model):
     _name = 'beast.tender.criterion'
     _description = 'BEAST PROC Tender Evaluation Criterion'
+    _inherit = ['beast.frozen.child.mixin']
     _order = 'sequence, id'
+    _frozen_parent_field = 'tender_id'
 
     tender_id = fields.Many2one(
         'beast.tender.event', required=True, ondelete='cascade', index=True)
@@ -850,7 +853,7 @@ class BeastTenderCriterion(models.Model):
              "are scored by the commercial committee.")
 
     # Criteria are part of the frozen released content (flow 9.6 AC).
-    def _assert_tender_editable(self, tenders):
+    def _frozen_parent_assert(self, tenders):
         for tender in tenders:
             if tender.state not in EDITABLE_STATES:
                 self.env['beast.error.code'].raise_error(
@@ -864,18 +867,3 @@ class BeastTenderCriterion(models.Model):
                                       'criteria.'),
                     owner=_('Tender Administrator'),
                     reference=tender.reference)
-
-    @api.model_create_multi
-    def create(self, vals_list):
-        tenders = self.env['beast.tender.event'].browse(
-            [v['tender_id'] for v in vals_list if v.get('tender_id')])
-        self._assert_tender_editable(tenders)
-        return super().create(vals_list)
-
-    def write(self, vals):
-        self._assert_tender_editable(self.mapped('tender_id'))
-        return super().write(vals)
-
-    def unlink(self):
-        self._assert_tender_editable(self.mapped('tender_id'))
-        return super().unlink()
