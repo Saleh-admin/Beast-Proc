@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R2.5 — My Work + My Requests (Command Center batches 5/6, pilot
+         slice). Additive search-view tabs and tracker columns over the
+         EXISTING task/PR surfaces — never another task model
+         (design-prompt rule: reuse the engines). Lives in
+         beast_proc_reporting with the rest of the CC presentation
+         layer. -->
+
+    <!-- My Work: the universal inbox tabs over beast.task -->
+    <record id="view_beast_task_search_mywork" model="ir.ui.view">
+        <field name="name">beast.task.search.mywork</field>
+        <field name="model">beast.task</field>
+        <field name="inherit_id" ref="beast_proc_core.view_beast_task_search"/>
+        <field name="arch" type="xml">
+            <filter name="overdue" position="after">
+                <filter string="Due Today" name="due_today"
+                        domain="[('status', 'in', ('open', 'in_progress', 'overdue')),
+                                 ('deadline', '&gt;=', datetime.datetime.combine(context_today(), datetime.time(0, 0, 0))),
+                                 ('deadline', '&lt;=', datetime.datetime.combine(context_today(), datetime.time(23, 59, 59)))]"/>
+                <filter string="Upcoming" name="upcoming"
+                        domain="[('status', 'in', ('open', 'in_progress')),
+                                 ('deadline', '&gt;', datetime.datetime.combine(context_today(), datetime.time(23, 59, 59)))]"/>
+                <filter string="Available to Claim" name="available_to_claim"
+                        domain="[('status', 'in', ('open', 'in_progress', 'overdue')),
+                                 ('assignee_id', '=', False),
+                                 ('role_group_id.users', 'in', [uid])]"/>
+                <filter string="Completed by Me" name="completed_by_me"
+                        domain="[('status', '=', 'completed'),
+                                 ('assignee_id', '=', uid)]"/>
+            </filter>
+        </field>
+    </record>
+
+    <!-- My Requests: requester tracker tabs over the PR search view -->
+    <record id="view_beast_pr_search_myrequests" model="ir.ui.view">
+        <field name="name">beast.proc.request.search.myrequests</field>
+        <field name="model">beast.proc.request</field>
+        <field name="inherit_id"
+               ref="beast_proc_pr.view_beast_proc_request_search"/>
+        <field name="arch" type="xml">
+            <filter name="filter_returned" position="after">
+                <filter name="filter_waiting_on_me" string="Waiting on Me"
+                        domain="[('requester_id', '=', uid),
+                                 ('state', 'in', ('draft', 'returned'))]"/>
+                <filter name="filter_delivered" string="Delivered / Closed"
+                        domain="[('state', 'in', ('delivered', 'closed'))]"/>
+                <filter name="filter_rejected" string="Rejected / Cancelled"
+                        domain="[('state', 'in', ('rejected', 'cancelled'))]"/>
+            </filter>
+        </field>
+    </record>
+
+    <!-- The tracker answers "who owns it, what happens next" without a
+         call to Procurement: expose the existing next-action computes -->
+    <record id="view_beast_pr_tree_tracker" model="ir.ui.view">
+        <field name="name">beast.proc.request.tree.tracker</field>
+        <field name="model">beast.proc.request</field>
+        <field name="inherit_id"
+               ref="beast_proc_pr.view_beast_proc_request_tree"/>
+        <field name="arch" type="xml">
+            <field name="need_date" position="after">
+                <field name="next_action_label" string="Next Action"
+                       optional="show"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- ZPR04 opens as MY requests by default (requester tracker);
+         buyers keep the unfiltered ZPR05 monitor -->
+    <record id="beast_proc_pr.action_zpr04" model="ir.actions.act_window">
+        <field name="name">My Requests</field>
+        <field name="context">{'search_default_filter_my': 1}</field>
+    </record>
+</odoo>

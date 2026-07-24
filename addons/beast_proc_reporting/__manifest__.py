@@ -33,6 +33,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/home_dashboard_views.xml',
         'views/menu.xml',
         'views/navigation_gating.xml',
+        'views/worklist_views.xml',
     ],
     'application': False,
     'installable': True,
