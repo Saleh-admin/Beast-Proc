@@ -1,25 +1,95 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- R2.3 — the Command Center shell. Role-aware: each workspace tile
+         and KPI section carries the same groups as the navigation policy
+         (navigation_gating.xml), so every visible element works for the
+         viewer. Plain business language; the drill actions and KPI
+         computes are unchanged (beast.home.dashboard). -->
     <record id="view_beast_home_dashboard_form" model="ir.ui.view">
         <field name="name">beast.home.dashboard.form</field>
         <field name="model">beast.home.dashboard</field>
         <field name="arch" type="xml">
             <form string="Command Center" class="o_beast_home">
                 <sheet>
-                    <h1>BEAST PROC Command Center (ZHOME)</h1>
-                    <p class="text-muted">Live counts — every tile drills to
-                        the underlying records.</p>
+                    <h1>Command Center</h1>
+                    <p class="o_beast_subtitle">What must I do, what am I
+                        waiting for, what is at risk — every number opens
+                        the exact records behind it.</p>
+
+                    <group class="o_beast_search">
+                        <field name="search_term" nolabel="1"
+                               placeholder="Find a request, order, supplier, contract, tender or award reference"/>
+                        <button name="action_global_search" type="object"
+                                string="Search" class="btn-primary"
+                                icon="fa-search"/>
+                        <field name="refreshed_at" readonly="1"
+                               string="Figures as of"/>
+                    </group>
+
+                    <separator string="Workspaces"/>
+                    <div class="o_beast_quicknav" name="quicknav">
+                        <button type="action"
+                                name="%(beast_proc_pr.action_zpr01)d"
+                                class="o_beast_tile">
+                            <i class="fa fa-plus-circle" role="img"
+                               aria-label="Buy Something"/>
+                            <span class="o_beast_tile_label">Buy Something</span>
+                            <span class="o_beast_tile_hint">Start a new
+                                request — the sourcing method is
+                                recommended for you</span>
+                        </button>
+                        <button type="action"
+                                name="%(beast_proc_core.action_zmyw01)d"
+                                class="o_beast_tile">
+                            <i class="fa fa-check-square-o" role="img"
+                               aria-label="My Work"/>
+                            <span class="o_beast_tile_label">My Work</span>
+                            <span class="o_beast_tile_hint">Approvals,
+                                tasks and decisions assigned to you</span>
+                        </button>
+                        <button type="action"
+                                name="%(beast_proc_pr.action_zpr04)d"
+                                class="o_beast_tile">
+                            <i class="fa fa-list-alt" role="img"
+                               aria-label="My Requests"/>
+                            <span class="o_beast_tile_label">My Requests</span>
+                            <span class="o_beast_tile_hint">Where each of
+                                your requests stands and who owns the next
+                                step</span>
+                        </button>
+                        <button type="action"
+                                name="%(beast_proc_sourcing.action_zsrc01)d"
+                                class="o_beast_tile"
+                                groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_category_manager,beast_proc_core.group_role_head_procurement,beast_proc_core.group_role_guardian,beast_proc_core.group_beast_admin">
+                            <i class="fa fa-briefcase" role="img"
+                               aria-label="Procurement Cases"/>
+                            <span class="o_beast_tile_label">Procurement Cases</span>
+                            <span class="o_beast_tile_hint">Sourcing
+                                through award in one place</span>
+                        </button>
+                        <button type="action"
+                                name="%(beast_proc_vendor.action_zvnd01)d"
+                                class="o_beast_tile"
+                                groups="beast_proc_core.group_role_vendor_performance_owner,beast_proc_core.group_role_category_manager,beast_proc_core.group_role_buyer,beast_proc_core.group_role_legal_contract_manager,beast_proc_core.group_role_head_procurement,beast_proc_core.group_role_guardian,beast_proc_core.group_beast_admin">
+                            <i class="fa fa-handshake-o" role="img"
+                               aria-label="Suppliers &amp; Contracts"/>
+                            <span class="o_beast_tile_label">Suppliers &amp; Contracts</span>
+                            <span class="o_beast_tile_hint">Qualification,
+                                performance, agreements and deliveries</span>
+                        </button>
+                    </div>
+
                     <separator string="My Work"/>
                     <div class="oe_button_box" name="kpi_box_my">
                         <button class="oe_stat_button" type="object"
                                 name="action_drill_my_prs" icon="fa-file-text-o">
                             <field name="my_pr_count" widget="statinfo"
-                                   string="My Open PRs"/>
+                                   string="My Open Requests"/>
                         </button>
                         <button class="oe_stat_button" type="object"
                                 name="action_drill_pending_approvals" icon="fa-check-square-o">
                             <field name="approval_pending_count" widget="statinfo"
-                                   string="Pending My Approval"/>
+                                   string="Waiting for My Approval"/>
                         </button>
                         <button class="oe_stat_button" type="object"
                                 name="action_drill_open_tasks" icon="fa-tasks">
@@ -27,15 +97,11 @@
                                    string="My Open Tasks"/>
                         </button>
                     </div>
-                    <separator string="Procurement Pipeline"/>
-                    <group>
-                        <field name="search_term"
-                               placeholder="Global search: PR / PO / vendor / contract / tender / award reference"/>
-                        <button name="action_global_search" type="object"
-                                string="Search" class="btn-primary" icon="fa-search"/>
-                        <field name="refreshed_at" readonly="1"/>
-                    </group>
-                    <div class="oe_button_box" name="kpi_box_finance">
+
+                    <separator string="Funding &amp; Orders"
+                               groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_role_buyer,beast_proc_core.group_role_po_issuer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
+                    <div class="oe_button_box" name="kpi_box_finance"
+                         groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_role_buyer,beast_proc_core.group_role_po_issuer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin">
                         <button class="oe_stat_button" type="object"
                                 name="action_drill_budget_pending" icon="fa-money">
                             <field name="budget_pending_count" widget="statinfo"
@@ -68,11 +134,15 @@
                         </button>
                         <field name="currency_id" invisible="1"/>
                     </div>
-                    <div class="oe_button_box" name="kpi_box_pipeline">
+
+                    <separator string="Pipeline"
+                               groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_category_manager,beast_proc_core.group_role_tender_admin,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
+                    <div class="oe_button_box" name="kpi_box_pipeline"
+                         groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_category_manager,beast_proc_core.group_role_tender_admin,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin">
                         <button class="oe_stat_button" type="object"
                                 name="action_drill_all_prs" icon="fa-files-o">
                             <field name="all_pr_count" widget="statinfo"
-                                   string="All Open PRs"/>
+                                   string="All Open Requests"/>
                         </button>
                         <button class="oe_stat_button" type="object"
                                 name="action_drill_active_tenders" icon="fa-gavel">
@@ -85,8 +155,11 @@
                                    string="Gate-Blocked Contracts"/>
                         </button>
                     </div>
-                    <separator string="Controls &amp; Exceptions"/>
-                    <div class="oe_button_box" name="kpi_box_controls">
+
+                    <separator string="Controls &amp; Exceptions"
+                               groups="beast_proc_core.group_role_guardian,beast_proc_core.group_role_auditor,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
+                    <div class="oe_button_box" name="kpi_box_controls"
+                         groups="beast_proc_core.group_role_guardian,beast_proc_core.group_role_auditor,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin">
                         <button class="oe_stat_button" type="object"
                                 name="action_drill_open_ncrs" icon="fa-exclamation-triangle">
                             <field name="ncr_open_count" widget="statinfo"

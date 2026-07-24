@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="assets_backend" name="BEAST PROC reporting assets"
+              inherit_id="web.assets_backend">
+        <xpath expr="." position="inside">
+            <link rel="stylesheet" type="text/scss"
+                  href="/beast_proc_reporting/static/src/scss/beast_command_center.scss"/>
+        </xpath>
+    </template>
+</odoo>

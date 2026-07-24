@@ -1,0 +1,164 @@
+// R2.3 — BEAST design tokens + Command Center styling (design prompt
+// "Visual direction": calm, legible, neutral surfaces, restrained brand
+// accent, one dominant action per state, compact worklists).
+// Tokens first — every CC-family screen consumes these; never
+// per-page one-off colors.
+
+// ---- tokens -----------------------------------------------------------
+$beast-accent:        #e4002b;   // MDLBEAST red — restrained accent only
+$beast-accent-soft:   #fdecef;
+$beast-ink:           #1d2129;   // primary text
+$beast-ink-soft:      #5f6672;   // secondary text
+$beast-surface:       #f7f8fa;   // page background
+$beast-card:          #ffffff;   // card surface
+$beast-line:          #e3e6ea;   // hairline borders
+$beast-ok:            #1e8e3e;
+$beast-warn:          #b26a00;
+$beast-risk:          #c5221f;
+$beast-radius:        10px;
+$beast-gap:           12px;
+$beast-shadow:        0 1px 2px rgba(29, 33, 41, .06);
+$beast-shadow-hover:  0 4px 14px rgba(29, 33, 41, .10);
+
+.o_beast_home {
+    background: $beast-surface;
+
+    .o_form_sheet {
+        max-width: 1180px;
+        border: none;
+        box-shadow: none;
+        background: transparent;
+    }
+
+    h1 {
+        color: $beast-ink;
+        font-size: 26px;
+        font-weight: 600;
+        letter-spacing: -.2px;
+        margin-bottom: 2px;
+    }
+
+    .o_beast_subtitle {
+        color: $beast-ink-soft;
+        margin-bottom: 18px;
+    }
+
+    // section labels: quiet uppercase kickers instead of heavy separators
+    .o_horizontal_separator {
+        color: $beast-ink-soft;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        border-bottom: 1px solid $beast-line;
+        padding-bottom: 4px;
+        margin: 22px 0 10px;
+    }
+
+    // ---- workspace quick-nav tiles -------------------------------------
+    .o_beast_quicknav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: $beast-gap;
+        margin: 6px 0 10px;
+
+        .o_beast_tile {
+            flex: 1 1 190px;
+            min-width: 190px;
+            max-width: 260px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 4px;
+            padding: 14px 16px;
+            background: $beast-card;
+            border: 1px solid $beast-line;
+            border-radius: $beast-radius;
+            box-shadow: $beast-shadow;
+            text-align: left;
+            transition: box-shadow .12s ease, border-color .12s ease;
+
+            &:hover, &:focus {
+                border-color: $beast-accent;
+                box-shadow: $beast-shadow-hover;
+                outline: none;
+            }
+
+            i.fa {
+                color: $beast-accent;
+                font-size: 18px;
+            }
+
+            .o_beast_tile_label {
+                color: $beast-ink;
+                font-weight: 600;
+                font-size: 14px;
+            }
+
+            .o_beast_tile_hint {
+                color: $beast-ink-soft;
+                font-size: 12px;
+                line-height: 1.35;
+            }
+        }
+    }
+
+    // ---- KPI tiles: card grid over the native stat buttons -------------
+    .oe_button_box {
+        display: flex;
+        flex-wrap: wrap;
+        gap: $beast-gap;
+        border: none;
+
+        .oe_stat_button {
+            flex: 0 1 185px;
+            height: auto;
+            padding: 12px 14px;
+            background: $beast-card;
+            border: 1px solid $beast-line !important;
+            border-radius: $beast-radius;
+            box-shadow: $beast-shadow;
+            transition: box-shadow .12s ease, border-color .12s ease;
+
+            &:hover {
+                border-color: $beast-accent !important;
+                box-shadow: $beast-shadow-hover;
+            }
+
+            .o_button_icon {
+                color: $beast-accent;
+            }
+
+            .o_stat_value {
+                color: $beast-ink;
+                font-weight: 700;
+            }
+
+            .o_stat_text {
+                color: $beast-ink-soft;
+            }
+        }
+    }
+
+    // one dominant action: the global search button
+    .o_beast_search .btn-primary {
+        background: $beast-accent;
+        border-color: $beast-accent;
+    }
+}
+
+// ---- shared status chips (worklists / trackers reuse these) -----------
+.o_beast_chip {
+    display: inline-block;
+    padding: 1px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: $beast-surface;
+    color: $beast-ink-soft;
+    border: 1px solid $beast-line;
+
+    &.o_beast_chip_ok    { color: $beast-ok;   background: #e9f6ec; border-color: #cde9d4; }
+    &.o_beast_chip_warn  { color: $beast-warn; background: #fdf3e3; border-color: #f3ddb5; }
+    &.o_beast_chip_risk  { color: $beast-risk; background: $beast-accent-soft; border-color: #f5c2cb; }
+}

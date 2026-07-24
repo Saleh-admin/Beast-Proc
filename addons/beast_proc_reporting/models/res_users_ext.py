@@ -38,5 +38,11 @@ class ResUsers(models.Model):
     def _beast_login_destination(self):
         self.ensure_one()
         key, default = self.BEAST_LANDING_PARAMS[self._beast_login_audience()]
-        return (self.env['ir.config_parameter'].sudo().get_param(key)
+        dest = (self.env['ir.config_parameter'].sudo().get_param(key)
                 or default)
+        if dest.startswith('action:'):
+            # 'action:<xmlid>' → /web#action=<id> (resolved at login so
+            # the param survives re-installs that renumber actions)
+            action = self.env.ref(dest[7:], raise_if_not_found=False)
+            dest = '/web#action=%d' % action.id if action else '/web'
+        return dest

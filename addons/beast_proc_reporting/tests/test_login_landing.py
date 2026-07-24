@@ -13,9 +13,19 @@ class TestLoginLanding(TransactionCase):
             'groups_id': [(6, 0, [self.env.ref(g).id for g in groups])],
         })
 
-    def test_internal_user_lands_on_web(self):
+    def test_internal_user_lands_on_the_command_center(self):
         user = self._user('r21-internal', ['base.group_user'])
         self.assertEqual(user._beast_login_audience(), 'internal')
+        # R2.3 seeds the internal landing to the Command Center action;
+        # the action: prefix resolves to a numeric id at login
+        zhome = self.env.ref('beast_proc_reporting.action_zhome')
+        self.assertEqual(user._beast_login_destination(),
+                         '/web#action=%d' % zhome.id)
+
+    def test_internal_landing_falls_back_to_web_when_cleared(self):
+        user = self._user('r21-internal-b', ['base.group_user'])
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_home.landing_internal', '')
         self.assertEqual(user._beast_login_destination(), '/web')
 
     def test_portal_user_lands_on_my(self):

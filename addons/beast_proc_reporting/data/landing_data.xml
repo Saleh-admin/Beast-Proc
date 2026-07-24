@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R2.3 — internal logins land on the Command Center. noupdate: an
+         admin may re-point or clear this at any time (res_users_ext.py
+         resolves the action: prefix to /web#action=<id> at login). -->
+    <data noupdate="1">
+        <record id="param_beast_landing_internal"
+                model="ir.config_parameter">
+            <field name="key">beast_home.landing_internal</field>
+            <field name="value">action:beast_proc_reporting.action_zhome</field>
+        </record>
+    </data>
+</odoo>
