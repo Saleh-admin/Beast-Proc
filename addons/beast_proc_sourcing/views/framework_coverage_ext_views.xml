@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R3.1 — covered items on the coverage form + computed MSA status
+         on the catalogue item -->
+    <record id="view_beast_framework_coverage_form_items" model="ir.ui.view">
+        <field name="name">beast.framework.coverage.form.items</field>
+        <field name="model">beast.framework.coverage</field>
+        <field name="inherit_id"
+               ref="beast_proc_sourcing.view_beast_framework_coverage_form"/>
+        <field name="arch" type="xml">
+            <field name="company_id" position="after">
+                <field name="context_applicability"
+                       attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+            </field>
+            <sheet position="inside">
+                <notebook>
+                    <page string="Covered Items" name="covered_items">
+                        <field name="item_line_ids">
+                            <tree editable="bottom">
+                                <field name="catalogue_item_id"
+                                       options="{'no_create': True}"/>
+                                <field name="uom_id"/>
+                                <field name="unit_price"/>
+                                <field name="currency_id" invisible="1"/>
+                                <field name="min_qty"/>
+                                <field name="max_qty"/>
+                                <field name="lead_time_days"/>
+                                <field name="active" widget="boolean_toggle"/>
+                            </tree>
+                        </field>
+                        <div class="text-muted">An item is "Under MSA" only
+                            while a line here resolves live — active
+                            framework, in window, in ceiling, quantity in
+                            bounds. There is no checkbox to go stale.</div>
+                    </page>
+                </notebook>
+            </sheet>
+        </field>
+    </record>
+
+    <record id="view_beast_catalogue_item_form_msa" model="ir.ui.view">
+        <field name="name">beast.catalogue.item.form.msa</field>
+        <field name="model">beast.catalogue.item</field>
+        <field name="inherit_id"
+               ref="beast_proc_catalogue.view_beast_catalogue_item_form"/>
+        <field name="arch" type="xml">
+            <field name="suggested_spend_pool_id" position="after">
+                <field name="msa_covered"/>
+                <field name="msa_coverage_hint"
+                       attrs="{'invisible': [('msa_coverage_hint', '=', False)]}"/>
+            </field>
+        </field>
+    </record>
+</odoo>

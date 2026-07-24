@@ -142,3 +142,122 @@ class BeastFrameworkCoverage(models.Model):
         if remaining < (amount or 0.0):
             return False
         return True
+
+
+class BeastFrameworkCoverageItem(models.Model):
+    """R3.1 — the governed per-item coverage line (MSA spec §3): an MSA
+    covers a catalogue item ONLY through one of these rows, carrying the
+    contracted UoM/price schedule and quantity rules. 'Under MSA' is
+    never a checkbox — it derives from a live line resolving here."""
+    _name = 'beast.framework.coverage.item'
+    _description = 'BEAST PROC Framework Coverage Item'
+
+    coverage_id = fields.Many2one(
+        'beast.framework.coverage', required=True, ondelete='cascade',
+        index=True)
+    catalogue_item_id = fields.Many2one(
+        'beast.catalogue.item', required=True, ondelete='restrict',
+        index=True, string='Catalogue Item')
+    uom_id = fields.Many2one(
+        'uom.uom', string='Contracted UoM',
+        help="The unit the framework prices; empty = the item's own UoM.")
+    unit_price = fields.Monetary(
+        currency_field='currency_id', required=True,
+        help="Contracted unit price — the call-off commitment is "
+             "calculated from THIS, never from the requester's estimate.")
+    currency_id = fields.Many2one(
+        related='coverage_id.currency_id', store=True, readonly=True)
+    min_qty = fields.Float(
+        help="Smallest quantity callable per call-off. 0 = no minimum.")
+    max_qty = fields.Float(
+        help="Largest quantity callable per call-off. 0 = no maximum.")
+    lead_time_days = fields.Integer(
+        help="Contracted lead time — call-off need dates inside this "
+             "window flag an expectation mismatch (never a block).")
+    active = fields.Boolean(default=True)
+
+    _sql_constraints = [
+        ('qty_bounds_sane', 'CHECK (max_qty = 0 OR max_qty >= min_qty)',
+         'The maximum callable quantity cannot undercut the minimum.'),
+        ('unit_price_positive', 'CHECK (unit_price > 0)',
+         'The contracted unit price must be positive.'),
+    ]
+
+
+class BeastFrameworkCoverageResolve(models.Model):
+    _inherit = 'beast.framework.coverage'
+
+    context_applicability = fields.Selection([
+        ('any', 'Any context'),
+        ('event', 'Event procurement only'),
+        ('corporate', 'Corporate procurement only'),
+    ], default='any', required=True, tracking=True,
+        help="Whether call-offs under this framework may serve event "
+             "requirements, corporate requirements, or both (MSA spec "
+             "§3 event applicability).")
+    item_line_ids = fields.One2many(
+        'beast.framework.coverage.item', 'coverage_id',
+        string='Covered Items')
+
+    @api.model
+    def resolve_item_coverage(self, item, company=None, qty=None,
+                              event=None):
+        """THE per-item coverage rule (MSA spec §3/§4): returns
+        ``(coverage_item_line, reasons)`` — the first valid contracted
+        line for this catalogue item (earliest-expiring framework first,
+        natural consumption order), or an empty recordset plus the
+        human-readable reasons every candidate failed. Every consumer —
+        computed item status, buy-wizard preview, the call-off engine —
+        judges through here, so a stale checkbox can never diverge."""
+        Line = self.env['beast.framework.coverage.item']
+        if not item:
+            return Line, [_('no catalogue item — describe-what-I-need '
+                            'lines take the normal route')]
+        company = company or self.env.company
+        today = fields.Date.context_today(self)
+        lines = Line.search(
+            [('catalogue_item_id', '=', item.id),
+             ('coverage_id.state', '=', 'active')],
+            order='coverage_id')
+        lines = lines.sorted(key=lambda l: l.coverage_id.date_to)
+        if not lines:
+            return Line, [_('no active framework covers item %s')
+                          % item.display_name]
+        reasons = []
+        for line in lines:
+            cov = line.coverage_id
+            label = cov.name
+            if cov.company_id and cov.company_id != company:
+                reasons.append(_('%s binds another company') % label)
+                continue
+            if cov.date_from and today < cov.date_from:
+                reasons.append(_('%s is not yet effective') % label)
+                continue
+            if cov.date_to and today > cov.date_to:
+                reasons.append(_('%s has expired') % label)
+                continue
+            if event is not None and cov.context_applicability == 'corporate' and event:
+                reasons.append(_('%s excludes event procurement') % label)
+                continue
+            if event is not None and cov.context_applicability == 'event' and not event:
+                reasons.append(_('%s serves event procurement only') % label)
+                continue
+            if qty is not None and line.min_qty and qty < line.min_qty:
+                reasons.append(_('%s requires at least %s units per '
+                                 'call-off') % (label, line.min_qty))
+                continue
+            if qty is not None and line.max_qty and qty > line.max_qty:
+                reasons.append(_('%s caps call-offs at %s units')
+                               % (label, line.max_qty))
+                continue
+            commitment = (qty or 0.0) * line.unit_price
+            remaining = ((cov.ceiling_amount or 0.0)
+                         - (cov.consumed_amount or 0.0))
+            if cov.ceiling_amount and (remaining <= 0
+                                       or remaining < commitment):
+                reasons.append(_('%s has insufficient headroom (%s '
+                                 'remaining, %s needed)')
+                               % (label, remaining, commitment))
+                continue
+            return line, []
+        return Line, reasons
