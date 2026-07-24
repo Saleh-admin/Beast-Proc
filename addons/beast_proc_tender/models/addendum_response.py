@@ -128,6 +128,49 @@ class BeastAddendumResponse(models.Model):
             'addendum_id': addendum.id,
         })
 
+    def prefill_context(self):
+        """Read-only context for the Event Essentials + Supplier
+        Information sections (spec §3.1/§3.2): event and onboarding data
+        are never re-entered, and the bid never updates vendor master
+        data."""
+        self.ensure_one()
+        pr = self.tender_id.pr_id
+        event = pr.event_id if pr else self.env['beast.event']
+        profile = self.invitation_id.vendor_profile_id
+        partner = profile.partner_id
+        portal_vendor = getattr(partner, 'vendor_id', False)
+        return {
+            'event': {
+                'name': event.name or '-',
+                'venue': getattr(event, 'venue', False) or '-',
+                'preprod': '%s → %s' % (event.preprod_date_start or '-',
+                                        event.preprod_date_end or '-'),
+                'live': '%s → %s' % (event.live_date_start or '-',
+                                     event.live_date_end or '-'),
+                'loadout': '%s → %s' % (event.loadout_date_start or '-',
+                                        event.loadout_date_end or '-'),
+                'contact': (event.festival_contact_id.display_name
+                            if getattr(event, 'festival_contact_id',
+                                       False) else '-'),
+                'rfp_title': self.addendum_id.rfp_title or '-',
+                'package_code':
+                    self.addendum_id.category_package_code or '-',
+                'scope': (pr.description if pr else '') or '-',
+            },
+            'supplier': {
+                'name_en': partner.name or '-',
+                'name_ar': getattr(portal_vendor, 'vendor_name_arabic',
+                                   False) or '-',
+                'trading_name': getattr(partner, 'doing_business_as',
+                                        False)
+                and partner.doing_business_as.display_name or '-',
+                'vat': partner.vat or '-',
+                'contacts': ', '.join(
+                    partner.child_ids.mapped('name')) or partner.email
+                or '-',
+            },
+        }
+
     def _assert_open(self):
         for rec in self:
             if rec.state != 'draft':

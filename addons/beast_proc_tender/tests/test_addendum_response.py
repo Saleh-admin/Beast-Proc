@@ -138,3 +138,52 @@ class TestAddendumResponse(TransactionCase):
         ).question_typed_ids.sorted('sequence')[0]
         with self.assertRaises(BeastProcError), self.env.cr.savepoint():
             response.save_answers({gate.id: 'yes'})
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestAddendumPrefill(TransactionCase):
+    """R4.4 — Event Essentials / Supplier Info prefill: event and
+    onboarding data are never re-entered (acceptance #2)."""
+
+    def test_prefill_context(self):
+        addendum = self.env.ref('beast_proc_tender.oa_std_v2')
+        profile = self.env.ref(
+            'beast_proc_tender.event_profile_major_festival')
+        today = fields.Date.context_today(self.env['res.users'])
+        contact = self.env['res.partner'].create(
+            {'name': 'R44 Festival Ops'})
+        event = self.env['beast.event'].create({
+            'name': 'R44 Festival', 'event_profile_id': profile.id,
+            'venue': 'Banban', 'festival_contact_id': contact.id,
+            'date_start': today, 'date_end': today,
+            'preprod_date_start': today, 'preprod_date_end': today,
+            'live_date_start': today, 'live_date_end': today})
+        pr = self.env['beast.proc.request'].create({
+            'context_type': 'event', 'event_id': event.id,
+            'description': 'Site cleaning across build and show days',
+            'line_ids': [(0, 0, {
+                'name': 'cleaning', 'quantity': 1.0,
+                'price_estimate': 10.0,
+                'spend_pool_id': self.env.ref(
+                    'beast_proc_core.sp_d07_c3_s1').id})]})
+        case = self.env['beast.sourcing.case'].create_for_pr(pr)
+        tender = self.env['beast.tender.event'].create({
+            'name': 'R44 Tender', 'pr_id': pr.id,
+            'sourcing_case_id': case.id,
+            'operational_addendum_id': addendum.id})
+        partner = self.env['res.partner'].create(
+            {'name': 'R44 Vendor Co', 'vat': '311111111111113'})
+        vendor = self.env['beast.vendor.profile'].sudo().create(
+            {'partner_id': partner.id,
+             'qualification_status': 'qualified'})
+        invitation = self.env['beast.vendor.invitation'].create({
+            'tender_id': tender.id, 'vendor_profile_id': vendor.id})
+        response = self.env['beast.addendum.response'].get_or_create(
+            invitation)
+        ctx = response.prefill_context()
+        self.assertEqual(ctx['event']['name'], 'R44 Festival')
+        self.assertEqual(ctx['event']['venue'], 'Banban')
+        self.assertEqual(ctx['event']['contact'], 'R44 Festival Ops')
+        self.assertIn('Site cleaning', ctx['event']['scope'])
+        self.assertEqual(ctx['supplier']['name_en'], 'R44 Vendor Co')
+        self.assertEqual(ctx['supplier']['vat'], '311111111111113')

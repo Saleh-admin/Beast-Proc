@@ -51,6 +51,8 @@
                         </group>
                     </group>
                     <group string="Event Essentials">
+                        <field name="venue"/>
+                        <field name="festival_contact_id"/>
                         <group>
                             <label for="preprod_date_start" string="Pre-Production Dates"/>
                             <div class="o_row">

@@ -57,6 +57,13 @@ class BeastEvent(models.Model):
     live_date_end = fields.Date(string='Event Live To', tracking=True)
     loadout_date_start = fields.Date(string='Load-Out From', tracking=True)
     loadout_date_end = fields.Date(string='Load-Out To', tracking=True)
+    # R4.4 — the remaining Event Essentials the vendor addendum shows
+    # read-only (estimation spec §3.1)
+    venue = fields.Char(tracking=True)
+    festival_contact_id = fields.Many2one(
+        'res.partner', string='Festival Contact', tracking=True,
+        help="The MDLBEAST contact vendors see on the Event Operational "
+             "Addendum.")
     emergency_lead_days = fields.Integer(
         string='Emergency Lead Time (days)',
         help="A PR whose need-by falls within this many days before the "

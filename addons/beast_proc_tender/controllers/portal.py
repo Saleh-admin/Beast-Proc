@@ -25,6 +25,7 @@ Auth & enforcement split (PORTAL_CONTRACT §2 note 3):
   audited with ``portal_identity``.
 """
 import base64
+import json
 
 from odoo import fields, http, _
 from odoo.http import request
@@ -396,3 +397,106 @@ class BeastTenderPortal(CustomerPortal):
                 'page_name': 'beast_submissions',
                 'submissions': submissions.sudo(),
             })
+
+
+class BeastTypedAddendumPortal(BeastTenderPortal):
+    """R4.4 — the typed Operational-Addendum navigator (spec §2.1):
+    guided sections, typed inputs, repeatable requirement rows, Not
+    applicable, save-per-section and a completion status. The model
+    layer enforces the bid lifecycle; the page is transport."""
+
+    @http.route(['/vendor/beast/invitation/<int:invitation_id>/addendum',
+                 '/vendor/beast/invitation/<int:invitation_id>/addendum'
+                 '/<string:section_code>'],
+                type='http', auth='user', methods=['GET', 'POST'],
+                website=True, sitemap=False)
+    def beast_typed_addendum(self, invitation_id, section_code=None,
+                             **post):
+        invitation = self._own_invitation(invitation_id)
+        if not invitation:
+            return request.not_found()
+        Response = request.env['beast.addendum.response'].sudo()
+        response = Response.get_or_create(invitation)
+        if not response:
+            # v1/legacy template — the classic cost-sheet page serves it
+            return request.redirect(
+                '/vendor/beast/invitations/%s' % invitation.id)
+        sections = response.addendum_id.section_ids.filtered(
+            'vendor_visible').sorted('sequence')
+        current = sections.filtered(
+            lambda s: s.code == section_code) or sections[:1]
+        error = None
+        if request.httprequest.method == 'POST':
+            identity = request.env.user.login
+            try:
+                action = post.get('beast_action') or 'save'
+                if action == 'toggle_na':
+                    response.set_section_not_applicable(
+                        current, not current.id in response
+                        .section_status_ids.filtered('not_applicable')
+                        .mapped('section_id').ids,
+                        portal_identity=identity)
+                elif action == 'submit':
+                    response.save_answers(
+                        self._typed_payload(current, post),
+                        portal_identity=identity)
+                    response.action_submit_response(
+                        portal_identity=identity)
+                else:
+                    response.save_answers(
+                        self._typed_payload(current, post),
+                        portal_identity=identity)
+            except Exception as exc:  # surfaced, never a traceback page
+                error = str(exc)
+        answers = {a.question_id.id: a for a in response.answer_ids}
+        na_ids = response.section_status_ids.filtered(
+            'not_applicable').mapped('section_id').ids
+        return request.render(
+            'beast_proc_tender.portal_beast_typed_addendum', {
+                'page_name': 'beast_invitations',
+                'invitation': invitation,
+                'tender': invitation.tender_id,
+                'response': response,
+                'sections': sections,
+                'current': current,
+                'answers': answers,
+                'na_ids': na_ids,
+                'prefill': response.prefill_context(),
+                'error': error,
+                'json': json,
+            })
+
+    def _typed_payload(self, section, post):
+        """POST fields → save_answers payload for ONE section.
+        Scalars post as ``q_<id>``; table cells as
+        ``q_<id>_r<row>_c<colseq>`` (blank rows drop out)."""
+        payload = {}
+        for question in section.question_typed_ids:
+            key = 'q_%d' % question.id
+            if question.answer_type == 'table':
+                rows = []
+                idx = 0
+                while idx < 200:  # hard backstop
+                    row = {}
+                    found = False
+                    for col in question.column_ids:
+                        cell = post.get('%s_r%d_c%d'
+                                        % (key, idx, col.id))
+                        if cell is not None and cell.strip():
+                            row[col.name] = cell.strip()
+                            found = True
+                    if found:
+                        rows.append(row)
+                    elif not any(
+                            k.startswith('%s_r%d_' % (key, idx))
+                            for k in post):
+                        break
+                    idx += 1
+                payload[question.id] = rows
+            elif question.answer_type == 'multi_selection':
+                values = request.httprequest.form.getlist(key)
+                if values:
+                    payload[question.id] = ', '.join(values)
+            elif key in post:
+                payload[question.id] = post.get(key)
+        return payload

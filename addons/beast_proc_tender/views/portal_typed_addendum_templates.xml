@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R4.4 — the typed Operational-Addendum navigator (spec §2.1) -->
+    <template id="portal_beast_typed_addendum"
+              name="BEAST Typed Operational Addendum">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">Event Operational Addendum —
+                    <t t-esc="tender.reference"/></h3>
+                <p class="text-muted">
+                    Describe your FACTS and requirements. You never choose
+                    internal products, fulfilment methods or rates.
+                    Completion: <b><t t-esc="'%.0f%%' % response.completion_pct"/></b>
+                    <t t-if="response.state == 'submitted'">
+                        — <span class="badge badge-success">Submitted</span>
+                    </t>
+                </p>
+                <div t-if="error" class="alert alert-danger"
+                     style="white-space: pre-line"><t t-esc="error"/></div>
+                <div class="row">
+                    <div class="col-lg-3">
+                        <div class="list-group">
+                            <t t-foreach="sections" t-as="section">
+                                <a t-attf-href="/vendor/beast/invitation/#{invitation.id}/addendum/#{section.code}"
+                                   t-attf-class="list-group-item list-group-item-action #{'active' if section.id == current.id else ''}">
+                                    <t t-esc="section.name"/>
+                                    <span t-if="section.id in na_ids"
+                                          class="badge badge-secondary float-right">N/A</span>
+                                </a>
+                            </t>
+                        </div>
+                    </div>
+                    <div class="col-lg-9">
+                        <h4><t t-esc="current.name"/></h4>
+                        <p t-if="current.instructions" class="text-muted">
+                            <t t-esc="current.instructions"/></p>
+
+                        <!-- read-only prefill sections -->
+                        <t t-if="current.code == 'event_essentials'">
+                            <table class="table table-sm">
+                                <tr><th>Event</th><td><t t-esc="prefill['event']['name']"/></td></tr>
+                                <tr><th>Venue</th><td><t t-esc="prefill['event']['venue']"/></td></tr>
+                                <tr><th>Pre-Production Dates</th><td><t t-esc="prefill['event']['preprod']"/></td></tr>
+                                <tr><th>Event Live Dates</th><td><t t-esc="prefill['event']['live']"/></td></tr>
+                                <tr><th>Load-Out Dates</th><td><t t-esc="prefill['event']['loadout']"/></td></tr>
+                                <tr><th>Festival Contact</th><td><t t-esc="prefill['event']['contact']"/></td></tr>
+                                <tr><th>RFP Title / Scope</th><td><t t-esc="prefill['event']['rfp_title']"/></td></tr>
+                                <tr><th>Category Package</th><td><t t-esc="prefill['event']['package_code']"/></td></tr>
+                                <tr><th>Scope Description</th><td><t t-esc="prefill['event']['scope']"/></td></tr>
+                            </table>
+                        </t>
+                        <t t-if="current.code == 'supplier_info'">
+                            <table class="table table-sm">
+                                <tr><th>Official Name</th><td><t t-esc="prefill['supplier']['name_en']"/></td></tr>
+                                <tr><th>Arabic Name</th><td><t t-esc="prefill['supplier']['name_ar']"/></td></tr>
+                                <tr><th>Trading Name</th><td><t t-esc="prefill['supplier']['trading_name']"/></td></tr>
+                                <tr><th>VAT Number</th><td><t t-esc="prefill['supplier']['vat']"/></td></tr>
+                                <tr><th>Registered Contacts</th><td><t t-esc="prefill['supplier']['contacts']"/></td></tr>
+                            </table>
+                            <p class="text-muted small">This bid never
+                                updates your vendor master data.</p>
+                        </t>
+
+                        <form method="post" t-if="response.state == 'draft'">
+                            <input type="hidden" name="csrf_token"
+                                   t-att-value="request.csrf_token()"/>
+                            <t t-set="section_na"
+                               t-value="current.id in na_ids"/>
+                            <t t-if="not section_na">
+                                <t t-foreach="current.question_typed_ids.sorted('sequence')"
+                                   t-as="question">
+                                    <t t-set="answer"
+                                       t-value="answers.get(question.id)"/>
+                                    <div class="form-group">
+                                        <label>
+                                            <t t-esc="question.name"/>
+                                            <span t-if="question.required"
+                                                  class="text-danger">*</span>
+                                        </label>
+                                        <div t-if="question.help_text"
+                                             class="text-muted small">
+                                            <t t-esc="question.help_text"/></div>
+
+                                        <t t-if="question.answer_type == 'yes_no_unsure'">
+                                            <select t-attf-name="q_#{question.id}"
+                                                    class="form-control">
+                                                <option value=""/>
+                                                <t t-foreach="['yes', 'no', 'unsure']" t-as="opt">
+                                                    <option t-att-value="opt"
+                                                            t-att-selected="'selected' if answer and answer.value_text == opt else None">
+                                                        <t t-esc="opt"/></option>
+                                                </t>
+                                            </select>
+                                        </t>
+                                        <t t-elif="question.answer_type in ('selection', 'multi_selection')">
+                                            <select t-attf-name="q_#{question.id}"
+                                                    class="form-control"
+                                                    t-att-multiple="'multiple' if question.answer_type == 'multi_selection' else None">
+                                                <option value=""/>
+                                                <t t-foreach="question.get_selection_options()" t-as="opt">
+                                                    <option t-att-value="opt"
+                                                            t-att-selected="'selected' if answer and answer.value_text and opt in answer.value_text else None">
+                                                        <t t-esc="opt"/></option>
+                                                </t>
+                                            </select>
+                                        </t>
+                                        <t t-elif="question.answer_type == 'number'">
+                                            <input type="number" step="any"
+                                                   t-attf-name="q_#{question.id}"
+                                                   class="form-control"
+                                                   t-att-value="answer and answer.value_text or None"/>
+                                        </t>
+                                        <t t-elif="question.answer_type == 'date'">
+                                            <input type="date"
+                                                   t-attf-name="q_#{question.id}"
+                                                   class="form-control"
+                                                   t-att-value="answer and answer.value_text or None"/>
+                                        </t>
+                                        <t t-elif="question.answer_type == 'table'">
+                                            <div class="table-responsive">
+                                                <table class="table table-sm table-bordered">
+                                                    <thead><tr>
+                                                        <t t-foreach="question.column_ids.sorted('sequence')" t-as="col">
+                                                            <th><t t-esc="col.name"/></th>
+                                                        </t>
+                                                    </tr></thead>
+                                                    <tbody>
+                                                        <t t-set="rows"
+                                                           t-value="[r.parsed() for r in (answer.row_ids if answer else [])]"/>
+                                                        <t t-foreach="range(len(rows) + 2)" t-as="ridx">
+                                                            <tr>
+                                                                <t t-foreach="question.column_ids.sorted('sequence')" t-as="col">
+                                                                    <td><input type="text"
+                                                                           t-attf-name="q_#{question.id}_r#{ridx}_c#{col.id}"
+                                                                           class="form-control form-control-sm"
+                                                                           t-att-value="rows[ridx].get(col.name) if ridx &lt; len(rows) else None"/></td>
+                                                                </t>
+                                                            </tr>
+                                                        </t>
+                                                    </tbody>
+                                                </table>
+                                                <div class="text-muted small">
+                                                    Save the section to add
+                                                    more rows.</div>
+                                            </div>
+                                        </t>
+                                        <t t-else="">
+                                            <textarea t-attf-name="q_#{question.id}"
+                                                      class="form-control" rows="2"><t
+                                                t-esc="answer and answer.value_text or ''"/></textarea>
+                                        </t>
+                                        <div t-if="question.example"
+                                             class="text-muted small">
+                                            e.g. <t t-esc="question.example"/></div>
+                                    </div>
+                                </t>
+                                <button type="submit" name="beast_action"
+                                        value="save"
+                                        class="btn btn-primary">
+                                    Save Section</button>
+                            </t>
+                            <t t-if="section_na">
+                                <div class="alert alert-secondary">This
+                                    section is declared not applicable.</div>
+                            </t>
+                            <button t-if="current.allow_not_applicable"
+                                    type="submit" name="beast_action"
+                                    value="toggle_na"
+                                    class="btn btn-outline-secondary">
+                                <t t-if="section_na">Answer this section</t>
+                                <t t-else="">Not applicable</t>
+                            </button>
+                            <hr/>
+                            <button type="submit" name="beast_action"
+                                    value="submit"
+                                    class="btn btn-success"
+                                    onclick="return confirm('Submit the complete addendum? Submitted responses are frozen.')">
+                                Submit Complete Addendum</button>
+                        </form>
+                        <div t-if="response.state == 'submitted'"
+                             class="alert alert-success">Your addendum is
+                            submitted and frozen. Contact the tender
+                            administrator for corrections.</div>
+                    </div>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>
