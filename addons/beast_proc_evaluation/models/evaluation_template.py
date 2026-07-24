@@ -47,7 +47,57 @@ class BeastEvaluationTemplate(models.Model):
 
     technical_pass_threshold = fields.Float(
         default=70.0,
-        help="Minimum technical score to qualify commercially.")
+        help="Minimum technical score to qualify commercially. Policy "
+             "ruling P-1: 70/100 is a FLOOR — templates may raise it, "
+             "never lower it (beast_evaluation.technical_floor).")
+
+    @api.constrains('technical_pass_threshold')
+    def _check_policy_floor(self):
+        floor = float(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_evaluation.technical_floor', '70'))
+        for rec in self:
+            if rec.technical_pass_threshold < floor:
+                self.env['beast.error.code'].raise_error(
+                    'THR-001',
+                    reason=_('template %s sets a technical threshold of '
+                             '%g — below the policy floor of %g/100 '
+                             '(ruling P-1: raising is allowed, lowering '
+                             'never).')
+                    % (rec.code, rec.technical_pass_threshold, floor),
+                    required_action=_('Set the threshold to %g or '
+                                      'higher.') % floor,
+                    owner=_('Head of Procurement'),
+                    reference=rec.code)
+
+    @api.model
+    def _enforce_policy_floor(self):
+        """Idempotent data-fix (runs on every upgrade): templates below
+        the policy floor are raised to it with a guardian audit — the
+        historic EVT-LOW 60 was a live policy violation."""
+        floor = float(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_evaluation.technical_floor', '70'))
+        below = self.search(
+            [('technical_pass_threshold', '<', floor)])
+        for rec in below:
+            old = rec.technical_pass_threshold
+            rec.technical_pass_threshold = floor
+            self.env['beast.audit.event'].log(
+                rec._name, rec.id, 'EVA-FLOOR-RESEED',
+                old_value='%g' % old, new_value='%g' % floor,
+                guardian_flag=True,
+                reason=_('Template %s threshold raised %g → %g: the '
+                         'policy 70/100 technical minimum is a floor '
+                         '(ruling P-1).') % (rec.code, old, floor))
+        return True
+
+    @api.model
+    def _seed_combined_weights(self):
+        """Seed the policy 60/40 combined split ONCE (ruling A1/D1) —
+        an existing configured value is an admin decision and stays."""
+        icp = self.env['ir.config_parameter'].sudo()
+        if not icp.get_param('beast_evaluation.combined_weights'):
+            icp.set_param('beast_evaluation.combined_weights', '60,40')
+        return True
     response_template_code = fields.Char(
         string='Response / Survey Template Code',
         help="Soft link to a beast.response.template (the survey).")

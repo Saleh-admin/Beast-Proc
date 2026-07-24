@@ -8,7 +8,9 @@
             <field name="code">EVT-LOW</field>
             <field name="name">Low Value Procurement</field>
             <field name="methodology">Low Value Procurement</field>
-            <field name="technical_pass_threshold">60</field>
+            <!-- R7 (P-1): 70/100 is a policy FLOOR - the historic 60 was
+                 a live violation -->
+            <field name="technical_pass_threshold">70</field>
             <field name="response_template_code">RT-STANDARD</field>
         </record>
         <record id="evt_low_c1" model="beast.evaluation.template.criterion">

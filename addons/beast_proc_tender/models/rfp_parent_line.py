@@ -58,8 +58,22 @@ class BeastTenderEventRfpLines(models.Model):
         'beast.rfp.parent.line', 'tender_id', string='RFP Lines')
 
     def action_release(self):
+        self._assert_evaluation_mode_floor()
         self._generate_rfp_parent_lines()
         return super().action_release()
+
+    def _assert_evaluation_mode_floor(self):
+        """R7 — the R1.8 policy floor is CONSUMED at release: every
+        classified PR line's pool must allow the tender's route (rfp/
+        tender demand a full evaluation; a weaker configured mode
+        blocks with the exact spec message)."""
+        for rec in self:
+            pr = rec.pr_id
+            route = (pr.sourcing_route or '').strip() if pr else ''
+            if route not in ('rfp', 'tender'):
+                return
+            for pool in pr.line_ids.mapped('spend_pool_id'):
+                pool.assert_evaluation_mode_allowed(route_code=route)
 
     def _generate_rfp_parent_lines(self):
         """Release-time snapshot: one parent line per PR line, wording

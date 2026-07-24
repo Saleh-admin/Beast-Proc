@@ -24,6 +24,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'security/evaluation_security.xml',
         'data/evaluation_data.xml',
         'data/evaluation_template_data.xml',
+        'data/policy_reseed_data.xml',
         'views/workflow_route_views.xml',
         'views/committee_template_views.xml',
         'views/evaluation_template_views.xml',

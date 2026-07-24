@@ -23,22 +23,25 @@ class TestWeightedScoring(TransactionCase):
             'evaluation_id': self.evaluation.id,
             'name': name, 'committee_type': ctype, 'weight': weight})
 
-    def test_committee_weights_drive_combined_split(self):
-        self._committee('Technical Committee', 'Technical', 60)
-        self._committee('Commercial Committee', 'Commercial', 40)
+    def test_committee_weights_never_override_the_final_ratio(self):
+        """R7 (amendment A1): committee weights are internal committee
+        structure — the FINAL combined ratio comes from the frozen
+        tender value or the policy param, never the committee split."""
+        self._committee('Technical Committee', 'Technical', 90)
+        self._committee('Commercial Committee', 'Commercial', 10)
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_evaluation.combined_weights', '60,40')
         self.evaluation.invalidate_cache()
         tech_w, comm_w = self.evaluation._combined_weights()
         self.assertAlmostEqual(tech_w, 60.0)
         self.assertAlmostEqual(comm_w, 40.0)
 
-    def test_committee_weights_normalised_to_100(self):
-        # weights that don't sum to 100 are normalised by the split
-        self._committee('Tech', 'Technical', 30)
-        self._committee('Comm', 'Commercial', 10)
+    def test_policy_default_is_60_40(self):
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_evaluation.combined_weights', '')
         self.evaluation.invalidate_cache()
-        tech_w, comm_w = self.evaluation._combined_weights()
-        self.assertAlmostEqual(tech_w, 75.0)
-        self.assertAlmostEqual(comm_w, 25.0)
+        self.assertEqual(self.evaluation._combined_weights(),
+                         (60.0, 40.0))
 
     def test_falls_back_to_param_without_committees(self):
         self.env['ir.config_parameter'].sudo().set_param(

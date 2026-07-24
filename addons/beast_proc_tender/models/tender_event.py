@@ -587,8 +587,19 @@ class BeastTenderEvent(models.Model):
                         'beast_evaluation.tech_pass_threshold', '70')),
                 'combined_weights':
                     self.env['ir.config_parameter'].sudo().get_param(
-                        'beast_evaluation.combined_weights', '70,30'),
+                        'beast_evaluation.combined_weights', '60,40'),
             })
+            # R7 (P-1/A1): 60/40 is the policy split — releasing under a
+            # reconfigured ratio is legitimate config, but it leaves a
+            # guardian-visible deviation trace.
+            if (rec.combined_weights or '').replace(' ', '') != '60,40':
+                rec.beast_audit(
+                    'EVA-WEIGHTS-DEVIATION', guardian_flag=True,
+                    new_value=rec.combined_weights,
+                    reason=_('Release approved with a combined weighting '
+                             'of %s instead of the policy 60/40 — the '
+                             'config-first escape hatch was used.')
+                    % rec.combined_weights)
             rec.beast_audit(
                 'TND-APPROVE',
                 new_value='approved_release',

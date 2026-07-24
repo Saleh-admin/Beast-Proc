@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R7 — policy reseed (rulings P-1/A1). OUTSIDE noupdate: both
+         calls are idempotent and run on every upgrade. -->
+    <function model="beast.evaluation.template"
+              name="_enforce_policy_floor"/>
+    <function model="beast.evaluation.template"
+              name="_seed_combined_weights"/>
+</odoo>

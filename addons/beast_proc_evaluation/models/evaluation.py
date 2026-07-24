@@ -213,6 +213,62 @@ class BeastEvaluation(models.Model):
         help="Invitations whose weighted technical score meets the "
              "threshold with no effective disqualifying score. "
              "Authoritative once technical_locked.")
+    # R7 (policy ruling P-2): commercial opening consumes a RECORDED
+    # Procurement confirmation of the qualifying vendors — never a live
+    # recomputation.
+    confirmed_qualified_ids = fields.Many2many(
+        'beast.vendor.invitation',
+        'beast_eval_confirmed_qualified_rel', 'evaluation_id',
+        'invitation_id', string='Confirmed Qualified (Procurement)',
+        readonly=True, copy=False,
+        help="The qualifying vendors CONFIRMED BY PROCUREMENT after the "
+             "technical conclusion — the ceremony opens exactly this "
+             "set (policy: pre-qualification pass → technical ≥ floor → "
+             "Procurement confirmation → commercial opening).")
+    qualification_confirmed_by_id = fields.Many2one(
+        'res.users', readonly=True, copy=False)
+    qualification_confirmed_at = fields.Datetime(readonly=True,
+                                                 copy=False)
+
+    def action_confirm_qualified(self):
+        """P-2: Procurement records the confirmed qualifying set after
+        the technical stage formally concludes."""
+        for rec in self:
+            if not rec.technical_locked:
+                rec._raise(
+                    'TND-001',
+                    _('the technical evaluation of %s is not formally '
+                      'concluded (locked) — confirmation follows the '
+                      'recorded technical results.')
+                    % rec.tender_id.reference,
+                    _('Lock the technical evaluation first.'),
+                    _('Procurement'))
+            if rec.commercial_opened:
+                rec._raise(
+                    'TND-001',
+                    _('the commercial envelopes are already opened.'),
+                    _('No action needed.'), _('Procurement'))
+            assert_group(
+                self.env, 'beast_proc_core.group_role_tender_admin',
+                _('Confirming the qualifying vendors'),
+                _('Procurement (Tender Administrator)'),
+                reference=rec.tender_id.reference)
+            qualified = rec._get_qualified_invitations()
+            rec.write({
+                'confirmed_qualified_ids': [(6, 0, qualified.ids)],
+                'qualification_confirmed_by_id': self.env.uid,
+                'qualification_confirmed_at': fields.Datetime.now(),
+            })
+            self.env['beast.audit.event'].log(
+                rec._name, rec.id, 'EVA-QUAL-CONFIRM',
+                new_value=str(len(qualified)),
+                reason=_('Procurement confirmed %d qualifying vendor(s) '
+                         'after technical conclusion: %s.')
+                % (len(qualified), ', '.join(
+                    qualified.mapped(
+                        'vendor_profile_id.partner_id.name'))
+                    or _('none')))
+        return True
     assignment_ids = fields.One2many(
         'beast.evaluation.assignment', 'evaluation_id', string='Assignments')
     score_ids = fields.One2many(
@@ -1264,7 +1320,40 @@ class BeastEvaluation(models.Model):
                       'also execute it.') % self.env.user.name,
                     _('A DIFFERENT Bid Opener executes the opening.'),
                     _('Bid Opener'))
-            qualified = rec._get_qualified_invitations()
+            # P-2: the ceremony consumes the RECORDED confirmation —
+            # confirmed-vs-recomputed divergence blocks with a guardian
+            # flag (a score/threshold change after confirmation must be
+            # re-confirmed, never silently absorbed).
+            if not rec.qualification_confirmed_at:
+                rec._raise(
+                    'TND-001',
+                    _('the qualifying vendors of %s are not yet '
+                      'CONFIRMED BY PROCUREMENT — policy sequence: '
+                      'technical conclusion → recorded confirmation → '
+                      'commercial opening.') % rec.tender_id.reference,
+                    _('Run "Confirm Qualified" first.'),
+                    _('Procurement'))
+            live = rec._get_qualified_invitations()
+            qualified = rec.confirmed_qualified_ids
+            if set(live.ids) != set(qualified.ids):
+                Audit.log(
+                    rec._name, rec.id, 'EVA-QUAL-DIVERGENCE',
+                    guardian_flag=True,
+                    reason=_('Confirmed qualifying set differs from the '
+                             'live recomputation at opening (confirmed: '
+                             '%s / live: %s) — opening blocked.')
+                    % (', '.join(qualified.mapped(
+                        'vendor_profile_id.partner_id.name')) or '-',
+                       ', '.join(live.mapped(
+                           'vendor_profile_id.partner_id.name')) or '-'))
+                rec._raise(
+                    'TND-001',
+                    _('the confirmed qualifying set no longer matches '
+                      'the technical results — something changed after '
+                      'confirmation (Guardian alerted).'),
+                    _('Procurement re-confirms the qualifying vendors, '
+                      'then the ceremony reruns.'),
+                    _('Procurement'))
             opened_subs = self.env['beast.bid.submission']
             for invitation in qualified:
                 submissions = rec.tender_id.submission_ids.filtered(
@@ -1395,18 +1484,19 @@ class BeastEvaluation(models.Model):
                     return parts[0], parts[1]
             except (TypeError, ValueError):
                 pass
-        split = self._committee_weight_split()
-        if split:
-            return split
+        # R7 (amendment A1): the committee split NO LONGER overrides the
+        # final ratio — the policy 60/40 lives in the config param (the
+        # config-first escape hatch); committee weights stay what they
+        # are: internal committee structure.
         raw = self.env['ir.config_parameter'].sudo().get_param(
-            PARAM_COMBINED_WEIGHTS, '70,30')
+            PARAM_COMBINED_WEIGHTS, '60,40')
         try:
             parts = [float(p) for p in raw.split(',')[:2]]
             if len(parts) != 2:
                 raise ValueError(raw)
             return parts[0], parts[1]
         except (TypeError, ValueError):
-            return 70.0, 30.0
+            return 60.0, 40.0
 
     def _commercial_price(self, invitation, price_field):
         """Extract the bid price from the OPENED commercial submission's
@@ -1638,13 +1728,10 @@ class BeastEvaluation(models.Model):
                 combined = (tech_score * tech_w / 100.0
                             + comm_score * comm_w / 100.0)
                 weight_source = (
-                    _('committee weights (%s) — the weighted-committee '
-                      'hierarchy is the authoritative split')
-                    % ', '.join('%s %g%%' % (c.name or c.committee_type,
-                                             c.weight)
-                                for c in rec.committee_ids)
-                    if rec._committee_weight_split()
-                    else _('configuration %s') % PARAM_COMBINED_WEIGHTS)
+                    _('the tender-frozen split')
+                    if (rec.tender_id.combined_weights or '').strip()
+                    else _('configuration %s (policy 60/40)')
+                    % PARAM_COMBINED_WEIGHTS)
                 basis.append(
                     _('Combined = technical %.2f x %.1f%% + commercial '
                       '%.2f x %.1f%% = %.2f (weights from %s — never '
