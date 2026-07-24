@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- vendors see/edit only their own declarations (bid content) -->
+        <record id="rule_subcontract_declaration_portal_own"
+                model="ir.rule">
+            <field name="name">BEAST subcontract declarations: own only</field>
+            <field name="model_id" ref="model_beast_subcontract_declaration"/>
+            <field name="domain_force">[('invitation_id.portal_user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        </record>
+    </data>
+</odoo>

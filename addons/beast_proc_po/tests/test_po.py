@@ -197,7 +197,9 @@ class TestPoControl(TransactionCase):
     def test_readiness_all_pass_ready(self):
         self.control.action_run_readiness()
         self.assertEqual(self.control.state, 'ready')
-        self.assertEqual(len(self.control.readiness_check_ids), 10)
+        # 10 base rows + the R9.2 SUBCONTRACT row (conscious update —
+        # 'No subcontracting declared' passes on this fixture)
+        self.assertEqual(len(self.control.readiness_check_ids), 11)
         self.assertTrue(all(i.state == 'pass'
                             for i in self.control.readiness_check_ids))
         self.assertTrue(self._audits(self.control, 'PO-READINESS'))

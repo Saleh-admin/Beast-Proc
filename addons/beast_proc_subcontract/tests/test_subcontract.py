@@ -153,3 +153,67 @@ class TestSubcontracting(TransactionCase):
             [('model_name', '=', req._name), ('res_id', '=', req.id),
              ('action_code', '=', 'SUB-UNAUTHORIZED')], limit=1)
         self.assertTrue(audit.guardian_flag)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestSubcontractControlPoints(TestSubcontracting):
+    """R9.2 — the four control points wired end-to-end."""
+
+    def _open_bid_window(self):
+        tender = self.contract.award_id.tender_id
+        tender.sudo().write({
+            'state': 'released',
+            'submission_deadline': fields.Datetime.add(
+                fields.Datetime.now(), days=5)})
+        invitation = tender.invitation_ids[0]
+        invitation.sudo().write({'state': 'acknowledged'})
+        return tender, invitation
+
+    def test_declaration_is_bid_content(self):
+        tender, invitation = self._open_bid_window()
+        decl = self.env['beast.subcontract.declaration'].create({
+            'invitation_id': invitation.id,
+            'subcontractor_name': 'R9 Sub A',
+            'scope_description': 'zone 4 nights',
+            'declared_pct': 20.0, 'reason': 'capacity'})
+        self.assertEqual(invitation.declared_subcontract_pct, 20.0)
+        # the bid seal: past deadline the declaration is immutable
+        tender.sudo().write({'state': 'submission_closed'})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            decl.write({'declared_pct': 45.0})
+
+    def test_award_gate_blocks_past_limit_declarations(self):
+        tender, invitation = self._open_bid_window()
+        self.env['beast.subcontract.declaration'].create({
+            'invitation_id': invitation.id,
+            'subcontractor_name': 'R9 Sub A',
+            'scope_description': 'nearly everything',
+            'declared_pct': 62.0, 'reason': 'capacity'})
+        award = self.contract.award_id
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            award._assert_subcontracting_within_policy()
+
+    def test_po_readiness_row_demands_formal_approval(self):
+        tender, invitation = self._open_bid_window()
+        self.env['beast.subcontract.declaration'].create({
+            'invitation_id': invitation.id,
+            'subcontractor_name': 'R9 Sub A',
+            'scope_description': 'zone 4 nights',
+            'declared_pct': 10.0, 'reason': 'capacity'})
+        award = self.contract.award_id
+        control = self.env['beast.po.control'].create({
+            'award_id': award.id,
+            'award_line_id': award.line_ids[0].id})
+        row = control._row_subcontracting()
+        self.assertFalse(row[2])            # declared but unapproved
+        self.assertIn('R9 Sub A', row[3])
+        req = self._request(self.sub_a, 10000.0)
+        req.action_submit()
+        req.action_approve()
+        row = control._row_subcontracting()
+        self.assertTrue(row[2])             # formally approved
+        # a breach review blocks outright
+        req.flag_unauthorized_use('Ghost Crew', 'receiver', 'observed')
+        row = control._row_subcontracting()
+        self.assertFalse(row[2])
+        self.assertIn('breach review', row[3])

@@ -23,6 +23,7 @@ Part of the BEAST PROC procurement control platform for MDLBEAST.
     'depends': ['beast_proc_delivery', 'beast_proc_fasttrack'],
     'data': [
         'security/ir.model.access.csv',
+        'security/subcontract_security.xml',
         'views/subcontract_views.xml',
     ],
     'application': False,
