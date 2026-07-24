@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_beast_subcontract_user,beast.subcontract.request user,model_beast_subcontract_request,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_subcontract_buyer,beast.subcontract.request buyer,model_beast_subcontract_request,beast_proc_core.group_role_buyer,1,1,1,0
+access_beast_subcontract_head,beast.subcontract.request head,model_beast_subcontract_request,beast_proc_core.group_role_head_procurement,1,1,1,1
+access_beast_subcontract_pc,beast.subcontract.request committee,model_beast_subcontract_request,beast_proc_core.group_role_procurement_committee,1,1,0,0
+access_beast_subcontract_epc,beast.subcontract.request exec committee,model_beast_subcontract_request,beast_proc_core.group_role_executive_procurement_committee,1,1,0,0
+access_beast_subcontract_admin,beast.subcontract.request admin,model_beast_subcontract_request,beast_proc_core.group_beast_admin,1,1,1,1
