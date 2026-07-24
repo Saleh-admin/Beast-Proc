@@ -126,6 +126,31 @@ class BeastPoControl(models.Model):
             return self.calloff_id.total_commitment or 0.0
         return super().committed_value()
 
+    def _readiness_results(self):
+        results = super()._readiness_results()
+        calloff = self.calloff_id
+        if calloff and 'addendum_required' in calloff._fields \
+                and calloff.addendum_required:
+            # R3.3 (spec §10): coverage never suppresses the Event
+            # Operational Addendum — the frozen requirement gates
+            # issuance at the configured point
+            gate = self.env['ir.config_parameter'].sudo().get_param(
+                'beast_tender.calloff_addendum_gate', 'po_issue')
+            if gate != 'off':
+                ok = bool(calloff.addendum_completed)
+                results.append((
+                    'ADDENDUM', _('Event addendum complete'), ok,
+                    ok and _('Supplier addendum recorded complete '
+                             '(template %s).')
+                    % (calloff.addendum_template_id.display_name or '-')
+                    or _('The Event Operational Addendum (%s) is frozen '
+                         'as REQUIRED on call-off %s and is not yet '
+                         'complete: %s')
+                    % (calloff.addendum_template_id.display_name or '-',
+                       calloff.reference,
+                       calloff.addendum_resolution_note or '')))
+        return results
+
     # ---- PO generation from the CONTRACTED call-off lines ---------------
     def _po_vendor_profile(self):
         if self.calloff_id:

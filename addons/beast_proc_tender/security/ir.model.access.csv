@@ -87,3 +87,10 @@ access_beast_cost_line_com_eval,beast.cost.line commercial evaluator,model_beast
 access_beast_cost_line_head,beast.cost.line head,model_beast_cost_line,beast_proc_core.group_role_head_procurement,1,1,1,1
 access_beast_cost_line_portal,beast.cost.line portal,model_beast_cost_line,base.group_portal,1,0,0,0
 access_beast_cost_line_admin,beast.cost.line admin,model_beast_cost_line,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_event_profile_user,beast.event.profile user,model_beast_event_profile,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_event_profile_buyer,beast.event.profile buyer,model_beast_event_profile,beast_proc_core.group_role_buyer,1,1,1,0
+access_beast_event_profile_admin,beast.event.profile admin,model_beast_event_profile,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_addendum_applicability_user,beast.addendum.applicability user,model_beast_addendum_applicability,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_addendum_applicability_ta,beast.addendum.applicability tender admin,model_beast_addendum_applicability,beast_proc_core.group_role_tender_admin,1,1,1,0
+access_beast_addendum_applicability_head,beast.addendum.applicability head,model_beast_addendum_applicability,beast_proc_core.group_role_head_procurement,1,1,1,1
+access_beast_addendum_applicability_admin,beast.addendum.applicability admin,model_beast_addendum_applicability,beast_proc_core.group_beast_admin,1,1,1,1

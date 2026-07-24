@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R3.3 — Event Profile × Spend Pool applicability matrix -->
+    <record id="view_beast_addendum_applicability_tree" model="ir.ui.view">
+        <field name="name">beast.addendum.applicability.tree</field>
+        <field name="model">beast.addendum.applicability</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="profile_id"/>
+                <field name="spend_pool_id"/>
+                <field name="required"/>
+                <field name="addendum_code"/>
+                <field name="company_id" optional="hide"/>
+                <field name="active" widget="boolean_toggle"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_addendum_applicability"
+            model="ir.actions.act_window">
+        <field name="name">Addendum Applicability (Event × Pool)</field>
+        <field name="res_model">beast.addendum.applicability</field>
+        <field name="view_mode">tree</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No matrix rows yet</p>
+            <p>Each row rules one Event Profile × Spend Pool cell: whether
+               the Event Operational Addendum is required and which
+               template code resolves (latest published version freezes at
+               call-off / invitation). The deepest matching pool node
+               wins; corporate requests never carry an Event addendum.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_addendum_applicability"
+              name="Addendum Applicability"
+              parent="beast_proc_tender.menu_beast_tendering"
+              action="action_beast_addendum_applicability" sequence="60"
+              groups="beast_proc_core.group_role_tender_admin,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
+
+    <record id="view_beast_event_profile_tree" model="ir.ui.view">
+        <field name="name">beast.event.profile.tree</field>
+        <field name="model">beast.event.profile</field>
+        <field name="arch" type="xml">
+            <tree editable="bottom">
+                <field name="code"/>
+                <field name="name"/>
+                <field name="notes" optional="hide"/>
+                <field name="active" widget="boolean_toggle"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_event_profile" model="ir.actions.act_window">
+        <field name="name">Event Profiles</field>
+        <field name="res_model">beast.event.profile</field>
+        <field name="view_mode">tree</field>
+    </record>
+
+    <menuitem id="menu_beast_event_profiles" name="Event Profiles"
+              parent="beast_proc_tender.menu_beast_tendering"
+              action="action_beast_event_profile" sequence="61"
+              groups="beast_proc_core.group_role_tender_admin,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
+
+    <!-- the Event carries its profile -->
+    <record id="view_beast_event_form_profile" model="ir.ui.view">
+        <field name="name">beast.event.form.profile</field>
+        <field name="model">beast.event</field>
+        <field name="inherit_id" ref="beast_proc_core.view_beast_event_form"/>
+        <field name="arch" type="xml">
+            <field name="operational_addendum_id" position="before">
+                <field name="event_profile_id"/>
+            </field>
+        </field>
+    </record>
+
+    <!-- the call-off shows its frozen addendum ruling -->
+    <record id="view_beast_framework_calloff_form_addendum"
+            model="ir.ui.view">
+        <field name="name">beast.framework.calloff.form.addendum</field>
+        <field name="model">beast.framework.calloff</field>
+        <field name="inherit_id"
+               ref="beast_proc_sourcing.view_beast_framework_calloff_form"/>
+        <field name="arch" type="xml">
+            <button name="action_cancel" position="after">
+                <button name="action_mark_addendum_complete" type="object"
+                        string="Addendum Complete"
+                        attrs="{'invisible': ['|', ('addendum_required', '=', False), ('addendum_completed', '=', True)]}"
+                        confirm="Record the supplier's completed Event Operational Addendum as on file?"/>
+            </button>
+            <group position="inside">
+                <group string="Event Operational Addendum"
+                       attrs="{'invisible': [('addendum_required', '=', False)]}">
+                    <field name="addendum_required"/>
+                    <field name="addendum_template_id"/>
+                    <field name="addendum_completed"/>
+                    <field name="addendum_resolution_note"/>
+                </group>
+            </group>
+        </field>
+    </record>
+</odoo>
