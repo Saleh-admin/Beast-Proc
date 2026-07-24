@@ -12,3 +12,4 @@ from . import test_event_addendum
 from . import test_addendum_applicability
 from . import test_addendum_typed
 from . import test_addendum_seed
+from . import test_addendum_response

@@ -1,0 +1,339 @@
+# -*- coding: utf-8 -*-
+"""R4.3 — typed addendum responses + the release-time schema snapshot.
+
+One response per invitation, answering the tender's FROZEN template
+version (published templates are immutable, so referencing the version
+IS the snapshot). Vendors edit only through the same bid-lifecycle gate
+the cost sheet obeys (acknowledged invitation, open window, deadline
+not passed); a submitted response is immutable. At release the SYSTEM
+resolves the applicable addendum through the Event Profile × Spend Pool
+matrix when none was set — the requester never picks (spec §7/§11).
+"""
+import json
+
+from odoo import api, fields, models, _
+
+
+class BeastTenderEventAddendum(models.Model):
+    _inherit = 'beast.tender.event'
+
+    def action_release(self):
+        self._ensure_operational_addendum()
+        return super().action_release()
+
+    def _ensure_operational_addendum(self):
+        """Release-time resolution (spec §7): when the tender carries no
+        operational addendum, resolve through the applicability matrix
+        over the PR's event and line classifications. Exactly one
+        required template → freeze it; a required cell with NO published
+        template blocks release; several distinct templates block until
+        the multi-form dedup layer exists (spec §9 — honest limit)."""
+        Matrix = self.env['beast.addendum.applicability']
+        for rec in self:
+            if rec.operational_addendum_id:
+                continue
+            pr = rec.pr_id
+            event = pr.event_id if pr else False
+            templates = self.env['beast.operational.addendum']
+            reasons = []
+            pools = pr.line_ids.mapped('spend_pool_id') if pr else []
+            for pool in pools:
+                res = Matrix.resolve(event, pool)
+                if res['required']:
+                    reasons.append(res['reason'])
+                    if not res['template']:
+                        self.env['beast.error.code'].raise_error(
+                            'TND-001',
+                            reason=_('the applicability matrix requires '
+                                     'an Event Operational Addendum but '
+                                     'no PUBLISHED template resolves: '
+                                     '%s') % res['reason'],
+                            required_action=_('Publish the addendum '
+                                              'template the matrix row '
+                                              'references, then release '
+                                              'again.'),
+                            owner=_('Tender Administrator'),
+                            reference=rec.reference)
+                    templates |= res['template']
+            if len(templates) > 1:
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('the PR lines resolve to %d DIFFERENT '
+                             'addendum templates (%s) — the deduplicated '
+                             'multi-form layer does not exist yet.')
+                    % (len(templates),
+                       ', '.join(templates.mapped('display_name'))),
+                    required_action=_('Split the tender by template '
+                                      'or align the matrix rows.'),
+                    owner=_('Tender Administrator'),
+                    reference=rec.reference)
+            if templates:
+                rec.write({'operational_addendum_id': templates.id})
+                rec.beast_audit(
+                    'TND-ADDENDUM-RESOLVE',
+                    new_value=templates.display_name,
+                    reason=_('Operational addendum resolved and frozen '
+                             'at release: %s') % '; '.join(reasons))
+
+
+class BeastAddendumResponse(models.Model):
+    _name = 'beast.addendum.response'
+    _description = 'BEAST PROC Addendum Response (typed)'
+    _inherit = ['mail.thread']
+    _order = 'id desc'
+
+    tender_id = fields.Many2one(
+        'beast.tender.event', required=True, ondelete='cascade',
+        index=True)
+    invitation_id = fields.Many2one(
+        'beast.vendor.invitation', required=True, ondelete='cascade',
+        index=True)
+    addendum_id = fields.Many2one(
+        'beast.operational.addendum', required=True, ondelete='restrict',
+        help="The FROZEN published template version this response "
+             "answers — the release-time schema snapshot.")
+    state = fields.Selection([
+        ('draft', 'Draft'),
+        ('submitted', 'Submitted'),
+    ], default='draft', required=True, tracking=True, copy=False)
+    answer_ids = fields.One2many(
+        'beast.addendum.answer', 'response_id', string='Answers')
+    section_status_ids = fields.One2many(
+        'beast.addendum.section.status', 'response_id',
+        string='Section Statuses')
+    completion_pct = fields.Float(
+        compute='_compute_completion', string='Completion %')
+
+    _sql_constraints = [
+        ('one_per_invitation', 'unique (invitation_id)',
+         'One typed addendum response per invitation.'),
+    ]
+
+    # ------------------------------------------------------------------
+    @api.model
+    def get_or_create(self, invitation):
+        """The portal entry point: the invitation's response, created on
+        first open against the tender's frozen template version."""
+        existing = self.search(
+            [('invitation_id', '=', invitation.id)], limit=1)
+        if existing:
+            return existing
+        tender = invitation.tender_id
+        addendum = tender.operational_addendum_id
+        if not addendum or addendum.schema_version != 2:
+            return self.browse()  # v1/legacy tenders keep the old flow
+        return self.create({
+            'tender_id': tender.id,
+            'invitation_id': invitation.id,
+            'addendum_id': addendum.id,
+        })
+
+    def _assert_open(self):
+        for rec in self:
+            if rec.state != 'draft':
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('addendum response %s is submitted — '
+                             'submitted responses are immutable.')
+                    % rec.display_name,
+                    required_action=_('Contact the tender administrator '
+                                      'for a formal addendum reopening '
+                                      'the window.'),
+                    owner=_('Tender Administrator'),
+                    reference=rec.tender_id.reference)
+            # the SAME bid-lifecycle gate the cost sheet obeys (F1)
+            rec.invitation_id._assert_costsheet_open()
+
+    def _visible_questions(self, answers_by_question=None):
+        """The questions currently visible for this response: vendor-
+        visible sections not declared N/A, conditional questions only
+        when their trigger answer matches."""
+        self.ensure_one()
+        answers_by_question = answers_by_question or {
+            a.question_id.id: a.value_text for a in self.answer_ids}
+        na_sections = self.section_status_ids.filtered(
+            'not_applicable').mapped('section_id')
+        visible = self.env['beast.addendum.typed.question']
+        for section in self.addendum_id.section_ids.filtered(
+                'vendor_visible'):
+            if section in na_sections:
+                continue
+            for question in section.question_typed_ids:
+                cond = question.condition_question_id
+                if cond and (answers_by_question.get(cond.id) or ''
+                             ).strip().lower() != (
+                        question.condition_answer or '').strip().lower():
+                    continue
+                visible |= question
+        return visible
+
+    @api.depends('answer_ids.value_text', 'answer_ids.row_ids',
+                 'section_status_ids.not_applicable')
+    def _compute_completion(self):
+        for rec in self:
+            required = rec._visible_questions().filtered('required')
+            if not required:
+                rec.completion_pct = 100.0
+                continue
+            answered = 0
+            by_q = {a.question_id.id: a for a in rec.answer_ids}
+            for question in required:
+                answer = by_q.get(question.id)
+                if answer and (answer.row_ids
+                               or (answer.value_text or '').strip()):
+                    answered += 1
+            rec.completion_pct = answered / len(required) * 100.0
+
+    # ------------------------------------------------------------------
+    # Vendor writes (autosave-friendly upsert) + submission
+    # ------------------------------------------------------------------
+    def save_answers(self, payload, portal_identity=None):
+        """Upsert answers: ``payload`` maps question id → value, where a
+        table question's value is a list of row dicts. Callable per
+        section (autosave)."""
+        self.ensure_one()
+        self._assert_open()
+        Answer = self.env['beast.addendum.answer'].sudo()
+        by_q = {a.question_id.id: a for a in self.sudo().answer_ids}
+        for question_id, value in (payload or {}).items():
+            question_id = int(question_id)
+            question = self.env['beast.addendum.typed.question'].browse(
+                question_id)
+            if question.addendum_id != self.addendum_id:
+                continue  # never answer another template's question
+            answer = by_q.get(question_id)
+            if not answer:
+                answer = Answer.create({
+                    'response_id': self.id,
+                    'question_id': question_id})
+                by_q[question_id] = answer
+            if question.answer_type == 'table':
+                answer.row_ids.unlink()
+                for seq, row in enumerate(value or [], start=1):
+                    Answer.env['beast.addendum.answer.row'].create({
+                        'answer_id': answer.id, 'sequence': seq * 10,
+                        'value_json': json.dumps(row,
+                                                 ensure_ascii=False)})
+                answer.value_text = False
+            else:
+                answer.value_text = (
+                    value if isinstance(value, str)
+                    else json.dumps(value, ensure_ascii=False))
+        return True
+
+    def set_section_not_applicable(self, section, not_applicable=True,
+                                   portal_identity=None):
+        self.ensure_one()
+        self._assert_open()
+        if not section.allow_not_applicable and not_applicable:
+            self.env['beast.error.code'].raise_error(
+                'TND-001',
+                reason=_('section "%s" cannot be declared not '
+                         'applicable.') % section.name,
+                required_action=_('Answer the section.'),
+                owner=_('Vendor'),
+                reference=self.tender_id.reference)
+        Status = self.env['beast.addendum.section.status'].sudo()
+        status = self.sudo().section_status_ids.filtered(
+            lambda s: s.section_id == section)
+        if status:
+            status.write({'not_applicable': not_applicable})
+        else:
+            Status.create({'response_id': self.id,
+                           'section_id': section.id,
+                           'not_applicable': not_applicable})
+        return True
+
+    def action_submit_response(self, portal_identity=None):
+        for rec in self:
+            rec._assert_open()
+            missing = []
+            by_q = {a.question_id.id: a for a in rec.answer_ids}
+            for question in rec._visible_questions().filtered('required'):
+                answer = by_q.get(question.id)
+                if not answer or not (answer.row_ids
+                                      or (answer.value_text
+                                          or '').strip()):
+                    missing.append('%s / %s' % (
+                        question.section_id.name, question.name))
+            if missing:
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('the response is incomplete — %d required '
+                             'answer(s) missing: %s')
+                    % (len(missing), '; '.join(missing[:8])),
+                    required_action=_('Answer every required question '
+                                      '(or declare the section not '
+                                      'applicable where allowed).'),
+                    owner=_('Vendor'),
+                    reference=rec.tender_id.reference)
+            rec.write({'state': 'submitted'})
+            self.env['beast.audit.event'].log(
+                rec._name, rec.id, 'TND-ADDENDUM-SUBMIT',
+                new_value=portal_identity or self.env.user.login,
+                reason=_('Typed addendum response submitted for %s on %s '
+                         '(template %s, completion %.0f%%).')
+                % (rec.invitation_id.display_name,
+                   rec.tender_id.reference,
+                   rec.addendum_id.display_name, rec.completion_pct))
+        return True
+
+
+class BeastAddendumSectionStatus(models.Model):
+    _name = 'beast.addendum.section.status'
+    _description = 'BEAST PROC Addendum Response Section Status'
+
+    response_id = fields.Many2one(
+        'beast.addendum.response', required=True, ondelete='cascade',
+        index=True)
+    section_id = fields.Many2one(
+        'beast.addendum.section', required=True, ondelete='restrict')
+    not_applicable = fields.Boolean()
+
+    _sql_constraints = [
+        ('one_per_section', 'unique (response_id, section_id)',
+         'One status row per section.'),
+    ]
+
+
+class BeastAddendumAnswer(models.Model):
+    _name = 'beast.addendum.answer'
+    _description = 'BEAST PROC Addendum Answer (typed)'
+
+    response_id = fields.Many2one(
+        'beast.addendum.response', required=True, ondelete='cascade',
+        index=True)
+    question_id = fields.Many2one(
+        'beast.addendum.typed.question', required=True,
+        ondelete='restrict', index=True)
+    value_text = fields.Text(
+        help="The scalar answer (all types serialize to text; tables "
+             "live in row_ids).")
+    row_ids = fields.One2many(
+        'beast.addendum.answer.row', 'answer_id', string='Rows')
+
+    _sql_constraints = [
+        ('one_per_question', 'unique (response_id, question_id)',
+         'One answer per question per response.'),
+    ]
+
+
+class BeastAddendumAnswerRow(models.Model):
+    _name = 'beast.addendum.answer.row'
+    _description = 'BEAST PROC Addendum Answer Table Row'
+    _order = 'sequence, id'
+
+    answer_id = fields.Many2one(
+        'beast.addendum.answer', required=True, ondelete='cascade',
+        index=True)
+    sequence = fields.Integer(default=10)
+    value_json = fields.Text(
+        required=True,
+        help="One requirement row: a JSON object keyed by column name.")
+
+    def parsed(self):
+        self.ensure_one()
+        try:
+            return json.loads(self.value_json or '{}')
+        except ValueError:
+            return {}

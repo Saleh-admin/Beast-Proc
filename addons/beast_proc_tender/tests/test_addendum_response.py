@@ -1,0 +1,140 @@
+# -*- coding: utf-8 -*-
+"""R4.3 — typed responses: release-time resolution, the bid-lifecycle
+gate, autosave upserts, conditional visibility, N/A sections,
+submission validation and post-submit immutability."""
+import json
+
+from odoo import fields
+from odoo.addons.beast_proc_core.models.beast_error_code import (
+    BeastProcError,
+)
+from odoo.tests.common import TransactionCase, tagged
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestAddendumResponse(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        self.addendum = self.env.ref('beast_proc_tender.oa_std_v2')
+        self.profile = self.env.ref(
+            'beast_proc_tender.event_profile_major_festival')
+        today = fields.Date.context_today(self.env['res.users'])
+        self.event = self.env['beast.event'].create({
+            'name': 'R43 Festival', 'event_profile_id': self.profile.id,
+            'date_start': today, 'date_end': today})
+        self.pool = self.env.ref('beast_proc_core.sp_d07_c3_s1')
+        self.pr = self.env['beast.proc.request'].create({
+            'context_type': 'event', 'event_id': self.event.id,
+            'line_ids': [(0, 0, {
+                'name': 'event cleaning', 'quantity': 1.0,
+                'price_estimate': 100.0,
+                'spend_pool_id': self.pool.id})]})
+        case = self.env['beast.sourcing.case'].create_for_pr(self.pr)
+        self.tender = self.env['beast.tender.event'].create({
+            'name': 'R43 Tender', 'pr_id': self.pr.id,
+            'sourcing_case_id': case.id})
+        partner = self.env['res.partner'].create({'name': 'R43 Vendor'})
+        vendor = self.env['beast.vendor.profile'].sudo().create(
+            {'partner_id': partner.id,
+             'qualification_status': 'qualified'})
+        self.invitation = self.env['beast.vendor.invitation'].create({
+            'tender_id': self.tender.id,
+            'vendor_profile_id': vendor.id})
+
+    def _open_window(self):
+        """Fixture discipline: content in DRAFT, then flip state."""
+        self.tender.sudo().write({
+            'state': 'released',
+            'submission_deadline': fields.Datetime.add(
+                fields.Datetime.now(), days=5)})
+        self.invitation.sudo().write({'state': 'acknowledged'})
+
+    def test_release_time_resolution_freezes_the_template(self):
+        self.assertFalse(self.tender.operational_addendum_id)
+        self.tender._ensure_operational_addendum()
+        self.assertEqual(self.tender.operational_addendum_id,
+                         self.addendum)
+        # idempotent: a second run keeps the frozen version
+        self.tender._ensure_operational_addendum()
+        self.assertEqual(self.tender.operational_addendum_id,
+                         self.addendum)
+
+    def test_response_lifecycle(self):
+        self.tender._ensure_operational_addendum()
+        self._open_window()
+        Response = self.env['beast.addendum.response']
+        response = Response.get_or_create(self.invitation)
+        self.assertTrue(response)
+        # idempotent get-or-create
+        self.assertEqual(Response.get_or_create(self.invitation),
+                         response)
+        sections = self.addendum.section_ids
+        shipping = sections.filtered(
+            lambda s: s.code == 'shipping_mdlbeast')
+        gate = shipping.question_typed_ids.sorted('sequence')[0]
+        table = shipping.question_typed_ids.filtered(
+            lambda q: q.answer_type == 'table')
+        # conditional visibility: the cargo table hides until 'yes'
+        self.assertNotIn(table, response._visible_questions())
+        response.save_answers({gate.id: 'yes'})
+        self.assertIn(table, response._visible_questions())
+        # table rows round-trip as JSON
+        response.save_answers({table.id: [
+            {'Cargo description': 'stage decking',
+             'Approximate weight (kg)': 1200},
+            {'Cargo description': 'lighting rig'}]})
+        answer = response.answer_ids.filtered(
+            lambda a: a.question_id == table)
+        self.assertEqual(len(answer.row_ids), 2)
+        self.assertEqual(answer.row_ids[0].parsed()['Cargo description'],
+                         'stage decking')
+        # N/A a section that allows it; refuse one that does not
+        storage = sections.filtered(lambda s: s.code == 'storage')
+        response.set_section_not_applicable(storage)
+        insurance = sections.filtered(lambda s: s.code == 'insurance')
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            response.set_section_not_applicable(insurance)
+        # submission blocks while required answers are missing
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            response.action_submit_response()
+        # answer every remaining required visible question minimally
+        payload = {}
+        for question in response._visible_questions().filtered(
+                'required'):
+            if question.answer_type == 'table':
+                payload[question.id] = [{'Job Title or Category': 'crew',
+                                         'Crew Quantity': 2}]
+            elif question.answer_type == 'yes_no_unsure':
+                payload.setdefault(question.id, 'no')
+            elif question.answer_type == 'date':
+                payload[question.id] = '2026-08-01'
+            elif question.answer_type == 'number':
+                payload[question.id] = '1'
+            else:
+                payload[question.id] = 'n/a'
+        payload[gate.id] = 'yes'
+        response.save_answers(payload)
+        response.action_submit_response(portal_identity='r43-vendor')
+        self.assertEqual(response.state, 'submitted')
+        self.assertEqual(response.completion_pct, 100.0)
+        # submitted responses are immutable
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            response.save_answers({gate.id: 'no'})
+
+    def test_window_gates_vendor_writes(self):
+        self.tender._ensure_operational_addendum()
+        # release with the deadline already in the past (set while
+        # DRAFT — post-release the deadline is frozen content)
+        self.tender.sudo().write({
+            'state': 'released',
+            'submission_deadline': fields.Datetime.subtract(
+                fields.Datetime.now(), days=1)})
+        self.invitation.sudo().write({'state': 'acknowledged'})
+        response = self.env['beast.addendum.response'].get_or_create(
+            self.invitation)
+        gate = self.addendum.section_ids.filtered(
+            lambda s: s.code == 'shipping_mdlbeast'
+        ).question_typed_ids.sorted('sequence')[0]
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            response.save_answers({gate.id: 'yes'})
