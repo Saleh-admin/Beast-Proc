@@ -10,3 +10,4 @@ from . import test_operational_addendum
 from . import test_cost_line
 from . import test_event_addendum
 from . import test_addendum_applicability
+from . import test_addendum_typed

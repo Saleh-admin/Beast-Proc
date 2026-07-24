@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R4.1 — the typed section layer on the addendum form -->
+    <record id="view_beast_operational_addendum_form_typed"
+            model="ir.ui.view">
+        <field name="name">beast.operational.addendum.form.typed</field>
+        <field name="model">beast.operational.addendum</field>
+        <field name="inherit_id"
+               ref="beast_proc_tender.view_beast_operational_addendum_form"/>
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page string="Sections (Typed v2)" name="typed_sections">
+                    <field name="schema_version" invisible="1"/>
+                    <field name="section_ids">
+                        <tree>
+                            <field name="sequence" widget="handle"/>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="repeatable"/>
+                            <field name="owner_team"/>
+                            <field name="allow_not_applicable"
+                                   optional="show"/>
+                            <field name="vendor_visible" optional="show"/>
+                        </tree>
+                    </field>
+                    <div class="text-muted">Sections make this addendum
+                        schema v2: vendors get the guided navigator and
+                        answers become typed facts. The flat questions tab
+                        remains the historic (v1) renderer — published
+                        content of either shape is immutable.</div>
+                </page>
+            </notebook>
+        </field>
+    </record>
+
+    <record id="view_beast_addendum_section_form" model="ir.ui.view">
+        <field name="name">beast.addendum.section.form</field>
+        <field name="model">beast.addendum.section</field>
+        <field name="arch" type="xml">
+            <form string="Addendum Section">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="code"/>
+                            <field name="name"/>
+                            <field name="owner_team"/>
+                        </group>
+                        <group>
+                            <field name="repeatable"/>
+                            <field name="allow_not_applicable"/>
+                            <field name="vendor_visible"/>
+                            <field name="sequence"/>
+                        </group>
+                    </group>
+                    <field name="instructions"
+                           placeholder="Vendor-facing guidance..."/>
+                    <field name="question_typed_ids">
+                        <tree editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="section_id" invisible="1"/>
+                            <field name="name"/>
+                            <field name="answer_type"/>
+                            <field name="required"/>
+                            <field name="envelope"/>
+                            <field name="cost_relevant"/>
+                            <field name="clarify_on_unsure"
+                                   optional="show"/>
+                            <field name="condition_question_id"
+                                   optional="hide"/>
+                            <field name="condition_answer" optional="hide"/>
+                        </tree>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_beast_addendum_typed_question_form"
+            model="ir.ui.view">
+        <field name="name">beast.addendum.typed.question.form</field>
+        <field name="model">beast.addendum.typed.question</field>
+        <field name="arch" type="xml">
+            <form string="Typed Question">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="section_id"/>
+                            <field name="name"/>
+                            <field name="answer_type"/>
+                            <field name="selection_options"
+                                   attrs="{'invisible': [('answer_type', 'not in', ('selection', 'multi_selection'))]}"/>
+                        </group>
+                        <group>
+                            <field name="required"/>
+                            <field name="envelope"/>
+                            <field name="cost_relevant"/>
+                            <field name="clarify_on_unsure"/>
+                            <field name="condition_question_id"/>
+                            <field name="condition_answer"/>
+                        </group>
+                    </group>
+                    <field name="help_text"/>
+                    <field name="example"/>
+                    <field name="column_ids"
+                           attrs="{'invisible': [('answer_type', '!=', 'table')]}">
+                        <tree editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="name"/>
+                            <field name="column_type"/>
+                            <field name="selection_options"
+                                   optional="hide"/>
+                            <field name="required"/>
+                        </tree>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+</odoo>

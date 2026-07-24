@@ -13,3 +13,4 @@ from . import pr_vendor_recommendation
 from . import pr_ext
 from . import addendum_applicability
 from . import calloff_addendum_ext
+from . import addendum_typed
