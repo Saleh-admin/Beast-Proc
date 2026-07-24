@@ -54,6 +54,16 @@ class BeastOperationalAddendum(models.Model):
         for rec in self:
             rec.schema_version = 2 if rec.section_ids else 1
 
+    @api.model
+    def _publish_seed(self, xmlid):
+        """Idempotent publish for seeded templates — <function> data
+        calls outside noupdate run on EVERY upgrade, and re-publishing
+        a published addendum must stay a no-op."""
+        rec = self.env.ref(xmlid, raise_if_not_found=False)
+        if rec and rec.state == 'draft':
+            rec.action_publish()
+        return True
+
     def write(self, vals):
         # the typed tree is published content too
         if 'section_ids' in vals:

@@ -1,0 +1,1225 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- R4.2 - the day-one typed Operational Addendum (estimation spec 3.1-3.13, 7) + the Cleaning applicability package. Seeded draft, children created, then published via the function call at the end (immutability guard allows only draft edits). -->
+        <record id="oa_std_v2" model="beast.operational.addendum">
+            <field name="name">Event Operational Addendum — Standard</field>
+            <field name="code">OA-STD</field>
+            <field name="rfp_title">Standard Event Operational Addendum (typed v2)</field>
+        </record>
+        <record id="oa_std_v2_cls_cleaning" model="beast.addendum.classification">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="name">Cleaning &amp; Waste</field>
+            <field name="spend_pool_id" ref="beast_proc_core.sp_d07_c3"/>
+        </record>
+        <record id="oa_sec_event_essentials" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">10</field>
+            <field name="code">event_essentials</field>
+            <field name="name">Event Essentials</field>
+            <field name="owner_team">procurement</field>
+            <field name="repeatable" eval="False"/>
+            <field name="allow_not_applicable" eval="False"/>
+            <field name="instructions">Read-only context from the PR/Event: event name, venue, pre-production / live / load-out dates, festival contact, RFP reference, category package and scope description. Nothing to re-enter.</field>
+        </record>
+        <record id="oa_sec_supplier_info" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">20</field>
+            <field name="code">supplier_info</field>
+            <field name="name">Supplier Information</field>
+            <field name="owner_team">procurement</field>
+            <field name="repeatable" eval="False"/>
+            <field name="allow_not_applicable" eval="False"/>
+            <field name="instructions">Your registered names, VAT number and contacts come from Vendor Onboarding and are read-only here. This bid never updates vendor master data.</field>
+        </record>
+        <record id="oa_q_supplier_info_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_supplier_info"/>
+            <field name="sequence">10</field>
+            <field name="name">Supplier Contact for this bid</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_supplier_info_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_supplier_info"/>
+            <field name="sequence">20</field>
+            <field name="name">Contact mobile</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_supplier_info_3" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_supplier_info"/>
+            <field name="sequence">30</field>
+            <field name="name">Contact WhatsApp</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_supplier_info_4" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_supplier_info"/>
+            <field name="sequence">40</field>
+            <field name="name">Contact email</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_supplier_info_5" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_supplier_info"/>
+            <field name="sequence">50</field>
+            <field name="name">Date of Submission</field>
+            <field name="answer_type">date</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_supplier_info_6" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_supplier_info"/>
+            <field name="sequence">60</field>
+            <field name="name">Supplier Quote Reference Number</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_supplier_info_7" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_supplier_info"/>
+            <field name="sequence">70</field>
+            <field name="name">Exclusions / Items Not Included</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_supplier_info_8" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_supplier_info"/>
+            <field name="sequence">80</field>
+            <field name="name">Scope Description as understood by the Supplier</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_sec_shipping_mdlbeast" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">30</field>
+            <field name="code">shipping_mdlbeast</field>
+            <field name="name">MDLBEAST-Provided Shipping</field>
+            <field name="owner_team">logistics</field>
+            <field name="repeatable" eval="True"/>
+            <field name="allow_not_applicable" eval="True"/>
+            <field name="instructions">One row per cargo requirement MDLBEAST must ship. Do NOT choose sea, air or ground freight if you do not know — Logistics confirms the method.</field>
+        </record>
+        <record id="oa_q_shipping_mdlbeast_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_shipping_mdlbeast"/>
+            <field name="sequence">10</field>
+            <field name="name">Does any of this scope require shipment by MDLBEAST?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_shipping_mdlbeast_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_shipping_mdlbeast"/>
+            <field name="sequence">20</field>
+            <field name="name">Cargo requirements</field>
+            <field name="answer_type">table</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_shipping_mdlbeast_1"/>
+            <field name="condition_answer">yes</field>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_1" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">10</field>
+            <field name="name">Cargo description</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_2" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">20</field>
+            <field name="name">Container quantity</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_3" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">30</field>
+            <field name="name">Container type (if known)</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_4" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">40</field>
+            <field name="name">Approximate weight (kg)</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_5" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">50</field>
+            <field name="name">Packaging / dimensions / package count</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_6" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">60</field>
+            <field name="name">Truck quantity (if known)</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_7" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">70</field>
+            <field name="name">Truck type (if known)</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_8" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">80</field>
+            <field name="name">Required delivery date onsite</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_9" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">90</field>
+            <field name="name">Pickup date onsite</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_10" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">100</field>
+            <field name="name">Origin location</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_11" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">110</field>
+            <field name="name">Return location</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_12" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">120</field>
+            <field name="name">Permanent import?</field>
+            <field name="column_type">boolean</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_13" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">130</field>
+            <field name="name">Return required?</field>
+            <field name="column_type">boolean</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_14" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">140</field>
+            <field name="name">Hazardous / special handling?</field>
+            <field name="column_type">boolean</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_mdlbeast_2_15" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
+            <field name="sequence">150</field>
+            <field name="name">Notes / packing list reference</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_sec_shipping_supplier" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">40</field>
+            <field name="code">shipping_supplier</field>
+            <field name="name">Supplier-Provided Shipping</field>
+            <field name="owner_team">logistics</field>
+            <field name="repeatable" eval="True"/>
+            <field name="allow_not_applicable" eval="True"/>
+            <field name="instructions">Goods you are shipping yourself, domestic or international, to the festival site.</field>
+        </record>
+        <record id="oa_q_shipping_supplier_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_shipping_supplier"/>
+            <field name="sequence">10</field>
+            <field name="name">Are you self-shipping goods from domestic or international destinations to the festival site?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_shipping_supplier_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_shipping_supplier"/>
+            <field name="sequence">20</field>
+            <field name="name">Self-shipped cargo</field>
+            <field name="answer_type">table</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_shipping_supplier_1"/>
+            <field name="condition_answer">yes</field>
+        </record>
+        <record id="oa_col_shipping_supplier_2_1" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_supplier_2"/>
+            <field name="sequence">10</field>
+            <field name="name">Cargo description</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_shipping_supplier_2_2" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_supplier_2"/>
+            <field name="sequence">20</field>
+            <field name="name">Container quantity / type</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_supplier_2_3" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_supplier_2"/>
+            <field name="sequence">30</field>
+            <field name="name">Approximate weight (kg)</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_supplier_2_4" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_supplier_2"/>
+            <field name="sequence">40</field>
+            <field name="name">Truck quantity / type</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_supplier_2_5" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_supplier_2"/>
+            <field name="sequence">50</field>
+            <field name="name">Delivery date onsite</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_supplier_2_6" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_supplier_2"/>
+            <field name="sequence">60</field>
+            <field name="name">Pickup date onsite</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_supplier_2_7" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_supplier_2"/>
+            <field name="sequence">70</field>
+            <field name="name">Origin / return location</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_supplier_2_8" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_supplier_2"/>
+            <field name="sequence">80</field>
+            <field name="name">Permanent import?</field>
+            <field name="column_type">boolean</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_shipping_supplier_2_9" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_shipping_supplier_2"/>
+            <field name="sequence">90</field>
+            <field name="name">Notes / evidence</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_q_shipping_supplier_3" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_shipping_supplier"/>
+            <field name="sequence">30</field>
+            <field name="name">Commercial treatment of your shipping</field>
+            <field name="answer_type">selection</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="selection_options">included
+separately priced
+excluded
+unsure</field>
+        </record>
+        <record id="oa_sec_storage" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">50</field>
+            <field name="code">storage</field>
+            <field name="name">Storage Requirements</field>
+            <field name="owner_team">event_ops</field>
+            <field name="repeatable" eval="True"/>
+            <field name="allow_not_applicable" eval="True"/>
+            <field name="instructions">Laydown, boneyard and conditioned storage your scope needs onsite.</field>
+        </record>
+        <record id="oa_q_storage_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">10</field>
+            <field name="name">Does your product require laydown or specific storage?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_storage_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">20</field>
+            <field name="name">Material / item being stored</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_storage_3" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">30</field>
+            <field name="name">Boneyard area (m²)</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_storage_4" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">40</field>
+            <field name="name">Laydown area (m²)</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_storage_5" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">50</field>
+            <field name="name">Storage conditions</field>
+            <field name="answer_type">multi_selection</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="selection_options">covered
+outdoor
+dry
+refrigerated
+controlled</field>
+        </record>
+        <record id="oa_q_storage_6" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">60</field>
+            <field name="name">Storage start date</field>
+            <field name="answer_type">date</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_storage_7" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">70</field>
+            <field name="name">Storage end date</field>
+            <field name="answer_type">date</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_storage_8" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">80</field>
+            <field name="name">Crew-welfare cabins / tents / restrooms being brought</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_storage_9" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">90</field>
+            <field name="name">Security / access requirements</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_storage_10" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_storage"/>
+            <field name="sequence">100</field>
+            <field name="name">MDLBEAST support required?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_sec_crew" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">60</field>
+            <field name="code">crew</field>
+            <field name="name">Staffing and Crew</field>
+            <field name="owner_team">travel</field>
+            <field name="repeatable" eval="True"/>
+            <field name="allow_not_applicable" eval="True"/>
+            <field name="instructions">One row per job title or crew category.</field>
+        </record>
+        <record id="oa_q_crew_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_crew"/>
+            <field name="sequence">10</field>
+            <field name="name">Crew rows (one per job title/category)</field>
+            <field name="answer_type">table</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_col_crew_1_1" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">10</field>
+            <field name="name">Job Title or Category</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_crew_1_2" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">20</field>
+            <field name="name">Locality</field>
+            <field name="column_type">selection</field>
+            <field name="required" eval="True"/>
+            <field name="selection_options">Riyadh local
+KSA regional
+international</field>
+        </record>
+        <record id="oa_col_crew_1_3" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">30</field>
+            <field name="name">Crew Quantity</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_crew_1_4" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">40</field>
+            <field name="name">Onsite Start Date</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_crew_1_5" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">50</field>
+            <field name="name">Onsite End Date</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_crew_1_6" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">60</field>
+            <field name="name">Visa Quantity</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_crew_1_7" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">70</field>
+            <field name="name">Flight Quantity</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_crew_1_8" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">80</field>
+            <field name="name">Airport Transfer Quantity</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_crew_1_9" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">90</field>
+            <field name="name">Single Hotel Room Quantity</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_crew_1_10" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">100</field>
+            <field name="name">Shared Hotel Room Quantity</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_crew_1_11" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">110</field>
+            <field name="name">Origin (if relevant)</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_crew_1_12" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_crew_1"/>
+            <field name="sequence">120</field>
+            <field name="name">Notes</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_sec_transport" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">70</field>
+            <field name="code">transport</field>
+            <field name="name">Local Transport</field>
+            <field name="owner_team">transport</field>
+            <field name="repeatable" eval="False"/>
+            <field name="allow_not_applicable" eval="True"/>
+            <field name="instructions">Shuttles, private vehicles and VAPP passes for your crew.</field>
+        </record>
+        <record id="oa_q_transport_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_transport"/>
+            <field name="sequence">10</field>
+            <field name="name">Will the Supplier provide its own shuttles?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_transport_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_transport"/>
+            <field name="sequence">20</field>
+            <field name="name">Shuttle Vehicle Quantity (VAPP passes)</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_transport_3" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_transport"/>
+            <field name="sequence">30</field>
+            <field name="name">Private Vehicle Quantity (VAPP passes)</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_transport_4" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_transport"/>
+            <field name="sequence">40</field>
+            <field name="name">Onsite Start Date</field>
+            <field name="answer_type">date</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_transport_5" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_transport"/>
+            <field name="sequence">50</field>
+            <field name="name">Onsite End Date</field>
+            <field name="answer_type">date</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_transport_6" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_transport"/>
+            <field name="sequence">60</field>
+            <field name="name">Approximate Daily Arrival Time</field>
+            <field name="answer_type">time</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_transport_7" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_transport"/>
+            <field name="sequence">70</field>
+            <field name="name">Approximate Daily Departure Time</field>
+            <field name="answer_type">time</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_transport_8" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_transport"/>
+            <field name="sequence">80</field>
+            <field name="name">Passenger / crew quantity</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_transport_9" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_transport"/>
+            <field name="sequence">90</field>
+            <field name="name">MDLBEAST support required?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_sec_catering" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">80</field>
+            <field name="code">catering</field>
+            <field name="name">Catering</field>
+            <field name="owner_team">catering</field>
+            <field name="repeatable" eval="True"/>
+            <field name="allow_not_applicable" eval="True"/>
+            <field name="instructions">One row per crew group needing meals onsite.</field>
+        </record>
+        <record id="oa_q_catering_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_catering"/>
+            <field name="sequence">10</field>
+            <field name="name">Will Crew require Catering?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_catering_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_catering"/>
+            <field name="sequence">20</field>
+            <field name="name">Crew groups</field>
+            <field name="answer_type">table</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_catering_1"/>
+            <field name="condition_answer">yes</field>
+        </record>
+        <record id="oa_col_catering_2_1" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">10</field>
+            <field name="name">Crew group</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_catering_2_2" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">20</field>
+            <field name="name">Crew Quantity</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_catering_2_3" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">30</field>
+            <field name="name">Shift Start Time</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_catering_2_4" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">40</field>
+            <field name="name">Shift End Time</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_catering_2_5" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">50</field>
+            <field name="name">Onsite Start Date</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_catering_2_6" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">60</field>
+            <field name="name">Onsite End Date</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_catering_2_7" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">70</field>
+            <field name="name">Estimated Lunch Meals Per Day</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_catering_2_8" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">80</field>
+            <field name="name">Estimated Dinner Meals Per Day</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_catering_2_9" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">90</field>
+            <field name="name">Breakfast meals per day (if applicable)</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_catering_2_10" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">100</field>
+            <field name="name">Late-night meals per day (if applicable)</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_catering_2_11" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_catering_2"/>
+            <field name="sequence">110</field>
+            <field name="name">Notes</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_q_catering_3" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_catering"/>
+            <field name="sequence">30</field>
+            <field name="name">Dietary requirements</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_catering_4" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_catering"/>
+            <field name="sequence">40</field>
+            <field name="name">MDLBEAST catering required?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_sec_onsite" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">90</field>
+            <field name="code">onsite</field>
+            <field name="name">Onsite Operations</field>
+            <field name="owner_team">event_ops</field>
+            <field name="repeatable" eval="False"/>
+            <field name="allow_not_applicable" eval="True"/>
+            <field name="instructions">Cabins, workspace, radios, buggies and bikes your operation needs.</field>
+        </record>
+        <record id="oa_q_onsite_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">10</field>
+            <field name="name">Will the Supplier provide its own operational resources?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">20</field>
+            <field name="name">Cabin Requirements</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_3" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">30</field>
+            <field name="name">Workspace / Desk Quantity</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_4" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">40</field>
+            <field name="name">Radio Quantity</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_5" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">50</field>
+            <field name="name">Radio Speaker-Mic Quantity</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_6" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">60</field>
+            <field name="name">Radio Earpiece Quantity</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_7" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">70</field>
+            <field name="name">Radio Battery-Charging-Bank Quantity</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_8" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">80</field>
+            <field name="name">Buggy Type and Quantity</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_9" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">90</field>
+            <field name="name">Bike Quantity</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_10" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">100</field>
+            <field name="name">Required from</field>
+            <field name="answer_type">date</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_11" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">110</field>
+            <field name="name">Required until</field>
+            <field name="answer_type">date</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+        </record>
+        <record id="oa_q_onsite_12" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_onsite"/>
+            <field name="sequence">120</field>
+            <field name="name">MDLBEAST support required?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_sec_plant" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">100</field>
+            <field name="code">plant</field>
+            <field name="name">Plant and Heavy Equipment</field>
+            <field name="owner_team">site_ops</field>
+            <field name="repeatable" eval="True"/>
+            <field name="allow_not_applicable" eval="True"/>
+            <field name="instructions">One row per operational task or machine. If you cannot identify the machine, describe the task — Site Operations confirms the equipment.</field>
+        </record>
+        <record id="oa_q_plant_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_plant"/>
+            <field name="sequence">10</field>
+            <field name="name">Will the Supplier provide its own transport/equipment resources?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_plant_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_plant"/>
+            <field name="sequence">20</field>
+            <field name="name">Plant / equipment rows</field>
+            <field name="answer_type">table</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_plant_1"/>
+            <field name="condition_answer">yes</field>
+        </record>
+        <record id="oa_col_plant_2_1" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">10</field>
+            <field name="name">Operational task</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_plant_2_2" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">20</field>
+            <field name="name">Plant / Machine Quantity</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_plant_2_3" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">30</field>
+            <field name="name">Plant / Machine Description</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_plant_2_4" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">40</field>
+            <field name="name">Required capacity / weight / reach</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_plant_2_5" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">50</field>
+            <field name="name">Onsite Start Date</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_plant_2_6" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">60</field>
+            <field name="name">Onsite End Date</field>
+            <field name="column_type">date</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_plant_2_7" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">70</field>
+            <field name="name">Crew Licensed to Operate?</field>
+            <field name="column_type">boolean</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_plant_2_8" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">80</field>
+            <field name="name">Operators Required?</field>
+            <field name="column_type">boolean</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_plant_2_9" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">90</field>
+            <field name="name">Shifts</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_plant_2_10" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">100</field>
+            <field name="name">Mobilization location</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_plant_2_11" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_plant_2"/>
+            <field name="sequence">110</field>
+            <field name="name">Notes / certifications</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_sec_insurance" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">110</field>
+            <field name="code">insurance</field>
+            <field name="name">Insurance</field>
+            <field name="owner_team">risk_legal</field>
+            <field name="repeatable" eval="False"/>
+            <field name="allow_not_applicable" eval="False"/>
+            <field name="instructions">Your policies and coverage evidence. Compliance only unless MDLBEAST must obtain additional coverage.</field>
+        </record>
+        <record id="oa_q_insurance_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_insurance"/>
+            <field name="sequence">10</field>
+            <field name="name">General Liability insurance held?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_insurance_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_insurance"/>
+            <field name="sequence">20</field>
+            <field name="name">General Liability coverage amount</field>
+            <field name="answer_type">number</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_insurance_3" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_insurance"/>
+            <field name="sequence">30</field>
+            <field name="name">Workers' Compensation held?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_insurance_4" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_insurance"/>
+            <field name="sequence">40</field>
+            <field name="name">Vehicle Insurance held?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_insurance_5" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_insurance"/>
+            <field name="sequence">50</field>
+            <field name="name">Other scope-specific insurance</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_insurance_6" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_insurance"/>
+            <field name="sequence">60</field>
+            <field name="name">Policy evidence (attach)</field>
+            <field name="answer_type">attachment</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_insurance_7" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_insurance"/>
+            <field name="sequence">70</field>
+            <field name="name">Earliest policy expiry</field>
+            <field name="answer_type">date</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_sec_hse" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">120</field>
+            <field name="code">hse</field>
+            <field name="name">Health and Safety</field>
+            <field name="owner_team">hse</field>
+            <field name="repeatable" eval="False"/>
+            <field name="allow_not_applicable" eval="False"/>
+            <field name="instructions">Your HSE officer and the high-risk activities in your scope.</field>
+        </record>
+        <record id="oa_q_hse_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">10</field>
+            <field name="name">Supplier HSE officer name / contact</field>
+            <field name="answer_type">text</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_hse_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">20</field>
+            <field name="name">Work at height?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_hse_3" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">30</field>
+            <field name="name">Night work after 19:00?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_hse_4" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">40</field>
+            <field name="name">Welding / hot work?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_hse_5" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">50</field>
+            <field name="name">Pyrotechnics?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_hse_6" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">60</field>
+            <field name="name">Supplier fire suppression?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_hse_7" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">70</field>
+            <field name="name">Electrical works?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_hse_8" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">80</field>
+            <field name="name">Crane / heavy plant use?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_hse_9" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">90</field>
+            <field name="name">Supplier PPE provided?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_hse_10" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_hse"/>
+            <field name="sequence">100</field>
+            <field name="name">Evidence (attach)</field>
+            <field name="answer_type">attachment</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_sec_additional" model="beast.addendum.section">
+            <field name="addendum_id" ref="oa_std_v2"/>
+            <field name="sequence">130</field>
+            <field name="code">additional</field>
+            <field name="name">Additional Information</field>
+            <field name="owner_team">procurement</field>
+            <field name="repeatable" eval="True"/>
+            <field name="allow_not_applicable" eval="True"/>
+            <field name="instructions">Anything else required to complete the scope, one line per requirement.</field>
+        </record>
+        <record id="oa_q_additional_1" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_additional"/>
+            <field name="sequence">10</field>
+            <field name="name">Are there additional requests required to complete the scope?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="clarify_on_unsure" eval="True"/>
+        </record>
+        <record id="oa_q_additional_2" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_additional"/>
+            <field name="sequence">20</field>
+            <field name="name">Is additional information needed to answer any item accurately?</field>
+            <field name="answer_type">yes_no_unsure</field>
+            <field name="required" eval="True"/>
+            <field name="cost_relevant" eval="False"/>
+        </record>
+        <record id="oa_q_additional_3" model="beast.addendum.typed.question">
+            <field name="section_id" ref="oa_sec_additional"/>
+            <field name="sequence">30</field>
+            <field name="name">Additional requirement lines</field>
+            <field name="answer_type">table</field>
+            <field name="required" eval="False"/>
+            <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_additional_1"/>
+            <field name="condition_answer">yes</field>
+        </record>
+        <record id="oa_col_additional_3_1" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_additional_3"/>
+            <field name="sequence">10</field>
+            <field name="name">Requirement</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="True"/>
+        </record>
+        <record id="oa_col_additional_3_2" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_additional_3"/>
+            <field name="sequence">20</field>
+            <field name="name">Reason</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_additional_3_3" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_additional_3"/>
+            <field name="sequence">30</field>
+            <field name="name">Quantity (if known)</field>
+            <field name="column_type">number</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_additional_3_4" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_additional_3"/>
+            <field name="sequence">40</field>
+            <field name="name">Dates (if known)</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+        <record id="oa_col_additional_3_5" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_additional_3"/>
+            <field name="sequence">50</field>
+            <field name="name">MDLBEAST support</field>
+            <field name="column_type">selection</field>
+            <field name="required" eval="False"/>
+            <field name="selection_options">yes
+no
+unsure</field>
+        </record>
+        <record id="oa_col_additional_3_6" model="beast.addendum.table.column">
+            <field name="question_id" ref="oa_q_additional_3"/>
+            <field name="sequence">60</field>
+            <field name="name">Notes</field>
+            <field name="column_type">text</field>
+            <field name="required" eval="False"/>
+        </record>
+
+        <!-- the Cleaning day-one applicability package -->
+        <record id="event_profile_major_festival" model="beast.event.profile">
+            <field name="name">Major Festival</field>
+            <field name="code">FEST-MAJOR</field>
+        </record>
+        <record id="applicability_festival_cleaning" model="beast.addendum.applicability">
+            <field name="profile_id" ref="event_profile_major_festival"/>
+            <field name="spend_pool_id" ref="beast_proc_core.sp_d07_c3"/>
+            <field name="required" eval="True"/>
+            <field name="addendum_code">OA-STD</field>
+        </record>
+    </data>
+
+    <!-- OUTSIDE noupdate: runs on every upgrade (idempotent) — inside
+         the noupdate block the loader skips function tags on -u, so a
+         fresh seed would stay draft forever -->
+    <function model="beast.operational.addendum" name="_publish_seed"
+              eval="['beast_proc_tender.oa_std_v2']"/>
+</odoo>
