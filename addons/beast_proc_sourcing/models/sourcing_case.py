@@ -806,6 +806,10 @@ class BeastSourcingCase(models.Model):
         self.beast_audit(
             'SRC-STRATEGY-APPROVE', new_value=self.selected_route,
             reason=_('Sourcing strategy approved: %s.') % route_label)
+        if self.selected_route == 'framework_calloff':
+            # R3.2: covered lines execute as call-offs; exceptions and
+            # uncovered lines continue the normal route (MSA spec §4/§5)
+            self._execute_framework_calloff()
         self.write({'state': 'completed'})
         pr = self.pr_id
         instance = pr.beast_instance_id
@@ -828,3 +832,71 @@ class BeastSourcingCase(models.Model):
                                    % self.env.user.name)
             rec.write({'state': 'cancelled'})
         return True
+
+    # ------------------------------------------------------------------
+    # R3.2 — framework call-off execution (MSA spec §4/§5)
+    # ------------------------------------------------------------------
+    def _execute_framework_calloff(self):
+        """Split the PR's lines by live coverage: resolvable lines group
+        into ONE call-off per framework (consolidation §5); lines whose
+        item has coverage rows that no longer resolve raise the spec's
+        'MSA coverage exception — Procurement review required' and stay
+        on the normal route; plain uncovered lines simply continue
+        normal sourcing. The requester keeps one PR throughout."""
+        self.ensure_one()
+        pr = self.pr_id
+        Coverage = self.env['beast.framework.coverage']
+        CovItem = self.env['beast.framework.coverage.item']
+        Calloff = self.env['beast.framework.calloff']
+        by_coverage = {}
+        exceptions = []
+        for line in pr.line_ids:
+            item = line.catalogue_item_id
+            if not item:
+                continue  # describe-what-I-need: normal route
+            cov_line, reasons = Coverage.resolve_item_coverage(
+                item, company=pr.company_id, qty=line.quantity,
+                event=pr.event_id)
+            if cov_line:
+                by_coverage.setdefault(cov_line.coverage_id, []).append(
+                    (line, cov_line))
+            elif CovItem.with_context(active_test=False).search_count(
+                    [('catalogue_item_id', '=', item.id)]):
+                # it LOOKS contracted but does not resolve — the spec's
+                # named exception, then the normal route
+                exceptions.append((line, reasons))
+        calloffs = Calloff.browse()
+        for coverage, pairs in by_coverage.items():
+            calloff = Calloff.create({
+                'pr_id': pr.id,
+                'sourcing_case_id': self.id,
+                'coverage_id': coverage.id,
+                'line_ids': [(0, 0, {
+                    'pr_line_id': line.id,
+                    'coverage_item_line_id': cov_line.id,
+                    'quantity': line.quantity or 1.0,
+                    'unit_price': cov_line.unit_price,
+                }) for line, cov_line in pairs],
+            })
+            calloffs |= calloff
+            calloff._audit(
+                'SRC-CALLOFF-CREATE',
+                reason=_('Call-off %s created from %s against framework '
+                         '%s: %d line(s), commitment %s %s.')
+                % (calloff.reference, pr.reference, coverage.name,
+                   len(pairs), calloff.total_commitment,
+                   calloff.currency_id.name))
+        Exc = self.env.get('beast.exception.register')
+        for line, reasons in exceptions:
+            description = _(
+                'MSA coverage exception — Procurement review required: '
+                'PR line "%s" (%s) has framework coverage that does not '
+                'resolve: %s') % (
+                line.name or line.catalogue_item_id.display_name,
+                pr.reference, '; '.join(reasons))
+            if Exc is not None:
+                Exc.log_exception('other', pr._name, pr.id, description)
+            else:  # register module absent: still never silent
+                pr.beast_audit('SRC-CALLOFF-EXC', reason=description,
+                               guardian_flag=True)
+        return calloffs

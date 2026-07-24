@@ -2,6 +2,13 @@
 <odoo>
     <data noupdate="1">
         <!-- Sourcing case numbering -->
+        <record id="seq_beast_framework_calloff" model="ir.sequence">
+            <field name="name">BEAST PROC Framework Call-off</field>
+            <field name="code">beast.framework.calloff</field>
+            <field name="prefix">CALL/%(year)s/</field>
+            <field name="padding">5</field>
+            <field name="company_id" eval="False"/>
+        </record>
         <record id="seq_beast_sourcing_case" model="ir.sequence">
             <field name="name">BEAST PROC Sourcing Case</field>
             <field name="code">beast.sourcing.case</field>

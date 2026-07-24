@@ -26,6 +26,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'views/sourcing_views.xml',
         'views/pr_sourcing_views.xml',
         'views/framework_coverage_ext_views.xml',
+        'views/framework_calloff_views.xml',
     ],
     'application': False,
     'installable': True,

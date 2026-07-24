@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_framework_calloff_tree" model="ir.ui.view">
+        <field name="name">beast.framework.calloff.tree</field>
+        <field name="model">beast.framework.calloff</field>
+        <field name="arch" type="xml">
+            <tree decoration-muted="state == 'cancelled'"
+                  decoration-success="state == 'po_created'">
+                <field name="reference"/>
+                <field name="pr_id"/>
+                <field name="coverage_id"/>
+                <field name="vendor_profile_id"/>
+                <field name="event_id" optional="show"/>
+                <field name="total_commitment" sum="Committed"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="state" widget="badge"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_framework_calloff_form" model="ir.ui.view">
+        <field name="name">beast.framework.calloff.form</field>
+        <field name="model">beast.framework.calloff</field>
+        <field name="arch" type="xml">
+            <form string="Framework Call-off">
+                <header>
+                    <button name="action_confirm" type="object"
+                            string="Confirm" class="btn-primary"
+                            states="draft"
+                            confirm="Confirm this call-off? The contracted commitment is consumed from the framework ceiling."/>
+                    <button name="action_cancel" type="object"
+                            string="Cancel" states="draft,confirmed"
+                            confirm="Cancel this call-off? A confirmed commitment is returned to the framework headroom."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,confirmed,po_created"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Source">
+                            <field name="pr_id"/>
+                            <field name="sourcing_case_id"/>
+                            <field name="event_id"/>
+                        </group>
+                        <group string="Framework">
+                            <field name="coverage_id"/>
+                            <field name="vendor_profile_id"/>
+                            <field name="total_commitment"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <field name="line_ids">
+                        <tree>
+                            <field name="pr_line_id"/>
+                            <field name="coverage_item_line_id"/>
+                            <field name="quantity"/>
+                            <field name="unit_price"/>
+                            <field name="commitment" sum="Committed"/>
+                            <field name="currency_id" invisible="1"/>
+                        </tree>
+                    </field>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_framework_calloff" model="ir.actions.act_window">
+        <field name="name">Framework Call-offs</field>
+        <field name="res_model">beast.framework.calloff</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No call-offs yet</p>
+            <p>Covered catalogue lines execute here after strategy
+               approval on the framework call-off route: contracted
+               prices, ceiling consumption, and a draft PO after the
+               mandatory gates.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_framework_calloffs"
+              name="Framework Call-offs"
+              parent="beast_proc_sourcing.menu_beast_sourcing"
+              action="action_beast_framework_calloff" sequence="30"
+              groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_category_manager,beast_proc_core.group_role_head_procurement,beast_proc_core.group_role_guardian,beast_proc_core.group_beast_admin"/>
+</odoo>
