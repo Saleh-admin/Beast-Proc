@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_buy_wizard_form" model="ir.ui.view">
+        <field name="name">beast.buy.wizard.form</field>
+        <field name="model">beast.buy.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Buy Something">
+                <field name="step" widget="statusbar" readonly="1"/>
+                <group attrs="{'invisible': [('step', '!=', 'need')]}">
+                    <group string="What do you need?">
+                        <field name="entry_choice" widget="radio"/>
+                        <field name="event_id"
+                               attrs="{'invisible': [('entry_choice', '!=', 'event')],
+                                       'required': [('entry_choice', '=', 'event'), ('step', '=', 'need')]}"/>
+                    </group>
+                    <group string="The need">
+                        <field name="description"/>
+                        <field name="catalogue_item_id"
+                               attrs="{'invisible': [('entry_choice', '=', 'new_item')]}"/>
+                        <field name="spend_pool_id"
+                               attrs="{'invisible': [('catalogue_item_id', '!=', False)]}"/>
+                        <field name="quantity"/>
+                        <field name="uom_id"/>
+                        <field name="price_estimate"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="need_date"/>
+                        <field name="delivery_location"/>
+                    </group>
+                    <group string="Why" colspan="2">
+                        <field name="justification" nolabel="1"
+                               placeholder="Why the business needs it and what happens without it..."/>
+                    </group>
+                </group>
+                <group attrs="{'invisible': [('step', '!=', 'supplier')]}">
+                    <group string="Supplier context">
+                        <field name="existing_supplier_id"/>
+                        <field name="supplier_helped_define"/>
+                        <field name="single_capable"/>
+                        <field name="recurring_need"/>
+                        <field name="subcontracting_expected"/>
+                    </group>
+                    <group>
+                        <div class="text-muted" colspan="2">These answers
+                            inform the controls Procurement applies. They
+                            never bypass the recommended method.</div>
+                    </group>
+                </group>
+                <group attrs="{'invisible': [('step', '!=', 'review')]}">
+                    <group string="Review">
+                        <field name="preview_pool" string="Classification"/>
+                        <field name="preview_gl" string="Financial coding"/>
+                        <field name="preview_coverage" string="Frameworks"
+                               attrs="{'invisible': [('preview_coverage', '=', False)]}"/>
+                    </group>
+                    <group string="What happens next" colspan="2">
+                        <field name="preview_playbook" nolabel="1" readonly="1"/>
+                        <field name="preview_notes" nolabel="1" readonly="1"
+                               attrs="{'invisible': [('preview_notes', '=', False)]}"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_back" type="object" string="Back"
+                            attrs="{'invisible': [('step', '=', 'need')]}"/>
+                    <button name="action_next" type="object" string="Next"
+                            class="btn-primary"
+                            attrs="{'invisible': [('step', '=', 'review')]}"/>
+                    <button name="action_create_request" type="object"
+                            string="Create Request" class="btn-primary"
+                            attrs="{'invisible': [('step', '!=', 'review')]}"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_buy_wizard" model="ir.actions.act_window">
+        <field name="name">Buy Something</field>
+        <field name="res_model">beast.buy.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+</odoo>

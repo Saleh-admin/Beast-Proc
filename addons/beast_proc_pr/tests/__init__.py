@@ -11,3 +11,4 @@ from . import test_workflow_route
 from . import test_emergency_request
 from . import test_line_classification
 from . import test_budget_allocation
+from . import test_buy_wizard

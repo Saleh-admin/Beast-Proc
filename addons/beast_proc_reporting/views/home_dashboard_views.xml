@@ -29,7 +29,7 @@
                     <separator string="Workspaces"/>
                     <div class="o_beast_quicknav" name="quicknav">
                         <button type="action"
-                                name="%(beast_proc_pr.action_zpr01)d"
+                                name="%(beast_proc_pr.action_beast_buy_wizard)d"
                                 class="o_beast_tile">
                             <i class="fa fa-plus-circle" role="img"
                                aria-label="Buy Something"/>
