@@ -2021,6 +2021,24 @@ class BeastProcRequestLine(models.Model):
     # R1.2 — line classification (classification-first intake)
     # ------------------------------------------------------------------
     @api.model
+    def _backfill_line_classification(self):
+        """R1.6 (decision D3): populate line classifications for existing
+        records using DETERMINISTIC evidence only — the catalogue item's
+        classification. Lines with no item are NOT guessed (not even from
+        the header pool): they stay unclassified and form the review
+        queue. Returns (backfilled, review_queue)."""
+        unclassified = self.search([('spend_pool_id', '=', False)])
+        backfilled = self.browse()
+        for line in unclassified:
+            pool = self._item_supplied_pool(line.catalogue_item_id)
+            if pool:
+                line.write({'spend_pool_id': pool.id})
+                backfilled |= line
+        review = (unclassified - backfilled).filtered(
+            lambda l: not l.spend_pool_id)
+        return backfilled, review
+
+    @api.model
     def _item_supplied_pool(self, item):
         """The classification a catalogue item supplies to its line."""
         return item and item.suggested_spend_pool_id or False

@@ -164,3 +164,72 @@ class TestAllocationReservation(TestBudgetAllocation):
         # were PR-level)
         alloc.write({'source': 'migration'})
         self.pr._assert_allocations_balanced()
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestLegacyMigration(TestBudgetAllocation):
+    """R1.6 — one historic reservation → one migration allocation;
+    deterministic-only classification backfill (decision D3)."""
+
+    def _legacy_reservation(self, state='cleared', with_line=True):
+        vals = {'model_name': self.pr._name, 'res_id': self.pr.id,
+                'amount': 1000.0, 'state': state}
+        if with_line:
+            vals.update({'budget_version_id': self.version.id,
+                         'budget_line_id': self.budget_line.id})
+        return self.env['beast.budget.reservation'].create(vals)
+
+    def test_migration_is_one_to_one_and_idempotent(self):
+        reservation = self._legacy_reservation()
+        migrated = self.Allocation._migrate_legacy_reservations()
+        mine = migrated.filtered(
+            lambda a: a.reservation_id == reservation)
+        self.assertEqual(len(mine), 1)
+        self.assertEqual(mine.source, 'migration')
+        self.assertEqual(mine.state, 'reserved')
+        self.assertEqual(mine.amount, 1000.0)
+        self.assertFalse(mine.request_line_id)   # legacy = PR-level
+        # idempotent: the second run creates nothing for this reservation
+        again = self.Allocation._migrate_legacy_reservations()
+        self.assertFalse(again.filtered(
+            lambda a: a.reservation_id == reservation))
+        # and the migrated ledger passes the balancing gate (legacy shape)
+        self.pr._assert_allocations_balanced()
+
+    def test_consumed_reservation_migrates_consumed(self):
+        reservation = self._legacy_reservation(state='consumed')
+        migrated = self.Allocation._migrate_legacy_reservations()
+        mine = migrated.filtered(
+            lambda a: a.reservation_id == reservation)
+        self.assertEqual(mine.state, 'consumed')
+        self.assertEqual(mine.consumed_amount, 1000.0)
+
+    def test_lineless_and_inactive_reservations_stay_legacy(self):
+        external = self._legacy_reservation(with_line=False)
+        released = self._legacy_reservation()
+        released.write({'state': 'released'})
+        migrated = self.Allocation._migrate_legacy_reservations()
+        self.assertFalse(migrated.filtered(
+            lambda a: a.reservation_id in (external | released)))
+
+    def test_classification_backfill_is_deterministic_only(self):
+        pool = self.env.ref('beast_proc_core.spend_pool_high')
+        item = self.env['beast.catalogue.item'].sudo().create({
+            'name': 'R16 Item', 'suggested_spend_pool_id': pool.id})
+        catalogued = self.env['beast.proc.request'].create({
+            'context_type': 'corporate',
+            'line_ids': [(0, 0, {'name': 'catalogued', 'quantity': 1.0})]})
+        # bypass the R1.2 server-side supply to simulate a legacy line
+        self.env.cr.execute(
+            'UPDATE beast_proc_request_line SET catalogue_item_id = %s '
+            'WHERE id = %s', (item.id, catalogued.line_ids.id))
+        catalogued.line_ids.invalidate_cache()
+        described = self.env['beast.proc.request'].create({
+            'context_type': 'corporate',
+            'line_ids': [(0, 0, {'name': 'described', 'quantity': 1.0})]})
+        backfilled, review = self.env[
+            'beast.proc.request.line']._backfill_line_classification()
+        self.assertIn(catalogued.line_ids, backfilled)
+        self.assertEqual(catalogued.line_ids.spend_pool_id, pool)
+        self.assertIn(described.line_ids, review)   # never guessed
+        self.assertFalse(described.line_ids.spend_pool_id)

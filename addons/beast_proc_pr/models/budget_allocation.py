@@ -293,6 +293,55 @@ class BeastBudgetAllocation(models.Model):
         return True
 
     # ------------------------------------------------------------------
+    # Historic migration (R1.6 — handoff §8.2 strategy 5)
+    # ------------------------------------------------------------------
+    @api.model
+    def _migrate_legacy_reservations(self):
+        """One historic ACTIVE reservation → exactly one allocation
+        (``source='migration'``, PR-level — legacy reservations knew no
+        line). Idempotent: an already-backed reservation is skipped.
+
+        Deliberately NOT migrated:
+        * provisional/external-mode reservations (they carry no budget
+          line — the ledger has nothing to anchor them to; the balancing
+          gate ignores allocation-less requests, so they stay valid in
+          the legacy shape);
+        * draft and released reservations (no committed funding to
+          ledger)."""
+        Reservation = self.env['beast.budget.reservation']
+        Request = self.env['beast.proc.request']
+        candidates = Reservation.search([
+            ('model_name', '=', 'beast.proc.request'),
+            ('state', 'in', ('cleared', 'consumed')),
+            ('budget_line_id', '!=', False),
+        ])
+        migrated = self.browse()
+        for res in candidates:
+            if self.search_count([('reservation_id', '=', res.id)]):
+                continue
+            request = Request.browse(res.res_id)
+            if not request.exists():
+                continue
+            migrated |= self.create({
+                'request_id': request.id,
+                'budget_version_id': res.budget_version_id.id,
+                'budget_line_id': res.budget_line_id.id,
+                'company_id': res.company_id.id
+                or self.env.company.id,
+                'currency_id': res.currency_id.id,
+                'amount': res.amount,
+                'state': 'consumed' if res.state == 'consumed'
+                else 'reserved',
+                'consumed_amount': res.amount
+                if res.state == 'consumed' else 0.0,
+                'reservation_id': res.id,
+                'source': 'migration',
+                'notes': _('Migrated from the legacy single-reservation '
+                           'shape (R1.6).'),
+            })
+        return migrated
+
+    # ------------------------------------------------------------------
     # Ledger sums (the R1.5 gate + reporting consume these)
     # ------------------------------------------------------------------
     @api.model

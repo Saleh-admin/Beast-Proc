@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'BEAST PROC Purchase Requests',
-    'version': '14.0.1.1.0',
+    'version': '14.0.1.2.0',
     'category': 'BEAST PROC',
     'summary': 'PR header/lines, Corporate/Event context, catalogue selection, smart questions, dimension capture, submission snapshot (flow 9.1, ZPR01/04/05)',
     'description': """
