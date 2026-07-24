@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R3.2b — the call-off anchor on the PO control -->
+    <record id="view_beast_po_control_form_calloff" model="ir.ui.view">
+        <field name="name">beast.po.control.form.calloff</field>
+        <field name="model">beast.po.control</field>
+        <field name="inherit_id" ref="beast_proc_po.view_beast_po_control_form"/>
+        <field name="arch" type="xml">
+            <field name="award_id" position="after">
+                <field name="calloff_id"
+                       attrs="{'readonly': [('state', '!=', 'draft')],
+                               'invisible': [('calloff_id', '=', False), ('award_id', '!=', False)]}"/>
+            </field>
+        </field>
+    </record>
+</odoo>

@@ -30,6 +30,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'beast_proc_core',
         'beast_proc_contract',      # check_po_gate (signature gate, CTR-001)
         'beast_proc_budget',        # reservation consume at PO creation
+        'beast_proc_sourcing',      # R3.2: framework call-off anchor
         'purchase',
         'purchase_approvals_flow',  # legacy PO approval being decommissioned (R-003)
         'purchase_order_revision',  # amendment mechanism (flow 9.15, R-003)
@@ -40,6 +41,7 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
         'security/po_security.xml',
         'data/po_data.xml',
         'views/po_views.xml',
+        'views/po_calloff_views.xml',
         'views/po_change_views.xml',
         'views/pr_postaward_views.xml',
         'views/portal_templates.xml',

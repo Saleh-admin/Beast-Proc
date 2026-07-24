@@ -96,10 +96,12 @@ class BeastPoControl(models.Model):
     reference = fields.Char(readonly=True, copy=False, index=True,
                             help="Assigned from the POC/ sequence at creation.")
     award_id = fields.Many2one(
-        'beast.award', string='Award', required=True, ondelete='restrict',
+        'beast.award', string='Award', ondelete='restrict',
         index=True, tracking=True,
         help="The approved award this PO executes (flow 9.13 entry "
-             "criteria: award approved + contract gate passed).")
+             "criteria: award approved + contract gate passed). R3.2: a "
+             "framework call-off control carries calloff_id INSTEAD — "
+             "the anchor constraint enforces exactly one.")
     pr_id = fields.Many2one(
         related='award_id.pr_id', store=True, readonly=True,
         string='Purchase Request')
@@ -275,22 +277,15 @@ class BeastPoControl(models.Model):
     def _readiness_results(self):
         """Evaluate every readiness check. Returns
         ``[(code, name, ok, note)]`` — pure evaluation, no side effects
-        beyond the CTR-GATE-CHECK audit the contract gate itself logs."""
+        beyond the CTR-GATE-CHECK audit the contract gate itself logs.
+        Anchor-specific rows (AWARD/GATE/VENDOR/PRICE/NO_BLOCKERS) come
+        from overridable builders so the R3.2 call-off anchor swaps its
+        own judgement in without touching the PR-based rows."""
         self.ensure_one()
         pr = self.pr_id
         results = []
-
-        # AWARD — the award must be DoA-approved (entry criteria)
-        award_ok = self.award_id.state == 'approved'
-        results.append((
-            'AWARD', dict(READINESS_CODES)['AWARD'], award_ok,
-            _('Award %s is %s.') % (self.award_id.reference,
-                                    self.award_id.state)))
-
-        # GATE — signed-contract-before-PO (protected invariant, CTR-001
-        # raised by the caller at confirm; here it is a checklist row)
-        ok, reason = self.env['beast.contract.index'].check_po_gate(pr)
-        results.append(('GATE', dict(READINESS_CODES)['GATE'], ok, reason))
+        results.append(self._row_anchor_approved())
+        results.append(self._row_contract_gate())
 
         # BUDGET — a CLEARED reservation must exist for the PR
         reservation = self.env['beast.budget.reservation'].sudo().search([
@@ -306,22 +301,7 @@ class BeastPoControl(models.Model):
             or _('No cleared budget reservation exists for PR %s.')
             % pr.reference))
 
-        # VENDOR — still qualified AND unrestricted (QUO-001 gate)
-        profile = self.award_line_id.vendor_profile_id
-        if not profile:
-            results.append((
-                'VENDOR', dict(READINESS_CODES)['VENDOR'], False,
-                _('The control has no award line / vendor.')))
-        else:
-            try:
-                profile.assert_invitable(reference=self.reference)
-                results.append((
-                    'VENDOR', dict(READINESS_CODES)['VENDOR'], True,
-                    _('Vendor %s is qualified and unrestricted.')
-                    % profile.partner_id.display_name))
-            except BeastProcError as exc:
-                results.append(('VENDOR', dict(READINESS_CODES)['VENDOR'],
-                                False, str(exc)))
+        results.append(self._row_vendor())
 
         # DIMENSIONS — the snapshotted mandatory dimensions must still be
         # set on every PR line (Spec §5.5 propagation starts from the PR
@@ -353,23 +333,7 @@ class BeastPoControl(models.Model):
             or _('All snapshotted mandatory dimensions are set on every '
                  'PR line.')))
 
-        # PRICE — the PO amount aligns with the award line (tolerance %)
-        tolerance = float(self.env['ir.config_parameter'].sudo().get_param(
-            'beast_po.price_tolerance_pct', '0'))
-        awarded = self.award_line_id.amount or 0.0
-        po_amount = self.po_amount_total or 0.0
-        if not self.purchase_order_id or not awarded:
-            results.append((
-                'PRICE', dict(READINESS_CODES)['PRICE'], True,
-                _('No PO/award value to align yet — checked again at '
-                  'confirmation.')))
-        else:
-            drift = abs(po_amount - awarded) / awarded * 100.0
-            results.append((
-                'PRICE', dict(READINESS_CODES)['PRICE'],
-                drift <= tolerance + 1e-9,
-                _('PO %s vs award %s (drift %.2f%%, tolerance %.2f%%).')
-                % (po_amount, awarded, drift, tolerance)))
+        results.append(self._row_price_alignment())
 
         # DATES — the PR need date exists and is not in the past
         today = fields.Date.context_today(self)
@@ -402,31 +366,95 @@ class BeastPoControl(models.Model):
             % ', '.join(capex_missing)
             or _('No capex line, or every capex line is complete.')))
 
+        results.append(self._row_no_blockers())
+        return results
+
+    # ---- anchor-specific readiness builders (overridable — R3.2) ------
+    def _anchor_task_pairs(self):
+        """(model, id) pairs whose open evidence-mandated tasks block
+        issuance — the PR plus the anchor transaction(s)."""
+        self.ensure_one()
+        pr = self.pr_id
+        pairs = [(pr._name, pr.id)]
+        if self.award_id:
+            pairs.append(('beast.award', self.award_id.id))
+            committee = self.award_id.evaluation_id.sudo().committee_id
+            if committee:
+                pairs.append((committee._name, committee.id))
+        return pairs
+
+    def _row_anchor_approved(self):
+        # AWARD — the award must be DoA-approved (entry criteria)
+        award_ok = self.award_id.state == 'approved'
+        return ('AWARD', dict(READINESS_CODES)['AWARD'], award_ok,
+                _('Award %s is %s.') % (self.award_id.reference,
+                                        self.award_id.state))
+
+    def _row_contract_gate(self):
+        # GATE — signed-contract-before-PO (protected invariant, CTR-001
+        # raised by the caller at confirm; here it is a checklist row)
+        ok, reason = self.env['beast.contract.index'].check_po_gate(
+            self.pr_id)
+        return ('GATE', dict(READINESS_CODES)['GATE'], ok, reason)
+
+    def _row_vendor(self):
+        # VENDOR — still qualified AND unrestricted (QUO-001 gate)
+        profile = self.award_line_id.vendor_profile_id
+        if not profile:
+            return ('VENDOR', dict(READINESS_CODES)['VENDOR'], False,
+                    _('The control has no award line / vendor.'))
+        try:
+            profile.assert_invitable(reference=self.reference)
+            return ('VENDOR', dict(READINESS_CODES)['VENDOR'], True,
+                    _('Vendor %s is qualified and unrestricted.')
+                    % profile.partner_id.display_name)
+        except BeastProcError as exc:
+            return ('VENDOR', dict(READINESS_CODES)['VENDOR'], False,
+                    str(exc))
+
+    def _po_alignment_baseline(self):
+        """The value the generated PO must align to (award line amount;
+        the call-off anchor overrides with the contracted commitment)."""
+        self.ensure_one()
+        return self.award_line_id.amount or 0.0
+
+    def _row_price_alignment(self):
+        # PRICE — the PO amount aligns with the anchor value (tolerance %)
+        tolerance = float(self.env['ir.config_parameter'].sudo().get_param(
+            'beast_po.price_tolerance_pct', '0'))
+        awarded = self._po_alignment_baseline()
+        po_amount = self.po_amount_total or 0.0
+        if not self.purchase_order_id or not awarded:
+            return ('PRICE', dict(READINESS_CODES)['PRICE'], True,
+                    _('No PO/award value to align yet — checked again at '
+                      'confirmation.'))
+        drift = abs(po_amount - awarded) / awarded * 100.0
+        return ('PRICE', dict(READINESS_CODES)['PRICE'],
+                drift <= tolerance + 1e-9,
+                _('PO %s vs award %s (drift %.2f%%, tolerance %.2f%%).')
+                % (po_amount, awarded, drift, tolerance))
+
+    def _row_no_blockers(self):
         # NO_BLOCKERS — no open blocking (evidence-mandated) task on the
-        # PR, the AWARD, or its committee (merge plan 4.6: the conditions
-        # tracker gates contract/PO — undischarged committee/DoA
-        # conditions block issuance)
-        pairs = [(pr._name, pr.id), ('beast.award', self.award_id.id)]
-        committee = self.award_id.evaluation_id.sudo().committee_id
-        if committee:
-            pairs.append((committee._name, committee.id))
+        # PR or the anchor (merge plan 4.6: the conditions tracker gates
+        # contract/PO — undischarged committee/DoA conditions block
+        # issuance)
+        pr = self.pr_id
         domain = [('status', 'in', ('open', 'in_progress', 'overdue')),
                   ('evidence_required', '=', True)]
         pair_domain = []
-        for model_name, res_id in pairs:
+        for model_name, res_id in self._anchor_task_pairs():
             clause = ['&', ('model_name', '=', model_name),
                       ('res_id', '=', res_id)]
             pair_domain = (['|'] + pair_domain + clause) if pair_domain \
                 else clause
         blockers = self.env['beast.task'].sudo().search(
             domain + pair_domain)
-        results.append((
-            'NO_BLOCKERS', dict(READINESS_CODES)['NO_BLOCKERS'],
-            not blockers,
-            blockers and _('Open blocking task(s): %s.')
-            % ', '.join(blockers.mapped('name'))
-            or _('No open blocking tasks for PR %s.') % pr.reference))
-        return results
+        return ('NO_BLOCKERS', dict(READINESS_CODES)['NO_BLOCKERS'],
+                not blockers,
+                blockers and _('Open blocking task(s): %s.')
+                % ', '.join(blockers.mapped('name'))
+                or _('No open blocking tasks for PR %s.') % pr.reference)
 
     def action_run_readiness(self):
         """Run (or re-run) the readiness checklist. All rows pass →
@@ -511,6 +539,59 @@ class BeastPoControl(models.Model):
         return self.env['account.tax'].sudo().browse(
             int(raw)).exists()
 
+    def _po_vendor_profile(self):
+        """The vendor the PO binds — from the anchor (award line; the
+        R3.2 call-off anchor overrides with the framework vendor)."""
+        self.ensure_one()
+        return self.award_line_id.vendor_profile_id
+
+    def _po_order_line_vals(self, product, po_taxes, date_planned):
+        """purchase.order.line command list from the frozen anchor
+        content. Award anchor: PR lines aligned to the award value."""
+        self.ensure_one()
+        pr = self.pr_id
+        # Awarded-amount alignment: distribute the award line value
+        # proportionally over the PR line estimates (blocking control
+        # 'PO amounts align award'); estimate-only when no award value.
+        factor = 1.0
+        if self.award_line_id.amount and pr.amount_total:
+            factor = self.award_line_id.amount / pr.amount_total
+        line_vals = []
+        for line in pr.line_ids:
+            # R1.7: the line's classification supplies the technical
+            # product — its L1 domain's hidden fallback (R1.1);
+            # unclassified/legacy lines keep the seeded generic item
+            # (the documented pre-R1 deviation). When catalogue items
+            # later map to products, that mapping slots in FIRST.
+            line_product = (
+                line.spend_pool_id
+                and line.spend_pool_id.effective_fallback_product()
+            ) or product
+            vals = {
+                'product_id': line_product.id,
+                'name': line.name or line.description
+                        or line_product.display_name,
+                'product_qty': line.quantity,
+                'product_uom': line.uom_id.id
+                or line_product.uom_po_id.id,
+                'price_unit': (line.price_estimate or 0.0) * factor,
+                'date_planned': date_planned or fields.Datetime.now(),
+            }
+            if po_taxes:
+                vals['taxes_id'] = [(6, 0, po_taxes.ids)]
+            # DIMENSION WRITE-THROUGH (Spec §5.5 propagation start):
+            # copy analytic levels 1..10 from the PR line to the PO
+            # line — the existing PO→JE propagation then carries them
+            # into the journal entries (R-001, untouched).
+            POLine = self.env['purchase.order.line']
+            for level in range(1, 11):
+                field = 'analytic_account_ids_level_%d' % level
+                if field in POLine._fields and field in line._fields \
+                        and line[field]:
+                    vals[field] = line[field].id
+            line_vals.append((0, 0, vals))
+        return line_vals
+
     def action_create_po(self):
         """Generate the Odoo purchase order from the frozen PR/award
         content — NO approval anything (D9: all approvals completed at PR
@@ -534,7 +615,7 @@ class BeastPoControl(models.Model):
                                       'resolve every failing item.'),
                     reference=rec.reference)
             pr = rec.pr_id
-            profile = rec.award_line_id.vendor_profile_id
+            profile = rec._po_vendor_profile()
             department, fell_back = rec._resolve_department()
             if not department:
                 Error.raise_error(
@@ -557,51 +638,11 @@ class BeastPoControl(models.Model):
             # hardcoded. Empty config => the product/company default applies
             # (none in a bare test DB, so the totals stay untaxed).
             po_taxes = rec._resolve_po_taxes()
-
-            # Awarded-amount alignment: distribute the award line value
-            # proportionally over the PR line estimates (blocking control
-            # 'PO amounts align award'); estimate-only when no award value.
-            factor = 1.0
-            if rec.award_line_id.amount and pr.amount_total:
-                factor = rec.award_line_id.amount / pr.amount_total
-
             date_planned = False
             if pr.need_date:
                 date_planned = fields.Datetime.to_datetime(pr.need_date)
-            line_vals = []
-            for line in pr.line_ids:
-                # R1.7: the line's classification supplies the technical
-                # product — its L1 domain's hidden fallback (R1.1);
-                # unclassified/legacy lines keep the seeded generic item
-                # (the documented pre-R1 deviation). When catalogue items
-                # later map to products, that mapping slots in FIRST.
-                line_product = (
-                    line.spend_pool_id
-                    and line.spend_pool_id.effective_fallback_product()
-                ) or product
-                vals = {
-                    'product_id': line_product.id,
-                    'name': line.name or line.description
-                            or line_product.display_name,
-                    'product_qty': line.quantity,
-                    'product_uom': line.uom_id.id
-                    or line_product.uom_po_id.id,
-                    'price_unit': (line.price_estimate or 0.0) * factor,
-                    'date_planned': date_planned or fields.Datetime.now(),
-                }
-                if po_taxes:
-                    vals['taxes_id'] = [(6, 0, po_taxes.ids)]
-                # DIMENSION WRITE-THROUGH (Spec §5.5 propagation start):
-                # copy analytic levels 1..10 from the PR line to the PO
-                # line — the existing PO→JE propagation then carries them
-                # into the journal entries (R-001, untouched).
-                POLine = self.env['purchase.order.line']
-                for level in range(1, 11):
-                    field = 'analytic_account_ids_level_%d' % level
-                    if field in POLine._fields and field in line._fields \
-                            and line[field]:
-                        vals[field] = line[field].id
-                line_vals.append((0, 0, vals))
+            line_vals = rec._po_order_line_vals(
+                product, po_taxes, date_planned)
 
             po = self.env['purchase.order'].create({
                 'partner_id': profile.partner_id.id,
@@ -631,13 +672,13 @@ class BeastPoControl(models.Model):
             rec.write({'purchase_order_id': po.id, 'state': 'po_created'})
             rec.beast_audit(
                 'PO-CREATED', new_value=po.name,
-                reason=_('PO %s generated from the frozen PR/award content '
-                         '(origin %s, vendor %s, %s line(s), factor %.4f). '
-                         'NO PO approval cycle — all approvals completed '
-                         'at PR level (D9).')
+                reason=_('PO %s generated from the frozen anchor content '
+                         '(origin %s, vendor %s, %s line(s), alignment '
+                         'baseline %s). NO PO approval cycle — all '
+                         'approvals completed at PR level (D9).')
                        % (po.name, pr.reference,
                           profile.partner_id.display_name,
-                          len(line_vals), factor))
+                          len(line_vals), rec._po_alignment_baseline()))
 
             # Budget: the cleared reservation is consumed by the PO
             reservation = self.env['beast.budget.reservation'].sudo().search([
