@@ -19,12 +19,21 @@ magnitude. This document is the authoritative register until N5 resolves.
 
 ## Load-bearing findings
 
-1. **Zero menu-level group gating.** None of the 79 BEAST menus carries
-   `groups_id`; only 2 of 93 window actions are gated (both catalogue).
-   Visibility today = ACL/record-rule side effects only. The R2
-   **navigation-gating batch** is genuinely needed, and the design prompt's
-   rule 8 (server-side authorization is mandatory) is already satisfied by
-   ACLs — the work is presentational grouping, not new security.
+1. **Menu gating is partial: 31 of 110 menus gated** (corrected 2026-07-24 —
+   the first probe used a plain `ir.ui.menu.search()`, which silently filters
+   to the caller's own groups; re-run with `ir.ui.menu.full_list`). The
+   **Configuration tree is already role-gated** (config-reorg batch C:
+   Procurement/Finance/Governance/Platform sections each gated to their
+   owning role), as are Audit Center, Guardian Center, catalogue admin
+   (ZCAT02/03), Budget Transfers/Operating Mode, Juro Status Map, Report
+   Builder, Semantic Datasets and the legacy DoA-seed migration. The genuine
+   gap is the **operational trees** — Sourcing, Tendering, Evaluation, Award,
+   Budget (root + Finance leaves), Delivery & Closure, Vendors, Contracts,
+   Purchase Orders, Documents, Events, Fast Track & Oversight leaves, PR
+   Monitoring, Operational Addenda, Reporting Center — all ungated, so an
+   ordinary requester sees ~79 menu entries. R2.2 gates exactly these
+   (presentational grouping; server-side security remains the ACL layer per
+   design-prompt rule 8).
 2. A **Command Center already exists** (`beast.home.dashboard`, ZHOME, under
    Reporting) — R2 grows it into the role-aware shell rather than adding a
    second landing surface.

@@ -1,0 +1,526 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R2.2 - navigation gating policy (Command Center batch 2).
+
+         One file = the whole navigation policy: every operational tree
+         (root AND leaves - Odoo _visible_menu_ids keeps an
+         action-bearing child even when its parent is gated) is gated to
+         the roles that actually work there, so an ordinary requester
+         navigation collapses to the requester surface (Purchase
+         Requests, Catalogue, My Role Workspace, My Notifications, My
+         Launchpad, Command Center + the self-service request menus).
+         PRESENTATION ONLY - server-side authorization stays with the
+         ACL/record-rule layer (design-prompt rule 8); each gate is
+         ordinary res.groups config an admin may retune in the UI. The
+         Configuration tree was already gated by the earlier config
+         reorg and is not touched here. Lives in beast_proc_reporting
+         because it depends on every menu-owning module. -->
+
+    <record id="beast_proc_pr.menu_beast_pr_monitor" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_sourcing.menu_beast_sourcing" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_sourcing.menu_beast_sourcing_workbench" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_sourcing.menu_beast_sourcing_frameworks" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_tender.menu_beast_tendering" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_bid_opener'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_tender.menu_beast_tender_monitor" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_bid_opener'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_tender.menu_beast_bid_management" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_bid_opener'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_tender.menu_beast_template_builder" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_tender.menu_beast_template_simulator" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_tender.menu_beast_operational_addendum" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_evaluation.menu_beast_evaluation" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_technical_evaluator'),
+            ref('beast_proc_core.group_role_commercial_evaluator'),
+            ref('beast_proc_core.group_role_committee_chair'),
+            ref('beast_proc_core.group_role_committee_secretary'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_evaluation.menu_beast_evaluation_center" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_technical_evaluator'),
+            ref('beast_proc_core.group_role_commercial_evaluator'),
+            ref('beast_proc_core.group_role_committee_chair'),
+            ref('beast_proc_core.group_role_committee_secretary'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_evaluation.menu_beast_committees" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_technical_evaluator'),
+            ref('beast_proc_core.group_role_commercial_evaluator'),
+            ref('beast_proc_core.group_role_committee_chair'),
+            ref('beast_proc_core.group_role_committee_secretary'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_award.menu_beast_award_root" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_award_approver'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_procurement_committee'),
+            ref('beast_proc_core.group_role_executive_procurement_committee'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_award.menu_beast_award_center" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_award_approver'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_procurement_committee'),
+            ref('beast_proc_core.group_role_executive_procurement_committee'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_budget.menu_beast_budget_root" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_budget_approver'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_budget.menu_beast_budget_lines" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_budget_approver'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_budget.menu_beast_budget_reservations" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_budget_approver'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_budget.menu_beast_budget_clear_wizard" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_budget_approver'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_budget.menu_beast_budget_external_confirmations" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_budget_approver'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_budget.menu_beast_budget_zfund01" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_budget_approver'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_pr.menu_beast_budget_allocations" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_budget_approver'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_vendor.menu_beast_vendor" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_vendor_performance_owner'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_vendor.menu_beast_vendor_profiles" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_vendor_performance_owner'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_vendor.menu_beast_vendor_scorecards" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_vendor_performance_owner'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_vendor.menu_beast_vendor_improvement" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_vendor_performance_owner'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_vendor.menu_beast_vendor_kpi_templates" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_vendor_performance_owner'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_vendor.menu_beast_vendor_recommend" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_vendor_performance_owner'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_contract.menu_beast_contract_root" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_legal_contract_manager'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_contract.menu_beast_contract_register" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_legal_contract_manager'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_po.menu_beast_po_root" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_po_issuer'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_po.menu_beast_po_controls" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_po_issuer'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_po.menu_beast_po_change" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_po_issuer'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_delivery.menu_beast_delivery_root" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_goods_receiver'),
+            ref('beast_proc_core.group_role_closeout_approver'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_delivery.menu_beast_delivery_plans" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_goods_receiver'),
+            ref('beast_proc_core.group_role_closeout_approver'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_delivery.menu_beast_receipts" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_goods_receiver'),
+            ref('beast_proc_core.group_role_closeout_approver'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_delivery.menu_beast_service_completion" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_goods_receiver'),
+            ref('beast_proc_core.group_role_closeout_approver'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_delivery.menu_beast_ncr" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_goods_receiver'),
+            ref('beast_proc_core.group_role_closeout_approver'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_delivery.menu_beast_closure" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_goods_receiver'),
+            ref('beast_proc_core.group_role_closeout_approver'),
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_fasttrack.menu_beast_fasttrack_root" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_fasttrack_user'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_fasttrack.menu_beast_fasttrack" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_fasttrack_user'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_fasttrack.menu_beast_err" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_fasttrack_user'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_fasttrack.menu_beast_breach_register" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_fasttrack_user'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_fasttrack.menu_beast_exception_register" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_fasttrack_user'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_event" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_documents_root" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_legal_contract_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_document" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_legal_contract_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_scope_package" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_legal_contract_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_category_package" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_comments" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_reporting.menu_beast_reporting_center" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_buyer'),
+            ref('beast_proc_core.group_role_category_manager'),
+            ref('beast_proc_core.group_role_budget_approver'),
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_role_guardian'),
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_mof.menu_beast_mof_registry" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_mof.menu_beast_mof_layer2" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_mof.menu_beast_mof_simulate" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_approvals.menu_beast_approval_matrix" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_config_simulator" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_config_versions" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_policy" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_role_assignments" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_sod" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_config_doa" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_workflows" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_head_procurement'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_error_code" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_notifications" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+    <record id="beast_proc_core.menu_beast_tcode" model="ir.ui.menu">
+        <field name="groups_id" eval="[(6, 0, [
+            ref('beast_proc_core.group_role_auditor'),
+            ref('beast_proc_core.group_beast_admin')])]"/>
+    </record>
+</odoo>
