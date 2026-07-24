@@ -265,3 +265,110 @@ class TestAllocationFollowsReservation(TestBudgetAllocation):
         spent.reservation_id.action_release()
         self.assertEqual(spent.state, 'consumed')
         self.assertEqual(spent.consumed_amount, 800.0)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestR1ExitGate(TransactionCase):
+    """The R1 exit gate (master plan): a MIXED-classification request
+    reserves, balances, consumes and releases funding with zero
+    reconciliation drift — across two L1 domains, two budget lines and a
+    split allocation."""
+
+    def setUp(self):
+        super().setUp()
+        Pool = self.env['beast.spend.pool']
+        Product = self.env['product.product']
+        Account = self.env['account.account']
+        expense = self.env.ref('account.data_account_type_expenses')
+
+        def domain(code):
+            return Pool.create({
+                'code': code, 'name': code, 'level': 'domain',
+                'default_gl_account_id': Account.create({
+                    'code': '%sGL' % code, 'name': '%s GL' % code,
+                    'user_type_id': expense.id}).id,
+                'fallback_product_id': Product.create({
+                    'name': '%s Fallback' % code, 'type': 'service'}).id})
+        self.dom_a = domain('R19A')
+        self.dom_b = domain('R19B')
+        self.sub_a = Pool.create({
+            'code': 'R19A-S', 'name': 'R19A Sub', 'level': 'category',
+            'parent_id': self.dom_a.id})
+        self.sub_b = Pool.create({
+            'code': 'R19B-S', 'name': 'R19B Sub', 'level': 'category',
+            'parent_id': self.dom_b.id})
+        self.version = self.env['beast.budget.version'].create({
+            'code': 'R19FY', 'name': 'R19 FY'})
+        self.bl_a = self.env['beast.budget.line'].create({
+            'version_id': self.version.id, 'name': 'R19 line A',
+            'amount': 10000.0})
+        self.bl_b = self.env['beast.budget.line'].create({
+            'version_id': self.version.id, 'name': 'R19 line B',
+            'amount': 10000.0})
+        self.pr = self.env['beast.proc.request'].create({
+            'context_type': 'corporate',
+            'line_ids': [
+                (0, 0, {'name': 'need A', 'quantity': 1.0,
+                        'price_estimate': 3000.0,
+                        'spend_pool_id': self.sub_a.id}),
+                (0, 0, {'name': 'need B', 'quantity': 2.0,
+                        'price_estimate': 1000.0,
+                        'spend_pool_id': self.sub_b.id}),
+            ]})
+        self.line_a = self.pr.line_ids.filtered(
+            lambda l: l.name == 'need A')
+        self.line_b = self.pr.line_ids.filtered(
+            lambda l: l.name == 'need B')
+        self.Allocation = self.env['beast.budget.allocation']
+
+    def _alloc(self, line, budget_line, amount):
+        return self.Allocation.create({
+            'request_id': self.pr.id, 'request_line_id': line.id,
+            'budget_version_id': self.version.id,
+            'budget_line_id': budget_line.id, 'amount': amount})
+
+    def test_mixed_classification_full_cycle_reconciles(self):
+        # classification-first intake gates pass with ready domains
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_pr.line_classification_required', 'True')
+        self.pr.line_ids._assert_line_classified()
+        self.assertIn('Multiple classifications',
+                      self.pr.classification_summary)
+        # line A: SPLIT funding across two budget lines (1800 + 1200);
+        # line B: single allocation (2000)
+        a1 = self._alloc(self.line_a, self.bl_a, 1800.0)
+        a2 = self._alloc(self.line_a, self.bl_b, 1200.0)
+        b1 = self._alloc(self.line_b, self.bl_b, 2000.0)
+        self.pr._assert_allocations_balanced()      # 3000 + 2000 = 5000
+        self.assertEqual(self.pr.amount_total, 5000.0)
+        # reserve all — availability spreads across BOTH budget lines
+        (a1 | a2 | b1).action_reserve()
+        self.assertEqual(self.bl_a.available_amount, 8200.0)
+        self.assertEqual(self.bl_b.available_amount, 6800.0)
+        # PO consumption flows through the reservation sync (R1.7)
+        a1.reservation_id.action_consume()
+        a2.reservation_id.action_consume()
+        # an amendment releases line B's funding
+        b1.action_release(reason='scope reduced before sourcing')
+        self.assertEqual(self.bl_b.available_amount, 8800.0)
+        # ledger reconciliation: consumed 3000, released 2000, zero drift
+        active = self.Allocation.search([
+            ('request_id', '=', self.pr.id),
+            ('state', 'in', ('draft', 'reserved', 'consumed'))])
+        self.assertEqual(sum(active.mapped('consumed_amount')), 3000.0)
+        self.assertEqual(
+            self.Allocation.line_allocated(self.line_a), 3000.0)
+        self.assertEqual(
+            self.Allocation.line_allocated(self.line_b), 0.0)
+        # PO product resolution honours each line's OWN domain (R1.7)
+        self.assertEqual(
+            self.line_a.spend_pool_id.effective_fallback_product(),
+            self.dom_a.fallback_product_id)
+        self.assertEqual(
+            self.line_b.spend_pool_id.effective_fallback_product(),
+            self.dom_b.fallback_product_id)
+        # and each line's GL resolves through its own L1 (R1.2)
+        self.assertEqual(self.line_a.effective_line_gl(),
+                         self.dom_a.default_gl_account_id)
+        self.assertEqual(self.line_b.effective_line_gl(),
+                         self.dom_b.default_gl_account_id)

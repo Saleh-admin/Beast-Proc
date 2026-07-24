@@ -30,6 +30,18 @@ decision ID in commit messages where it changes behaviour.
 | N4 | Event Operational Pricelist: rate approval authority + confidentiality owner | FP&A owns rates, HoP approves, guardian-audited corrections | R5 |
 | N5 | Missing referenced docs: `CPO_POLICY_AUTOMATION_ARCHITECTURE_REVIEW_2026-07-23.md`, `UI_EVERY_PAGE_ONE_WEEK_REPORT_2026-07-23.md`, `SPEND_INTAKE_OPERATIONAL_ADDENDUM_EVALUATION_REQUIREMENTS.md` | Deliver into docs/ or formally strike from the source lists | R2 (UI report), R4 (spend-intake) |
 
+## R1 rollout note (2026-07-24)
+
+R1 shipped complete with BOTH intake boundaries OFF:
+`beast_pr.line_classification_required` and `beast_pr.event_link_required`.
+Legacy behaviour is byte-identical until they flip. **The flip is a
+deliberate rollout act** — do it when (a) the classification review queue
+(unclassified lines the R1.6 backfill could not resolve deterministically)
+is worked down, and (b) the L1 domains carry Financial Control (GL +
+fallback product). The R11 demo seeds flip them in the demo environment.
+Architecture ruling recorded: route execution profiles = the existing
+procurement playbook (L1 spec §10); only evaluation_mode was net-new.
+
 ## Superseded / resolved by rulings
 
 - D2 (technical threshold) → P-1. D5 (Event Pricelist now vs stub) → N1/R5

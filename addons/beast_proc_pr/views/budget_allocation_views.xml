@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- R1.9 — the allocation ledger surface (read-heavy: the ledger is
+         written by the intake/clearance/PO machinery; manual edits are the
+         exception, governed by the model's own invariants). -->
+    <record id="view_beast_budget_allocation_tree" model="ir.ui.view">
+        <field name="name">beast.budget.allocation.tree</field>
+        <field name="model">beast.budget.allocation</field>
+        <field name="arch" type="xml">
+            <tree decoration-muted="state == 'released'"
+                  decoration-success="state == 'consumed'">
+                <field name="reference"/>
+                <field name="request_id"/>
+                <field name="request_line_id" optional="show"/>
+                <field name="budget_line_id"/>
+                <field name="amount" sum="Allocated"/>
+                <field name="consumed_amount" sum="Consumed" optional="show"/>
+                <field name="released_amount" sum="Released" optional="show"/>
+                <field name="currency_id" invisible="1"/>
+                <field name="state"/>
+                <field name="source" optional="show"/>
+                <field name="reservation_id" optional="hide"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_budget_allocation_form" model="ir.ui.view">
+        <field name="name">beast.budget.allocation.form</field>
+        <field name="model">beast.budget.allocation</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_reserve" type="object"
+                            string="Reserve" class="oe_highlight"
+                            states="draft"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                            confirm="Reserve this allocation's amount on its budget line? All-or-nothing — insufficient balance refuses."/>
+                    <button name="action_release" type="object"
+                            string="Release"
+                            states="draft,reserved"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                            confirm="Return this allocation's funds to availability?"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,reserved,consumed"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="reference" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Funding">
+                            <field name="request_id"/>
+                            <field name="request_line_id"/>
+                            <field name="amount"/>
+                            <field name="consumed_amount"/>
+                            <field name="released_amount"/>
+                            <field name="currency_id"/>
+                            <field name="fx_rate"/>
+                            <field name="fx_date"/>
+                        </group>
+                        <group string="Budget Coordinates">
+                            <field name="budget_version_id"/>
+                            <field name="budget_line_id"/>
+                            <field name="gl_account_id"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="reservation_id"/>
+                            <field name="source"/>
+                            <field name="parent_allocation_id"/>
+                            <field name="external_ref"/>
+                        </group>
+                    </group>
+                    <field name="notes" placeholder="Notes / lineage..."/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_budget_allocation" model="ir.actions.act_window">
+        <field name="name">Budget Allocations (Ledger)</field>
+        <field name="res_model">beast.budget.allocation</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No allocations yet</p>
+            <p>The allocation ledger proves how each request line is funded:
+               one line, one or more allocations, one reservation each.
+               Legacy single-reservation requests appear here after the
+               historic migration (source: Historic Migration).</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_budget_allocations"
+              name="Allocations (Ledger)"
+              parent="beast_proc_budget.menu_beast_budget_root"
+              action="action_beast_budget_allocation" sequence="35"/>
+</odoo>
