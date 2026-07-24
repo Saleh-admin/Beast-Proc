@@ -570,3 +570,29 @@ class TestSpendPoolFallbackProduct(TransactionCase):
                 'account.data_account_type_expenses').id})
         self.dom.write({'default_gl_account_id': gl.id})
         self.assertTrue(self.sub.financial_control_ready())
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestPoFallbackProductResolution(TestPoControl):
+    """R1.7 — a classified PR line's PO line carries its L1 domain's
+    hidden fallback product; unclassified lines keep the seeded generic
+    item (the documented pre-R1 deviation)."""
+
+    def test_po_line_uses_the_domain_fallback_product(self):
+        fallback = self.env['product.product'].create({
+            'name': 'R17 Domain Fallback', 'type': 'service'})
+        dom = self.env['beast.spend.pool'].create({
+            'code': 'R17-DOM', 'name': 'R17 Domain', 'level': 'domain',
+            'fallback_product_id': fallback.id})
+        sub = self.env['beast.spend.pool'].create({
+            'code': 'R17-CAT', 'name': 'R17 Category', 'level': 'category',
+            'parent_id': dom.id})
+        self.pr_line.write({'spend_pool_id': sub.id})
+        po = self._created_po()
+        self.assertEqual(po.order_line.product_id, fallback)
+
+    def test_unclassified_line_keeps_the_generic_item(self):
+        generic = self.env.ref('beast_proc_po.product_beast_po_item')
+        self.assertFalse(self.pr_line.spend_pool_id)
+        po = self._created_po()
+        self.assertEqual(po.order_line.product_id, generic)

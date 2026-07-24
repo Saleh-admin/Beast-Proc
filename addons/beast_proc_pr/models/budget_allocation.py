@@ -345,6 +345,25 @@ class BeastBudgetAllocation(models.Model):
     # Ledger sums (the R1.5 gate + reporting consume these)
     # ------------------------------------------------------------------
     @api.model
+    def _sync_from_reservations(self, reservations, event):
+        """R1.7: the allocation FOLLOWS its backing reservation through
+        the existing PO-consumption and release paths — one sync point,
+        every caller of the reservation lifecycle covered. A consumed
+        allocation never un-consumes on release (a closure-time release is
+        availability housekeeping; the ledger keeps the spend history)."""
+        allocations = self.sudo().search([
+            ('reservation_id', 'in', reservations.ids)])
+        for alloc in allocations:
+            if event == 'consumed' and alloc.state == 'reserved':
+                alloc.write({'state': 'consumed',
+                             'consumed_amount': alloc.amount})
+            elif event == 'released' and alloc.state in ('draft',
+                                                         'reserved'):
+                alloc.write({'state': 'released',
+                             'released_amount': alloc.amount})
+        return allocations
+
+    @api.model
     def line_allocated(self, request_line):
         """Σ active (non-released) allocation amounts of one PR line."""
         rows = self.search([
@@ -361,3 +380,19 @@ class BeastBudgetAllocation(models.Model):
             ('state', 'in', ('draft', 'reserved', 'consumed'))])
         return sum(rows.mapped('amount')) - sum(
             rows.mapped('released_amount'))
+
+
+class BeastBudgetReservation(models.Model):
+    _inherit = 'beast.budget.reservation'
+
+    def action_consume(self):
+        res = super().action_consume()
+        self.env['beast.budget.allocation']._sync_from_reservations(
+            self, 'consumed')
+        return res
+
+    def action_release(self):
+        res = super().action_release()
+        self.env['beast.budget.allocation']._sync_from_reservations(
+            self, 'released')
+        return res

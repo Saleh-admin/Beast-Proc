@@ -570,12 +570,22 @@ class BeastPoControl(models.Model):
                 date_planned = fields.Datetime.to_datetime(pr.need_date)
             line_vals = []
             for line in pr.line_ids:
+                # R1.7: the line's classification supplies the technical
+                # product — its L1 domain's hidden fallback (R1.1);
+                # unclassified/legacy lines keep the seeded generic item
+                # (the documented pre-R1 deviation). When catalogue items
+                # later map to products, that mapping slots in FIRST.
+                line_product = (
+                    line.spend_pool_id
+                    and line.spend_pool_id.effective_fallback_product()
+                ) or product
                 vals = {
-                    'product_id': product.id,
+                    'product_id': line_product.id,
                     'name': line.name or line.description
-                            or product.display_name,
+                            or line_product.display_name,
                     'product_qty': line.quantity,
-                    'product_uom': line.uom_id.id or product.uom_po_id.id,
+                    'product_uom': line.uom_id.id
+                    or line_product.uom_po_id.id,
                     'price_unit': (line.price_estimate or 0.0) * factor,
                     'date_planned': date_planned or fields.Datetime.now(),
                 }

@@ -233,3 +233,35 @@ class TestLegacyMigration(TestBudgetAllocation):
         self.assertEqual(catalogued.line_ids.spend_pool_id, pool)
         self.assertIn(described.line_ids, review)   # never guessed
         self.assertFalse(described.line_ids.spend_pool_id)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestAllocationFollowsReservation(TestBudgetAllocation):
+    """R1.7 — the ledger follows the existing reservation lifecycle:
+    PO consumption consumes the allocation; a release returns reserved
+    funds but NEVER un-consumes spend history."""
+
+    def setUp(self):
+        super().setUp()
+        self.budget_line.write({'amount': 5000.0})
+
+    def test_consume_flows_to_the_allocation(self):
+        alloc = self._alloc(amount=1000.0)
+        alloc.action_reserve()
+        alloc.reservation_id.action_consume()
+        self.assertEqual(alloc.state, 'consumed')
+        self.assertEqual(alloc.consumed_amount, 1000.0)
+
+    def test_release_frees_reserved_but_keeps_consumed_history(self):
+        reserved = self._alloc(amount=1000.0)
+        reserved.action_reserve()
+        reserved.reservation_id.action_release()
+        self.assertEqual(reserved.state, 'released')
+        self.assertEqual(reserved.released_amount, 1000.0)
+        spent = self._alloc(amount=800.0)
+        spent.action_reserve()
+        spent.reservation_id.action_consume()
+        # closure-time availability release: ledger history stays consumed
+        spent.reservation_id.action_release()
+        self.assertEqual(spent.state, 'consumed')
+        self.assertEqual(spent.consumed_amount, 800.0)
