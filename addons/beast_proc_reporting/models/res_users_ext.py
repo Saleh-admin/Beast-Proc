@@ -8,7 +8,7 @@ the vendor portal. The destination decision moves here so it is testable
 and config-first; the thin controller override in
 ``controllers/main.py`` consumes it.
 """
-from odoo import models
+from odoo import api, models
 
 
 class ResUsers(models.Model):
@@ -46,3 +46,27 @@ class ResUsers(models.Model):
             action = self.env.ref(dest[7:], raise_if_not_found=False)
             dest = '/web#action=%d' % action.id if action else '/web'
         return dest
+
+    @api.model
+    def _beast_apply_cc_home_action(self):
+        """The RELIABLE internal landing: the webclient opens the user's
+        Home Action (res.users.action_id) whenever /web loads without an
+        action in the URL (web_client.js). The login-redirect override
+        alone is NOT enough on this landscape — website's Website.web_login
+        sits first in the combined controller MRO and force-redirects
+        internal logins to bare /web, discarding _login_redirect's answer.
+
+        Applies the beast_home.landing_internal 'action:' target as the
+        home action of every internal user who has none; never overwrites
+        a user's own choice. Invoked from landing_data.xml on every
+        module upgrade so later-created users get picked up too."""
+        icp = self.env['ir.config_parameter'].sudo()
+        dest = icp.get_param('beast_home.landing_internal') or ''
+        if not dest.startswith('action:'):
+            return
+        action = self.env.ref(dest[7:], raise_if_not_found=False)
+        if not action:
+            return
+        users = self.sudo().search([('share', '=', False),
+                                    ('action_id', '=', False)])
+        users.write({'action_id': action.id})

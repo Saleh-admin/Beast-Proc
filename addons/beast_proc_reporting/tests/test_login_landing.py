@@ -28,6 +28,22 @@ class TestLoginLanding(TransactionCase):
             'beast_home.landing_internal', '')
         self.assertEqual(user._beast_login_destination(), '/web')
 
+    def test_home_action_backfill(self):
+        """The MRO-proof landing: internal users without a Home Action
+        get the configured CC action; portal users and users with their
+        own choice are never touched."""
+        zhome = self.env.ref('beast_proc_reporting.action_zhome')
+        other = self.env.ref('base.action_res_users')
+        internal = self._user('r23-home-int', ['base.group_user'])
+        portal = self._user('r23-home-portal', ['base.group_portal'])
+        chosen = self._user('r23-home-chosen', ['base.group_user'])
+        chosen.action_id = other.id
+        self.env['res.users']._beast_apply_cc_home_action()
+        # action_id materializes as base ir.actions.actions — compare ids
+        self.assertEqual(internal.action_id.id, zhome.id)
+        self.assertFalse(portal.action_id)
+        self.assertEqual(chosen.action_id.id, other.id)
+
     def test_portal_user_lands_on_my(self):
         user = self._user('r21-portal', ['base.group_portal'])
         self.assertEqual(user._beast_login_audience(), 'portal')

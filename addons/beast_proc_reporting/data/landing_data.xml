@@ -10,4 +10,10 @@
             <field name="value">action:beast_proc_reporting.action_zhome</field>
         </record>
     </data>
+
+    <!-- outside noupdate: every upgrade applies the configured landing as
+         the Home Action of internal users who have none (the webclient
+         opens res.users.action_id on load — MRO-proof, unlike the login
+         redirect, which website's controller clobbers) -->
+    <function model="res.users" name="_beast_apply_cc_home_action"/>
 </odoo>
