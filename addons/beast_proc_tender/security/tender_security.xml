@@ -86,6 +86,15 @@
             <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
         </record>
 
+        <!-- R6.1: sealed RFP parent lines — vendors read only their own
+             released tenders' lines -->
+        <record id="rule_rfp_parent_line_portal" model="ir.rule">
+            <field name="name">BEAST RFP lines: released tenders of own invitations only</field>
+            <field name="model_id" ref="model_beast_rfp_parent_line"/>
+            <field name="domain_force">[('tender_id.invitation_ids.portal_user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        </record>
+
         <!-- R4.3: typed addendum responses — vendors touch only their own -->
         <record id="rule_addendum_response_portal_own" model="ir.rule">
             <field name="name">BEAST typed responses: vendors see only their own</field>

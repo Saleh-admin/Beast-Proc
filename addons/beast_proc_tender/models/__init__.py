@@ -15,3 +15,4 @@ from . import addendum_applicability
 from . import calloff_addendum_ext
 from . import addendum_typed
 from . import addendum_response
+from . import rfp_parent_line

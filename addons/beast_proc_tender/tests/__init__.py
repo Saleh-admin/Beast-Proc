@@ -13,3 +13,4 @@ from . import test_addendum_applicability
 from . import test_addendum_typed
 from . import test_addendum_seed
 from . import test_addendum_response
+from . import test_rfp_parent_lines

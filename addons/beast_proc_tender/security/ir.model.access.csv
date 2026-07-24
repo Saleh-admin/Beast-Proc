@@ -116,3 +116,7 @@ access_beast_addendum_answer_admin,beast.addendum.answer admin,model_beast_adden
 access_beast_addendum_answer_row_user,beast.addendum.answer.row user,model_beast_addendum_answer_row,beast_proc_core.group_beast_user,1,0,0,0
 access_beast_addendum_answer_row_portal,beast.addendum.answer.row portal,model_beast_addendum_answer_row,base.group_portal,1,1,1,0
 access_beast_addendum_answer_row_admin,beast.addendum.answer.row admin,model_beast_addendum_answer_row,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_rfp_parent_line_user,beast.rfp.parent.line user,model_beast_rfp_parent_line,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_rfp_parent_line_portal,beast.rfp.parent.line portal,model_beast_rfp_parent_line,base.group_portal,1,0,0,0
+access_beast_rfp_parent_line_ta,beast.rfp.parent.line tender admin,model_beast_rfp_parent_line,beast_proc_core.group_role_tender_admin,1,1,1,0
+access_beast_rfp_parent_line_admin,beast.rfp.parent.line admin,model_beast_rfp_parent_line,beast_proc_core.group_beast_admin,1,1,1,1
