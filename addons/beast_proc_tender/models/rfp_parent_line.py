@@ -198,3 +198,55 @@ class BeastTenderComparison(models.Model):
                 }
             matrix.append(row)
         return matrix
+
+
+class BeastTenderVendorDefined(models.Model):
+    _inherit = 'beast.tender.event'
+
+    def action_catalogue_vendor_defined(self):
+        """R6.2 — vendor-defined items become GOVERNED catalogue
+        requests (spec: sealed wording never mutates; the vendor's
+        addition routes through the catalogue approval queue instead).
+        A buyer act after submissions close; idempotent."""
+        Request = self.env['beast.catalogue.request']
+        created = Request.browse()
+        for rec in self:
+            if not rec._beast_user_in_authority(
+                    'beast_proc_core.group_role_buyer',
+                    param_key='tender.catalogue_vendor_defined'):
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('Cataloguing vendor-defined items requires '
+                             'the Procurement Buyer role.'),
+                    required_action=_('Route to the assigned buyer.'),
+                    owner=_('Procurement Buyer'),
+                    reference=rec.reference)
+            lines = rec.invitation_ids.mapped('cost_line_ids').filtered(
+                lambda l: l.vendor_defined
+                and not l.catalogue_request_id)
+            for line in lines:
+                request = Request.create({
+                    'name': line.name,
+                    'requester_id': self.env.uid,
+                    'justification': _(
+                        'Vendor-defined item from tender %s (vendor %s'
+                        '): "%s" — priced %s %s. The sealed RFP lines '
+                        'never mutate; this routes the addition '
+                        'through catalogue governance.')
+                    % (rec.reference,
+                       line.invitation_id.vendor_profile_id
+                       .partner_id.name, line.name,
+                       line.overall_cost, line.currency_id.name),
+                })
+                line.sudo().with_context(
+                    beast_costsheet_submit=True).write(
+                    {'catalogue_request_id': request.id})
+                created |= request
+            if lines:
+                rec.beast_audit(
+                    'TND-VENDOR-DEFINED-CATALOGUE',
+                    new_value=str(len(lines)),
+                    reason=_('%d vendor-defined item(s) routed to '
+                             'governed catalogue requests.')
+                    % len(lines))
+        return created

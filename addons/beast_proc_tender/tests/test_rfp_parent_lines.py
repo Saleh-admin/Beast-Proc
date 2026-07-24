@@ -132,3 +132,20 @@ class TestRfpParentLines(TransactionCase):
                          'not_answered')
         self.assertEqual(row2['vendors'][inv_b.id]['status'],
                          'excluded')
+
+    def test_vendor_defined_items_route_to_catalogue_governance(self):
+        inv = self.invitations[0]
+        line = self.env['beast.cost.line'].with_context(
+            beast_costsheet_submit=True).create({
+                'invitation_id': inv.id, 'line_kind': 'direct',
+                'parent_line_id': self.parents[0].id,
+                'name': 'Anti-static floor treatment',
+                'qty_needed': 1.0, 'unit_cost': 500.0,
+                'pricing_status': 'priced', 'vendor_defined': True})
+        created = self.tender.action_catalogue_vendor_defined()
+        self.assertEqual(len(created), 1)
+        self.assertEqual(line.catalogue_request_id, created)
+        self.assertIn('Anti-static floor treatment', created.name)
+        self.assertIn(self.tender.reference, created.justification)
+        # idempotent — a second run creates nothing new
+        self.assertFalse(self.tender.action_catalogue_vendor_defined())
