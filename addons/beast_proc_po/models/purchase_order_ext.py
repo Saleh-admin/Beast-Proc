@@ -162,9 +162,10 @@ class PurchaseOrder(models.Model):
                     owner=_('Procurement PO Issuer'),
                     reference=control.reference)
             # (2) the signed-contract gate re-checked AT CONFIRM (the
-            #     contract state may have changed since readiness)
-            ok, reason = self.env['beast.contract.index'].check_po_gate(
-                control.pr_id)
+            #     contract state may have changed since readiness) —
+            #     anchor-aware: a framework call-off's signed agreement
+            #     IS the coverage (R8)
+            ok, reason = control._confirm_contract_gate()
             if not ok:
                 Error.raise_error(
                     'CTR-001',

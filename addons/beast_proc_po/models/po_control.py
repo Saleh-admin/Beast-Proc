@@ -390,11 +390,18 @@ class BeastPoControl(models.Model):
                 _('Award %s is %s.') % (self.award_id.reference,
                                         self.award_id.state))
 
+    def _confirm_contract_gate(self):
+        """The signed-contract-before-PO judgement (CTR-001), shared by
+        the readiness GATE row and the confirm-time re-check. The
+        call-off anchor overrides: the framework agreement IS the
+        signed contract."""
+        self.ensure_one()
+        return self.env['beast.contract.index'].check_po_gate(self.pr_id)
+
     def _row_contract_gate(self):
         # GATE — signed-contract-before-PO (protected invariant, CTR-001
         # raised by the caller at confirm; here it is a checklist row)
-        ok, reason = self.env['beast.contract.index'].check_po_gate(
-            self.pr_id)
+        ok, reason = self._confirm_contract_gate()
         return ('GATE', dict(READINESS_CODES)['GATE'], ok, reason)
 
     def _row_vendor(self):

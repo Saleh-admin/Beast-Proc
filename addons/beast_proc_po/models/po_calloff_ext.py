@@ -93,15 +93,20 @@ class BeastPoControl(models.Model):
                   'award on the streamlined route).')
                 % (self.calloff_id.reference, self.calloff_id.state))
 
+    def _confirm_contract_gate(self):
+        if not self.calloff_id:
+            return super()._confirm_contract_gate()
+        cov = self.calloff_id.coverage_id
+        ok = cov.state == 'active'
+        return ok, _('The framework agreement IS the signed contract: '
+                     'coverage %s is %s (valid %s → %s).') \
+            % (cov.name, cov.state, cov.date_from, cov.date_to)
+
     def _row_contract_gate(self):
         if not self.calloff_id:
             return super()._row_contract_gate()
-        cov = self.calloff_id.coverage_id
-        ok = cov.state == 'active'
-        return ('GATE', READINESS['GATE'], ok,
-                _('The framework agreement IS the signed contract: '
-                  'coverage %s is %s (valid %s → %s).')
-                % (cov.name, cov.state, cov.date_from, cov.date_to))
+        ok, reason = self._confirm_contract_gate()
+        return ('GATE', READINESS['GATE'], ok, reason)
 
     def _row_vendor(self):
         if not self.calloff_id:
