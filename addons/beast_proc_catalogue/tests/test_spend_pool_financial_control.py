@@ -45,3 +45,27 @@ class TestSpendPoolFinancialControl(TransactionCase):
         # empty, never wrong — the R1.2 consumption gate raises with
         # guidance when a requester line resolves through an unready domain
         self.assertFalse(child.effective_gl_account())
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestItemEvaluationModeOverride(TestSpendPoolFinancialControl):
+    """R1.8 — the catalogue item's mode wins over the tree, but never
+    below the route policy floor (acceptance #11/#13)."""
+
+    def test_item_override_wins_within_the_floor(self):
+        self.dom.evaluation_mode = 'full'
+        item = self.env['beast.catalogue.item'].sudo().create({
+            'name': 'R18 MSA Item',
+            'suggested_spend_pool_id': self.sub.id,
+            'evaluation_mode': 'none'})
+        # framework call-off: floor 'none' → the item's mode stands
+        res = self.sub.resolve_evaluation_mode(
+            route_code='framework_calloff', catalogue_item=item)
+        self.assertEqual(res['winning_level'], 'catalogue_item')
+        self.assertEqual(res['effective'], 'none')
+        self.assertFalse(res['conflict'])
+        # the SAME item on a tender route: the floor wins, conflict flagged
+        res = self.sub.resolve_evaluation_mode(
+            route_code='tender', catalogue_item=item)
+        self.assertTrue(res['conflict'])
+        self.assertEqual(res['effective'], 'full')

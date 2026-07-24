@@ -33,6 +33,32 @@ POOL_LEVELS = [
 ]
 _LEVEL_INDEX = {'domain': 1, 'category': 2, 'subcategory': 3}
 
+#: Evaluation execution modes (L1 spec §8). A resolved mode is a REQUESTED
+#: execution shape, never permission to bypass policy — the per-route
+#: policy floor below always wins when stricter.
+EVALUATION_MODES = [
+    ('inherit', 'Inherit'),
+    ('full', 'Full policy scoring'),
+    ('passfail', 'Pass/fail technical + commercial comparison'),
+    ('commercial', 'Commercial comparison only'),
+    ('none', 'No separate evaluation process'),
+]
+#: strictness ordering — higher = stricter
+MODE_STRENGTH = {'none': 0, 'commercial': 1, 'passfail': 2, 'full': 3}
+#: the mandatory policy floor per sourcing route (L1 spec §8: RFP/Tender
+#: must retain full evaluation; RFQ may resolve to pass/fail + commercial;
+#: framework/direct routes keep evidence-based controls without a
+#: committee scorecard — eligibility, budget, DoA, price/contract
+#: validation, award authority and audit are NEVER waived by any mode).
+ROUTE_POLICY_FLOOR = {
+    'rfp': 'full',
+    'tender': 'full',
+    'rfq': 'passfail',
+    'framework_calloff': 'none',
+    'direct_low': 'none',
+    'direct_urgent': 'none',
+}
+
 
 class BeastSpendPool(models.Model):
     _name = 'beast.spend.pool'
@@ -70,6 +96,18 @@ class BeastSpendPool(models.Model):
         help="Requesters may classify a PR line against this node. Untick "
              "to keep a node as a grouping/reporting level only — the "
              "hierarchical picker hides non-selectable nodes.")
+
+    # --- evaluation mode (R1.8, L1 spec §8): configurable at any node,
+    #     resolved most-specific-first, ALWAYS bounded by the route policy
+    #     floor. Route execution profiles themselves stay on the existing
+    #     procurement PLAYBOOK (spec §10: never a second routing engine).
+    evaluation_mode = fields.Selection(
+        EVALUATION_MODES, default='inherit', required=True,
+        help="Requested evaluation execution shape for requirements "
+             "classified here. 'Inherit' walks up the tree; a catalogue "
+             "item may override. The resolved value never bypasses the "
+             "mandatory per-route policy floor (RFP/Tender keep full "
+             "scoring).")
 
     # --- ownership & taxonomy (L1 spec §2: the top-level Spend Domain is
     #     the procurement-control anchor; ownership fields apply there and
@@ -169,6 +207,74 @@ class BeastSpendPool(models.Model):
         return super()._name_search(
             name, args=args, operator=operator, limit=limit,
             name_get_uid=name_get_uid)
+
+    def resolve_evaluation_mode(self, route_code=None, catalogue_item=None):
+        """THE evaluation-mode resolution (L1 spec §8), with its snapshot.
+
+        Most specific explicit value wins:
+        ``catalogue item → this node → nearest configured ancestor → L1``
+        — then the ROUTE POLICY FLOOR bounds the result: a weaker
+        requested mode is reported as a CONFLICT (the release gate blocks
+        on it); the effective mode is raised to the floor.
+
+        Returns ``{'configured', 'winning_level', 'route_floor',
+        'requested', 'effective', 'conflict'}`` — the snapshot the
+        transaction freezes (acceptance #15: resolution evidence
+        identifies the winning level and the policy floor)."""
+        self.ensure_one()
+        configured = winning = None
+        item_mode = catalogue_item and getattr(
+            catalogue_item, 'evaluation_mode', 'inherit') or 'inherit'
+        if item_mode != 'inherit':
+            configured, winning = item_mode, 'catalogue_item'
+        else:
+            node = self
+            while node:
+                if node.evaluation_mode != 'inherit':
+                    configured, winning = node.evaluation_mode, node.code
+                    break
+                node = node.parent_id
+        floor = ROUTE_POLICY_FLOOR.get(route_code or '')
+        requested = configured or floor or 'full'
+        conflict = bool(
+            floor is not None
+            and MODE_STRENGTH[requested] < MODE_STRENGTH[floor])
+        return {
+            'configured': configured,
+            'winning_level': winning,
+            'route_floor': floor,
+            'requested': requested,
+            'effective': floor if conflict else requested,
+            'conflict': conflict,
+        }
+
+    def assert_evaluation_mode_allowed(self, route_code=None,
+                                       catalogue_item=None):
+        """Release-gate helper: a requested mode weaker than the route's
+        policy floor BLOCKS (L1 spec §8) — the caller offers the split /
+        route-change / authorized-deviation alternatives."""
+        self.ensure_one()
+        resolution = self.resolve_evaluation_mode(
+            route_code=route_code, catalogue_item=catalogue_item)
+        if resolution['conflict']:
+            self.env['beast.error.code'].raise_error(
+                'APR-001',
+                reason=_('Configured evaluation mode conflicts with '
+                         'mandatory policy controls: "%s" (from %s) is '
+                         'weaker than the %s route\'s policy floor '
+                         '"%s".') % (resolution['requested'],
+                                     resolution['winning_level'],
+                                     route_code,
+                                     resolution['route_floor']),
+                required_action=_('Use the mandatory evaluation, split the '
+                                  'affected line into a compatible '
+                                  'package, change to a valid '
+                                  'evidence-based route, or initiate an '
+                                  'expressly authorized policy '
+                                  'deviation.'),
+                owner=_('Head of Procurement'),
+                reference=self.display_name)
+        return resolution
 
     def top_domain(self):
         """The L1 Spend Domain this node belongs to (self when already a

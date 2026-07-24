@@ -62,6 +62,7 @@
                                    domain="[('level','in',['domain','category'])]"/>
                             <field name="active"/>
                             <field name="selectable"/>
+                            <field name="evaluation_mode"/>
                             <field name="company_ids" widget="many2many_tags"/>
                         </group>
                         <group string="Ownership &amp; Taxonomy">

@@ -51,6 +51,19 @@ class BeastCatalogueItem(models.Model):
         ('published', 'Published'),
         ('archived', 'Archived'),
     ], default='draft', required=True, index=True, copy=False)
+    evaluation_mode = fields.Selection(
+        [('inherit', 'Inherit'),
+         ('full', 'Full policy scoring'),
+         ('passfail', 'Pass/fail technical + commercial comparison'),
+         ('commercial', 'Commercial comparison only'),
+         ('none', 'No separate evaluation process')],
+        default='inherit', required=True,
+        help="Item-level evaluation-mode override (R1.8, L1 spec §8): "
+             "takes specificity priority over the classification tree, "
+             "but ONLY within the mandatory route policy floor — an "
+             "RFP/Tender keeps full scoring regardless. 'No separate "
+             "evaluation' is normally realized through a valid framework "
+             "call-off route.")
     suggested_spend_pool_id = fields.Many2one(
         'beast.spend.pool', string='Primary Spend Classification',
         domain="[('level','=','subcategory')]",

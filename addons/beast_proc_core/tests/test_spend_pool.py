@@ -120,3 +120,58 @@ class TestSpendPool(TransactionCase):
             with self.env.cr.savepoint():
                 self.Pool.create(
                     {'code': 'LOW', 'name': 'dup', 'level': 'domain'})
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestEvaluationModeResolution(TransactionCase):
+    """R1.8 — evaluation-mode inheritance + the per-route policy floor
+    (L1 spec §8; acceptance 11-15)."""
+
+    def setUp(self):
+        super().setUp()
+        Pool = self.env['beast.spend.pool']
+        self.dom = Pool.create(
+            {'code': 'R18-DOM', 'name': 'R18 Domain', 'level': 'domain',
+             'evaluation_mode': 'passfail'})
+        self.cat = Pool.create(
+            {'code': 'R18-CAT', 'name': 'R18 Cat', 'level': 'category',
+             'parent_id': self.dom.id})
+        self.sub = Pool.create(
+            {'code': 'R18-SUB', 'name': 'R18 Sub', 'level': 'subcategory',
+             'parent_id': self.cat.id})
+
+    def test_nearest_configured_ancestor_wins(self):
+        res = self.sub.resolve_evaluation_mode(route_code='rfq')
+        self.assertEqual(res['requested'], 'passfail')
+        self.assertEqual(res['winning_level'], 'R18-DOM')
+        self.assertFalse(res['conflict'])
+        # a leaf override beats the ancestors (acceptance #12)
+        self.sub.evaluation_mode = 'commercial'
+        res = self.sub.resolve_evaluation_mode(route_code='rfq')
+        self.assertEqual(res['winning_level'], 'R18-SUB')
+        self.assertEqual(res['requested'], 'commercial')
+
+    def test_policy_floor_bounds_the_result(self):
+        # RFP floor is FULL: a weaker configured mode conflicts and the
+        # effective mode is raised to the floor (acceptance #13)
+        res = self.sub.resolve_evaluation_mode(route_code='rfp')
+        self.assertEqual(res['route_floor'], 'full')
+        self.assertTrue(res['conflict'])
+        self.assertEqual(res['effective'], 'full')
+        from odoo.addons.beast_proc_core.models.beast_error_code import (
+            BeastProcError,
+        )
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self.sub.assert_evaluation_mode_allowed(route_code='rfp')
+        # framework call-off legitimately resolves weaker (floor none)
+        res = self.sub.resolve_evaluation_mode(
+            route_code='framework_calloff')
+        self.assertFalse(res['conflict'])
+
+    def test_unconfigured_tree_defaults_to_the_floor(self):
+        bare = self.env['beast.spend.pool'].create(
+            {'code': 'R18-BARE', 'name': 'R18 Bare', 'level': 'domain'})
+        res = bare.resolve_evaluation_mode(route_code='tender')
+        self.assertIsNone(res['configured'])
+        self.assertEqual(res['effective'], 'full')
+        self.assertFalse(res['conflict'])
