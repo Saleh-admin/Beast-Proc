@@ -106,3 +106,57 @@ class TestExecutionPackages(TransactionCase):
         self.assertEqual(parents.mapped('pr_line_id'),
                          self.line_a + self.line_b)
         self.assertNotIn(self.line_c, parents.mapped('pr_line_id'))
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestIntakeGrouping(TestExecutionPackages):
+    """§6 batch b — intake grouping: compatible lines share a package,
+    incompatible signatures split; single group keeps the classic case."""
+
+    def _pools(self):
+        Pool = self.env['beast.spend.pool']
+        dom1 = Pool.create({'code': 'PKG-D1', 'name': 'PKG D1',
+                            'level': 'domain'})
+        cat1 = Pool.create({'code': 'PKG-C1', 'name': 'PKG C1',
+                            'level': 'category', 'parent_id': dom1.id})
+        dom2 = Pool.create({'code': 'PKG-D2', 'name': 'PKG D2',
+                            'level': 'domain'})
+        return dom1, cat1, dom2
+
+    def test_intake_grouping_splits_by_signature(self):
+        dom1, cat1, dom2 = self._pools()
+        self.line_a.write({'spend_pool_id': cat1.id})
+        self.line_b.write({'spend_pool_id': dom1.id})
+        self.line_c.write({'spend_pool_id': dom2.id})
+        cases = self.Case.create_packages_for_pr(self.pr)
+        self.assertEqual(len(cases), 2)
+        by_lines = {frozenset(c.line_ids.ids) for c in cases}
+        self.assertIn(frozenset((self.line_a + self.line_b).ids),
+                      by_lines)
+        self.assertIn(frozenset(self.line_c.ids), by_lines)
+        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', self.pr._name),
+            ('res_id', '=', self.pr.id),
+            ('action_code', '=', 'SRC-PACKAGE-SPLIT')]))
+        # idempotent: a re-entry returns the existing packages
+        again = self.Case.create_packages_for_pr(self.pr)
+        self.assertEqual(again, cases)
+
+    def test_single_group_keeps_the_classic_case(self):
+        """Identical signatures (no pools at all) → ONE whole-PR case,
+        exactly the pre-package shape."""
+        cases = self.Case.create_packages_for_pr(self.pr)
+        self.assertEqual(len(cases), 1)
+        self.assertFalse(cases.line_ids)
+
+    def test_grouping_param_off_keeps_single_case(self):
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_sourcing.package_grouping', 'False')
+        dom1, cat1, dom2 = self._pools()
+        self.line_a.write({'spend_pool_id': cat1.id})
+        self.line_c.write({'spend_pool_id': dom2.id})
+        cases = self.Case.create_packages_for_pr(self.pr)
+        self.assertEqual(len(cases), 1)
+        self.assertFalse(cases.line_ids)
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_sourcing.package_grouping', 'True')

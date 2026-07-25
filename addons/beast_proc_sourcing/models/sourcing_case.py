@@ -245,6 +245,81 @@ class BeastSourcingCase(models.Model):
         return case
 
     @api.model
+    def _package_signature(self, pr, line):
+        """The intake-known §6 compatibility key of one line: framework
+        coverage resolution (the call-off group), spend-pool L1 domain,
+        effective evaluation mode, line-specific need date. Company,
+        event, currency and the addendum requirement are PR-header-level
+        (post-S2) and never split within one PR; contracting constraints
+        and financial readiness mature later and stay with their own
+        downstream gates (documented subset — design doc)."""
+        coverage_id = False
+        if line.catalogue_item_id:
+            cov_line, _reasons = self.env[
+                'beast.framework.coverage'].resolve_item_coverage(
+                line.catalogue_item_id, company=pr.company_id,
+                qty=line.quantity, event=pr.event_id)
+            coverage_id = cov_line.coverage_id.id if cov_line else False
+        pool = line.spend_pool_id
+        domain_id = pool and pool.ancestor_and_self_ids()[-1] or False
+        eval_mode = False
+        if pool:
+            eval_mode = pool.resolve_evaluation_mode(
+                catalogue_item=line.catalogue_item_id or None
+            ).get('effective') or False
+        need = getattr(line, 'line_need_date', False) or False
+        return (coverage_id, domain_id, eval_mode, need)
+
+    @api.model
+    def create_packages_for_pr(self, pr):
+        """§6 intake: group the PR's lines by their compatibility
+        signature and open ONE EXECUTION PACKAGE per group — the
+        requester keeps one PR; execution fans out per package.
+        Idempotent (existing cases win); a single group — or grouping
+        switched off (beast_sourcing.package_grouping) — keeps the
+        classic whole-PR case."""
+        pr.ensure_one()
+        existing = self.search([('pr_id', '=', pr.id)])
+        if existing:
+            return existing
+        grouping = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_sourcing.package_grouping', 'True') in (
+            'True', 'true', '1')
+        if not grouping or len(pr.line_ids) <= 1:
+            return self.create_for_pr(pr)
+        groups = {}
+        for line in pr.line_ids:
+            key = self._package_signature(pr, line)
+            groups.setdefault(key,
+                              self.env['beast.proc.request.line'])
+            groups[key] |= line
+        if len(groups) <= 1:
+            return self.create_for_pr(pr)
+        cases = self.browse()
+        for key in sorted(groups, key=str):
+            lines = groups[key]
+            case = self.create({
+                'pr_id': pr.id,
+                'buyer_id': self._pick_buyer(pr=pr),
+                'line_ids': [(6, 0, lines.ids)],
+            })
+            case.beast_audit(
+                'SRC-PACKAGE-CREATE', new_value=pr.reference,
+                reason=_('Execution package %s opened for %s over %d '
+                         'compatible line(s): %s (buyer %s).')
+                % (case.reference, pr.reference, len(lines),
+                   '; '.join(lines.mapped('display_name'))[:200],
+                   case.buyer_id.name or _('none available')))
+            cases |= case
+        pr.beast_audit(
+            'SRC-PACKAGE-SPLIT', new_value=str(len(cases)),
+            reason=_('%d execution packages opened at intake — the '
+                     'requester keeps ONE PR; lines grouped by '
+                     'coverage / spend domain / evaluation mode / '
+                     'need date (§6).') % len(cases))
+        return cases
+
+    @api.model
     def _pick_buyer(self, pr=None):
         """Buyer assignment: CATEGORY AFFINITY first (the buyer who already
         handles cases in the PR's categories), then fewest open cases,

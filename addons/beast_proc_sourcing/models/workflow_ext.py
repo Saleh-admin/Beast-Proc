@@ -29,31 +29,39 @@ class BeastWorkflowInstance(models.Model):
         if stage.code == SOURCING_STAGE_CODE and self.model_name == PR_MODEL:
             record = self._record()
             if record.exists():
-                self.env['beast.sourcing.case'].sudo().create_for_pr(record)
+                # §6: compatible lines group into execution PACKAGES —
+                # one case per package; a single group keeps the classic
+                # whole-PR case (idempotent either way)
+                self.env['beast.sourcing.case'].sudo(
+                ).create_packages_for_pr(record)
         return res
 
     def advance(self, reason=None, fast_track=None):
         """Flow 9.4 exit criterion: the PR leaves the Sourcing stage only
-        with an APPROVED sourcing strategy (case completed). Fast Track
-        skips bypass with their own residual-action governance."""
+        when EVERY execution package carries an APPROVED sourcing
+        strategy (§6 — completed/cancelled). Fast Track skips bypass
+        with their own residual-action governance."""
         for instance in self:
             stage = instance.current_stage_id
             if (not fast_track and stage
                     and stage.code == SOURCING_STAGE_CODE
                     and instance.model_name == PR_MODEL):
-                case = self.env['beast.sourcing.case'].sudo().search(
-                    [('pr_id', '=', instance.res_id)], limit=1)
-                if not case or case.state != 'completed':
+                cases = self.env['beast.sourcing.case'].sudo().search(
+                    [('pr_id', '=', instance.res_id)])
+                blocking = cases.filtered(
+                    lambda c: c.state not in ('completed', 'cancelled'))
+                if not cases or blocking:
                     self.env['beast.error.code'].raise_error(
                         'APR-001',
                         reason=_('The Sourcing stage exits only with an '
-                                 'APPROVED sourcing strategy (flow 9.4). '
-                                 'Case %s is %s.')
-                        % (case.reference or '-',
-                           case and case.state or _('missing')),
+                                 'APPROVED sourcing strategy on EVERY '
+                                 'execution package (flow 9.4 / §6). '
+                                 'Open: %s.')
+                        % (', '.join('%s (%s)' % (c.reference, c.state)
+                                     for c in blocking) or _('no case')),
                         required_action=_('Assess and confirm the route, '
-                                          'then approve the strategy on the '
-                                          'sourcing case.'),
+                                          'then approve the strategy on '
+                                          'every open package.'),
                         owner=_('Procurement Buyer'),
-                        reference=case.reference or '')
+                        reference=blocking[:1].reference or '')
         return super().advance(reason=reason, fast_track=fast_track)
