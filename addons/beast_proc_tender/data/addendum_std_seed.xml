@@ -877,8 +877,6 @@ international</field>
             <field name="answer_type">table</field>
             <field name="required" eval="False"/>
             <field name="cost_relevant" eval="True"/>
-            <field name="condition_question_id" ref="oa_q_plant_1"/>
-            <field name="condition_answer">yes</field>
         </record>
         <record id="oa_col_plant_2_1" model="beast.addendum.table.column">
             <field name="question_id" ref="oa_q_plant_2"/>
@@ -1222,4 +1220,9 @@ unsure</field>
          fresh seed would stay draft forever -->
     <function model="beast.operational.addendum" name="_publish_seed"
               eval="['beast_proc_tender.oa_std_v2']"/>
+
+    <!-- governed correction for databases seeded before 2026-07-25:
+         the plant rows must not hide behind the responsibility gate -->
+    <function model="beast.operational.addendum"
+              name="_fix_plant_table_gate" eval="['OA-STD']"/>
 </odoo>

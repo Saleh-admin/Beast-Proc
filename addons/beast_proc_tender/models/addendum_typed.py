@@ -54,6 +54,94 @@ class BeastOperationalAddendum(models.Model):
         for rec in self:
             rec.schema_version = 2 if rec.section_ids else 1
 
+    def action_new_version(self):
+        """Deep-copying the typed tree leaves condition_question_id
+        pointing at the SOURCE version's gates (copy never remaps
+        sibling m2o) — remap them onto the new tree, falling back to a
+        (section code, prompt) match when the source pointer already
+        crossed versions."""
+        action = super().action_new_version()
+        new = self.browse(action['res_id'])
+        id_map = {}
+        old_sections = {s.code: s for s in self.section_ids}
+        for new_section in new.section_ids:
+            old_section = old_sections.get(new_section.code)
+            if not old_section:
+                continue
+            for old_q, new_q in zip(
+                    old_section.question_typed_ids.sorted(
+                        lambda q: (q.sequence, q.id)),
+                    new_section.question_typed_ids.sorted(
+                        lambda q: (q.sequence, q.id))):
+                id_map[old_q.id] = new_q.id
+        for question in new.section_ids.mapped('question_typed_ids'):
+            cond = question.condition_question_id
+            if not cond:
+                continue
+            if cond.id in id_map:
+                question.condition_question_id = id_map[cond.id]
+            elif cond.section_id.addendum_id != new:
+                # source pointer already crossed versions — heal by
+                # (section code, prompt) within the new tree
+                healed = new.section_ids.filtered(
+                    lambda s: s.code == cond.section_id.code
+                ).question_typed_ids.filtered(
+                    lambda q: q.name == cond.name)[:1]
+                question.condition_question_id = healed.id or False
+        return action
+
+    def _has_cross_version_conditions(self):
+        self.ensure_one()
+        return any(
+            q.condition_question_id
+            and q.condition_question_id.section_id.addendum_id != self
+            for q in self.section_ids.mapped('question_typed_ids'))
+
+    @api.model
+    def _fix_plant_table_gate(self, code='OA-STD'):
+        """Governed seed correction (user review 2026-07-25): the Plant
+        section's equipment rows were conditioned on 'yes' to "Will the
+        Supplier provide its OWN resources?" — so a vendor NEEDING
+        MDLBEAST equipment never got to describe it. The rows must
+        always show (spec §3.10: supplier-own plant drives HSE review;
+        MDLBEAST-provided drives the estimate). Published templates are
+        immutable, so the fix takes the governed path: new version →
+        drop the condition → publish. Idempotent."""
+        current = self.resolve_by_code(code)
+        if not current:
+            return True
+        # adopt orphaned new-versions created while action_new_version
+        # dropped the code (the copy=False bug this correction also
+        # fixes): same name, higher version, no code
+        orphans = self.search([
+            ('code', '=', False), ('name', '=', current.name),
+            ('version', '>', current.version)])
+        if orphans:
+            orphans.write({'code': code})
+            current = self.resolve_by_code(code)
+        miswired = current.section_ids.filtered(
+            lambda s: s.code == 'plant').question_typed_ids.filtered(
+            lambda q: q.answer_type == 'table'
+            and q.condition_question_id)
+        if not miswired and not current._has_cross_version_conditions():
+            return True
+        action = current.action_new_version()
+        new = self.browse(action['res_id'])
+        new.section_ids.filtered(
+            lambda s: s.code == 'plant').question_typed_ids.filtered(
+            lambda q: q.answer_type == 'table').write({
+                'condition_question_id': False,
+                'condition_answer': False})
+        new.action_publish()
+        self.env['beast.audit.event'].log(
+            new._name, new.id, 'OADD-SEED-FIX',
+            old_value='v%s' % current.version,
+            new_value='v%s' % new.version,
+            reason=_('Plant equipment rows un-gated (the yes/no is a '
+                     'responsibility question, not a visibility gate) — '
+                     'governed correction via version %s.') % new.version)
+        return True
+
     @api.model
     def _publish_seed(self, xmlid):
         """Idempotent publish for seeded templates — <function> data

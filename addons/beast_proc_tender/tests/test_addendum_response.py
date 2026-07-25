@@ -16,7 +16,10 @@ class TestAddendumResponse(TransactionCase):
 
     def setUp(self):
         super().setUp()
-        self.addendum = self.env.ref('beast_proc_tender.oa_std_v2')
+        # the canonical handle is the LATEST published version — the
+        # governed plant-gate correction bumps it past the v1 xmlid
+        self.addendum = self.env[
+            'beast.operational.addendum'].resolve_by_code('OA-STD')
         self.profile = self.env.ref(
             'beast_proc_tender.event_profile_major_festival')
         today = fields.Date.context_today(self.env['res.users'])
@@ -146,7 +149,7 @@ class TestAddendumPrefill(TransactionCase):
     onboarding data are never re-entered (acceptance #2)."""
 
     def test_prefill_context(self):
-        addendum = self.env.ref('beast_proc_tender.oa_std_v2')
+        addendum = self.env['beast.operational.addendum'].resolve_by_code('OA-STD')
         profile = self.env.ref(
             'beast_proc_tender.event_profile_major_festival')
         today = fields.Date.context_today(self.env['res.users'])
@@ -191,7 +194,7 @@ class TestAddendumPrefill(TransactionCase):
     def test_attachment_answers_store_files(self):
         """R10a: attachment questions store real files on the answer
         through the same bid-lifecycle gate."""
-        addendum = self.env.ref('beast_proc_tender.oa_std_v2')
+        addendum = self.env['beast.operational.addendum'].resolve_by_code('OA-STD')
         profile = self.env.ref(
             'beast_proc_tender.event_profile_major_festival')
         today = fields.Date.context_today(self.env['res.users'])

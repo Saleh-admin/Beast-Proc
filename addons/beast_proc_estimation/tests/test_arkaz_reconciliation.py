@@ -18,7 +18,7 @@ class TestArkazReconciliation(TransactionCase):
 
     def setUp(self):
         super().setUp()
-        self.addendum = self.env.ref('beast_proc_tender.oa_std_v2')
+        self.addendum = self.env['beast.operational.addendum'].resolve_by_code('OA-STD')
         profile = self.env.ref(
             'beast_proc_tender.event_profile_major_festival')
         # the SS24 window: 34 equipment days (2026-11-01 → 2026-12-04),

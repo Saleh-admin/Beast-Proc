@@ -78,6 +78,19 @@ class TestAddendumTyped(TransactionCase):
         self.assertEqual(new.version, 2)
         self.assertEqual(new.state, 'draft')
         self.assertEqual(new.schema_version, 2)
+        # the CODE travels with the version — resolve_by_code must pick
+        # the latest published (user-review find 2026-07-25: code was
+        # copy=False, so corrected versions were unreachable); and the
+        # copied conditions REMAP onto the new tree instead of pointing
+        # at the source version's gates
+        self.assertEqual(new.code, self.addendum.code)
+        new_gate = new.section_ids.question_typed_ids.filtered(
+            lambda q: q.answer_type == 'yes_no_unsure')
+        new_table_q = new.section_ids.question_typed_ids.filtered(
+            lambda q: q.answer_type == 'table')
+        self.assertEqual(new_table_q.condition_question_id, new_gate)
+        self.assertNotEqual(new_table_q.condition_question_id,
+                            self.gate_q)
         self.assertEqual(len(new.section_ids), 1)
         new_section = new.section_ids
         self.assertEqual(new_section.code, 'shipping_mdlbeast')

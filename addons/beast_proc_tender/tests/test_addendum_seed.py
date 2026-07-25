@@ -16,17 +16,17 @@ class TestAddendumSeed(TransactionCase):
 
     def setUp(self):
         super().setUp()
-        self.addendum = self.env.ref('beast_proc_tender.oa_std_v2')
+        # the CANONICAL handle is the latest published version (the
+        # governed plant-gate correction bumps it past the v1 xmlid)
+        self.addendum = self.env[
+            'beast.operational.addendum'].resolve_by_code('OA-STD')
 
     def test_seed_is_published_and_canonical(self):
+        self.assertTrue(self.addendum)
         self.assertEqual(self.addendum.state, 'published')
         self.assertEqual(self.addendum.schema_version, 2)
         codes = self.addendum.section_ids.sorted('sequence').mapped('code')
         self.assertEqual(codes, CANONICAL_SECTIONS)
-        # resolvable by code — the applicability freeze path
-        resolved = self.env['beast.operational.addendum'].resolve_by_code(
-            'OA-STD')
-        self.assertEqual(resolved, self.addendum)
         # the section navigator order is the spec's (§2.1)
         crew = self.addendum.section_ids.filtered(
             lambda s: s.code == 'crew')
@@ -51,6 +51,24 @@ class TestAddendumSeed(TransactionCase):
         self.assertTrue(gate.clarify_on_unsure)
         self.assertEqual(table.condition_question_id, gate)
         self.assertEqual(table.condition_answer, 'yes')
+
+    def test_plant_rows_are_not_gated(self):
+        """User review 2026-07-25: the plant yes/no is a RESPONSIBILITY
+        question — the equipment rows always show (a vendor needing
+        MDLBEAST equipment answers 'no' and must still describe it)."""
+        plant = self.addendum.section_ids.filtered(
+            lambda s: s.code == 'plant')
+        table = plant.question_typed_ids.filtered(
+            lambda q: q.answer_type == 'table')
+        self.assertFalse(table.condition_question_id)
+        # the governed correction is idempotent — a rerun never
+        # creates another version
+        version = self.addendum.version
+        self.env['beast.operational.addendum']._fix_plant_table_gate(
+            'OA-STD')
+        self.assertEqual(
+            self.env['beast.operational.addendum']
+            .resolve_by_code('OA-STD').version, version)
 
     def test_cleaning_package_resolves(self):
         profile = self.env.ref(

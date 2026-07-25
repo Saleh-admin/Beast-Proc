@@ -181,6 +181,10 @@ class BeastOperationalAddendum(models.Model):
         self.ensure_one()
         new = self.copy({
             'name': self.name,
+            # code is copy=False (generic duplication must not steal a
+            # soft-link), but a NEW VERSION must keep it — versioning by
+            # code is how resolve_by_code picks the latest published
+            'code': self.code,
             'version': self.version + 1,
             'state': 'draft',
         })
