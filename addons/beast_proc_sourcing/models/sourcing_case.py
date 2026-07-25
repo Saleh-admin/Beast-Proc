@@ -73,7 +73,16 @@ class BeastSourcingCase(models.Model):
     pr_id = fields.Many2one(
         'beast.proc.request', string='Purchase Request', required=True,
         ondelete='restrict', index=True,
-        help="The governing transaction. One sourcing case per PR.")
+        help="The governing transaction. The requester keeps ONE PR; a "
+             "case is an EXECUTION PACKAGE over a compatible subset of "
+             "its lines (TOTAL_AGREED §6) — an un-scoped case covers the "
+             "whole PR (legacy single-package behaviour).")
+    line_ids = fields.One2many(
+        'beast.proc.request.line', 'sourcing_case_id',
+        string='Package Lines',
+        help="The PR lines THIS package executes (line-to-execution-"
+             "package lineage, §6). Empty = the whole PR (legacy "
+             "single-package case).")
     buyer_id = fields.Many2one(
         'res.users', string='Assigned Buyer', tracking=True, index=True,
         help="Auto-assigned at intake: round-robin over the Buyer role "
@@ -98,16 +107,29 @@ class BeastSourcingCase(models.Model):
         help="Assessment amount in SAR (R-011): converted from the PR "
              "currency when it differs from SAR and rates are configured.")
 
+    def package_lines(self):
+        """The lines this case EXECUTES: its own package scope, else the
+        whole PR (legacy un-scoped case — pre-package behaviour, §6)."""
+        self.ensure_one()
+        return self.line_ids or self.pr_id.line_ids
+
     @api.depends('pr_id.amount_total', 'pr_id.currency_id',
-                 'pr_id.company_id')
+                 'pr_id.company_id', 'line_ids',
+                 'line_ids.price_estimate', 'line_ids.quantity')
     def _compute_amount_sar(self):
         # conversion engages only once SAR is an ACTIVE currency (i.e. the
         # deployment consciously runs multi-currency with SAR rates);
-        # otherwise the PR total is taken as SAR — historical behavior
+        # otherwise the PR total is taken as SAR — historical behavior.
+        # §6: a line-scoped PACKAGE assesses ITS lines' value, not the
+        # PR total — route value-banding runs per package.
         sar = self.env.ref('base.SAR', raise_if_not_found=False)
         convert = bool(sar and sar.active)
         for case in self:
-            total = case.pr_id.amount_total or 0.0
+            if case.line_ids:
+                total = sum((l.price_estimate or 0.0) * (l.quantity or 1.0)
+                            for l in case.line_ids)
+            else:
+                total = case.pr_id.amount_total or 0.0
             currency = case.pr_id.currency_id
             if convert and currency and currency.active \
                     and currency != sar:
@@ -161,11 +183,28 @@ class BeastSourcingCase(models.Model):
              "same-category requests whose combined amount crosses the next "
              "value band (audited with the Guardian flag).")
 
-    _sql_constraints = [
-        ('pr_uniq', 'unique(pr_id)',
-         'A sourcing case already exists for this purchase request — one case '
-         'per PR.'),
-    ]
+    # §6: multiple LINE-SCOPED packages per PR are the model; the legacy
+    # whole-PR case stays unique (the SQL pr_uniq constraint is dropped
+    # by the 14.0.1.1.0 migration).
+    @api.constrains('pr_id', 'line_ids')
+    def _check_one_unscoped_case(self):
+        for rec in self:
+            if rec.line_ids:
+                continue
+            siblings = self.search_count([
+                ('pr_id', '=', rec.pr_id.id), ('id', '!=', rec.id),
+                ('line_ids', '=', False)])
+            if siblings:
+                self.env['beast.error.code'].raise_error(
+                    'APR-001',
+                    reason=_('An un-scoped sourcing case already covers '
+                             'the WHOLE of %s — packages must own '
+                             'explicit line sets (§6).')
+                    % rec.pr_id.reference,
+                    required_action=_('Assign the lines each package '
+                                      'executes, or reuse the existing '
+                                      'case.'),
+                    reference=rec.reference or '')
 
     # ------------------------------------------------------------------
     # ORM / intake
@@ -812,8 +851,20 @@ class BeastSourcingCase(models.Model):
             self._execute_framework_calloff()
         self.write({'state': 'completed'})
         pr = self.pr_id
+        # §6: the PR advances out of sourcing only when EVERY execution
+        # package completed — sibling packages still open hold the stage
+        open_siblings = self.search_count([
+            ('pr_id', '=', pr.id), ('id', '!=', self.id),
+            ('state', 'not in', ('completed', 'cancelled'))])
         instance = pr.beast_instance_id
-        if (instance and instance.status == 'running'
+        if open_siblings:
+            self.beast_audit(
+                'SRC-PACKAGE-DONE', new_value=self.selected_route,
+                reason=_('Execution package %s completed; %d package(s) '
+                         'of %s still open — the PR advances when all '
+                         'complete.') % (self.reference, open_siblings,
+                                         pr.reference))
+        elif (instance and instance.status == 'running'
                 and instance.current_stage_id.code == 'sourcing'):
             pr.beast_advance(
                 reason=_('Sourcing strategy approved: %s') % route_label)
@@ -850,7 +901,7 @@ class BeastSourcingCase(models.Model):
         Calloff = self.env['beast.framework.calloff']
         by_coverage = {}
         exceptions = []
-        for line in pr.line_ids:
+        for line in self.package_lines():
             item = line.catalogue_item_id
             if not item:
                 continue  # describe-what-I-need: normal route
@@ -900,3 +951,17 @@ class BeastSourcingCase(models.Model):
                 pr.beast_audit('SRC-CALLOFF-EXC', reason=description,
                                guardian_flag=True)
         return calloffs
+
+
+class BeastProcRequestLinePackage(models.Model):
+    """Line-to-execution-package lineage (TOTAL_AGREED §6): each PR line
+    belongs to at most ONE execution package; the requester's single PR
+    fans out to per-package sourcing without ever splitting the PR."""
+    _inherit = 'beast.proc.request.line'
+
+    sourcing_case_id = fields.Many2one(
+        'beast.sourcing.case', string='Execution Package',
+        index=True, copy=False, ondelete='set null',
+        help="The sourcing/execution package this line executes under "
+             "(§6). Empty on legacy single-package requests — the PR's "
+             "one un-scoped case covers every line.")

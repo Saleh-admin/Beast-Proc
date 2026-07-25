@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'BEAST PROC Sourcing',
-    'version': '14.0.1.0.0',
+    'version': '14.0.1.1.0',
     'category': 'BEAST PROC',
     'summary': 'Procurement intake, sourcing route engine, framework coverage, shortlist, strategy approval (flow 9.4, ZSRC01)',
     'description': """

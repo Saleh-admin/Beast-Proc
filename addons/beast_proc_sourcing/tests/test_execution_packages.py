@@ -1,0 +1,108 @@
+# -*- coding: utf-8 -*-
+"""§6 / P0.3 batch a — execution-package foundation: line-to-package
+lineage, multi-case capability, package-scoped amounts and sealing,
+all-packages-complete advance guard. The legacy un-scoped case keeps
+whole-PR behaviour bit-identically."""
+from odoo import fields
+from odoo.tests.common import TransactionCase, tagged
+
+from odoo.addons.beast_proc_core.models.beast_error_code import (
+    BeastProcError,
+)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestExecutionPackages(TransactionCase):
+
+    def setUp(self):
+        super().setUp()
+        env = self.env
+        self.pr = env['beast.proc.request'].create({
+            'context_type': 'corporate', 'org_unit_ref': 'PKG-BU',
+            'need_date': fields.Date.context_today(env.user),
+            'line_ids': [
+                (0, 0, {'name': 'Package line A', 'quantity': 2.0,
+                        'price_estimate': 100.0}),
+                (0, 0, {'name': 'Package line B', 'quantity': 1.0,
+                        'price_estimate': 300.0}),
+                (0, 0, {'name': 'Package line C', 'quantity': 1.0,
+                        'price_estimate': 500.0}),
+            ]})
+        self.line_a, self.line_b, self.line_c = self.pr.line_ids
+        self.Case = env['beast.sourcing.case']
+
+    def test_scoped_packages_coexist_unscoped_stays_unique(self):
+        pkg1 = self.Case.create({'pr_id': self.pr.id})
+        pkg1.write({'line_ids': [(6, 0, (self.line_a + self.line_b).ids)]})
+        pkg2 = self.Case.create({
+            'pr_id': self.pr.id,
+            'line_ids': [(6, 0, self.line_c.ids)]})
+        self.assertEqual(pkg2.line_ids, self.line_c)
+        # a second UN-scoped (whole-PR) case is still refused
+        other_pr = self.env['beast.proc.request'].create({
+            'context_type': 'corporate',
+            'line_ids': [(0, 0, {'name': 'solo', 'quantity': 1.0})]})
+        self.Case.create({'pr_id': other_pr.id})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self.Case.create({'pr_id': other_pr.id})
+
+    def test_package_lines_bridge_and_amount(self):
+        """Un-scoped = the whole PR (legacy); scoped = its own lines,
+        and the package assesses ITS value, not the PR total."""
+        legacy = self.Case.create({'pr_id': self.pr.id})
+        self.assertEqual(legacy.package_lines(), self.pr.line_ids)
+        self.assertAlmostEqual(legacy.amount_sar, 1000.0)  # PR total
+        legacy.write({'line_ids': [(6, 0, (self.line_a
+                                           + self.line_b).ids)]})
+        self.assertEqual(legacy.package_lines(),
+                         self.line_a + self.line_b)
+        self.assertAlmostEqual(legacy.amount_sar, 500.0)   # 2×100 + 300
+        pkg2 = self.Case.create({
+            'pr_id': self.pr.id,
+            'line_ids': [(6, 0, self.line_c.ids)]})
+        self.assertAlmostEqual(pkg2.amount_sar, 500.0)
+
+    def test_pr_advances_only_when_all_packages_complete(self):
+        """§6: completing ONE package audits and holds; the PR moves out
+        of sourcing only with the LAST one."""
+        buyer = self.env['res.users'].create({
+            'name': 'PKG Buyer', 'login': 'pkg_buyer',
+            'email': 'pkg_buyer@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id,
+                self.env.ref('beast_proc_core.group_role_buyer').id])]})
+        pkg1 = self.Case.create({
+            'pr_id': self.pr.id,
+            'line_ids': [(6, 0, (self.line_a + self.line_b).ids)]})
+        pkg2 = self.Case.create({
+            'pr_id': self.pr.id,
+            'line_ids': [(6, 0, self.line_c.ids)]})
+        (pkg1 + pkg2).sudo().write({'state': 'strategy_approval',
+                                    'selected_route': 'direct_low'})
+        pkg1.with_user(buyer).action_complete_strategy()
+        self.assertEqual(pkg1.state, 'completed')
+        held = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', pkg1._name), ('res_id', '=', pkg1.id),
+            ('action_code', '=', 'SRC-PACKAGE-DONE')])
+        self.assertTrue(held, 'the open sibling must hold the PR')
+        self.assertIn('1 package(s)', held.reason)
+        pkg2.with_user(buyer).action_complete_strategy()
+        self.assertEqual(pkg2.state, 'completed')
+        self.assertFalse(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', pkg2._name), ('res_id', '=', pkg2.id),
+            ('action_code', '=', 'SRC-PACKAGE-DONE')]))
+
+    def test_sealed_parents_scope_to_the_package(self):
+        """The tender seals ITS package's lines, never the whole PR."""
+        pkg = self.Case.create({
+            'pr_id': self.pr.id,
+            'line_ids': [(6, 0, (self.line_a + self.line_b).ids)]})
+        tender = self.env['beast.tender.event'].create({
+            'name': 'PKG Tender', 'sourcing_case_id': pkg.id})
+        tender._generate_rfp_parent_lines()
+        parents = tender.rfp_parent_line_ids
+        self.assertEqual(len(parents), 2)
+        self.assertEqual(parents.mapped('pr_line_id'),
+                         self.line_a + self.line_b)
+        self.assertNotIn(self.line_c, parents.mapped('pr_line_id'))

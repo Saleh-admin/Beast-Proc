@@ -73,21 +73,27 @@ class BeastTenderEventRfpLines(models.Model):
             route = (pr.sourcing_route or '').strip() if pr else ''
             if route not in ('rfp', 'tender', 'rfq'):
                 return
-            for line in pr.line_ids:
+            lines = (rec.sourcing_case_id.package_lines()
+                     if rec.sourcing_case_id else pr.line_ids)
+            for line in lines:
                 if line.spend_pool_id:
                     line.spend_pool_id.assert_evaluation_mode_allowed(
                         route_code=route,
                         catalogue_item=line.catalogue_item_id or None)
 
     def _generate_rfp_parent_lines(self):
-        """Release-time snapshot: one parent line per PR line, wording
-        and classification sealed. Idempotent (re-release via formal
+        """Release-time snapshot: one parent line per PACKAGE line
+        (§6 — the tender executes its sourcing case's line set; an
+        un-scoped case still seals the whole PR), wording and
+        classification sealed. Idempotent (re-release via formal
         addendum keeps the frozen set)."""
         Parent = self.env['beast.rfp.parent.line']
         for rec in self:
             if rec.rfp_parent_line_ids or not rec.pr_id:
                 continue
-            for seq, line in enumerate(rec.pr_id.line_ids, start=1):
+            lines = (rec.sourcing_case_id.package_lines()
+                     if rec.sourcing_case_id else rec.pr_id.line_ids)
+            for seq, line in enumerate(lines, start=1):
                 Parent.create({
                     'tender_id': rec.id,
                     'pr_line_id': line.id,
