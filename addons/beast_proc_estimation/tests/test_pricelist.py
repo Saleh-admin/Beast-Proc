@@ -84,3 +84,44 @@ class TestEventPricelist(TransactionCase):
             'beast_proc_core.group_role_buyer'])
         with self.assertRaises(BeastProcError), self.env.cr.savepoint():
             self.pricelist.with_user(buyer).action_approve()
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestPricelistFreezeAndIsolation(TestEventPricelist):
+    """P0 fixes (TOTAL_AGREED gaps #3/#8): the release snapshot wins
+    over later versions; rates are company-isolated."""
+
+    def test_frozen_pricelist_beats_a_later_version(self):
+        self.pricelist.action_approve()
+        Pricelist = self.env['beast.event.pricelist']
+        # freeze the CURRENT version explicitly (as release would)
+        frozen = self.pricelist
+        # a later approved version raises the rate
+        action = self.pricelist.action_new_version()
+        v2 = Pricelist.browse(action['res_id'])
+        v2.line_ids.write({'rate': 99.0})
+        v2.action_approve()
+        # live resolution follows v2; the SNAPSHOT stays at 21.44
+        live_rate, _l = Pricelist.rate_for(self.event, self.radio)
+        self.assertEqual(live_rate, 99.0)
+        frozen_rate, _l = Pricelist.rate_for(
+            self.event, self.radio, pricelist=frozen)
+        self.assertEqual(frozen_rate, 21.44)
+
+    def test_company_isolation(self):
+        self.pricelist.action_approve()
+        other_company = self.env['res.company'].create(
+            {'name': 'R-P0 Other Co'})
+        outsider = self.env['res.users'].create({
+            'name': 'p0-fpa-other', 'login': 'p0-fpa-other',
+            'email': 'p0@test.local',
+            'company_id': other_company.id,
+            'company_ids': [(6, 0, [other_company.id])],
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id,
+                self.env.ref(
+                    'beast_proc_core.group_role_budget_approver').id])]})
+        visible = self.env['beast.event.pricelist'].with_user(
+            outsider).search([('id', '=', self.pricelist.id)])
+        self.assertFalse(visible, 'cross-company rate leak')

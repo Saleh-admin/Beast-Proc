@@ -150,9 +150,15 @@ class BeastTenderPortal(CustomerPortal):
                             'qty_needed': float(qty or 0),
                             'duration_days': float(post.get(base + '_dur') or 1),
                             'unit_cost': float(unit or 0)})
-                # sudo: audited model action on the asserted own invitation.
-                invitation.submit_cost_sheet(
-                    answers=answers, cost_lines=cost_lines)
+                # sudo: audited model action on the asserted own
+                # invitation. SAVEPOINT (TOTAL_AGREED gap #4): the
+                # submission rebuilds the direct lines BEFORE the
+                # parent-response validation runs — without the
+                # savepoint, catching the validation error here would
+                # COMMIT the partial rebuild.
+                with request.env.cr.savepoint():
+                    invitation.submit_cost_sheet(
+                        answers=answers, cost_lines=cost_lines)
                 saved = True
             except (BeastProcError, ValueError) as exc:
                 error = str(exc)
@@ -429,24 +435,28 @@ class BeastTypedAddendumPortal(BeastTenderPortal):
         if request.httprequest.method == 'POST':
             identity = request.env.user.login
             try:
-                action = post.get('beast_action') or 'save'
-                if action == 'toggle_na':
-                    response.set_section_not_applicable(
-                        current, not current.id in response
-                        .section_status_ids.filtered('not_applicable')
-                        .mapped('section_id').ids,
-                        portal_identity=identity)
-                elif action == 'submit':
-                    response.save_answers(
-                        self._typed_payload(current, post),
-                        portal_identity=identity)
-                    response.action_submit_response(
-                        portal_identity=identity)
-                else:
-                    response.save_answers(
-                        self._typed_payload(current, post),
-                        portal_identity=identity)
-                    self._typed_attachments(response, current, identity)
+                # SAVEPOINT: a caught validation error must never
+                # commit a half-applied action (TOTAL_AGREED gap #4)
+                with request.env.cr.savepoint():
+                    action = post.get('beast_action') or 'save'
+                    if action == 'toggle_na':
+                        response.set_section_not_applicable(
+                            current, not current.id in response
+                            .section_status_ids.filtered('not_applicable')
+                            .mapped('section_id').ids,
+                            portal_identity=identity)
+                    elif action == 'submit':
+                        response.save_answers(
+                            self._typed_payload(current, post),
+                            portal_identity=identity)
+                        response.action_submit_response(
+                            portal_identity=identity)
+                    else:
+                        response.save_answers(
+                            self._typed_payload(current, post),
+                            portal_identity=identity)
+                        self._typed_attachments(response, current,
+                                                identity)
             except Exception as exc:  # surfaced, never a traceback page
                 error = str(exc)
         answers = {a.question_id.id: a for a in response.answer_ids}

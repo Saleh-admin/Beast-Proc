@@ -3,3 +3,4 @@ from . import operational_resource
 from . import event_pricelist
 from . import estimation_driver
 from . import operational_estimate
+from . import pricelist_freeze

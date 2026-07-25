@@ -185,7 +185,8 @@ class BeastOperationalEstimate(models.Model):
         self.ensure_one()
         quantity = count * days
         rate, rate_line = self.env['beast.event.pricelist'].rate_for(
-            self.event_id, driver.resource_id)
+            self.event_id, driver.resource_id,
+            pricelist=self._frozen_pricelist())
         status = force_status or ('missing_rate' if rate is None
                                   else 'proposed')
         self.env['beast.estimate.line'].create({
@@ -392,7 +393,8 @@ class BeastEstimateLine(models.Model):
             if line.status == 'missing_rate':
                 rate, rate_line = self.env[
                     'beast.event.pricelist'].rate_for(
-                    line.estimate_id.event_id, line.resource_id)
+                    line.estimate_id.event_id, line.resource_id,
+                    pricelist=line.estimate_id._frozen_pricelist())
                 if rate is None:
                     self.env['beast.error.code'].raise_error(
                         'TND-001',

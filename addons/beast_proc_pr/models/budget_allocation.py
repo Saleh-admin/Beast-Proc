@@ -71,9 +71,10 @@ class BeastBudgetAllocation(models.Model):
         default=lambda self: self.env.company)
     currency_id = fields.Many2one(
         'res.currency', required=True,
-        default=lambda self: self.env.ref(
-            'base.SAR', raise_if_not_found=False)
-        or self.env.company.currency_id)
+        # the COMPANY currency (TOTAL_AGREED §7.8: reserve/reconcile in
+        # the budget/company currency) — a deliberate foreign-currency
+        # allocation sets its currency + frozen fx_rate explicitly
+        default=lambda self: self.env.company.currency_id)
     amount = fields.Monetary(
         required=True, currency_field='currency_id',
         help="The amount this allocation charges to its budget line.")
@@ -208,6 +209,34 @@ class BeastBudgetAllocation(models.Model):
     # ------------------------------------------------------------------
     # Reservation lifecycle (R1.5 — atomic, idempotent, race-safe)
     # ------------------------------------------------------------------
+    def _reserved_company_amount(self):
+        """The amount the budget actually reserves, in the BUDGET
+        LINE's currency (TOTAL_AGREED §7.8): same currency → the
+        amount; different currency → amount × the FROZEN dated rate.
+        A cross-currency allocation without a frozen rate BLOCKS —
+        never a silent unconverted reservation."""
+        self.ensure_one()
+        budget_currency = self.budget_line_id.currency_id \
+            or self.env.company.currency_id
+        if not self.currency_id or self.currency_id == budget_currency:
+            return self.amount
+        if not self.fx_rate:
+            self.env['beast.error.code'].raise_error(
+                'BUD-001',
+                reason=_('allocation %s is in %s but the budget reserves '
+                         'in %s and no frozen FX rate is set — a '
+                         'cross-currency reservation requires the dated '
+                         'conversion (D4).')
+                % (self.reference, self.currency_id.name,
+                   budget_currency.name),
+                required_action=_('Set fx_rate/fx_date on the '
+                                  'allocation, then reserve.'),
+                owner=_('FP&A'),
+                reference=self.reference)
+        if not self.fx_date:
+            self.fx_date = fields.Date.context_today(self)
+        return self.amount * self.fx_rate
+
     def action_reserve(self):
         """Reserve THIS allocation's amount on its budget line.
 
@@ -242,14 +271,18 @@ class BeastBudgetAllocation(models.Model):
                 ['reserved_amount', 'available_amount'],
                 rec.budget_line_id.ids)
             available = rec.budget_line_id.available_amount
-            if available < rec.amount - 0.01:
+            # P0 fix (TOTAL_AGREED gap #5 / D4): a foreign-currency
+            # allocation reserves the CONVERTED amount using a frozen
+            # dated rate — never the raw foreign figure
+            reserve_amount = rec._reserved_company_amount()
+            if available < reserve_amount - 0.01:
                 Error.raise_error(
                     'BUD-001',
                     reason=_('insufficient budget on line "%s": allocation '
                              '%s needs %s %.2f, available %s %.2f — '
                              'all-or-nothing, no partial reservation.')
                            % (rec.budget_line_id.name, rec.reference,
-                              rec.currency_id.name, rec.amount,
+                              rec.currency_id.name, reserve_amount,
                               rec.currency_id.name, available),
                     required_action=_('Fund the line (budget transfer) or '
                                       'allocate against another line.'),
@@ -257,7 +290,7 @@ class BeastBudgetAllocation(models.Model):
             reservation = Reservation.create({
                 'model_name': rec.request_id._name,
                 'res_id': rec.request_id.id,
-                'amount': rec.amount,
+                'amount': reserve_amount,
                 'budget_version_id': rec.budget_version_id.id,
                 'budget_line_id': rec.budget_line_id.id,
                 'kind': 'official',

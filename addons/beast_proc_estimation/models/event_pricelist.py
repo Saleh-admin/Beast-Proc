@@ -20,6 +20,11 @@ class BeastEventPricelist(models.Model):
     name = fields.Char(required=True)
     event_id = fields.Many2one(
         'beast.event', required=True, ondelete='restrict', index=True)
+    company_id = fields.Many2one(
+        'res.company', required=True,
+        default=lambda self: self.env.company,
+        help="Confidential rates are COMPANY-isolated (TOTAL_AGREED "
+             "§13 / gap #8) — the record rule scopes on this.")
     version = fields.Integer(default=1, readonly=True, copy=False)
     currency_id = fields.Many2one(
         'res.currency', required=True,
@@ -116,16 +121,19 @@ class BeastEventPricelist(models.Model):
 
     # ------------------------------------------------------------------
     @api.model
-    def rate_for(self, event, resource):
-        """THE rate resolution: the event's APPROVED pricelist's line
-        for the resource. Returns ``(rate, pricelist_line)`` or
-        ``(None, empty)`` — a missing rate is a finalization BLOCKER,
-        never a silent zero (acceptance #9)."""
-        if not event or not resource:
+    def rate_for(self, event, resource, pricelist=None):
+        """THE rate resolution: the FROZEN pricelist when one was
+        snapshotted at release (TOTAL_AGREED §10.4 — later derivation
+        uses the snapshot; adopting a newer version is change control),
+        else the event's latest APPROVED. Returns
+        ``(rate, pricelist_line)`` or ``(None, empty)`` — a missing
+        rate is a finalization BLOCKER, never a silent zero."""
+        if not resource or not (event or pricelist):
             return None, self.env['beast.event.pricelist.line']
-        pricelist = self.search([
-            ('event_id', '=', event.id), ('state', '=', 'approved')],
-            order='version desc', limit=1)
+        if not pricelist:
+            pricelist = self.search([
+                ('event_id', '=', event.id), ('state', '=', 'approved')],
+                order='version desc', limit=1)
         line = pricelist.line_ids.filtered(
             lambda l: l.resource_id == resource and l.active)[:1]
         if not line:

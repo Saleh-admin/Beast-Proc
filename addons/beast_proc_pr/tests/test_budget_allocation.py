@@ -372,3 +372,51 @@ class TestR1ExitGate(TransactionCase):
                          self.dom_a.default_gl_account_id)
         self.assertEqual(self.line_b.effective_line_gl(),
                          self.dom_b.default_gl_account_id)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestAllocationFx(TransactionCase):
+    """P0 fix (TOTAL_AGREED gap #5): cross-currency allocations reserve
+    the converted amount with a frozen dated rate — or block."""
+
+    def setUp(self):
+        super().setUp()
+        version = self.env['beast.budget.version'].create(
+            {'code': 'FX-V', 'name': 'FX FY'})
+        self.bline = self.env['beast.budget.line'].create({
+            'version_id': version.id, 'name': 'FX line',
+            'amount': 10000.0})
+        self.pr = self.env['beast.proc.request'].create({
+            'context_type': 'corporate',
+            'line_ids': [(0, 0, {'name': 'fx need', 'quantity': 1.0,
+                                 'price_estimate': 100.0})]})
+        self.usd = self.env.ref('base.USD')
+
+    def _alloc(self, **extra):
+        vals = {'request_id': self.pr.id,
+                'request_line_id': self.pr.line_ids.id,
+                'budget_version_id': self.bline.version_id.id,
+                'budget_line_id': self.bline.id, 'amount': 100.0}
+        vals.update(extra)
+        return self.env['beast.budget.allocation'].create(vals)
+
+    def test_cross_currency_needs_a_frozen_rate(self):
+        alloc = self._alloc(currency_id=self.usd.id)
+        from odoo.addons.beast_proc_core.models.beast_error_code import (
+            BeastProcError)
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            alloc.action_reserve()
+
+    def test_conversion_applies_at_reserve(self):
+        alloc = self._alloc(currency_id=self.usd.id, fx_rate=3.75)
+        alloc.action_reserve()
+        # the RESERVATION carries the converted company-currency amount
+        self.assertAlmostEqual(alloc.reservation_id.amount, 375.0)
+        self.assertTrue(alloc.fx_date)
+        self.assertAlmostEqual(self.bline.available_amount,
+                               10000.0 - 375.0)
+
+    def test_same_currency_unchanged(self):
+        alloc = self._alloc()
+        alloc.action_reserve()
+        self.assertAlmostEqual(alloc.reservation_id.amount, 100.0)

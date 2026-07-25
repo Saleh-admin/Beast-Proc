@@ -9,7 +9,7 @@
         <record id="rule_event_pricelist_company" model="ir.rule">
             <field name="name">BEAST event pricelists: company scope</field>
             <field name="model_id" ref="model_beast_event_pricelist"/>
-            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="domain_force">['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</field>
             <field name="groups" eval="[(4, ref('beast_proc_core.group_role_budget_approver')),
                                         (4, ref('beast_proc_core.group_role_buyer')),
                                         (4, ref('beast_proc_core.group_role_head_procurement')),

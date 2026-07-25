@@ -30,6 +30,23 @@ decision ID in commit messages where it changes behaviour.
 | N4 | Event Operational Pricelist: rate approval authority + confidentiality owner | FP&A owns rates, HoP approves, guardian-audited corrections | R5 |
 | N5 | Missing referenced docs: `CPO_POLICY_AUTOMATION_ARCHITECTURE_REVIEW_2026-07-23.md`, `UI_EVERY_PAGE_ONE_WEEK_REPORT_2026-07-23.md`, `SPEND_INTAKE_OPERATIONAL_ADDENDUM_EVALUATION_REQUIREMENTS.md` | Deliver into docs/ or formally strike from the source lists | R2 (UI report), R4 (spend-intake) |
 
+## 2026-07-25 — TOTAL_AGREED_CHANGES supersessions (user-confirmed)
+
+`docs/TOTAL_AGREED_CHANGES_2026-07-25.md` §1 explicitly supersedes four
+implemented decisions (fit analysis:
+`docs/FIT_ANALYSIS_TOTAL_AGREED_CHANGES_2026-07-25.md`):
+
+| ID | Superseded decision | New rule |
+|---|---|---|
+| S1 | R1 split-funding (one line, N allocations) | ONE exact budget line + ONE reservation per PR line; exact company+GL+dimension-signature+period match; in-context same-GL transfer with auto-created destination |
+| S2 | R3.3 matrix `required` column decides addendum applicability | EVENT PRESENCE mandates the addendum; pools resolve CONTENT with a governed default fallback (matrix redesign explicitly NOT a priority workstream) |
+| S3 | 2026-07-21 locked "keep DoA stage" ruling | DoA = approval-time authority + standing-delegate resolution; the protected `doa_approval` stage is removed from the normal workflow |
+| S4 | Award-path proportional PO allocation | PO content from the frozen awarded package; buyer chooses detailed vs consolidated presentation; strict award=payable=PO reconciliation |
+
+Also ruled in the same update: §12 keeps the shipped four evaluation
+modes + a separate decision-method axis; the §9.9 response toggle is
+per tender; acceptance #6 clarified to content-resolution semantics.
+
 ## R1 rollout note (2026-07-24)
 
 R1 shipped complete with BOTH intake boundaries OFF:
