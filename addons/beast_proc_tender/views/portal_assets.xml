@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="assets_frontend" name="BEAST PROC tender portal assets"
+              inherit_id="web.assets_frontend">
+        <xpath expr="." position="inside">
+            <link rel="stylesheet" type="text/scss"
+                  href="/beast_proc_tender/static/src/scss/portal_addendum.scss"/>
+            <script type="text/javascript"
+                    src="/beast_proc_tender/static/src/js/portal_addendum.js"/>
+        </xpath>
+    </template>
+</odoo>

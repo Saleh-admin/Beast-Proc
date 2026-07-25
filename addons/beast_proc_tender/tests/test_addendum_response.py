@@ -187,3 +187,54 @@ class TestAddendumPrefill(TransactionCase):
         self.assertIn('Site cleaning', ctx['event']['scope'])
         self.assertEqual(ctx['supplier']['name_en'], 'R44 Vendor Co')
         self.assertEqual(ctx['supplier']['vat'], '311111111111113')
+
+    def test_attachment_answers_store_files(self):
+        """R10a: attachment questions store real files on the answer
+        through the same bid-lifecycle gate."""
+        addendum = self.env.ref('beast_proc_tender.oa_std_v2')
+        profile = self.env.ref(
+            'beast_proc_tender.event_profile_major_festival')
+        today = fields.Date.context_today(self.env['res.users'])
+        event = self.env['beast.event'].create({
+            'name': 'R10a Event', 'event_profile_id': profile.id,
+            'date_start': today, 'date_end': today})
+        pr = self.env['beast.proc.request'].create({
+            'context_type': 'event', 'event_id': event.id,
+            'line_ids': [(0, 0, {
+                'name': 'clean', 'quantity': 1.0, 'price_estimate': 1.0,
+                'spend_pool_id': self.env.ref(
+                    'beast_proc_core.sp_d07_c3_s1').id})]})
+        case = self.env['beast.sourcing.case'].create_for_pr(pr)
+        tender = self.env['beast.tender.event'].create({
+            'name': 'R10a Tender', 'pr_id': pr.id,
+            'sourcing_case_id': case.id,
+            'operational_addendum_id': addendum.id})
+        tender.sudo().write({
+            'state': 'released',
+            'submission_deadline': fields.Datetime.add(
+                fields.Datetime.now(), days=5)})
+        partner = self.env['res.partner'].create({'name': 'R10a Vendor'})
+        vendor = self.env['beast.vendor.profile'].sudo().create(
+            {'partner_id': partner.id,
+             'qualification_status': 'qualified'})
+        invitation = self.env['beast.vendor.invitation'].create({
+            'tender_id': tender.id, 'vendor_profile_id': vendor.id})
+        invitation.sudo().write({'state': 'acknowledged'})
+        response = self.env['beast.addendum.response'].get_or_create(
+            invitation)
+        insurance = addendum.section_ids.filtered(
+            lambda s: s.code == 'insurance')
+        attach_q = insurance.question_typed_ids.filtered(
+            lambda q: q.answer_type == 'attachment')[:1]
+        response.attach_files(
+            attach_q, [('policy.pdf', b'%PDF-1.4 evidence')],
+            portal_identity='r10a-vendor')
+        uploads = response.attachments_for(attach_q)
+        self.assertEqual(uploads.mapped('name'), ['policy.pdf'])
+        answer = response.answer_ids.filtered(
+            lambda a: a.question_id == attach_q)
+        self.assertIn('policy.pdf', answer.value_text)
+        # submitted responses refuse new files (same gate)
+        response.sudo().write({'state': 'submitted'})
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            response.attach_files(attach_q, [('late.pdf', b'x')])

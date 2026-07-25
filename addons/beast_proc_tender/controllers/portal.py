@@ -446,6 +446,7 @@ class BeastTypedAddendumPortal(BeastTenderPortal):
                     response.save_answers(
                         self._typed_payload(current, post),
                         portal_identity=identity)
+                    self._typed_attachments(response, current, identity)
             except Exception as exc:  # surfaced, never a traceback page
                 error = str(exc)
         answers = {a.question_id.id: a for a in response.answer_ids}
@@ -463,8 +464,20 @@ class BeastTypedAddendumPortal(BeastTenderPortal):
                 'na_ids': na_ids,
                 'prefill': response.prefill_context(),
                 'error': error,
-                'json': json,
             })
+
+    def _typed_attachments(self, response, section, identity):
+        """Attachment-type questions: store the uploaded files on the
+        answer (multipart field ``q_<id>_file``)."""
+        for question in section.question_typed_ids.filtered(
+                lambda q: q.answer_type == 'attachment'):
+            uploads = request.httprequest.files.getlist(
+                'q_%d_file' % question.id)
+            files = [(upload.filename, upload.read())
+                     for upload in uploads if upload and upload.filename]
+            if files:
+                response.attach_files(question, files,
+                                      portal_identity=identity)
 
     def _typed_payload(self, section, post):
         """POST fields → save_answers payload for ONE section.
@@ -473,6 +486,8 @@ class BeastTypedAddendumPortal(BeastTenderPortal):
         payload = {}
         for question in section.question_typed_ids:
             key = 'q_%d' % question.id
+            if question.answer_type == 'attachment':
+                continue  # files flow through _typed_attachments
             if question.answer_type == 'table':
                 rows = []
                 idx = 0

@@ -1,0 +1,79 @@
+// R10a — the vendor addendum navigator (portal). Card-based layout:
+// repeatable rows are requirement CARDS with a responsive grid of
+// labeled inputs — never a 15-column table.
+.o_beast_addendum {
+    .o_beast_add_question {
+        background: #fff;
+        border: 1px solid #e3e6ea;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-bottom: 14px;
+        box-shadow: 0 1px 2px rgba(29, 33, 41, .06);
+
+        > label {
+            font-weight: 600;
+            color: #1d2129;
+        }
+    }
+
+    .o_beast_add_rowcard {
+        background: #f7f8fa;
+        border: 1px solid #e3e6ea;
+        border-radius: 8px;
+        padding: 12px;
+        margin: 10px 0;
+        position: relative;
+
+        .o_beast_add_rowtitle {
+            font-weight: 600;
+            font-size: 13px;
+            color: #5f6672;
+            margin-bottom: 8px;
+        }
+
+        .o_beast_add_grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill,
+                                          minmax(210px, 1fr));
+            gap: 10px 14px;
+
+            label {
+                display: block;
+                font-size: 12px;
+                font-weight: 600;
+                color: #5f6672;
+                margin-bottom: 2px;
+            }
+
+            input, select {
+                width: 100%;
+            }
+        }
+    }
+
+    .o_beast_add_addrow {
+        margin-top: 4px;
+    }
+
+    .o_beast_add_files {
+        list-style: none;
+        padding-left: 0;
+        margin: 6px 0 0;
+
+        li {
+            font-size: 13px;
+            padding: 2px 0;
+        }
+    }
+
+    // conditional questions start hidden; JS shows them when the gate
+    // answer matches
+    .o_beast_add_conditional[data-visible="0"] {
+        display: none;
+    }
+
+    .list-group-item.active {
+        background-color: #1d2129;
+        border-color: #1d2129;
+    }
+}

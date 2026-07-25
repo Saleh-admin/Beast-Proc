@@ -9,6 +9,7 @@ not passed); a submitted response is immutable. At release the SYSTEM
 resolves the applicable addendum through the Event Profile × Spend Pool
 matrix when none was set — the requester never picks (spec §7/§11).
 """
+import base64
 import json
 
 from odoo import api, fields, models, _
@@ -263,6 +264,53 @@ class BeastAddendumResponse(models.Model):
                     value if isinstance(value, str)
                     else json.dumps(value, ensure_ascii=False))
         return True
+
+    def attach_files(self, question, files, portal_identity=None):
+        """Attachment-type answers: store the uploaded files as
+        ir.attachment rows on the answer (the same bid-lifecycle gate
+        applies). ``files`` is a list of ``(filename, bytes)``."""
+        self.ensure_one()
+        self._assert_open()
+        Answer = self.env['beast.addendum.answer'].sudo()
+        answer = self.sudo().answer_ids.filtered(
+            lambda a: a.question_id == question)
+        if not answer:
+            answer = Answer.create({'response_id': self.id,
+                                    'question_id': question.id})
+        Attachment = self.env['ir.attachment'].sudo()
+        names = []
+        for filename, content in files:
+            if not content:
+                continue
+            Attachment.create({
+                'name': filename,
+                'res_model': 'beast.addendum.answer',
+                'res_id': answer.id,
+                'datas': base64.b64encode(content),
+            })
+            names.append(filename)
+        if names:
+            existing = (answer.value_text or '').strip()
+            answer.value_text = ', '.join(
+                filter(None, [existing] + names))
+            self.env['beast.audit.event'].log(
+                self._name, self.id, 'TND-ADDENDUM-ATTACH',
+                new_value=', '.join(names),
+                reason=_('%d file(s) attached to "%s" by %s.')
+                % (len(names), question.name,
+                   portal_identity or self.env.user.login))
+        return True
+
+    def attachments_for(self, question):
+        """Existing uploads for one attachment question (portal list)."""
+        self.ensure_one()
+        answer = self.sudo().answer_ids.filtered(
+            lambda a: a.question_id == question)
+        if not answer:
+            return self.env['ir.attachment'].sudo().browse()
+        return self.env['ir.attachment'].sudo().search([
+            ('res_model', '=', 'beast.addendum.answer'),
+            ('res_id', '=', answer.id)])
 
     def set_section_not_applicable(self, section, not_applicable=True,
                                    portal_identity=None):

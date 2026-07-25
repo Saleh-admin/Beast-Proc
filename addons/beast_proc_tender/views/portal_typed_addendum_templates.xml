@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- R4.4 — the typed Operational-Addendum navigator (spec §2.1) -->
+    <!-- R4.4/R10a — the typed Operational-Addendum navigator (spec §2.1).
+         Card layout: every question is a card; repeatable rows are
+         requirement CARDS with a labeled-input grid (never a wide
+         table); conditional questions toggle live off their gate
+         (portal_addendum.js); attachment questions upload real files. -->
     <template id="portal_beast_typed_addendum"
               name="BEAST Typed Operational Addendum">
         <t t-call="portal.portal_layout">
-            <div class="container">
+            <div class="container o_beast_addendum">
                 <h3 class="mt16">Event Operational Addendum —
                     <t t-esc="tender.reference"/></h3>
                 <p class="text-muted">
                     Describe your FACTS and requirements. You never choose
                     internal products, fulfilment methods or rates.
-                    Completion: <b><t t-esc="'%.0f%%' % response.completion_pct"/></b>
+                    Completion: <b><t t-esc="round(response.completion_pct)"/>%</b>
                     <t t-if="response.state == 'submitted'">
                         — <span class="badge badge-success">Submitted</span>
                     </t>
@@ -61,7 +65,8 @@
                                 updates your vendor master data.</p>
                         </t>
 
-                        <form method="post" t-if="response.state == 'draft'">
+                        <form method="post" enctype="multipart/form-data"
+                              t-if="response.state == 'draft'">
                             <input type="hidden" name="csrf_token"
                                    t-att-value="request.csrf_token()"/>
                             <t t-set="section_na"
@@ -71,14 +76,17 @@
                                    t-as="question">
                                     <t t-set="answer"
                                        t-value="answers.get(question.id)"/>
-                                    <div class="form-group">
+                                    <div t-attf-class="o_beast_add_question #{'o_beast_add_conditional' if question.condition_question_id else ''}"
+                                         t-att-data-gate="question.condition_question_id.id or None"
+                                         t-att-data-answer="question.condition_answer or None"
+                                         t-att-data-visible="'0' if question.condition_question_id else None">
                                         <label>
                                             <t t-esc="question.name"/>
                                             <span t-if="question.required"
                                                   class="text-danger">*</span>
                                         </label>
                                         <div t-if="question.help_text"
-                                             class="text-muted small">
+                                             class="text-muted small mb4">
                                             <t t-esc="question.help_text"/></div>
 
                                         <t t-if="question.answer_type == 'yes_no_unsure'">
@@ -108,40 +116,87 @@
                                             <input type="number" step="any"
                                                    t-attf-name="q_#{question.id}"
                                                    class="form-control"
+                                                   style="max-width: 240px"
                                                    t-att-value="answer and answer.value_text or None"/>
                                         </t>
                                         <t t-elif="question.answer_type == 'date'">
                                             <input type="date"
                                                    t-attf-name="q_#{question.id}"
                                                    class="form-control"
+                                                   style="max-width: 240px"
                                                    t-att-value="answer and answer.value_text or None"/>
                                         </t>
+                                        <t t-elif="question.answer_type == 'attachment'">
+                                            <input type="file" multiple="multiple"
+                                                   t-attf-name="q_#{question.id}_file"
+                                                   class="form-control-file"/>
+                                            <t t-set="uploads"
+                                               t-value="response.attachments_for(question)"/>
+                                            <ul t-if="uploads"
+                                                class="o_beast_add_files">
+                                                <li t-foreach="uploads" t-as="upload">
+                                                    <i class="fa fa-paperclip"/>
+                                                    <a t-attf-href="/web/content/#{upload.id}?download=true">
+                                                        <t t-esc="upload.name"/></a>
+                                                </li>
+                                            </ul>
+                                            <div class="text-muted small">
+                                                Files upload when you save
+                                                the section.</div>
+                                        </t>
                                         <t t-elif="question.answer_type == 'table'">
-                                            <div class="table-responsive">
-                                                <table class="table table-sm table-bordered">
-                                                    <thead><tr>
-                                                        <t t-foreach="question.column_ids.sorted('sequence')" t-as="col">
-                                                            <th><t t-esc="col.name"/></th>
-                                                        </t>
-                                                    </tr></thead>
-                                                    <tbody>
-                                                        <t t-set="rows"
-                                                           t-value="[r.parsed() for r in (answer.row_ids if answer else [])]"/>
-                                                        <t t-foreach="range(len(rows) + 2)" t-as="ridx">
-                                                            <tr>
-                                                                <t t-foreach="question.column_ids.sorted('sequence')" t-as="col">
-                                                                    <td><input type="text"
-                                                                           t-attf-name="q_#{question.id}_r#{ridx}_c#{col.id}"
-                                                                           class="form-control form-control-sm"
-                                                                           t-att-value="rows[ridx].get(col.name) if ridx &lt; len(rows) else None"/></td>
-                                                                </t>
-                                                            </tr>
-                                                        </t>
-                                                    </tbody>
-                                                </table>
-                                                <div class="text-muted small">
-                                                    Save the section to add
-                                                    more rows.</div>
+                                            <t t-set="rows"
+                                               t-value="[r.parsed() for r in (answer.row_ids if answer else [])]"/>
+                                            <div t-attf-id="q_#{question.id}_rows">
+                                                <t t-foreach="range(len(rows) + 1)" t-as="ridx">
+                                                    <div class="o_beast_add_rowcard"
+                                                         t-att-data-row-index="ridx"
+                                                         t-att-data-template="'1' if ridx == len(rows) else None">
+                                                        <div class="o_beast_add_rowtitle">
+                                                            Requirement <t t-esc="ridx + 1"/></div>
+                                                        <div class="o_beast_add_grid">
+                                                            <t t-foreach="question.column_ids.sorted('sequence')" t-as="col">
+                                                                <div>
+                                                                    <label><t t-esc="col.name"/><t t-if="col.required"> *</t></label>
+                                                                    <t t-if="col.column_type == 'selection'">
+                                                                        <select t-attf-name="q_#{question.id}_r#{ridx}_c#{col.id}"
+                                                                                class="form-control form-control-sm">
+                                                                            <option value=""/>
+                                                                            <t t-foreach="(col.selection_options or '').split('\n')" t-as="opt">
+                                                                                <option t-if="opt.strip()" t-att-value="opt.strip()"
+                                                                                        t-att-selected="'selected' if ridx &lt; len(rows) and rows[ridx].get(col.name) == opt.strip() else None">
+                                                                                    <t t-esc="opt.strip()"/></option>
+                                                                            </t>
+                                                                        </select>
+                                                                    </t>
+                                                                    <t t-elif="col.column_type == 'boolean'">
+                                                                        <select t-attf-name="q_#{question.id}_r#{ridx}_c#{col.id}"
+                                                                                class="form-control form-control-sm">
+                                                                            <option value=""/>
+                                                                            <t t-foreach="['yes', 'no']" t-as="opt">
+                                                                                <option t-att-value="opt"
+                                                                                        t-att-selected="'selected' if ridx &lt; len(rows) and str(rows[ridx].get(col.name, '')).lower() == opt else None">
+                                                                                    <t t-esc="opt"/></option>
+                                                                            </t>
+                                                                        </select>
+                                                                    </t>
+                                                                    <t t-else="">
+                                                                        <input t-att-type="'number' if col.column_type == 'number' else ('date' if col.column_type == 'date' else 'text')"
+                                                                               step="any"
+                                                                               t-attf-name="q_#{question.id}_r#{ridx}_c#{col.id}"
+                                                                               class="form-control form-control-sm"
+                                                                               t-att-value="rows[ridx].get(col.name) if ridx &lt; len(rows) else None"/>
+                                                                    </t>
+                                                                </div>
+                                                            </t>
+                                                        </div>
+                                                    </div>
+                                                </t>
+                                                <button type="button"
+                                                        class="btn btn-outline-secondary btn-sm o_beast_add_addrow"
+                                                        t-attf-data-container="q_#{question.id}_rows">
+                                                    <i class="fa fa-plus"/> Add requirement
+                                                </button>
                                             </div>
                                         </t>
                                         <t t-else="">
