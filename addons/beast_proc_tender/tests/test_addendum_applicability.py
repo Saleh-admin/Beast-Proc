@@ -37,25 +37,49 @@ class TestAddendumApplicability(TransactionCase):
         self.assertTrue(res['required'])
         self.assertEqual(res['template'], self.template)
         self.assertIn('R33-FSA', res['reason'])
-        # a deeper cell overrides the domain-level ruling
+        # S2 rewrite (2026-07-25, TOTAL_AGREED §10): a deeper unticked
+        # cell no longer EXEMPTS — it rules out SPECIALIZED content, so
+        # the governed default applies (the event addendum is never
+        # optional)
         self.Matrix.create({
             'profile_id': self.profile.id,
             'spend_pool_id': self.cat.id, 'required': False})
         res = self.Matrix.resolve(self.event, self.cat)
-        self.assertFalse(res['required'])
-        self.assertIn('exempt', res['reason'])
+        self.assertTrue(res['required'])
+        default = self.env['beast.operational.addendum'].resolve_default()
+        self.assertTrue(default, 'the governed default (OA-STD) must be '
+                                 'published')
+        self.assertEqual(res['template'], default)
+        self.assertIn('no specialized content', res['reason'])
 
-    def test_no_event_no_profile_never_require(self):
+    def test_no_event_never_requires_and_config_gaps_default(self):
+        """S2 rewrite (2026-07-25): only the EVENT decides applicability
+        — no event never requires; an event with a configuration gap
+        (no profile / no matrix row) still requires, on the governed
+        default."""
         res = self.Matrix.resolve(self.env['beast.event'], self.cat)
         self.assertFalse(res['required'])
         self.assertIn('no Event', res['reason'])
+        default = self.env['beast.operational.addendum'].resolve_default()
         bare = self.env['beast.event'].create({
             'name': 'R33 No Profile',
             'date_start': fields.Date.context_today(self.env['res.users']),
             'date_end': fields.Date.context_today(self.env['res.users'])})
         res = self.Matrix.resolve(bare, self.cat)
-        self.assertFalse(res['required'])
+        self.assertTrue(res['required'])
+        self.assertEqual(res['template'], default)
         self.assertIn('no Event Profile', res['reason'])
+        # profile set but NO matrix row over this classification tree
+        orphan_pool = self.env['beast.spend.pool'].create({
+            'code': 'R33-ORPH', 'name': 'R33 Orphan', 'level': 'domain'})
+        res = self.Matrix.resolve(self.event, orphan_pool)
+        self.assertTrue(res['required'])
+        self.assertEqual(res['template'], default)
+        self.assertIn('no matrix row', res['reason'])
+        # and a missing spend classification also defaults
+        res = self.Matrix.resolve(self.event, None)
+        self.assertTrue(res['required'])
+        self.assertEqual(res['template'], default)
 
     def _calloff_for_event(self, event):
         item = self.env['beast.catalogue.item'].sudo().create({

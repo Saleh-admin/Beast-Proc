@@ -102,6 +102,16 @@ class BeastOperationalAddendum(models.Model):
             [('code', '=', code), ('state', '=', 'published')],
             order='version desc, id desc', limit=1)
 
+    @api.model
+    def resolve_default(self):
+        """The governed DEFAULT event addendum (TOTAL_AGREED §10): the
+        content every event request falls back to when no specialized
+        configuration resolves. Config-first code
+        (``beast_tender.default_addendum_code``), shipped ``OA-STD``."""
+        code = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_tender.default_addendum_code', 'OA-STD')
+        return self.resolve_by_code(code)
+
     # ------------------------------------------------------------------
     # Immutability of published content
     # ------------------------------------------------------------------

@@ -23,39 +23,29 @@ class BeastTenderEventAddendum(models.Model):
         return super().action_release()
 
     def _ensure_operational_addendum(self):
-        """Release-time resolution (spec §7): when the tender carries no
-        operational addendum, resolve through the applicability matrix
-        over the PR's event and line classifications. Exactly one
-        required template → freeze it; a required cell with NO published
-        template blocks release; several distinct templates block until
-        the multi-form dedup layer exists (spec §9 — honest limit)."""
+        """Release-time resolution — the S2 inversion (TOTAL_AGREED §10 /
+        P2.1): an EVENT tender always receives the operational addendum;
+        spend pools resolve specialized CONTENT and the governed default
+        fills every configuration gap. A corporate tender never carries
+        one. Release blocks only when even the governed DEFAULT template
+        is unpublished (the requirement itself never drops), or when the
+        lines resolve several distinct templates (the deduplicated
+        multi-form layer does not exist yet — honest limit)."""
         Matrix = self.env['beast.addendum.applicability']
         for rec in self:
             if rec.operational_addendum_id:
                 continue
             pr = rec.pr_id
             event = pr.event_id if pr else False
+            if not event:
+                continue    # corporate: never the event addendum
             templates = self.env['beast.operational.addendum']
             reasons = []
-            pools = pr.line_ids.mapped('spend_pool_id') if pr else []
-            for pool in pools:
+            pools = pr.line_ids.mapped('spend_pool_id')
+            for pool in (pools or [False]):
                 res = Matrix.resolve(event, pool)
-                if res['required']:
-                    reasons.append(res['reason'])
-                    if not res['template']:
-                        self.env['beast.error.code'].raise_error(
-                            'TND-001',
-                            reason=_('the applicability matrix requires '
-                                     'an Event Operational Addendum but '
-                                     'no PUBLISHED template resolves: '
-                                     '%s') % res['reason'],
-                            required_action=_('Publish the addendum '
-                                              'template the matrix row '
-                                              'references, then release '
-                                              'again.'),
-                            owner=_('Tender Administrator'),
-                            reference=rec.reference)
-                    templates |= res['template']
+                reasons.append(res['reason'])
+                templates |= res['template']
             if len(templates) > 1:
                 self.env['beast.error.code'].raise_error(
                     'TND-001',
@@ -68,13 +58,26 @@ class BeastTenderEventAddendum(models.Model):
                                       'or align the matrix rows.'),
                     owner=_('Tender Administrator'),
                     reference=rec.reference)
-            if templates:
-                rec.write({'operational_addendum_id': templates.id})
-                rec.beast_audit(
-                    'TND-ADDENDUM-RESOLVE',
-                    new_value=templates.display_name,
-                    reason=_('Operational addendum resolved and frozen '
-                             'at release: %s') % '; '.join(reasons))
+            if not templates:
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('this is an EVENT tender — the operational '
+                             'addendum is mandatory — and not even the '
+                             'governed DEFAULT template is published: '
+                             '%s') % '; '.join(reasons),
+                    required_action=_('Publish the governed default '
+                                      'addendum (config '
+                                      'beast_tender.default_addendum_code'
+                                      ', shipped OA-STD), then release '
+                                      'again.'),
+                    owner=_('Tender Administrator'),
+                    reference=rec.reference)
+            rec.write({'operational_addendum_id': templates.id})
+            rec.beast_audit(
+                'TND-ADDENDUM-RESOLVE',
+                new_value=templates.display_name,
+                reason=_('Operational addendum resolved and frozen '
+                         'at release: %s') % '; '.join(reasons))
 
 
 class BeastAddendumResponse(models.Model):
