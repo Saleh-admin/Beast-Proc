@@ -232,16 +232,57 @@ class BeastBudgetClearWizard(models.TransientModel):
                       currency.name or '',
                       '{:,.2f}'.format(amount - avail)))))
 
+    def _materialize_destination(self):
+        """§7.3/§7.6: the dimensions are confirmed correct but no line
+        carries the signature → auto-generate the destination with ZERO
+        balance from the signature itself; it is then funded through the
+        same-GL transfer. The requester never configures or selects it."""
+        self.ensure_one()
+        Error = self.env['beast.error.code']
+        if not self.gl_account_id:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('The financial signature is incomplete (no GL) — '
+                         'the destination budget line cannot be '
+                         'materialized.'),
+                required_action=_('Set the GL account, then request the '
+                                  'transfer.'))
+        version = self.env['beast.budget.version'].search([
+            ('company_id', '=', self.env.company.id),
+            ('state', '=', 'active')], limit=1)
+        if not version:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('No ACTIVE budget version exists — the destination '
+                         'line has no version to live in.'),
+                required_action=_('Activate the fiscal-year budget version '
+                                  '(ZBUD01).'))
+        line = self.env['beast.budget.line'].create({
+            'version_id': version.id,
+            'gl_account_id': self.gl_account_id.id,
+            'analytic_account_ids_level_1':
+                self.analytic_account_ids_level_1.id or False,
+            'analytic_account_ids_level_2':
+                self.analytic_account_ids_level_2.id or False,
+            'amount': 0.0,
+        })
+        self.env['beast.audit.event'].log(
+            line._name, line.id, 'BUD-LINE-AUTOCREATE',
+            reason=_('Zero-balance destination "%s" materialized from the '
+                     'financial signature for an in-context transfer '
+                     '(%s,%s).') % (line.name, self.model_name, self.res_id),
+            new_value='0.00')
+        self.exact_line_id = line
+        return line
+
     def action_open_transfer(self, source_line=None):
         """Fund the EXACT line (the fixed destination) via a governed
-        same-GL transfer, then clear again. The destination is never a
-        choice — only the source is."""
+        same-GL transfer; the same transaction then re-checks and reserves
+        automatically. The destination is never a choice — only the source
+        is. A missing destination is materialized with zero balance."""
         self.ensure_one()
-        dest = self.exact_line_id
-        shortfall = 0.0
-        if dest:
-            shortfall = max(0.0, (self.amount or 0.0)
-                            - dest.available_amount)
+        dest = self.exact_line_id or self._materialize_destination()
+        shortfall = max(0.0, (self.amount or 0.0) - dest.available_amount)
         return {
             'type': 'ir.actions.act_window',
             'name': _('Transfer Budget'),
@@ -249,11 +290,14 @@ class BeastBudgetClearWizard(models.TransientModel):
             'view_mode': 'form',
             'target': 'new',
             'context': {
-                'default_version_id': dest and dest.version_id.id or False,
-                'default_dest_line_id': dest and dest.id or False,
+                'default_version_id': dest.version_id.id,
+                'default_dest_line_id': dest.id,
                 'default_source_line_id': source_line and source_line.id
                 or False,
                 'default_amount': shortfall or (self.amount or 0.0),
+                'default_recheck_model': self.model_name,
+                'default_recheck_res_id': self.res_id,
+                'default_recheck_amount': self.amount or 0.0,
                 'default_reason': _('Fund the exact budget line for '
                                     'clearance of %s %.2f (%s,%s) — '
                                     'same-GL transfer.')

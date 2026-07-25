@@ -341,12 +341,18 @@ class TestBudgetNamingPartialsTransfers(TestBudgetBase):
     def test_transfer_moves_free_budget_with_guards(self):
         """Line-to-line transfer: FP&A/admin only, same version, positive
         amount, reason mandatory, only FREE budget moves; both lines
-        audited."""
+        audited. S1c rewrite (2026-07-25): the destination carries the
+        SAME GL (a different dimension signature) — different-GL movement
+        is no longer this flow."""
         self._set_mode('internal')
         version = self._make_version('V-TRF')
         source = version.line_ids
+        aa = self.env['account.analytic.account'].create(
+            {'name': 'TRF Dest AA', 'code': 'TRF-AA'})
         dest = self.env['beast.budget.line'].create(
-            {'version_id': version.id, 'amount': 500.0})
+            {'version_id': version.id, 'amount': 500.0,
+             'gl_account_id': self.gl_account.id,
+             'analytic_account_ids_level_1': aa.id})
         # commit part of the source: 10000 - 7000 = 3000 free
         self.Reservation.clear_for(
             self.rec_a, 7000.0,
@@ -537,3 +543,143 @@ class TestExactBudgetIdentity(TestBudgetBase):
             version2, gl_account=self.gl_account,
             level_values={1: self.aa_b})
         self.assertEqual(line, keyed_line)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestInContextTransfer(TestBudgetBase):
+    """S1c (TOTAL_AGREED §7.6 / P0.3): the in-context same-GL transfer —
+    fixed destination, zero-balance materialization, atomic post +
+    automatic re-check + single reservation, frozen posting evidence."""
+
+    def setUp(self):
+        super().setUp()
+        self._set_mode('internal')
+        self.admin = self.env.ref('base.user_admin')
+        self.Line = self.env['beast.budget.line']
+        self.Transfer = self.env['beast.budget.transfer'].with_user(
+            self.admin)
+        self.version = self._make_version('V-CTX', line_amount=9000.0)
+        self.source = self.version.line_ids       # GL + OU-EVENTS, no AAs
+        self.aa = self.env['account.analytic.account'].create(
+            {'name': 'CTX-A', 'code': 'CTX-A'})
+        # the exact line for signature {GL, OU-EVENTS, L1=CTX-A}: short
+        self.dest = self.Line.create({
+            'version_id': self.version.id,
+            'gl_account_id': self.gl_account.id,
+            'org_unit_ref': 'OU-EVENTS',
+            'analytic_account_ids_level_1': self.aa.id,
+            'amount': 1000.0})
+
+    def test_same_gl_guard(self):
+        """Different-GL movement is a separate Finance process — never
+        this flow."""
+        other_gl = self.env['account.account'].create({
+            'code': 'CTXGL2', 'name': 'CTX Other GL',
+            'user_type_id': self.gl_account.user_type_id.id,
+            'company_id': self.company.id})
+        stranger = self.Line.create({
+            'version_id': self.version.id,
+            'gl_account_id': other_gl.id, 'amount': 0.0})
+        transfer = self.Transfer.create({
+            'version_id': self.version.id,
+            'source_line_id': self.source.id,
+            'dest_line_id': stranger.id,
+            'amount': 100.0, 'reason': 'cross-GL attempt'})
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            transfer.action_execute()
+        self.assertIn('GL', str(ctx.exception))
+
+    def test_post_rechecks_and_reserves(self):
+        """The posted transfer funds the fixed destination, then the SAME
+        blocked transaction re-clears automatically — one reservation,
+        immutable before/after balances, frozen record."""
+        # the clearance is short: needs 3000, exact line holds 1000
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self.Reservation.clear_for(
+                self.rec_a, 3000.0, gl_account=self.gl_account,
+                org_unit_ref='OU-EVENTS', level_values={1: self.aa})
+        transfer = self.Transfer.create({
+            'version_id': self.version.id,
+            'source_line_id': self.source.id,
+            'dest_line_id': self.dest.id,
+            'amount': 2000.0, 'reason': 'fund the exact line',
+            'recheck_model': self.rec_a._name,
+            'recheck_res_id': self.rec_a.id,
+            'recheck_amount': 3000.0})
+        transfer.action_execute()
+        self.assertEqual(transfer.state, 'done')
+        # immutable posting evidence
+        self.assertAlmostEqual(transfer.source_before, 9000.0)
+        self.assertAlmostEqual(transfer.source_after, 7000.0)
+        self.assertAlmostEqual(transfer.dest_before, 1000.0)
+        self.assertAlmostEqual(transfer.dest_after, 3000.0)
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            transfer.write({'amount': 1.0})
+        # the automatic re-check created THE single reservation
+        reservation = self.Reservation.search([
+            ('model_name', '=', self.rec_a._name),
+            ('res_id', '=', self.rec_a.id)])
+        self.assertEqual(len(reservation), 1)
+        self.assertEqual(reservation.state, 'cleared')
+        self.assertEqual(reservation.budget_line_id, self.dest)
+        self.assertAlmostEqual(reservation.amount, 3000.0)
+        self.assertAlmostEqual(self.dest.available_amount, 0.0)
+        recheck = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', self.rec_a._name),
+            ('res_id', '=', self.rec_a.id),
+            ('action_code', '=', 'BUD-RECHECK')])
+        self.assertTrue(recheck)
+        self.assertEqual(recheck.new_value, 'cleared')
+
+    def test_insufficient_transfer_audits_blocked_recheck(self):
+        """A transfer smaller than the shortfall posts, but the re-check
+        stays blocked (all-or-nothing) and says so on the audit trail."""
+        transfer = self.Transfer.create({
+            'version_id': self.version.id,
+            'source_line_id': self.source.id,
+            'dest_line_id': self.dest.id,
+            'amount': 500.0, 'reason': 'partial funding',
+            'recheck_model': self.rec_b._name,
+            'recheck_res_id': self.rec_b.id,
+            'recheck_amount': 3000.0})
+        transfer.action_execute()
+        self.assertEqual(transfer.state, 'done')     # the posting stands
+        self.assertFalse(self.Reservation.search([
+            ('model_name', '=', self.rec_b._name),
+            ('res_id', '=', self.rec_b.id)]))
+        recheck = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', self.rec_b._name),
+            ('res_id', '=', self.rec_b.id),
+            ('action_code', '=', 'BUD-RECHECK')])
+        self.assertEqual(recheck.new_value, 'blocked')
+
+    def test_wizard_materializes_zero_balance_destination(self):
+        """No line carries the signature → the wizard materializes the
+        destination with ZERO balance (audited) and opens the transfer
+        with it fixed + the re-check context wired."""
+        aa_new = self.env['account.analytic.account'].create(
+            {'name': 'CTX-NEW', 'code': 'CTX-NEW'})
+        wizard = self.env['beast.budget.clear.wizard'].with_user(
+            self.admin).create({
+                'model_name': self.rec_c._name,
+                'res_id': self.rec_c.id,
+                'amount': 700.0,
+                'gl_account_id': self.gl_account.id,
+                'analytic_account_ids_level_1': aa_new.id})
+        action = wizard.action_open_transfer()
+        dest = wizard.exact_line_id
+        self.assertTrue(dest)
+        self.assertAlmostEqual(dest.amount, 0.0)
+        self.assertEqual(dest.gl_account_id, self.gl_account)
+        self.assertEqual(dest.analytic_account_ids_level_1, aa_new)
+        ctx = action['context']
+        self.assertEqual(ctx['default_dest_line_id'], dest.id)
+        self.assertEqual(ctx['default_recheck_model'], self.rec_c._name)
+        self.assertEqual(ctx['default_recheck_res_id'], self.rec_c.id)
+        self.assertAlmostEqual(ctx['default_recheck_amount'], 700.0)
+        self.assertAlmostEqual(ctx['default_amount'], 700.0)
+        audit = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', dest._name), ('res_id', '=', dest.id),
+            ('action_code', '=', 'BUD-LINE-AUTOCREATE')])
+        self.assertTrue(audit)

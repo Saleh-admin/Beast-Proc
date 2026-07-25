@@ -510,9 +510,9 @@
                         <button name="action_open_transfer" type="object"
                                 string="Request Budget Transfer…"
                                 icon="fa-exchange" class="btn-secondary"
-                                attrs="{'invisible': [('exact_line_id', '=', False)]}"
+                                attrs="{'invisible': [('gl_account_id', '=', False)]}"
                                 groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
-                                help="Shortfall? Move FREE same-GL budget INTO the exact line (the fixed destination) — governed, audited — then clear again."/>
+                                help="Shortfall or missing line? The exact line (materialized with zero balance when absent) is the FIXED destination — fund it with FREE same-GL budget; the clearance then re-checks and reserves automatically."/>
                     </div>
                 </group>
                 <footer>
@@ -599,10 +599,12 @@
                     <div class="oe_title"><h1><field name="reference"/></h1></div>
                     <div class="alert alert-info" role="alert"
                          attrs="{'invisible': [('state', '!=', 'draft')]}">
-                        Moving budget line-to-line is the answer when a request's
-                        coordinates only PARTIALLY match the funded line: fund the
-                        matching line from a line with free budget, then clear
-                        again. Committed reservations never move.
+                        A transfer moves budget authority between dimension
+                        signatures WITHIN one GL: the blocked clearance's exact
+                        line is the FIXED destination — pick a same-GL source
+                        with free budget. Committed reservations never move;
+                        the linked clearance re-checks and reserves
+                        automatically after posting.
                     </div>
                     <group>
                         <group>
@@ -618,6 +620,27 @@
                             <field name="dest_line_id"
                                    attrs="{'readonly': [('state', '!=', 'draft')]}"/>
                             <field name="dest_available"/>
+                        </group>
+                    </group>
+                    <group string="Posted balances (immutable)"
+                           attrs="{'invisible': [('state', '!=', 'done')]}">
+                        <group>
+                            <field name="source_before"/>
+                            <field name="source_after"/>
+                        </group>
+                        <group>
+                            <field name="dest_before"/>
+                            <field name="dest_after"/>
+                        </group>
+                    </group>
+                    <group string="Linked clearance (re-checked after posting)"
+                           attrs="{'invisible': [('recheck_model', '=', False)]}">
+                        <group>
+                            <field name="recheck_model"/>
+                            <field name="recheck_res_id"/>
+                        </group>
+                        <group>
+                            <field name="recheck_amount"/>
                         </group>
                     </group>
                     <group string="Reason (mandatory — audited)">

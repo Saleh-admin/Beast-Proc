@@ -1,20 +1,28 @@
 # -*- coding: utf-8 -*-
-"""Budget transfers — move budget LINE TO LINE inside a version.
+"""Budget transfers — move budget authority between dimension signatures
+WITHIN one GL (TOTAL_AGREED §7.6 / P0.3).
 
-The point of the partial-match finder: when a request's coordinates only
-partially match the funded line, FP&A doesn't dead-end — they MOVE budget
-between lines (governed, audited, availability-aware) and clear again.
+The in-context shortfall remedy: the blocked clearance's exact line is the
+FIXED destination; FP&A picks a same-GL SOURCE, the transfer posts, and
+the same transaction is automatically re-checked and reserved.
 
 Controls:
 * Only the FP&A / Budget Approver role (or a BEAST administrator) executes.
 * Same budget version only; a transfer never crosses fiscal years silently.
+* Source and destination must carry the SAME GL — different-GL movement is
+  a separate Finance process, never this flow.
 * Only FREE money moves: source availability (amount minus active
   reservations) must cover the transfer — committed funds never move.
+* Row-locked posting; immutable before/after balances; executed transfers
+  are frozen (reversal = a new opposite transfer).
 * Reason mandatory; both lines and the transfer itself are audited
-  (BUD-TRANSFER / BUD-TRANSFER-OUT / BUD-TRANSFER-IN).
+  (BUD-TRANSFER / BUD-TRANSFER-OUT / BUD-TRANSFER-IN); the automatic
+  re-check audits BUD-RECHECK.
 """
 from odoo import api, fields, models, _
 from odoo.tools import float_compare
+
+from odoo.addons.beast_proc_core.models.beast_error_code import BeastProcError
 
 TRANSFER_STATES = [
     ('draft', 'Draft'),
@@ -62,6 +70,30 @@ class BeastBudgetTransfer(models.Model):
         TRANSFER_STATES, default='draft', required=True, index=True)
     executed_by_id = fields.Many2one('res.users', readonly=True)
     executed_at = fields.Datetime(readonly=True)
+    # immutable posting evidence (§7.6): line budget amounts around the move
+    source_before = fields.Monetary(
+        readonly=True, currency_field='currency_id',
+        string='Source Before')
+    source_after = fields.Monetary(
+        readonly=True, currency_field='currency_id', string='Source After')
+    dest_before = fields.Monetary(
+        readonly=True, currency_field='currency_id',
+        string='Destination Before')
+    dest_after = fields.Monetary(
+        readonly=True, currency_field='currency_id',
+        string='Destination After')
+    # in-context re-check (§7.6): the blocked clearance this transfer funds —
+    # after posting, the SAME transaction re-clears automatically against
+    # the destination's signature
+    recheck_model = fields.Char(
+        string='Re-check Model', readonly=True,
+        help="Model of the blocked transaction to re-clear after posting.")
+    recheck_res_id = fields.Integer(
+        string='Re-check Record', readonly=True)
+    recheck_amount = fields.Monetary(
+        currency_field='currency_id', string='Re-check Amount',
+        help="The full clearance amount re-checked after posting "
+             "(all-or-nothing, as always).")
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -109,6 +141,20 @@ class BeastBudgetTransfer(models.Model):
                              'a transfer never crosses versions.')
                     % rec.version_id.code,
                     reference=rec.reference)
+            if rec.source_line_id.gl_account_id != rec.dest_line_id.gl_account_id:
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('A transfer moves budget between dimension '
+                             'signatures WITHIN one GL: source GL %s vs '
+                             'destination GL %s. Different-GL movement is a '
+                             'separate Finance process, never this flow.')
+                    % (rec.source_line_id.gl_account_id.display_name
+                       or _('(none)'),
+                       rec.dest_line_id.gl_account_id.display_name
+                       or _('(none)')),
+                    required_action=_('Pick a source line carrying the same '
+                                      'GL as the destination.'),
+                    reference=rec.reference)
             if rec.version_id.state != 'active':
                 Error.raise_error(
                     'BUD-001',
@@ -132,6 +178,15 @@ class BeastBudgetTransfer(models.Model):
                              'documented reason.'),
                     required_action=_('State why the budget moves.'),
                     reference=rec.reference)
+            # row-lock BOTH lines before reading balances — genuinely
+            # parallel transfers/reservations serialize onto this
+            # arithmetic (§7.6 atomic, row-locked posting)
+            self.env.cr.execute(
+                'SELECT id FROM beast_budget_line WHERE id IN %s FOR UPDATE',
+                (tuple({rec.source_line_id.id, rec.dest_line_id.id}),))
+            rec.source_line_id.invalidate_cache(
+                ['amount', 'reserved_amount', 'available_amount'],
+                (rec.source_line_id + rec.dest_line_id).ids)
             if float_compare(rec.source_line_id.available_amount, rec.amount,
                              precision_rounding=rounding) < 0:
                 Error.raise_error(
@@ -151,7 +206,11 @@ class BeastBudgetTransfer(models.Model):
             rec.dest_line_id.amount = dst_before + rec.amount
             rec.write({'state': 'done',
                        'executed_by_id': self.env.uid,
-                       'executed_at': fields.Datetime.now()})
+                       'executed_at': fields.Datetime.now(),
+                       'source_before': src_before,
+                       'source_after': src_before - rec.amount,
+                       'dest_before': dst_before,
+                       'dest_after': dst_before + rec.amount})
             note = _('%s %.2f moved from "%s" to "%s" by %s. Reason: %s') % (
                 rec.currency_id.name, rec.amount, rec.source_line_id.name,
                 rec.dest_line_id.name, self.env.user.name, rec.reason)
@@ -168,7 +227,69 @@ class BeastBudgetTransfer(models.Model):
                       old_value='%.2f' % dst_before,
                       new_value='%.2f' % rec.dest_line_id.amount,
                       evidence_ref=rec.reference)
+            rec._recheck_clearance()
         return True
+
+    def _recheck_clearance(self):
+        """§7.6: after posting, the SAME blocked transaction re-checks
+        automatically and creates its single reservation. The clearance
+        coordinates derive from the DESTINATION line — it carries the
+        financial signature, so the recheck can never drift to another
+        budget. Runs in the posting transaction (atomic); a still-blocked
+        recheck audits BUD-RECHECK without voiding the posted transfer."""
+        self.ensure_one()
+        if not (self.recheck_model and self.recheck_res_id
+                and self.recheck_model in self.env):
+            return False
+        record = self.env[self.recheck_model].browse(self.recheck_res_id)
+        if not record.exists():
+            return False
+        dest = self.dest_line_id
+        level_values = {}
+        for level in self.env['beast.budget.line']._get_key_levels():
+            value = getattr(
+                dest, 'analytic_account_ids_level_%d' % level, False)
+            if value:
+                level_values[level] = value
+        amount = self.recheck_amount or 0.0
+        Audit = self.env['beast.audit.event']
+        try:
+            with self.env.cr.savepoint():
+                reservation = self.env['beast.budget.reservation'].clear_for(
+                    record, amount,
+                    gl_account=dest.gl_account_id or None,
+                    org_unit_ref=dest.org_unit_ref or None,
+                    level_values=level_values or None)
+        except BeastProcError as exc:
+            Audit.log(
+                self.recheck_model, self.recheck_res_id, 'BUD-RECHECK',
+                reason=_('Automatic re-check after transfer %s did NOT '
+                         'clear: %s') % (self.reference, exc),
+                new_value='blocked', evidence_ref=self.reference)
+            return False
+        Audit.log(
+            self.recheck_model, self.recheck_res_id, 'BUD-RECHECK',
+            reason=_('Automatic re-check after transfer %s cleared '
+                     'reservation %s for the full %s %.2f.')
+            % (self.reference, reservation.reference,
+               self.currency_id.name, amount),
+            new_value='cleared', evidence_ref=reservation.reference)
+        return reservation
+
+    def write(self, vals):
+        """Executed transfers are FROZEN posting evidence (§7.6): the
+        immutable before/after balances and coordinates never change; a
+        reversal is a NEW transfer in the opposite direction."""
+        for rec in self:
+            if rec.state == 'done':
+                self.env['beast.error.code'].raise_error(
+                    'BUD-001',
+                    reason=_('Transfer %s is executed — posted transfers '
+                             'are immutable evidence.') % rec.reference,
+                    required_action=_('Create the opposite transfer to '
+                                      'reverse it.'),
+                    reference=rec.reference)
+        return super().write(vals)
 
     def action_cancel(self):
         for rec in self:
