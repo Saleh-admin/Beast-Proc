@@ -32,6 +32,18 @@ class BeastProcRequest(models.Model):
     sourcing_buyer_id = fields.Many2one(
         'res.users', compute='_compute_sourcing_case',
         string='Assigned Buyer')
+    # §6: per-package progress with source-line lineage — the requester
+    # keeps ONE PR and sees every execution package on it
+    execution_package_ids = fields.One2many(
+        'beast.sourcing.case', 'pr_id', string='Execution Packages')
+    execution_package_count = fields.Integer(
+        compute='_compute_execution_package_count',
+        string='Execution Packages #')
+
+    @api.depends('execution_package_ids')
+    def _compute_execution_package_count(self):
+        for rec in self:
+            rec.execution_package_count = len(rec.execution_package_ids)
 
     @api.depends('state')
     def _compute_sourcing_case(self):

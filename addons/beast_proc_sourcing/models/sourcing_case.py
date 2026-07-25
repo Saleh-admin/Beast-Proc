@@ -113,6 +113,22 @@ class BeastSourcingCase(models.Model):
         self.ensure_one()
         return self.line_ids or self.pr_id.line_ids
 
+    line_summary = fields.Char(
+        compute='_compute_line_summary', string='Package Scope',
+        help="Source-line lineage at a glance (§6): the requirement "
+             "lines this package executes.")
+
+    @api.depends('line_ids', 'line_ids.name', 'pr_id.line_ids')
+    def _compute_line_summary(self):
+        for case in self:
+            lines = case.line_ids or case.pr_id.line_ids
+            summary = '; '.join(
+                l.name or l.display_name for l in lines)
+            if len(summary) > 120:
+                summary = summary[:117] + '...'
+            case.line_summary = (summary if case.line_ids
+                                 else _('(whole PR) ') + summary)
+
     @api.depends('pr_id.amount_total', 'pr_id.currency_id',
                  'pr_id.company_id', 'line_ids',
                  'line_ids.price_estimate', 'line_ids.quantity')

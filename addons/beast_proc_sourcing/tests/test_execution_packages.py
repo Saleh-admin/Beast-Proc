@@ -160,3 +160,29 @@ class TestIntakeGrouping(TestExecutionPackages):
         self.assertFalse(cases.line_ids)
         self.env['ir.config_parameter'].sudo().set_param(
             'beast_sourcing.package_grouping', 'True')
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestPackageLineage(TestExecutionPackages):
+    """§6 batch c — the requester's per-package view: package count and
+    the source-line lineage summary."""
+
+    def test_pr_surfaces_packages_with_lineage(self):
+        pkg1 = self.Case.create({
+            'pr_id': self.pr.id,
+            'line_ids': [(6, 0, (self.line_a + self.line_b).ids)]})
+        pkg2 = self.Case.create({
+            'pr_id': self.pr.id,
+            'line_ids': [(6, 0, self.line_c.ids)]})
+        self.assertEqual(self.pr.execution_package_count, 2)
+        self.assertEqual(self.pr.execution_package_ids, pkg1 + pkg2)
+        self.assertIn('Package line A', pkg1.line_summary)
+        self.assertIn('Package line B', pkg1.line_summary)
+        self.assertNotIn('Package line C', pkg1.line_summary)
+        self.assertEqual(pkg2.line_summary, 'Package line C')
+
+    def test_legacy_case_summary_says_whole_pr(self):
+        legacy = self.Case.create({'pr_id': self.pr.id})
+        self.assertEqual(self.pr.execution_package_count, 1)
+        self.assertIn('(whole PR)', legacy.line_summary)
+        self.assertIn('Package line A', legacy.line_summary)

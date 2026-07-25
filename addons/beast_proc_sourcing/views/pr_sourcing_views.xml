@@ -11,8 +11,9 @@
         <field name="arch" type="xml">
             <xpath expr="//page[@name='page_approvals']" position="after">
                 <page string="Sourcing" name="page_sourcing"
-                      attrs="{'invisible': [('sourcing_case_id', '=', False)]}">
+                      attrs="{'invisible': ['|', ('sourcing_case_id', '=', False), ('execution_package_count', '&gt;', 1)]}">
                     <field name="sourcing_case_id" invisible="1"/>
+                    <field name="execution_package_count" invisible="1"/>
                     <div class="mb-2">
                         <button name="action_sourcing_assess" type="object"
                                 string="Assess Route" class="btn-primary mr-1"
@@ -47,6 +48,32 @@
                            attrs="{'invisible': [('sourcing_recommendation_basis', '=', False)]}">
                         <field name="sourcing_recommendation_basis" nolabel="1"/>
                     </group>
+                </page>
+                <!-- §6: per-package progress with source-line lineage —
+                     ONE PR, N execution packages. Replaces the single-
+                     case Sourcing tab whenever the PR fanned out. -->
+                <page string="Execution Packages" name="page_exec_packages"
+                      attrs="{'invisible': [('execution_package_count', '&lt;', 2)]}">
+                    <div class="text-muted" style="margin-bottom:4px;">
+                        Compatible requirement lines grouped into execution packages —
+                        each package runs its own route; the request advances when every
+                        package completes. Open a package to work it.
+                    </div>
+                    <field name="execution_package_ids" readonly="1" nolabel="1">
+                        <tree create="false" delete="false"
+                              decoration-success="state == 'completed'"
+                              decoration-muted="state == 'cancelled'">
+                            <field name="reference"/>
+                            <field name="line_summary"/>
+                            <field name="selected_route"/>
+                            <field name="recommended_route" optional="hide"/>
+                            <field name="amount_sar" sum="Total"/>
+                            <field name="buyer_id"/>
+                            <field name="state" widget="badge"
+                                   decoration-success="state == 'completed'"
+                                   decoration-info="state in ('intake', 'route_assessment', 'strategy_approval')"/>
+                        </tree>
+                    </field>
                 </page>
             </xpath>
         </field>
