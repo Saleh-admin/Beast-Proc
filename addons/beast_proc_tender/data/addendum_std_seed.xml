@@ -124,6 +124,7 @@
             <field name="cost_relevant" eval="True"/>
             <field name="condition_question_id" ref="oa_q_shipping_mdlbeast_1"/>
             <field name="condition_answer">yes</field>
+            <field name="condition_effect">show_require</field>
         </record>
         <record id="oa_col_shipping_mdlbeast_2_1" model="beast.addendum.table.column">
             <field name="question_id" ref="oa_q_shipping_mdlbeast_2"/>
@@ -258,6 +259,7 @@
             <field name="cost_relevant" eval="True"/>
             <field name="condition_question_id" ref="oa_q_shipping_supplier_1"/>
             <field name="condition_answer">yes</field>
+            <field name="condition_effect">show_require</field>
         </record>
         <record id="oa_col_shipping_supplier_2_1" model="beast.addendum.table.column">
             <field name="question_id" ref="oa_q_shipping_supplier_2"/>
@@ -360,6 +362,9 @@ unsure</field>
             <field name="answer_type">text</field>
             <field name="required" eval="False"/>
             <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_storage_1"/>
+            <field name="condition_answer">yes</field>
+            <field name="condition_effect">require</field>
         </record>
         <record id="oa_q_storage_3" model="beast.addendum.typed.question">
             <field name="section_id" ref="oa_sec_storage"/>
@@ -397,6 +402,9 @@ controlled</field>
             <field name="answer_type">date</field>
             <field name="required" eval="False"/>
             <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_storage_1"/>
+            <field name="condition_answer">yes</field>
+            <field name="condition_effect">require</field>
         </record>
         <record id="oa_q_storage_7" model="beast.addendum.typed.question">
             <field name="section_id" ref="oa_sec_storage"/>
@@ -405,6 +413,9 @@ controlled</field>
             <field name="answer_type">date</field>
             <field name="required" eval="False"/>
             <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_storage_1"/>
+            <field name="condition_answer">yes</field>
+            <field name="condition_effect">require</field>
         </record>
         <record id="oa_q_storage_8" model="beast.addendum.typed.question">
             <field name="section_id" ref="oa_sec_storage"/>
@@ -562,6 +573,9 @@ international</field>
             <field name="answer_type">number</field>
             <field name="required" eval="False"/>
             <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_transport_1"/>
+            <field name="condition_answer">yes</field>
+            <field name="condition_effect">require</field>
         </record>
         <record id="oa_q_transport_3" model="beast.addendum.typed.question">
             <field name="section_id" ref="oa_sec_transport"/>
@@ -648,6 +662,7 @@ international</field>
             <field name="cost_relevant" eval="True"/>
             <field name="condition_question_id" ref="oa_q_catering_1"/>
             <field name="condition_answer">yes</field>
+            <field name="condition_effect">show_require</field>
         </record>
         <record id="oa_col_catering_2_1" model="beast.addendum.table.column">
             <field name="question_id" ref="oa_q_catering_2"/>
@@ -877,6 +892,9 @@ international</field>
             <field name="answer_type">table</field>
             <field name="required" eval="False"/>
             <field name="cost_relevant" eval="True"/>
+            <field name="condition_question_id" ref="oa_q_plant_1"/>
+            <field name="condition_answer">no</field>
+            <field name="condition_effect">require</field>
         </record>
         <record id="oa_col_plant_2_1" model="beast.addendum.table.column">
             <field name="question_id" ref="oa_q_plant_2"/>
@@ -1155,6 +1173,7 @@ international</field>
             <field name="cost_relevant" eval="True"/>
             <field name="condition_question_id" ref="oa_q_additional_1"/>
             <field name="condition_answer">yes</field>
+            <field name="condition_effect">show_require</field>
         </record>
         <record id="oa_col_additional_3_1" model="beast.addendum.table.column">
             <field name="question_id" ref="oa_q_additional_3"/>

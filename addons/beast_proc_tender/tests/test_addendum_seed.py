@@ -52,15 +52,30 @@ class TestAddendumSeed(TransactionCase):
         self.assertEqual(table.condition_question_id, gate)
         self.assertEqual(table.condition_answer, 'yes')
 
-    def test_plant_rows_are_not_gated(self):
-        """User review 2026-07-25: the plant yes/no is a RESPONSIBILITY
-        question — the equipment rows always show (a vendor needing
-        MDLBEAST equipment answers 'no' and must still describe it)."""
+    def test_gates_drive_requiredness(self):
+        """User ruling 2026-07-25: the yes/no drives what is REQUIRED.
+        Demand gates show-and-require their detail on yes; the plant
+        responsibility gate keeps its rows visible and requires them
+        when MDLBEAST must provide (no)."""
         plant = self.addendum.section_ids.filtered(
             lambda s: s.code == 'plant')
         table = plant.question_typed_ids.filtered(
             lambda q: q.answer_type == 'table')
-        self.assertFalse(table.condition_question_id)
+        gate = plant.question_typed_ids.sorted('sequence')[0]
+        self.assertEqual(table.condition_question_id, gate)
+        self.assertEqual(table.condition_answer, 'no')
+        self.assertEqual(table.condition_effect, 'require')
+        shipping = self.addendum.section_ids.filtered(
+            lambda s: s.code == 'shipping_mdlbeast')
+        cargo = shipping.question_typed_ids.filtered(
+            lambda q: q.answer_type == 'table')
+        self.assertEqual(cargo.condition_effect, 'show_require')
+        storage = self.addendum.section_ids.filtered(
+            lambda s: s.code == 'storage')
+        material = storage.question_typed_ids.filtered(
+            lambda q: q.name == 'Material / item being stored')
+        self.assertEqual(material.condition_effect, 'require')
+        self.assertEqual(material.condition_answer, 'yes')
         # the governed correction is idempotent — a rerun never
         # creates another version
         version = self.addendum.version

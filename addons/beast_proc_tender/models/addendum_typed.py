@@ -36,6 +36,30 @@ OWNER_TEAMS = [
     ('procurement', 'Procurement'),
 ]
 
+#: The canonical gate wiring of the seeded standard addendum (user
+#: ruling 2026-07-25: the yes/no drives what is REQUIRED, not just what
+#: shows). Keyed by (section_code, question prompt) →
+#: (gate answer, effect). A demand gate ('do you need X?') hides AND
+#: requires its detail on yes; a responsibility gate ('will you provide
+#: your own?') keeps the detail visible and requires it when MDLBEAST
+#: must provide (no). Consumed by the seed generator (fresh installs)
+#: and the governed data-fix (existing databases).
+SEED_CONDITION_WIRING = {
+    ('shipping_mdlbeast', 'Cargo requirements'):
+        ('yes', 'show_require'),
+    ('shipping_supplier', 'Self-shipped cargo'):
+        ('yes', 'show_require'),
+    ('catering', 'Crew groups'): ('yes', 'show_require'),
+    ('additional', 'Additional requirement lines'):
+        ('yes', 'show_require'),
+    ('plant', 'Plant / equipment rows'): ('no', 'require'),
+    ('storage', 'Material / item being stored'): ('yes', 'require'),
+    ('storage', 'Storage start date'): ('yes', 'require'),
+    ('storage', 'Storage end date'): ('yes', 'require'),
+    ('transport', 'Shuttle Vehicle Quantity (VAPP passes)'):
+        ('yes', 'require'),
+}
+
 
 class BeastOperationalAddendum(models.Model):
     _inherit = 'beast.operational.addendum'
@@ -97,48 +121,80 @@ class BeastOperationalAddendum(models.Model):
             and q.condition_question_id.section_id.addendum_id != self
             for q in self.section_ids.mapped('question_typed_ids'))
 
+    def _section_gate(self, section):
+        """The section's gate = its first yes/no/unsure question."""
+        return section.question_typed_ids.filtered(
+            lambda q: q.answer_type == 'yes_no_unsure').sorted(
+            lambda q: (q.sequence, q.id))[:1]
+
+    def _wiring_deviations(self):
+        """Questions of THIS version whose condition wiring deviates
+        from SEED_CONDITION_WIRING (gate, answer or effect)."""
+        self.ensure_one()
+        deviations = self.env['beast.addendum.typed.question']
+        for section in self.section_ids:
+            gate = self._section_gate(section)
+            for question in section.question_typed_ids:
+                desired = SEED_CONDITION_WIRING.get(
+                    (section.code, question.name))
+                if not desired:
+                    continue
+                answer, effect = desired
+                if (question.condition_question_id != gate
+                        or (question.condition_answer or '') != answer
+                        or question.condition_effect != effect):
+                    deviations |= question
+        return deviations
+
+    def _apply_condition_wiring(self):
+        """Write SEED_CONDITION_WIRING onto THIS (draft) version."""
+        self.ensure_one()
+        for section in self.section_ids:
+            gate = self._section_gate(section)
+            for question in section.question_typed_ids:
+                desired = SEED_CONDITION_WIRING.get(
+                    (section.code, question.name))
+                if not desired or not gate:
+                    continue
+                answer, effect = desired
+                question.write({
+                    'condition_question_id': gate.id,
+                    'condition_answer': answer,
+                    'condition_effect': effect})
+
     @api.model
     def _fix_plant_table_gate(self, code='OA-STD'):
-        """Governed seed correction (user review 2026-07-25): the Plant
-        section's equipment rows were conditioned on 'yes' to "Will the
-        Supplier provide its OWN resources?" — so a vendor NEEDING
-        MDLBEAST equipment never got to describe it. The rows must
-        always show (spec §3.10: supplier-own plant drives HSE review;
-        MDLBEAST-provided drives the estimate). Published templates are
-        immutable, so the fix takes the governed path: new version →
-        drop the condition → publish. Idempotent."""
+        """Governed seed corrections (user review 2026-07-25): the gate
+        answers drive what is REQUIRED, not just what shows — demand
+        gates show-and-require their detail on yes; the Plant
+        responsibility gate keeps its rows visible and requires them
+        when MDLBEAST must provide (no). Published templates are
+        immutable, so deviations take the governed path: new version →
+        apply the canonical wiring → publish. Idempotent; also adopts
+        code-less orphan versions and heals cross-version condition
+        pointers (the two versioning bugs found the same day)."""
         current = self.resolve_by_code(code)
         if not current:
             return True
-        # adopt orphaned new-versions created while action_new_version
-        # dropped the code (the copy=False bug this correction also
-        # fixes): same name, higher version, no code
         orphans = self.search([
             ('code', '=', False), ('name', '=', current.name),
             ('version', '>', current.version)])
         if orphans:
             orphans.write({'code': code})
             current = self.resolve_by_code(code)
-        miswired = current.section_ids.filtered(
-            lambda s: s.code == 'plant').question_typed_ids.filtered(
-            lambda q: q.answer_type == 'table'
-            and q.condition_question_id)
-        if not miswired and not current._has_cross_version_conditions():
+        if not current._wiring_deviations() \
+                and not current._has_cross_version_conditions():
             return True
         action = current.action_new_version()
         new = self.browse(action['res_id'])
-        new.section_ids.filtered(
-            lambda s: s.code == 'plant').question_typed_ids.filtered(
-            lambda q: q.answer_type == 'table').write({
-                'condition_question_id': False,
-                'condition_answer': False})
+        new._apply_condition_wiring()
         new.action_publish()
         self.env['beast.audit.event'].log(
             new._name, new.id, 'OADD-SEED-FIX',
             old_value='v%s' % current.version,
             new_value='v%s' % new.version,
-            reason=_('Plant equipment rows un-gated (the yes/no is a '
-                     'responsibility question, not a visibility gate) — '
+            reason=_('Canonical gate wiring applied (gates drive '
+                     'REQUIREDNESS; plant rows always visible) — '
                      'governed correction via version %s.') % new.version)
         return True
 
@@ -265,10 +321,21 @@ class BeastAddendumTypedQuestion(models.Model):
     condition_question_id = fields.Many2one(
         'beast.addendum.typed.question',
         domain="[('section_id', '=', section_id), ('id', '!=', id)]",
-        help="Show this question only when another question in the same "
-             "section was answered with the trigger value.")
+        help="This question reacts to another question in the same "
+             "section being answered with the trigger value — the "
+             "effect decides HOW it reacts.")
     condition_answer = fields.Char(
         help="The triggering answer value (e.g. 'yes').")
+    condition_effect = fields.Selection([
+        ('show', 'Show only when matched'),
+        ('show_require', 'Show AND require when matched'),
+        ('require', 'Always visible; required when matched'),
+    ], default='show', required=True,
+        help="The gate drives what is REQUIRED, not just what shows: a "
+             "demand gate ('do you need X?') shows-and-requires its "
+             "detail on yes; a responsibility gate ('will you provide "
+             "your own?') keeps the detail visible and requires it "
+             "when MDLBEAST must provide.")
     column_ids = fields.One2many(
         'beast.addendum.table.column', 'question_id',
         string='Table Columns', copy=True)

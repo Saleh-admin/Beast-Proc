@@ -15,7 +15,18 @@ odoo.define('beast_proc_tender.portal_addendum', function (require) {
                     .trim().toLowerCase();
                 var value = gate
                     ? (gate.value || '').trim().toLowerCase() : '';
-                node.dataset.visible = (value === expected) ? '1' : '0';
+                var matched = (value === expected);
+                var effect = node.dataset.effect || 'show';
+                if (effect !== 'require') {
+                    node.dataset.visible = matched ? '1' : '0';
+                }
+                if (effect !== 'show') {
+                    var star = node.querySelector(
+                        '.o_beast_add_req_star');
+                    if (star) {
+                        star.style.display = matched ? '' : 'none';
+                    }
+                }
             });
     }
 

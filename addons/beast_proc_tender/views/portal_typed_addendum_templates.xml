@@ -79,11 +79,15 @@
                                     <div t-attf-class="o_beast_add_question #{'o_beast_add_conditional' if question.condition_question_id else ''}"
                                          t-att-data-gate="question.condition_question_id.id or None"
                                          t-att-data-answer="question.condition_answer or None"
-                                         t-att-data-visible="'0' if question.condition_question_id else None">
+                                         t-att-data-effect="question.condition_effect if question.condition_question_id else None"
+                                         t-att-data-visible="'0' if question.condition_question_id and question.condition_effect != 'require' else None">
                                         <label>
                                             <t t-esc="question.name"/>
                                             <span t-if="question.required"
                                                   class="text-danger">*</span>
+                                            <span t-if="not question.required and question.condition_question_id and question.condition_effect in ('show_require', 'require')"
+                                                  class="text-danger o_beast_add_req_star"
+                                                  style="display: none">*</span>
                                         </label>
                                         <div t-if="question.help_text"
                                              class="text-muted small mb4">

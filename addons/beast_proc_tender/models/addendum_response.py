@@ -188,10 +188,18 @@ class BeastAddendumResponse(models.Model):
             # the SAME bid-lifecycle gate the cost sheet obeys (F1)
             rec.invitation_id._assert_costsheet_open()
 
+    def _condition_matched(self, question, answers_by_question):
+        cond = question.condition_question_id
+        if not cond:
+            return True
+        return (answers_by_question.get(cond.id) or '').strip().lower() \
+            == (question.condition_answer or '').strip().lower()
+
     def _visible_questions(self, answers_by_question=None):
         """The questions currently visible for this response: vendor-
-        visible sections not declared N/A, conditional questions only
-        when their trigger answer matches."""
+        visible sections not declared N/A; show/show_require questions
+        only when their gate answer matches ('require' questions stay
+        visible always — the gate drives their REQUIREDNESS)."""
         self.ensure_one()
         answers_by_question = answers_by_question or {
             a.question_id.id: a.value_text for a in self.answer_ids}
@@ -203,19 +211,38 @@ class BeastAddendumResponse(models.Model):
             if section in na_sections:
                 continue
             for question in section.question_typed_ids:
-                cond = question.condition_question_id
-                if cond and (answers_by_question.get(cond.id) or ''
-                             ).strip().lower() != (
-                        question.condition_answer or '').strip().lower():
+                if question.condition_question_id \
+                        and question.condition_effect != 'require' \
+                        and not self._condition_matched(
+                            question, answers_by_question):
                     continue
                 visible |= question
         return visible
+
+    def _is_effectively_required(self, question,
+                                 answers_by_question=None):
+        """The gate drives what is REQUIRED (user ruling 2026-07-25):
+        static required stands; a matched show_require/require
+        condition adds requiredness."""
+        self.ensure_one()
+        if question.required:
+            return True
+        if question.condition_question_id \
+                and question.condition_effect in ('show_require',
+                                                  'require'):
+            answers_by_question = answers_by_question or {
+                a.question_id.id: a.value_text for a in self.answer_ids}
+            return self._condition_matched(question, answers_by_question)
+        return False
 
     @api.depends('answer_ids.value_text', 'answer_ids.row_ids',
                  'section_status_ids.not_applicable')
     def _compute_completion(self):
         for rec in self:
-            required = rec._visible_questions().filtered('required')
+            answers_map = {a.question_id.id: a.value_text
+                           for a in rec.answer_ids}
+            required = rec._visible_questions(answers_map).filtered(
+                lambda q: rec._is_effectively_required(q, answers_map))
             if not required:
                 rec.completion_pct = 100.0
                 continue
@@ -340,7 +367,11 @@ class BeastAddendumResponse(models.Model):
             rec._assert_open()
             missing = []
             by_q = {a.question_id.id: a for a in rec.answer_ids}
-            for question in rec._visible_questions().filtered('required'):
+            answers_map = {a.question_id.id: a.value_text
+                           for a in rec.answer_ids}
+            for question in rec._visible_questions(answers_map).filtered(
+                    lambda q: rec._is_effectively_required(
+                        q, answers_map)):
                 answer = by_q.get(question.id)
                 if not answer or not (answer.row_ids
                                       or (answer.value_text

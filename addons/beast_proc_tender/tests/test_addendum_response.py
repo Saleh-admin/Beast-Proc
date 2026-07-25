@@ -101,23 +101,38 @@ class TestAddendumResponse(TransactionCase):
         # submission blocks while required answers are missing
         with self.assertRaises(BeastProcError), self.env.cr.savepoint():
             response.action_submit_response()
-        # answer every remaining required visible question minimally
-        payload = {}
-        for question in response._visible_questions().filtered(
-                'required'):
-            if question.answer_type == 'table':
-                payload[question.id] = [{'Job Title or Category': 'crew',
-                                         'Crew Quantity': 2}]
-            elif question.answer_type == 'yes_no_unsure':
-                payload.setdefault(question.id, 'no')
-            elif question.answer_type == 'date':
-                payload[question.id] = '2026-08-01'
-            elif question.answer_type == 'number':
-                payload[question.id] = '1'
-            else:
-                payload[question.id] = 'n/a'
-        payload[gate.id] = 'yes'
-        response.save_answers(payload)
+        # answer every EFFECTIVELY required visible question minimally
+        # (gates drive requiredness, so fill iteratively until stable)
+        response.save_answers({gate.id: 'yes'})
+        for _pass in range(3):
+            answers_map = {a.question_id.id: a.value_text
+                           for a in response.answer_ids}
+            answered = {a.question_id.id for a in response.answer_ids
+                        if a.row_ids or (a.value_text or '').strip()}
+            payload = {}
+            for question in response._visible_questions(
+                    answers_map).filtered(
+                    lambda q: response._is_effectively_required(
+                        q, answers_map)):
+                if question.id in answered:
+                    continue
+                if question.answer_type == 'table':
+                    row = {}
+                    for col in question.column_ids:
+                        row[col.name] = ('1' if col.column_type
+                                         == 'number' else 'x')
+                    payload[question.id] = [row]
+                elif question.answer_type == 'yes_no_unsure':
+                    payload[question.id] = 'no'
+                elif question.answer_type == 'date':
+                    payload[question.id] = '2026-08-01'
+                elif question.answer_type == 'number':
+                    payload[question.id] = '1'
+                else:
+                    payload[question.id] = 'n/a'
+            if not payload:
+                break
+            response.save_answers(payload)
         response.action_submit_response(portal_identity='r43-vendor')
         self.assertEqual(response.state, 'submitted')
         self.assertEqual(response.completion_pct, 100.0)
@@ -241,3 +256,55 @@ class TestAddendumPrefill(TransactionCase):
         response.sudo().write({'state': 'submitted'})
         with self.assertRaises(BeastProcError), self.env.cr.savepoint():
             response.attach_files(attach_q, [('late.pdf', b'x')])
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestConditionalRequiredness(TestAddendumResponse):
+    """The gate drives what is REQUIRED (user ruling 2026-07-25)."""
+
+    def test_plant_rows_required_when_mdlbeast_provides(self):
+        self.tender._ensure_operational_addendum()
+        self._open_window()
+        response = self.env['beast.addendum.response'].get_or_create(
+            self.invitation)
+        plant = self.addendum.section_ids.filtered(
+            lambda s: s.code == 'plant')
+        gate = plant.question_typed_ids.sorted('sequence')[0]
+        table = plant.question_typed_ids.filtered(
+            lambda q: q.answer_type == 'table')
+        # visible either way (responsibility question)
+        self.assertIn(table, response._visible_questions())
+        # supplier provides its own -> rows optional
+        response.save_answers({gate.id: 'yes'})
+        answers_map = {a.question_id.id: a.value_text
+                       for a in response.answer_ids}
+        self.assertFalse(response._is_effectively_required(
+            table, answers_map))
+        # MDLBEAST must provide -> rows REQUIRED
+        response.save_answers({gate.id: 'no'})
+        answers_map = {a.question_id.id: a.value_text
+                       for a in response.answer_ids}
+        self.assertTrue(response._is_effectively_required(
+            table, answers_map))
+
+    def test_demand_gate_requires_its_detail_on_yes(self):
+        """Saying yes to 'do you need MDLBEAST shipping?' makes the
+        cargo rows MANDATORY — yes + empty table blocks submission."""
+        self.tender._ensure_operational_addendum()
+        self._open_window()
+        response = self.env['beast.addendum.response'].get_or_create(
+            self.invitation)
+        shipping = self.addendum.section_ids.filtered(
+            lambda s: s.code == 'shipping_mdlbeast')
+        gate = shipping.question_typed_ids.sorted('sequence')[0]
+        cargo = shipping.question_typed_ids.filtered(
+            lambda q: q.answer_type == 'table')
+        response.save_answers({gate.id: 'yes'})
+        answers_map = {a.question_id.id: a.value_text
+                       for a in response.answer_ids}
+        self.assertTrue(response._is_effectively_required(
+            cargo, answers_map))
+        with self.assertRaises(BeastProcError) as caught, \
+                self.env.cr.savepoint():
+            response.action_submit_response()
+        self.assertIn('Cargo requirements', str(caught.exception))
