@@ -333,6 +333,8 @@ class ApprovalRequest(models.Model):
             self.env['beast.notification.rule'].sudo().fire(
                 'APR-APPROVED', record,
                 body=_('Stage "%s" approved.') % (self.beast_stage_code or ''))
+            if self._beast_open_doa_band_approval(instance, record):
+                return  # the stage completes through the DoA decision
             instance.advance(reason=_('Approval completed: %s') % self.name)
         elif self.request_status == 'refused':
             self.env['beast.audit.event'].log(
@@ -362,6 +364,41 @@ class ApprovalRequest(models.Model):
             self.env['beast.notification.rule'].sudo().fire(
                 'APR-REFUSED', record, body=reason)
             instance.return_to(target.code, reason)
+
+    def _beast_open_doa_band_approval(self, instance, record):
+        """S3 (TOTAL_AGREED §6.1): DoA is approval-time AUTHORITY, not a
+        workflow stage. When the anchor stage's approval completes, the
+        value-band DoA authority — matrix rows keyed by the band code —
+        resolves (principal + standing delegate) and opens as a FOLLOW-ON
+        approval within the SAME stage; the workflow advances through ITS
+        decision. Config-first: both codes are parameters; no band rows
+        for the amount → plain advance. Returns the follow-on request or
+        False."""
+        icp = self.env['ir.config_parameter'].sudo()
+        band_code = icp.get_param(
+            'beast_approvals.doa_band_code', 'doa_approval')
+        anchor = icp.get_param(
+            'beast_approvals.doa_anchor_stage', 'budget_check')
+        if not band_code or self.beast_stage_code != anchor:
+            return False
+        amount = 0.0
+        for field in ('amount_sar', 'amount_total'):
+            if field in record._fields and record[field]:
+                amount = record[field]
+                break
+        Matrix = self.env['beast.approval.matrix']
+        rows, _mode, _users = Matrix.resolve_effective_chain(
+            band_code, amount, record=record)
+        if not rows:
+            return False    # no value-band authority configured
+        live = instance.sudo().approval_request_ids.filtered(
+            lambda r: r.beast_stage_code == band_code
+            and r.request_status in ('new', 'pending', 'under_approval'))
+        if live:
+            return live     # idempotent — one live band approval
+        return Matrix.create_request_for(
+            instance, band_code, amount_sar=amount,
+            name=_('DoA Authority — %s') % record.display_name)
 
     def action_open_refuse_wizard(self):
         """Targeted refusal (Ticket 9.2): correction instruction + return
@@ -569,6 +606,12 @@ class BeastApprovalMatrixBridge(models.Model):
                 required_action=_('Configure an independent approver / a '
                                   'standing DoA delegate for this band.'),
                 owner=_('System Administrator'))
+        # P0.4.4/5: the approval SHOWS its authority + delegation basis —
+        # who acts, for which principal, on what standing arrangement.
+        # No delegation → no delegation surface at all.
+        delegation_notes = []
+        for row in rows:
+            delegation_notes.extend(row.delegation_notes(record=record))
         # sudo: opening the fronting request is plumbing too — the acting
         # user (owner, preserved below) need not hold approvals ACLs; the
         # DECISION path re-validates SoD + matrix authority (D1: the app is
@@ -582,6 +625,7 @@ class BeastApprovalMatrixBridge(models.Model):
             'beast_instance_id': instance.id,
             'beast_stage_code': stage_code,
             'beast_matrix_row_ids': [(6, 0, rows.ids)],
+            'reason': '\n'.join(delegation_notes) or False,
         })
         request.action_confirm()
         self.env['beast.notification.rule'].sudo().fire(

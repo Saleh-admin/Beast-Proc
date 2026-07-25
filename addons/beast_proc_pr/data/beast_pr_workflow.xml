@@ -42,19 +42,12 @@
             <field name="protected" eval="True"/>
             <field name="sla_hours">16</field>
         </record>
-        <!-- DoA staging AFTER the budget check (user decision 2026-07-16):
-             value-band spend authority decides on FUNDED requests only. -->
-        <record id="stage_pr_doa_approval" model="beast.workflow.stage">
-            <field name="workflow_id" ref="workflow_beast_pr"/>
-            <field name="sequence">35</field>
-            <field name="code">doa_approval</field>
-            <field name="name">DoA Approval</field>
-            <field name="owner_group_xmlid">beast_proc_core.group_role_business_approver</field>
-            <field name="is_approval" eval="True"/>
-            <field name="protected" eval="True"/>
-            <field name="sla_hours">16</field>
-            <field name="description">Delegation-of-Authority approval of the funded request (matrix value bands).</field>
-        </record>
+        <!-- S3 (TOTAL_AGREED §6.1): the permanent doa_approval stage is
+             RETIRED — DoA is approval-time authority: when the budget
+             stage's approval completes, the value-band matrix rows
+             (stage_code 'doa_approval' = the band set) resolve principal
+             + standing delegate and open a FOLLOW-ON approval within the
+             same stage. See the retire function below. -->
         <!-- 'Approved' is a recorded milestone, not a waiting room: the
              engine passes through into Sourcing automatically. -->
         <record id="stage_pr_approved" model="beast.workflow.stage">
@@ -138,13 +131,15 @@
     </data>
 
     <!-- Existing databases: the block above is noupdate=1, so flag changes
-         on already-created stages must be applied explicitly on upgrade
-         (the NEW doa_approval record is created regardless — noupdate only
-         blocks updates). Idempotent. -->
+         on already-created stages must be applied explicitly on upgrade.
+         Idempotent. -->
     <data>
         <function model="beast.workflow.stage" name="write">
             <value eval="[ref('stage_pr_approved')]"/>
             <value eval="{'auto_advance': True}"/>
         </function>
+        <!-- S3: retire the permanent DoA stage (idempotent — repoints
+             waiting transactions to the anchor stage, then unlinks). -->
+        <function model="beast.workflow.stage" name="_beast_retire_doa_stage"/>
     </data>
 </odoo>

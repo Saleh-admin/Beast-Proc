@@ -802,12 +802,18 @@ class TestPrSubmission(TransactionCase):
         self.assertFalse(pr_as_approver.my_pending_approval_id.beast_stage_code
                          == 'business_review')
 
-        # budget cleared + approved → DoA staging (funded requests only)
+        # budget cleared + approved → S3: DoA is a FOLLOW-ON approval
+        # within budget_check (approval-time authority), not a stage
         self.env['beast.budget.reservation'].sudo().clear_for(
             pr, pr.amount_total or 1.0,
             external_reference='TEST-BUD-ADV', attestation='Confirmed')
         pr.with_user(approver).action_approve_request()
-        self.assertEqual(pr.state, 'doa_approval')
+        self.assertEqual(pr.state, 'budget_check')
+        doa_request = pr.approval_request_ids.filtered(
+            lambda r: r.beast_stage_code == 'doa_approval'
+            and r.request_status in ('new', 'pending', 'under_approval'))
+        self.assertTrue(doa_request, 'the DoA band approval must open '
+                                     'when the budget approval completes')
         # DoA decision → 'approved' is a pass-through milestone → sourcing
         pr.with_user(approver).action_approve_request()
         self.assertEqual(pr.state, 'sourcing')
@@ -942,7 +948,8 @@ class TestPrSubmission(TransactionCase):
             'approver_user_id': approver.id})
         pr = self._pr()
         html = pr.doa_preview_html
-        self.assertIn('DoA Approval', html)
+        # S3: DoA renders as follow-on approval authority, not a stage
+        self.assertIn('DoA Authority', html)
         self.assertIn(approver.name, html)
         # uncovered stages surface as configuration warnings, not errors
         self.assertIn('no matrix row', html)

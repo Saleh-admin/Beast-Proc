@@ -164,8 +164,12 @@ class TestDirectLowJourney(E2EBase):
             self._approve_stage(pr, self.budget_user)
         self._clear_budget(pr)
         self._approve_stage(pr, self.budget_user)
-        # DoA staging comes AFTER the budget check (funded requests only)
-        self.assertEqual(pr.state, 'doa_approval')
+        # S3: DoA is a FOLLOW-ON approval within budget_check (approval-
+        # time authority + standing delegates), not a stage
+        self.assertEqual(pr.state, 'budget_check')
+        self.assertTrue(pr.approval_request_ids.filtered(
+            lambda r: r.beast_stage_code == 'doa_approval'
+            and r.request_status in ('new', 'pending', 'under_approval')))
         self._approve_stage(pr, self.approver)
 
         # 'approved' is a pass-through milestone: the engine forwards to

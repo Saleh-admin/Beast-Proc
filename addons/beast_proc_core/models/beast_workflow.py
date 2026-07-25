@@ -62,6 +62,38 @@ class BeastWorkflowStage(models.Model):
     _description = 'BEAST PROC Workflow Stage'
     _order = 'workflow_id, sequence, id'
 
+    @api.model
+    def _beast_retire_doa_stage(self):
+        """S3 (TOTAL_AGREED §6.1): DoA is approval-time authority — the
+        permanent ``doa_approval`` stage is retired. Idempotent upgrade
+        hook: transactions waiting AT the stage repoint to the anchor
+        stage (their live band approval still completes them — its
+        decision advances from the anchor), record states resync, then
+        the stage records unlink (timeline events keep their stage_code;
+        the m2o nulls at DB level). Codes are config-first parameters."""
+        icp = self.env['ir.config_parameter'].sudo()
+        band_code = icp.get_param(
+            'beast_approvals.doa_band_code', 'doa_approval')
+        anchor_code = icp.get_param(
+            'beast_approvals.doa_anchor_stage', 'budget_check')
+        stages = self.sudo().search([('code', '=', band_code)])
+        for stage in stages:
+            anchor = stage.workflow_id.get_stage(anchor_code)
+            instances = self.env['beast.workflow.instance'].sudo().search([
+                ('current_stage_id', '=', stage.id)])
+            for instance in instances:
+                if anchor:
+                    instance.current_stage_id = anchor
+                    instance._sync_record_state(anchor.code)
+                self.env['beast.audit.event'].log(
+                    instance.model_name, instance.res_id, 'WF-DOA-DESTAGE',
+                    reason=_('The permanent DoA stage is retired (S3): '
+                             'the transaction repoints to "%s"; its live '
+                             'DoA approval still completes it.')
+                    % (anchor and anchor.name or '-'))
+            stage.unlink()
+        return True
+
     workflow_id = fields.Many2one('beast.workflow.definition', required=True, ondelete='cascade')
     sequence = fields.Integer(default=10)
     code = fields.Char(required=True, help="Stage code — matches the transaction state value.")

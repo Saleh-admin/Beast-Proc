@@ -205,23 +205,50 @@ class BeastApprovalMatrix(models.Model):
             dept = dept.parent_id
         return users
 
+    def _find_standing_delegate(self, user, dept):
+        """The active, in-window standing DoA delegation for one authority
+        holder (department-scoped rows win over global ones)."""
+        now = fields.Datetime.now()
+        return self.env['beast.doa.delegate'].sudo().search([
+            ('delegator_user_id', '=', user.id), ('active', '=', True),
+            '|', ('date_from', '=', False), ('date_from', '<=', now),
+            '|', ('date_to', '=', False), ('date_to', '>=', now),
+            '|', ('department_id', '=', False),
+            ('department_id', '=', dept.id if dept else False),
+        ], order='department_id desc, id desc', limit=1)
+
     def _apply_doa_delegate(self, users, record):
         """Substitute an active, in-window standing DoA delegate for a
         resolved department-head user (beast.doa.delegate)."""
-        Delegate = self.env['beast.doa.delegate'].sudo()
-        now = fields.Datetime.now()
         dept = getattr(record, 'department_id', False) if record is not None else False
         out = self.env['res.users']
         for user in users:
-            d = Delegate.search([
-                ('delegator_user_id', '=', user.id), ('active', '=', True),
-                '|', ('date_from', '=', False), ('date_from', '<=', now),
-                '|', ('date_to', '=', False), ('date_to', '>=', now),
-                '|', ('department_id', '=', False),
-                ('department_id', '=', dept.id if dept else False),
-            ], order='department_id desc, id desc', limit=1)
+            d = self._find_standing_delegate(user, dept)
             out |= (d.delegate_user_id if d and d.delegate_user_id else user)
         return out
+
+    def delegation_notes(self, record=None):
+        """Human-readable delegation basis for this row's resolution
+        (P0.4.4/5): who acts, for which principal, on what standing
+        arrangement and window. EMPTY when no delegation applies — no
+        delegation surface is shown then."""
+        self.ensure_one()
+        notes = []
+        if self.approver_source != 'department_head':
+            return notes
+        dept = getattr(record, 'department_id', False) if record is not None else False
+        for user in self._resolve_department_head(record):
+            d = self._find_standing_delegate(user, dept)
+            if d and d.delegate_user_id:
+                window = ''
+                if d.date_from or d.date_to:
+                    window = _(' (%s → %s)') % (
+                        d.date_from or _('open'), d.date_to or _('open'))
+                notes.append(_(
+                    '%s acts under the STANDING DoA delegation of %s '
+                    '— basis: standing delegate record #%d%s.')
+                    % (d.delegate_user_id.name, user.name, d.id, window))
+        return notes
 
     def get_approver_users(self, at=None, record=None):
         """Resolve the concrete approver users of one row. For a

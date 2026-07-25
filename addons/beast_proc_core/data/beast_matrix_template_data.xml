@@ -69,7 +69,10 @@
             <field name="active" eval="False"/>
         </record>
 
-        <!-- DoA Approval (post-budget value-band spend authority) -->
+        <!-- DoA value-band spend authority (S3: NOT a workflow stage —
+             these rows are the BAND SET resolved as a follow-on approval
+             when the anchor stage's approval completes; codes are the
+             beast_approvals.doa_band_code / doa_anchor_stage params) -->
         <record id="matrix_tpl_doa_low" model="beast.approval.matrix">
             <field name="stage_code">doa_approval</field>
             <field name="value_from">0</field>

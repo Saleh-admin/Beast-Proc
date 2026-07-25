@@ -1042,11 +1042,50 @@ class BeastProcRequest(models.Model):
                 'is you (SoD): configure an independent approver')
             items.append('<li><b>%s</b> — %s: %s</li>'
                          % (stage.name, mode_label, who))
+            items.extend(self._doa_band_preview_items(stage, Matrix, amount))
         return (
             '<div class="o_beast_doa_preview"><b>%s</b>'
             '<ul class="list-unstyled mb-0">%s</ul></div>'
             % (_('This total (%.2f SAR) triggers:') % amount,
                ''.join(items)))
+
+    def _doa_band_preview_items(self, stage, Matrix, amount):
+        """S3: DoA is a follow-on APPROVAL after the anchor stage, not a
+        stage — the preview still shows its resolved authority (and any
+        standing delegation basis) right after the anchor entry."""
+        icp = self.env['ir.config_parameter'].sudo()
+        anchor = icp.get_param(
+            'beast_approvals.doa_anchor_stage', 'budget_check')
+        band_code = icp.get_param(
+            'beast_approvals.doa_band_code', 'doa_approval')
+        if not band_code or stage.code != anchor:
+            return []
+        try:
+            rows, effective_mode, users = Matrix.resolve_effective_chain(
+                band_code, amount, record=self)
+        except Exception:  # noqa: BLE001 — preview never blocks drafting
+            return ['<li><b>%s</b> — %s</li>'
+                    % (_('DoA Authority'),
+                       _('unresolvable — assign the approver role '
+                         '(ZROL01)'))]
+        if not rows:
+            return []
+        mode_label = {
+            'sequential': _('sequential'),
+            'parallel': _('parallel'),
+        }.get(effective_mode, _('single — any listed approver'))
+        who = ', '.join(users.mapped('name')) or _(
+            'no eligible approver — the only matrix-resolved approver '
+            'is you (SoD): configure an independent approver')
+        items = ['<li><b>%s</b> — %s: %s</li>'
+                 % (_('DoA Authority (follow-on approval)'),
+                    mode_label, who)]
+        for row in rows:
+            for note in row.delegation_notes(record=self):
+                items.append(
+                    '<li class="text-muted" style="margin-left:12px;">'
+                    '%s</li>' % note)
+        return items
 
     def _render_checklist(self, checks):
         items = []

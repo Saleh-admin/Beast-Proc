@@ -170,10 +170,12 @@ class TestAward(TransactionCase):
             self.pr, self.pr.amount_total or 1.0,
             external_reference='TEST-BUD-%d' % self.pr.id,
             attestation='test: external budget confirmation')
-        self._approve_open_request(instance)   # budget_check → doa_approval
-        # DoA decision completes the staging; 'approved' is a pass-through
-        # milestone — the engine forwards straight into sourcing
-        self._approve_open_request(instance)   # doa_approval → sourcing
+        # S3: the budget approval opens the DoA band FOLLOW-ON approval
+        # (approval-time authority — no doa_approval stage)
+        self._approve_open_request(instance)   # budget_check approval
+        # the DoA decision completes budget_check; 'approved' is a
+        # pass-through milestone — the engine forwards into sourcing
+        self._approve_open_request(instance)   # DoA follow-on → sourcing
         # flow 9.4 gate: sourcing exits only with an APPROVED strategy —
         # sanctioned direct write; the assess/confirm/approve lifecycle is
         # the sourcing suite's concern. A DIRECT route keeps this suite's

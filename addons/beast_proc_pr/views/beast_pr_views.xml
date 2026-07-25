@@ -73,7 +73,7 @@
                             attrs="{'invisible': ['|', ('emergency_initiated', '=', True), ('state', 'in', ('awarded', 'contracted', 'po_issued', 'delivered', 'closed', 'rejected', 'cancelled'))]}"
                             confirm="Request EMERGENCY treatment for this PR? The reason is mandatory, eligibility is checked against the event dates / lead time, and the Head of Procurement must approve the fast track within 24 hours."/>
                     <field name="state" widget="statusbar"
-                           statusbar_visible="draft,submitted,business_review,budget_check,doa_approval,approved,sourcing,tendering,bidding,evaluation,awarded,contracted,po_issued,delivered,closed"/>
+                           statusbar_visible="draft,submitted,business_review,budget_check,approved,sourcing,tendering,bidding,evaluation,awarded,contracted,po_issued,delivered,closed"/>
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
