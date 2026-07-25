@@ -209,6 +209,37 @@ class BeastBudgetAllocation(models.Model):
     # ------------------------------------------------------------------
     # Reservation lifecycle (R1.5 — atomic, idempotent, race-safe)
     # ------------------------------------------------------------------
+    @api.constrains('request_line_id', 'state')
+    def _check_one_active_per_line(self):
+        """S1 (TOTAL_AGREED §7.1, user-confirmed supersession of the R1
+        split-funding design): one PR line carries at most ONE active
+        allocation — no combining budget balances to fund one line.
+        Line-less migration rows stay exempt (PR-level legacy shape)."""
+        for rec in self:
+            if not rec.request_line_id \
+                    or rec.state in ('released', 'rejected'):
+                continue
+            siblings = self.search_count([
+                ('request_line_id', '=', rec.request_line_id.id),
+                ('state', 'in', ('draft', 'reserved', 'consumed')),
+                ('id', '!=', rec.id)])
+            if siblings:
+                self.env['beast.error.code'].raise_error(
+                    'BUD-001',
+                    reason=_('PR line "%s" already carries an active '
+                             'allocation — one line funds from exactly '
+                             'ONE budget (TOTAL_AGREED §7.1); a '
+                             'shortfall is resolved through a governed '
+                             'budget transfer, never by combining '
+                             'balances.')
+                    % rec.request_line_id.display_name,
+                    required_action=_('Release the existing allocation '
+                                      'first (amendment lineage) or '
+                                      'launch the in-context budget '
+                                      'transfer.'),
+                    owner=_('FP&A'),
+                    reference=rec.reference)
+
     def _reserved_company_amount(self):
         """The amount the budget actually reserves, in the BUDGET
         LINE's currency (TOTAL_AGREED §7.8): same currency → the

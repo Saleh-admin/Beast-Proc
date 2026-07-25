@@ -84,19 +84,23 @@ class TestBudgetAllocation(TransactionCase):
         alloc.write({'notes': 'lineage note stays writable'})
 
     def test_ledger_sums(self):
-        self._alloc(amount=600.0)
-        partial = self._alloc(amount=400.0)
+        # S1 rewrite (2026-07-25): one allocation per line, so the
+        # sums span TWO lines instead of splitting one
+        line2 = self.env['beast.proc.request.line'].create({
+            'request_id': self.pr.id, 'name': 'second need',
+            'quantity': 1.0, 'price_estimate': 400.0})
+        first = self._alloc(amount=600.0)
+        partial = self._alloc(amount=400.0, request_line_id=line2.id)
         self.assertEqual(
-            self.Allocation.line_allocated(self.pr_line), 1000.0)
+            self.Allocation.line_allocated(self.pr_line), 600.0)
         self.assertEqual(
             self.Allocation.request_allocated(self.pr), 1000.0)
         partial.write({'released_amount': 150.0})
         self.assertEqual(
-            self.Allocation.line_allocated(self.pr_line), 850.0)
-        released = self._alloc(amount=99.0)
-        released.write({'state': 'released', 'released_amount': 99.0})
+            self.Allocation.line_allocated(line2), 250.0)
+        first.write({'state': 'released', 'released_amount': 600.0})
         self.assertEqual(
-            self.Allocation.request_allocated(self.pr), 850.0)
+            self.Allocation.request_allocated(self.pr), 250.0)
 
 
 @tagged('post_install', '-at_install', 'beast_proc')
@@ -123,8 +127,13 @@ class TestAllocationReservation(TestBudgetAllocation):
         fit alone but not together — the second reservation must fail
         against the committed balance (the FOR UPDATE row lock serializes
         genuinely parallel transactions onto this same arithmetic)."""
+        # S1 rewrite: the race is about the BUDGET line — the two
+        # competing allocations sit on two different PR lines
+        line2 = self.env['beast.proc.request.line'].create({
+            'request_id': self.pr.id, 'name': 'racing need',
+            'quantity': 1.0, 'price_estimate': 600.0})
         first = self._alloc(amount=600.0)
-        second = self._alloc(amount=600.0)
+        second = self._alloc(amount=600.0, request_line_id=line2.id)
         first.action_reserve()
         with self.assertRaises(BeastProcError), self.env.cr.savepoint():
             second.action_reserve()
@@ -146,13 +155,18 @@ class TestAllocationReservation(TestBudgetAllocation):
         # no allocations → legacy path, gate silent
         pr._assert_allocations_balanced()
         # partial funding → unbalanced line
-        self._alloc(amount=400.0)
+        partial = self._alloc(amount=400.0)
         with self.assertRaises(BeastProcError) as err, \
                 self.env.cr.savepoint():
             pr._assert_allocations_balanced()
         self.assertIn('unbalanced', str(err.exception))
-        # exact funding across TWO allocations → balanced
-        self._alloc(amount=600.0)
+        # S1 rewrite (2026-07-25): a second allocation on the SAME line
+        # refuses — the shortfall path is release + re-allocate exact
+        # (in the real flow: the in-context budget transfer)
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self._alloc(amount=600.0)
+        partial.action_release(reason='re-fund exact')
+        self._alloc(amount=1000.0)
         pr._assert_allocations_balanced()
 
     def test_unlined_intake_allocation_blocks(self):
@@ -269,10 +283,11 @@ class TestAllocationFollowsReservation(TestBudgetAllocation):
 
 @tagged('post_install', '-at_install', 'beast_proc')
 class TestR1ExitGate(TransactionCase):
-    """The R1 exit gate (master plan): a MIXED-classification request
-    reserves, balances, consumes and releases funding with zero
-    reconciliation drift — across two L1 domains, two budget lines and a
-    split allocation."""
+    """The R1 exit gate, CONSCIOUSLY REWRITTEN 2026-07-25 for the S1
+    supersession (TOTAL_AGREED §7.1): one PR line funds from exactly
+    ONE budget — the mixed-classification request still reserves,
+    balances, consumes and releases with zero drift, and split funding
+    now REFUSES with the transfer guidance."""
 
     def setUp(self):
         super().setUp()
@@ -334,23 +349,27 @@ class TestR1ExitGate(TransactionCase):
         self.pr.line_ids._assert_line_classified()
         self.assertIn('Multiple classifications',
                       self.pr.classification_summary)
-        # line A: SPLIT funding across two budget lines (1800 + 1200);
-        # line B: single allocation (2000)
-        a1 = self._alloc(self.line_a, self.bl_a, 1800.0)
-        a2 = self._alloc(self.line_a, self.bl_b, 1200.0)
+        # S1: ONE allocation per line — line A on budget line A,
+        # line B on budget line B
+        a1 = self._alloc(self.line_a, self.bl_a, 3000.0)
         b1 = self._alloc(self.line_b, self.bl_b, 2000.0)
+        # split funding REFUSES with the transfer guidance (§7.1/§18)
+        from odoo.addons.beast_proc_core.models.beast_error_code import (
+            BeastProcError)
+        with self.assertRaises(BeastProcError) as caught, \
+                self.env.cr.savepoint():
+            self._alloc(self.line_a, self.bl_b, 500.0)
+        self.assertIn('exactly ONE budget', str(caught.exception))
         self.pr._assert_allocations_balanced()      # 3000 + 2000 = 5000
         self.assertEqual(self.pr.amount_total, 5000.0)
-        # reserve all — availability spreads across BOTH budget lines
-        (a1 | a2 | b1).action_reserve()
-        self.assertEqual(self.bl_a.available_amount, 8200.0)
-        self.assertEqual(self.bl_b.available_amount, 6800.0)
+        (a1 | b1).action_reserve()
+        self.assertEqual(self.bl_a.available_amount, 7000.0)
+        self.assertEqual(self.bl_b.available_amount, 8000.0)
         # PO consumption flows through the reservation sync (R1.7)
         a1.reservation_id.action_consume()
-        a2.reservation_id.action_consume()
         # an amendment releases line B's funding
         b1.action_release(reason='scope reduced before sourcing')
-        self.assertEqual(self.bl_b.available_amount, 8800.0)
+        self.assertEqual(self.bl_b.available_amount, 10000.0)
         # ledger reconciliation: consumed 3000, released 2000, zero drift
         active = self.Allocation.search([
             ('request_id', '=', self.pr.id),
