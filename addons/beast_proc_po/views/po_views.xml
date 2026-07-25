@@ -117,7 +117,13 @@
                             <field name="po_amount_total"/>
                             <field name="currency_id" invisible="1"/>
                             <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="po_line_presentation" widget="radio"
+                                   attrs="{'readonly': [('purchase_order_id', '!=', False)]}"/>
                         </group>
+                    </group>
+                    <group attrs="{'invisible': [('award_line_id', '=', False)]}">
+                        <field name="presentation_preview_html" nolabel="1"
+                               colspan="2" readonly="1" widget="html"/>
                     </group>
                     <notebook>
                         <page string="Readiness" name="readiness">
@@ -160,6 +166,28 @@
                                 <field name="cancel_reason"
                                        attrs="{'readonly': [('state', 'in', ('closed', 'cancelled'))]}"/>
                             </group>
+                        </page>
+                        <page string="Awarded Schedule" name="awarded_schedule"
+                              attrs="{'invisible': [('awarded_schedule_line_ids', '=', [])]}">
+                            <div class="text-muted" style="margin-bottom:4px;">
+                                The winning vendor's frozen cost-sheet breakdown — the immutable
+                                awarded schedule attached to the PO whichever presentation is chosen.
+                                Non-payable statuses (included elsewhere / excluded) are evidence,
+                                never charged.
+                            </div>
+                            <field name="awarded_schedule_line_ids" readonly="1" nolabel="1">
+                                <tree create="false" delete="false">
+                                    <field name="name"/>
+                                    <field name="parent_line_id"/>
+                                    <field name="pricing_status" widget="badge"/>
+                                    <field name="vendor_defined"/>
+                                    <field name="qty_needed"/>
+                                    <field name="duration_days"/>
+                                    <field name="unit_cost"/>
+                                    <field name="overall_cost" sum="Total"/>
+                                    <field name="currency_id" invisible="1"/>
+                                </tree>
+                            </field>
                         </page>
                         <page string="Timeline" name="timeline">
                             <field name="beast_timeline_json" widget="beast_timeline" nolabel="1"/>

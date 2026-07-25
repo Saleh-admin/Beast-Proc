@@ -398,6 +398,19 @@ class PurchaseOrder(models.Model):
 class PurchaseOrderLine(models.Model):
     _inherit = 'purchase.order.line'
 
+    # S4 lineage (§11.6): vendor, parent, subitem and requirement
+    # references travel WITH the PO line — presentation never removes
+    # commercial evidence.
+    beast_pr_line_id = fields.Many2one(
+        'beast.proc.request.line', string='Source PR Line',
+        readonly=True, copy=False, ondelete='set null')
+    beast_rfp_parent_line_id = fields.Many2one(
+        'beast.rfp.parent.line', string='Sealed RFP Line',
+        readonly=True, copy=False, ondelete='set null')
+    beast_cost_line_id = fields.Many2one(
+        'beast.cost.line', string='Awarded Sub-item',
+        readonly=True, copy=False, ondelete='set null')
+
     def write(self, vals):
         """Value changes usually arrive at LINE level — snapshot the
         parent orders so the tolerance detection also fires here."""

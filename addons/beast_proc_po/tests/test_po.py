@@ -598,3 +598,159 @@ class TestPoFallbackProductResolution(TestPoControl):
         self.assertFalse(self.pr_line.spend_pool_id)
         po = self._created_po()
         self.assertEqual(po.order_line.product_id, generic)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestAwardedContentPo(TestPoControl):
+    """S4 (TOTAL_AGREED §11 / P0.6): PO content comes from the FROZEN
+    AWARDED PACKAGE — detailed or consolidated per the buyer's audited
+    choice; the proportional estimate scaling is retired."""
+
+    def _seed_awarded_package(self):
+        """Sealed parents + the winning vendor's priced sub-items:
+        payable exactly 100000 (= the award amount), two spend-domain
+        signatures, plus non-payable evidence lines."""
+        env = self.env
+        Pool = env['beast.spend.pool']
+        self.fb_a = env['product.product'].create(
+            {'name': 'S4 Fallback A', 'type': 'service'})
+        self.fb_b = env['product.product'].create(
+            {'name': 'S4 Fallback B', 'type': 'service'})
+        self.dom_a = Pool.create({
+            'code': 'S4-DOM-A', 'name': 'S4 Domain A', 'level': 'domain',
+            'fallback_product_id': self.fb_a.id})
+        self.cat_a = Pool.create({
+            'code': 'S4-CAT-A', 'name': 'S4 Cat A', 'level': 'category',
+            'parent_id': self.dom_a.id})
+        self.dom_b = Pool.create({
+            'code': 'S4-DOM-B', 'name': 'S4 Domain B', 'level': 'domain',
+            'fallback_product_id': self.fb_b.id})
+        self.pr_line.write({'spend_pool_id': self.cat_a.id})
+        self.pr_line2 = env['beast.proc.request.line'].create({
+            'request_id': self.pr.id, 'name': 'Lighting package',
+            'quantity': 1.0, 'price_estimate': 40000.0,
+            'spend_pool_id': self.dom_b.id})
+        Parent = env['beast.rfp.parent.line']
+        self.parent_a = Parent.create({
+            'tender_id': self.tender.id, 'pr_line_id': self.pr_line.id,
+            'sequence': 10, 'name': 'Stage rigging service',
+            'spend_pool_id': self.cat_a.id, 'quantity': 1.0})
+        self.parent_b = Parent.create({
+            'tender_id': self.tender.id, 'pr_line_id': self.pr_line2.id,
+            'sequence': 20, 'name': 'Lighting package',
+            'spend_pool_id': self.dom_b.id, 'quantity': 1.0})
+        Cost = env['beast.cost.line']
+
+        def mk(**overrides):
+            vals = {'invitation_id': self.invitation.id,
+                    'line_kind': 'direct', 'pricing_status': 'priced',
+                    'duration_days': 1.0}
+            vals.update(overrides)
+            return Cost.create(vals)
+
+        self.sub_a1 = mk(name='Rig crew',
+                         parent_line_id=self.parent_a.id,
+                         qty_needed=10.0, unit_cost=3000.0)     # 30 000
+        self.sub_a2 = mk(name='Rig steel',
+                         parent_line_id=self.parent_a.id,
+                         qty_needed=2.0, duration_days=5.0,
+                         unit_cost=3000.0)                      # 30 000
+        self.sub_b1 = mk(name='Lighting rig',
+                         parent_line_id=self.parent_b.id,
+                         qty_needed=1.0, unit_cost=40000.0)     # 40 000
+        self.sub_incl = mk(name='Alt cabling',
+                           parent_line_id=self.parent_a.id,
+                           pricing_status='included_elsewhere',
+                           qty_needed=1.0, unit_cost=999.0)
+        self.sub_excl = mk(name='Genset',
+                           parent_line_id=self.parent_b.id,
+                           pricing_status='excluded',
+                           qty_needed=1.0, unit_cost=888.0)
+
+    def test_detailed_po_uses_frozen_awarded_content(self):
+        """One PO line per payable sub-item — frozen qty/price, pool
+        fallback product, full lineage; evidence lines never charged;
+        the total IS the award amount."""
+        self._seed_awarded_package()
+        po = self._created_po()
+        self.assertEqual(len(po.order_line), 3)
+        by_sub = {l.beast_cost_line_id: l for l in po.order_line}
+        line_a1 = by_sub[self.sub_a1]
+        self.assertEqual(line_a1.product_id, self.fb_a)
+        self.assertAlmostEqual(line_a1.product_qty, 10.0)
+        self.assertAlmostEqual(line_a1.price_unit, 3000.0)
+        self.assertEqual(line_a1.beast_pr_line_id, self.pr_line)
+        self.assertEqual(line_a1.beast_rfp_parent_line_id, self.parent_a)
+        line_a2 = by_sub[self.sub_a2]
+        self.assertAlmostEqual(line_a2.product_qty, 10.0)   # 2 × 5 days
+        self.assertAlmostEqual(line_a2.price_unit, 3000.0)
+        line_b1 = by_sub[self.sub_b1]
+        self.assertEqual(line_b1.product_id, self.fb_b)
+        self.assertAlmostEqual(line_b1.price_unit, 40000.0)
+        # evidence-only statuses never appear on the payable PO
+        self.assertNotIn(self.sub_incl,
+                         po.order_line.mapped('beast_cost_line_id'))
+        self.assertNotIn(self.sub_excl,
+                         po.order_line.mapped('beast_cost_line_id'))
+        # §11.6 identity: payable frozen lines = award = PO untaxed
+        self.assertAlmostEqual(po.amount_untaxed, 100000.0, places=2)
+        self.assertAlmostEqual(po.amount_untaxed,
+                               self.award_line.amount, places=2)
+        # the immutable schedule keeps ALL five frozen lines attached
+        self.assertEqual(len(self.control.awarded_schedule_line_ids), 5)
+
+    def test_consolidated_groups_by_signature(self):
+        """One line per compatible spend-domain signature — exact sums,
+        domain heading, qty 1; never across signatures; the choice is
+        audited and changes presentation only."""
+        self._seed_awarded_package()
+        self.control.write({'po_line_presentation': 'consolidated'})
+        audits = self._audits(self.control, 'PO-PRESENTATION')
+        self.assertTrue(audits, 'the presentation choice must be audited')
+        po = self._created_po()
+        self.assertEqual(len(po.order_line), 2)
+        by_product = {l.product_id: l for l in po.order_line}
+        line_a = by_product[self.fb_a]
+        self.assertAlmostEqual(line_a.price_unit, 60000.0)
+        self.assertAlmostEqual(line_a.product_qty, 1.0)
+        self.assertIn('S4 Domain A', line_a.name)
+        self.assertIn('Rig crew', line_a.name)
+        line_b = by_product[self.fb_b]
+        self.assertAlmostEqual(line_b.price_unit, 40000.0)
+        # presentation never changes the awarded value
+        self.assertAlmostEqual(po.amount_untaxed, 100000.0, places=2)
+        self.assertAlmostEqual(po.amount_untaxed,
+                               self.award_line.amount, places=2)
+
+    def test_preview_shows_both_presentations(self):
+        self._seed_awarded_package()
+        html = self.control.presentation_preview_html
+        self.assertIn('3 payable line(s)', html)
+        self.assertIn('2 spend-domain line(s)', html)
+        self.assertIn('100,000.00', html)
+        self.assertIn('2 non-payable schedule line(s)', html)
+
+    def test_no_subitems_single_line_prices_at_award(self):
+        """§11.3: without sub-items a single-line package prices at the
+        ACTUAL awarded amount."""
+        self.pr_line.write({'price_estimate': 80000.0})
+        po = self._created_po()
+        self.assertEqual(len(po.order_line), 1)
+        self.assertAlmostEqual(po.amount_untaxed, 100000.0, places=2)
+
+    def test_no_subitems_multiline_estimates_never_scaled(self):
+        """The retired factor: multi-line packages emit the FROZEN
+        estimates unscaled; the PRICE alignment control surfaces the
+        award drift instead of silently rescaling."""
+        self.pr_line.write({'price_estimate': 60000.0})
+        self.env['beast.proc.request.line'].create({
+            'request_id': self.pr.id, 'name': 'Second need',
+            'quantity': 1.0, 'price_estimate': 20000.0})
+        po = self._created_po()
+        prices = sorted(po.order_line.mapped('price_unit'))
+        self.assertEqual(prices, [20000.0, 60000.0])   # NOT 25k/75k
+        self.assertAlmostEqual(po.amount_untaxed, 80000.0, places=2)
+        # the drift vs the 100k award is SURFACED, never hidden
+        _code, _name, ok, note = self.control._row_price_alignment()
+        self.assertFalse(ok)
+        self.assertIn('drift', note)

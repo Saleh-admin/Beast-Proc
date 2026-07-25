@@ -182,6 +182,40 @@ class BeastPoControl(models.Model):
     cancel_reason = fields.Text(readonly=True, copy=False)
     company_id = fields.Many2one(
         related='pr_id.company_id', store=True, readonly=True)
+    # S4 (TOTAL_AGREED §11.2): the buyer's saved, audited PO presentation
+    po_line_presentation = fields.Selection([
+        ('detailed', 'Detailed awarded items'),
+        ('consolidated', 'Consolidated by spend domain'),
+    ], default='detailed', required=True, tracking=True,
+        help="How the frozen awarded package renders on the PO: one line "
+             "per payable awarded sub-item, or one line per compatible "
+             "spend-domain signature (exact sums — presentation never "
+             "changes awarded quantities or prices; the detailed "
+             "breakdown stays attached as the immutable schedule).")
+    presentation_preview_html = fields.Html(
+        compute='_compute_presentation_preview', sanitize=False,
+        string='PO Line Presentation Preview')
+    awarded_schedule_line_ids = fields.Many2many(
+        'beast.cost.line', compute='_compute_awarded_schedule',
+        string='Awarded Schedule',
+        help="The winning vendor's frozen cost-sheet lines — the "
+             "immutable awarded breakdown attached to the PO whichever "
+             "presentation the buyer chooses.")
+
+    def write(self, vals):
+        if 'po_line_presentation' in vals:
+            for rec in self:
+                if rec.po_line_presentation != vals['po_line_presentation']:
+                    rec.beast_audit(
+                        'PO-PRESENTATION',
+                        old_value=rec.po_line_presentation,
+                        new_value=vals['po_line_presentation'],
+                        reason=_('PO line presentation set to "%s" by %s '
+                                 '(§11.2 — presentation only; awarded '
+                                 'quantities and prices never change).')
+                        % (vals['po_line_presentation'],
+                           self.env.user.name))
+        return super().write(vals)
 
     # ------------------------------------------------------------------
     # Shared spend / aging definitions (Track C3+C4) — the contract
@@ -552,28 +586,178 @@ class BeastPoControl(models.Model):
         self.ensure_one()
         return self.award_line_id.vendor_profile_id
 
-    def _po_order_line_vals(self, product, po_taxes, date_planned):
-        """purchase.order.line command list from the frozen anchor
-        content. Award anchor: PR lines aligned to the award value."""
+    # ------------------------------------------------------------------
+    # S4 — awarded-content PO generation (TOTAL_AGREED §11 / P0.6):
+    # competitive PO content comes from the FROZEN AWARDED PACKAGE —
+    # the proportional allocation of award value across PR estimates
+    # is RETIRED.
+    # ------------------------------------------------------------------
+    def _awarded_subitems(self):
+        """The frozen awarded package: the winning invitation's PAYABLE
+        cost-sheet sub-items — explicitly priced, tied to a sealed RFP
+        parent or vendor-defined. Included-elsewhere / excluded lines
+        stay evidence on the schedule, never charged; blank blocked at
+        submission."""
         self.ensure_one()
-        pr = self.pr_id
-        # Awarded-amount alignment: distribute the award line value
-        # proportionally over the PR line estimates (blocking control
-        # 'PO amounts align award'); estimate-only when no award value.
-        factor = 1.0
-        if self.award_line_id.amount and pr.amount_total:
-            factor = self.award_line_id.amount / pr.amount_total
+        invitation = self.award_line_id.invitation_id
+        if not invitation or 'cost_line_ids' not in invitation._fields:
+            return self.env['beast.cost.line']
+        return invitation.cost_line_ids.filtered(
+            lambda l: l.pricing_status == 'priced'
+            and (l.parent_line_id or l.vendor_defined))
+
+    @api.model
+    def _pol_dims_from_pr_line(self, pr_line, vals):
+        """DIMENSION WRITE-THROUGH (Spec §5.5 propagation start): copy
+        analytic levels 1..10 from the PR line to the PO line — the
+        existing PO→JE propagation carries them into the journal
+        entries (R-001, untouched)."""
+        POLine = self.env['purchase.order.line']
+        for level in range(1, 11):
+            field = 'analytic_account_ids_level_%d' % level
+            if (pr_line is not None and field in POLine._fields
+                    and field in pr_line._fields and pr_line[field]):
+                vals[field] = pr_line[field].id
+        return vals
+
+    @api.model
+    def _pol_signature_key(self, pool, pr_line):
+        """The consolidation-compatibility key (§11.6): L1 spend domain
+        + GL + effective dimension values — consolidation can never
+        cross GL or required-dimension signatures."""
+        domain_id = pool and pool.ancestor_and_self_ids()[-1] or False
+        gl = (pr_line is not None and 'gl_account_id' in pr_line._fields
+              and pr_line.gl_account_id.id) or False
+        dims = tuple(
+            (pr_line[f].id if (pr_line is not None
+                               and f in pr_line._fields and pr_line[f])
+             else False)
+            for f in ('analytic_account_ids_level_%d' % level
+                      for level in range(1, 11)))
+        return (domain_id, gl, dims)
+
+    def _sub_pool(self, sub):
+        parent = sub.parent_line_id
+        pr_line = parent.pr_line_id if parent else None
+        return ((pr_line and pr_line.spend_pool_id)
+                or (parent and parent.spend_pool_id)
+                or (sub.classification_id
+                    and sub.classification_id.spend_pool_id)
+                or self.env['beast.spend.pool'])
+
+    def _po_lines_detailed(self, subitems, product, po_taxes,
+                           date_planned):
+        """§11.2 detailed: one PO line per payable awarded sub-item —
+        frozen description, quantity and price; pool fallback product
+        (a pending vendor-defined item keeps its catalogue-request
+        reference and never delays the PO); full lineage."""
         line_vals = []
-        for line in pr.line_ids:
+        for sub in subitems.sorted(
+                key=lambda l: (l.parent_line_id.sequence
+                               if l.parent_line_id else 9999, l.id)):
+            parent = sub.parent_line_id
+            pr_line = parent.pr_line_id if parent else None
+            pool = self._sub_pool(sub)
+            line_product = (pool and pool.effective_fallback_product()
+                            ) or product
+            qty = (sub.qty_needed or 0.0) * (sub.duration_days or 0.0)
+            if qty <= 0:
+                qty = 1.0
+            suffix = ''
+            if parent:
+                suffix = _(' [RFP: %s]') % parent.name
+            elif sub.vendor_defined:
+                suffix = _(' [vendor-defined%s]') % (
+                    sub.catalogue_request_id
+                    and _(' — catalogue request %s')
+                    % sub.catalogue_request_id.display_name or '')
+            vals = {
+                'product_id': line_product.id,
+                'name': (sub.name or line_product.display_name) + suffix,
+                'product_qty': qty,
+                'product_uom': (pr_line and pr_line.uom_id.id)
+                or line_product.uom_po_id.id,
+                'price_unit': (sub.overall_cost or 0.0) / qty,
+                'date_planned': date_planned or fields.Datetime.now(),
+                'beast_pr_line_id': pr_line and pr_line.id or False,
+                'beast_rfp_parent_line_id': parent and parent.id or False,
+                'beast_cost_line_id': sub.id,
+            }
+            if po_taxes:
+                vals['taxes_id'] = [(6, 0, po_taxes.ids)]
+            self._pol_dims_from_pr_line(pr_line, vals)
+            line_vals.append((0, 0, vals))
+        return line_vals
+
+    def _po_lines_consolidated(self, subitems, product, po_taxes,
+                               date_planned):
+        """§11.2 consolidated: one PO line per COMPATIBLE spend-domain
+        signature (never across GL / dimension signatures) — the exact
+        sum of the included payable sub-items, qty 1, domain heading;
+        the detailed breakdown stays the immutable schedule."""
+        groups = {}
+        for sub in subitems:
+            parent = sub.parent_line_id
+            pr_line = parent.pr_line_id if parent else None
+            pool = self._sub_pool(sub)
+            key = self._pol_signature_key(pool or False, pr_line)
+            groups.setdefault(key, {
+                'pool': pool, 'pr_line': pr_line,
+                'subs': self.env['beast.cost.line']})
+            groups[key]['subs'] |= sub
+        line_vals = []
+        for key in sorted(groups, key=lambda k: (k[0] or 0, k[1] or 0)):
+            group = groups[key]
+            pool, pr_line, subs = (group['pool'], group['pr_line'],
+                                   group['subs'])
+            domain_pool = pool and self.env['beast.spend.pool'].browse(
+                pool.ancestor_and_self_ids()[-1]) or pool
+            line_product = (pool and pool.effective_fallback_product()
+                            ) or product
+            scope = '; '.join(subs.mapped('name'))
+            if len(scope) > 300:
+                scope = scope[:297] + '...'
+            vals = {
+                'product_id': line_product.id,
+                'name': _('%s — consolidated awarded scope '
+                          '(%d item(s)): %s')
+                % (domain_pool and domain_pool.display_name
+                   or _('Unclassified'), len(subs), scope),
+                'product_qty': 1.0,
+                'product_uom': line_product.uom_po_id.id,
+                'price_unit': sum(subs.mapped('overall_cost')),
+                'date_planned': date_planned or fields.Datetime.now(),
+                'beast_pr_line_id': pr_line and pr_line.id or False,
+            }
+            if po_taxes:
+                vals['taxes_id'] = [(6, 0, po_taxes.ids)]
+            self._pol_dims_from_pr_line(pr_line, vals)
+            line_vals.append((0, 0, vals))
+        return line_vals
+
+    def _po_lines_from_pr(self, product, po_taxes, date_planned):
+        """§11.3 fallback when NO awarded sub-items exist: the sealed
+        requirement lines at their frozen content. A single-line package
+        prices at the ACTUAL awarded amount; multi-line packages emit
+        the frozen estimates UNSCALED (the retired proportional factor
+        is never applied) — the PRICE alignment control surfaces any
+        award drift honestly."""
+        pr = self.pr_id
+        award_amount = self.award_line_id.amount or 0.0
+        lines = pr.line_ids
+        line_vals = []
+        for line in lines:
             # R1.7: the line's classification supplies the technical
             # product — its L1 domain's hidden fallback (R1.1);
-            # unclassified/legacy lines keep the seeded generic item
-            # (the documented pre-R1 deviation). When catalogue items
-            # later map to products, that mapping slots in FIRST.
+            # unclassified/legacy lines keep the seeded generic item.
             line_product = (
                 line.spend_pool_id
                 and line.spend_pool_id.effective_fallback_product()
             ) or product
+            qty = line.quantity or 1.0
+            price = line.price_estimate or 0.0
+            if award_amount and len(lines) == 1:
+                price = award_amount / qty
             vals = {
                 'product_id': line_product.id,
                 'name': line.name or line.description
@@ -581,23 +765,103 @@ class BeastPoControl(models.Model):
                 'product_qty': line.quantity,
                 'product_uom': line.uom_id.id
                 or line_product.uom_po_id.id,
-                'price_unit': (line.price_estimate or 0.0) * factor,
+                'price_unit': price,
                 'date_planned': date_planned or fields.Datetime.now(),
+                'beast_pr_line_id': line.id,
             }
             if po_taxes:
                 vals['taxes_id'] = [(6, 0, po_taxes.ids)]
-            # DIMENSION WRITE-THROUGH (Spec §5.5 propagation start):
-            # copy analytic levels 1..10 from the PR line to the PO
-            # line — the existing PO→JE propagation then carries them
-            # into the journal entries (R-001, untouched).
-            POLine = self.env['purchase.order.line']
-            for level in range(1, 11):
-                field = 'analytic_account_ids_level_%d' % level
-                if field in POLine._fields and field in line._fields \
-                        and line[field]:
-                    vals[field] = line[field].id
+            self._pol_dims_from_pr_line(line, vals)
             line_vals.append((0, 0, vals))
         return line_vals
+
+    def _po_order_line_vals(self, product, po_taxes, date_planned):
+        """purchase.order.line commands from the FROZEN AWARDED CONTENT
+        (S4 / P0.6): the winning vendor's payable sub-items — detailed
+        or consolidated per the buyer's saved presentation — never
+        proportionally scaled requester estimates."""
+        self.ensure_one()
+        subitems = self._awarded_subitems()
+        if subitems:
+            if self.po_line_presentation == 'consolidated':
+                return self._po_lines_consolidated(
+                    subitems, product, po_taxes, date_planned)
+            return self._po_lines_detailed(
+                subitems, product, po_taxes, date_planned)
+        return self._po_lines_from_pr(product, po_taxes, date_planned)
+
+    def _compute_awarded_schedule(self):
+        """The immutable awarded breakdown (§11.2/11.5): every frozen
+        cost-sheet line of the winning invitation — payable AND
+        evidence-only (included elsewhere / excluded) — attached to the
+        control whichever presentation the buyer picks."""
+        for rec in self:
+            invitation = rec.award_line_id.invitation_id
+            rec.awarded_schedule_line_ids = (
+                invitation.cost_line_ids
+                if invitation and 'cost_line_ids' in invitation._fields
+                else False)
+
+    def _compute_presentation_preview(self):
+        """§11.4 buyer preview: what each presentation produces — line
+        counts, payable value, non-payable evidence — BEFORE Create
+        PO."""
+        from odoo.tools import html_escape as esc
+        for rec in self:
+            if not rec.award_line_id:
+                rec.presentation_preview_html = False
+                continue
+            subitems = rec._awarded_subitems()
+            invitation = rec.award_line_id.invitation_id
+            non_payable = (invitation.cost_line_ids.filtered(
+                lambda l: l.pricing_status in ('included_elsewhere',
+                                               'excluded'))
+                if invitation and 'cost_line_ids' in invitation._fields
+                else [])
+            currency = rec.currency_id.name or ''
+            if subitems:
+                payable = sum(subitems.mapped('overall_cost'))
+                groups = set()
+                for sub in subitems:
+                    parent = sub.parent_line_id
+                    pr_line = parent.pr_line_id if parent else None
+                    groups.add(rec._pol_signature_key(
+                        rec._sub_pool(sub) or False, pr_line))
+                detailed_n, consolidated_n = len(subitems), len(groups)
+                source = _('frozen awarded package')
+            else:
+                payable = (rec.award_line_id.amount
+                           if len(rec.pr_id.line_ids) == 1
+                           and rec.award_line_id.amount
+                           else sum(rec.pr_id.line_ids.mapped(
+                               lambda l: (l.price_estimate or 0.0)
+                               * (l.quantity or 1.0))))
+                detailed_n = consolidated_n = len(rec.pr_id.line_ids)
+                source = _('sealed requirement lines (no vendor '
+                           'sub-items)')
+            mark_d = '●' if rec.po_line_presentation == 'detailed' else '○'
+            mark_c = ('●' if rec.po_line_presentation == 'consolidated'
+                      else '○')
+            rec.presentation_preview_html = (
+                '<div style="padding:8px 10px;background:#f8f9fa;'
+                'border:1px solid #e5e7eb;border-radius:4px;">'
+                '<b>%s</b><br/>%s %s — %s<br/>%s %s — %s<br/>'
+                '<span class="text-muted">%s</span></div>'
+                % (esc(_('PO line presentation — payable %s %s from '
+                         'the %s') % (currency,
+                                      '{:,.2f}'.format(payable), source)),
+                   mark_d,
+                   esc(_('Detailed awarded items')),
+                   esc(_('%d payable line(s) will appear on the PO.')
+                       % detailed_n),
+                   mark_c,
+                   esc(_('Consolidated by spend domain')),
+                   esc(_('%d spend-domain line(s); the frozen %d-line '
+                         'awarded schedule remains attached.')
+                       % (consolidated_n, detailed_n)),
+                   esc(_('%d non-payable schedule line(s) retained as '
+                         'evidence (included elsewhere / excluded) — '
+                         'never charged.') % len(non_payable))))
 
     def action_create_po(self):
         """Generate the Odoo purchase order from the frozen PR/award
@@ -679,13 +943,16 @@ class BeastPoControl(models.Model):
             rec.write({'purchase_order_id': po.id, 'state': 'po_created'})
             rec.beast_audit(
                 'PO-CREATED', new_value=po.name,
-                reason=_('PO %s generated from the frozen anchor content '
-                         '(origin %s, vendor %s, %s line(s), alignment '
-                         'baseline %s). NO PO approval cycle — all '
-                         'approvals completed at PR level (D9).')
+                reason=_('PO %s generated from the frozen awarded content '
+                         '(origin %s, vendor %s, %s line(s), presentation '
+                         '"%s" chosen by %s, alignment baseline %s). NO PO '
+                         'approval cycle — all approvals completed at PR '
+                         'level (D9).')
                        % (po.name, pr.reference,
                           profile.partner_id.display_name,
-                          len(line_vals), rec._po_alignment_baseline()))
+                          len(line_vals), rec.po_line_presentation,
+                          self.env.user.name,
+                          rec._po_alignment_baseline()))
 
             # Budget: the cleared reservation is consumed by the PO
             reservation = self.env['beast.budget.reservation'].sudo().search([
