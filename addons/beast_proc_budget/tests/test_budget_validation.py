@@ -16,6 +16,14 @@ class TestBudgetValidation(TransactionCase):
     def setUp(self):
         super().setUp()
         env = self.env
+        # pin the config this class is written for — beast_test carries
+        # persisted param values (mode=internal, evidence mandate on) and
+        # the param ormcache survives sibling-test rollbacks, so relying
+        # on defaults is order- and landscape-dependent
+        env['ir.config_parameter'].sudo().set_param(
+            'beast_budget.mode', 'external')
+        env['ir.config_parameter'].sudo().set_param(
+            'beast_budget.external_evidence_required', 'False')
         self.Engine = env['beast.budget.validation']
         self.Reservation = env['beast.budget.reservation']
         self.today = fields.Date.context_today(env['res.users'].browse(env.uid))
@@ -353,6 +361,8 @@ class TestExternalEvidenceFlow(TransactionCase):
 
     def setUp(self):
         super().setUp()
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_budget.mode', 'external')
         self.env['ir.config_parameter'].sudo().set_param(
             'beast_budget.external_evidence_required', 'True')
         self.pr = self.env['beast.proc.request'].create({

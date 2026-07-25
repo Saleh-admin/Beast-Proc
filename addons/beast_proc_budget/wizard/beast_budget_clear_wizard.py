@@ -100,25 +100,24 @@ class BeastBudgetClearWizard(models.TransientModel):
              "coordinates — an explicit FP&A entry, never the request "
              "amount by default.")
     line_notes = fields.Text(readonly=True)
-    candidate_summary = fields.Html(
-        readonly=True, sanitize=False, string='Eligible Lines (scored)',
-        help="Transparent match ranking (F.11): full matches scored best "
-             "first, then PARTIAL matches (some AAs matched) — those are "
-             "the budget-transfer targets, never directly clearable.")
+    exact_summary = fields.Html(
+        readonly=True, sanitize=False, string='Budget Identity',
+        help="The ONE budget line identified by the financial signature "
+             "(exact GL + effective budget-keyed dimensions + period) — or "
+             "why none exists. The signature IS the budget: nobody scores "
+             "or chooses among candidates.")
     candidate_ids = fields.One2many(
         'beast.budget.clear.candidate', 'wizard_id',
-        string='Eligible Lines',
-        help="The scored budget-line candidates as SELECTABLE cards — click a "
-             "card to clear/transfer against that line.")
-    recommended_line_id = fields.Many2one(
-        'beast.budget.line', readonly=True,
-        help="The top-ranked full match — the transfer helper prefills "
-             "from it.")
-    override_line_id = fields.Many2one(
-        'beast.budget.line', string='Select Another Line',
-        help="Overrides the recommended line — requires a reason; the "
-             "override is audited (BUD-LINE-OVERRIDE).")
-    override_reason = fields.Text(string='Override Reason')
+        string='Transfer Sources',
+        help="Same-GL lines with free budget — shown ONLY when the exact "
+             "line is short or missing, as governed transfer SOURCES. "
+             "Selecting one funds the fixed destination; it never becomes "
+             "the destination itself.")
+    exact_line_id = fields.Many2one(
+        'beast.budget.line', readonly=True, string='Exact Budget Line',
+        help="The fixed destination: the line resolved from the signature. "
+             "A shortfall is funded INTO this line via a same-GL transfer, "
+             "never by borrowing another budget.")
     # ---- late-GL write-back: FP&A usually supplies the GL here (the
     #      requester rarely knows it), which re-derives the line dimensions
     apply_gl_to_lines = fields.Boolean(
@@ -134,10 +133,13 @@ class BeastBudgetClearWizard(models.TransientModel):
 
     @api.onchange('gl_account_id', 'analytic_account_ids_level_1',
                   'analytic_account_ids_level_2', 'amount')
-    def _onchange_rank_candidates(self):
+    def _onchange_resolve_identity(self):
+        """Schema-driven identity: the signature resolves THE budget line.
+        Ranking survives only to suggest same-GL transfer SOURCES when the
+        exact line is short or missing."""
         for wizard in self:
-            wizard.candidate_summary = False
-            wizard.recommended_line_id = False
+            wizard.exact_summary = False
+            wizard.exact_line_id = False
             wizard.candidate_ids = [(5, 0, 0)]
             if wizard.mode != 'internal':
                 continue
@@ -146,28 +148,40 @@ class BeastBudgetClearWizard(models.TransientModel):
                 ('company_id', '=', company.id),
                 ('state', '=', 'active')], limit=1)
             if not version:
-                wizard.candidate_summary = (
+                wizard.exact_summary = (
                     '<div style="padding:10px 12px;background:#fff3cd;'
                     'color:#856404;border-radius:4px;">%s</div>'
                     % _('No ACTIVE budget version — activate one (ZBUD01).'))
                 continue
-            entries = self.env['beast.budget.line'].rank_with_partials(
+            Line = self.env['beast.budget.line']
+            line, why = Line.resolve_exact(
                 version, gl_account=wizard.gl_account_id or None,
-                level_values=wizard._level_values() or None,
-                amount=wizard.amount or 0.0)
-            fulls = [e for e in entries if e['kind'] == 'full']
-            wizard.recommended_line_id = fulls and fulls[0]['line'] or False
-            wizard.candidate_summary = wizard._render_candidates(
-                entries, wizard.amount or 0.0,
-                version.currency_id)
-            # selectable cards (same ranking) — click one to pick the line
+                level_values=wizard._level_values() or None)
+            wizard.exact_line_id = line or False
+            amount = wizard.amount or 0.0
+            covers = bool(line) and line.available_amount >= amount
+            wizard.exact_summary = wizard._render_identity(
+                line, why, amount, version.currency_id)
+            if not wizard.gl_account_id or covers:
+                continue
+            # shortfall/missing → same-GL transfer-source suggestions only
+            entries = [
+                e for e in Line.rank_with_partials(
+                    version, gl_account=wizard.gl_account_id,
+                    level_values=wizard._level_values() or None,
+                    amount=amount)
+                if e['line'] != line
+                and e['line'].gl_account_id == wizard.gl_account_id
+                and e['line'].available_amount > 0]
+            entries.sort(key=lambda e: -e['line'].available_amount)
             wizard.candidate_ids = [(5, 0, 0)] + [
                 (0, 0, {
                     'sequence': i,
                     'line_id': entry['line'].id,
-                    'kind': entry['kind'],
-                    'score': entry['score'],
-                    'covers': entry['covers'],
+                    'kind': 'source',
+                    'covers': (entry['line'].available_amount
+                               >= max(0.0, amount - (line.available_amount
+                                                     if line else 0.0))),
                     'detail_html': _chips_html(entry['detail']),
                 })
                 for i, entry in enumerate(entries)]
@@ -181,99 +195,49 @@ class BeastBudgetClearWizard(models.TransientModel):
         return level_values
 
     @api.model
-    def _render_candidates(self, entries, amount, currency):
-        """Readable suggester: one row per candidate line — coordinate
-        chips (exact / wildcard / MISMATCH / open), live availability
-        color-coded against the requested amount, score, and the verdict.
-        Partial matches render greyed with the transfer hint."""
+    def _render_identity(self, line, why, amount, currency):
+        """The identity verdict: THE exact line (green — covers; amber —
+        short, with the transfer hint) or why none exists (red, with the
+        two governed remedies). No scores, no ranking."""
         from odoo.tools import html_escape as esc
-        if not entries:
-            return ('<div style="padding:10px 12px;background:#f8d7da;'
-                    'color:#721c24;border-radius:4px;">%s</div>'
-                    % esc(_('No budget line matches these coordinates — '
-                            'not even partially. Correct the coordinates '
-                            'or add a budget line.')))
-        chip_style = {
-            'exact': ('#d4edda', '#155724'),
-            'wildcard': ('#e2e3e5', '#41464b'),
-            'mismatch': ('#f8d7da', '#721c24'),
-            'open': ('#eef2f7', '#6b7280'),
-        }
-        chip_text = {
-            'exact': '%s ✓', 'wildcard': '%s *',
-            'mismatch': '%s ✗', 'open': '%s ·',
-        }
-        rows = []
-        for index, entry in enumerate(entries):
-            line = entry['line']
-            chips = []
-            for label, status in entry['detail']:
-                bg, fg = chip_style[status]
-                chips.append(
-                    '<span style="display:inline-block;margin:1px 3px 1px 0;'
-                    'padding:0 7px;border-radius:9px;font-size:11px;'
-                    'background:%s;color:%s;white-space:nowrap;">%s</span>'
-                    % (bg, fg, esc(chip_text[status] % label)))
-            avail = line.available_amount
-            avail_color = ('#155724' if entry['covers']
-                           else '#856404' if avail > 0 else '#721c24')
-            if entry['kind'] == 'partial':
-                shortfall = max(0.0, amount - avail)
-                verdict = (
-                    '<span style="color:#6b7280;">%s</span>'
-                    % esc(_('PARTIAL — %d matched, %d mismatched; '
-                            'transfer target')
-                          % (entry['exact'], entry['mismatch'])))
-            elif index == 0:
-                verdict = ('<span style="color:#155724;font-weight:700;">%s'
-                           '</span>' % esc(_('RECOMMENDED')))
-            elif entry['covers']:
-                verdict = esc(_('eligible'))
-            else:
-                verdict = ('<span style="color:#856404;">%s</span>'
-                           % esc(_('eligible — short by %s')
-                                 % '{:,.2f}'.format(amount - avail)))
-            row_bg = ('#f9fafb' if entry['kind'] == 'partial'
-                      else index == 0 and '#f3fbf5' or '#fff')
-            rows.append(
-                '<tr style="background:%s;border-top:1px solid #e5e7eb;">'
-                '<td style="padding:7px 10px;vertical-align:top;">'
-                '<div style="font-weight:600;color:#111827;">%s</div>'
-                '<div style="margin-top:2px;">%s</div></td>'
-                '<td style="padding:7px 10px;text-align:right;'
-                'vertical-align:top;white-space:nowrap;color:%s;'
-                'font-weight:600;">%s %s</td>'
-                '<td style="padding:7px 10px;text-align:right;'
-                'vertical-align:top;color:#6b7280;">%s</td>'
-                '<td style="padding:7px 10px;vertical-align:top;">%s</td>'
-                '</tr>'
-                % (row_bg, esc(line.name), ''.join(chips), avail_color,
-                   esc(currency.name or ''), '{:,.2f}'.format(avail),
-                   '%.0f' % entry['score'], verdict))
-        legend = esc(_('✓ exact · * wildcard · ✗ mismatch · '
-                       '· not on the request'))
-        header = (
-            '<tr style="color:#6b7280;font-size:11px;'
-            'text-transform:uppercase;letter-spacing:.4px;">'
-            '<th style="padding:4px 10px;text-align:left;">%s</th>'
-            '<th style="padding:4px 10px;text-align:right;">%s</th>'
-            '<th style="padding:4px 10px;text-align:right;">%s</th>'
-            '<th style="padding:4px 10px;text-align:left;">%s</th></tr>'
-            % (esc(_('Budget line / coordinates')), esc(_('Available')),
-               esc(_('Score')), esc(_('Verdict'))))
+        if line is None:
+            return (
+                '<div style="padding:10px 12px;background:#f8d7da;'
+                'color:#721c24;border-radius:4px;"><b>%s</b><br/>%s</div>'
+                % (esc(_('No exact budget line: %s.') % (why or '')),
+                   esc(_('Either correct the financial dimensions so they '
+                         'resolve to an existing same-GL budget line, or '
+                         'keep them — the missing destination line is then '
+                         'materialized and funded through a same-GL '
+                         'transfer.'))))
+        avail = line.available_amount
+        if avail >= amount:
+            return (
+                '<div style="padding:10px 12px;background:#d4edda;'
+                'color:#155724;border-radius:4px;"><b>%s</b><br/>%s</div>'
+                % (esc(line.name),
+                   esc(_('Exact budget line — available %s %s covers the '
+                         'requested %s %s.')
+                       % (currency.name or '', '{:,.2f}'.format(avail),
+                          currency.name or '', '{:,.2f}'.format(amount)))))
         return (
-            '<table style="width:100%%;border-collapse:collapse;'
-            'background:#fff;border:1px solid #e5e7eb;border-radius:4px;">'
-            '<thead>%s</thead><tbody>%s</tbody></table>'
-            '<div style="margin-top:4px;color:#9ca3af;font-size:11px;">%s'
-            '</div>' % (header, ''.join(rows), legend))
+            '<div style="padding:10px 12px;background:#fff3cd;'
+            'color:#856404;border-radius:4px;"><b>%s</b><br/>%s</div>'
+            % (esc(line.name),
+               esc(_('Exact budget line — the FIXED destination — is short: '
+                     'available %s %s vs requested %s %s (shortfall %s %s). '
+                     'Fund it from a same-GL source below.')
+                   % (currency.name or '', '{:,.2f}'.format(avail),
+                      currency.name or '', '{:,.2f}'.format(amount),
+                      currency.name or '',
+                      '{:,.2f}'.format(amount - avail)))))
 
-    def action_open_transfer(self):
-        """Move budget INTO the recommended line (or the override) when it
-        cannot cover the amount — prefilled governed transfer, then clear
-        again. This is the partial-match escape hatch."""
+    def action_open_transfer(self, source_line=None):
+        """Fund the EXACT line (the fixed destination) via a governed
+        same-GL transfer, then clear again. The destination is never a
+        choice — only the source is."""
         self.ensure_one()
-        dest = self.override_line_id or self.recommended_line_id
+        dest = self.exact_line_id
         shortfall = 0.0
         if dest:
             shortfall = max(0.0, (self.amount or 0.0)
@@ -287,9 +251,12 @@ class BeastBudgetClearWizard(models.TransientModel):
             'context': {
                 'default_version_id': dest and dest.version_id.id or False,
                 'default_dest_line_id': dest and dest.id or False,
+                'default_source_line_id': source_line and source_line.id
+                or False,
                 'default_amount': shortfall or (self.amount or 0.0),
-                'default_reason': _('Cover clearance of %s %.2f for %s,%s '
-                                    '(coordinates partially funded).')
+                'default_reason': _('Fund the exact budget line for '
+                                    'clearance of %s %.2f (%s,%s) — '
+                                    'same-GL transfer.')
                 % (self.currency_id.name, self.amount or 0.0,
                    self.model_name, self.res_id),
             },
@@ -452,10 +419,6 @@ class BeastBudgetClearWizard(models.TransientModel):
                 'res_id': self.res_id,
             }).id
         Reservation = self.env['beast.budget.reservation']
-        if self.override_line_id:
-            Reservation = Reservation.with_context(
-                beast_budget_override_line_id=self.override_line_id.id,
-                beast_budget_override_reason=self.override_reason or '')
         reservation = Reservation.clear_for(
             record, self.amount,
             gl_account=self.gl_account_id or None,
@@ -476,11 +439,12 @@ class BeastBudgetClearWizard(models.TransientModel):
 
 
 class BeastBudgetClearCandidate(models.TransientModel):
-    """A selectable budget-line candidate card in the clearance wizard — the
-    scored full/partial matches surfaced by ``rank_with_partials``. Clicking a
-    card's Select button points the clearance/transfer at that budget line."""
+    """A same-GL transfer-SOURCE suggestion card in the clearance wizard —
+    shown only when the exact line is short or missing. The destination is
+    fixed by the financial signature; clicking a card only picks where the
+    funds come FROM."""
     _name = 'beast.budget.clear.candidate'
-    _description = 'BEAST PROC Budget Clearance Candidate (selectable)'
+    _description = 'BEAST PROC Budget Transfer-Source Suggestion'
     _order = 'sequence, id'
 
     wizard_id = fields.Many2one(
@@ -490,38 +454,19 @@ class BeastBudgetClearCandidate(models.TransientModel):
     line_id = fields.Many2one('beast.budget.line', required=True)
     currency_id = fields.Many2one(related='wizard_id.currency_id')
     kind = fields.Selection(
-        [('full', 'Full match'), ('partial', 'Partial — transfer target')])
-    score = fields.Float()
-    covers = fields.Boolean(string='Covers amount')
+        [('source', 'Same-GL transfer source')], default='source')
+    covers = fields.Boolean(
+        string='Covers shortfall',
+        help="This source's free budget covers the destination shortfall.")
     available_amount = fields.Monetary(
         related='line_id.available_amount', currency_field='currency_id')
     needed_amount = fields.Monetary(
         related='wizard_id.amount', currency_field='currency_id')
-    detail_html = fields.Html(sanitize=False, string='Coordinates')
-    selected = fields.Boolean(compute='_compute_selected')
+    detail_html = fields.Html(sanitize=False, string='Dimension differences')
 
-    @api.depends('wizard_id.override_line_id', 'wizard_id.recommended_line_id',
-                 'line_id')
-    def _compute_selected(self):
-        for rec in self:
-            chosen = (rec.wizard_id.override_line_id
-                      or rec.wizard_id.recommended_line_id)
-            rec.selected = bool(chosen) and chosen == rec.line_id
-
-    def action_select(self):
-        """Pick this line for the clearance/transfer. Selecting the recommended
-        line clears the override; any other line sets it (reason then required,
-        audited BUD-LINE-OVERRIDE). Reopens the wizard with the pick applied."""
+    def action_transfer_from(self):
+        """Open the governed transfer prefilled: THIS line as source, the
+        wizard's exact line as the fixed destination."""
         self.ensure_one()
-        wizard = self.wizard_id
-        if self.line_id == wizard.recommended_line_id:
-            wizard.override_line_id = False
-        else:
-            wizard.override_line_id = self.line_id
-        return {
-            'type': 'ir.actions.act_window',
-            'res_model': 'beast.budget.clear.wizard',
-            'res_id': wizard.id,
-            'view_mode': 'form',
-            'target': 'new',
-        }
+        return self.wizard_id.action_open_transfer(
+            source_line=self.line_id)

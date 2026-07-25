@@ -365,6 +365,76 @@ class BeastBudgetLine(models.Model):
                 levels.append(int(token))
         return levels or [1, 2, 3]
 
+    @api.model
+    def _effective_key_levels(self, gl_account=None):
+        """The budget-keyed dimension levels EFFECTIVE for a GL: the
+        registry key (``beast_budget.key_levels``) minus any level the GL's
+        governed L2 exception (``beast.fd.gl.dimension``) marks
+        not-applicable — the exception layer governs budget-key
+        participation per GL."""
+        levels = self._get_key_levels()
+        gl_id = (gl_account.id if hasattr(gl_account, 'id') else gl_account)
+        if gl_id and 'beast.fd.gl.dimension' in self.env:
+            removed = self.env['beast.fd.gl.dimension'].sudo().search([
+                ('default_id.account_id', '=', gl_id),
+                ('applicable', '=', False),
+            ]).mapped('level_index')
+            if removed:
+                levels = [lvl for lvl in levels if lvl not in removed]
+        return levels
+
+    @api.model
+    def resolve_exact(self, version, gl_account=None, org_unit_ref=None,
+                      level_values=None):
+        """Schema-driven budget IDENTITY: the transaction's financial
+        signature — company (the version's), exact GL, every effective
+        budget-keyed dimension value, fiscal period (the version's FY) —
+        directly identifies its ONE budget line. Nobody scores or chooses
+        among candidates; ranking exists only to suggest same-GL TRANSFER
+        sources after a shortfall.
+
+        Wildcards never carry a match here: a production clearance cannot
+        rely on a GL-less or mismatching-dimension line. An EMPTY value
+        matches only an EMPTY value (both sides unset = same signature).
+
+        :returns: (line or None, reason string when None)
+        """
+        level_values = level_values or {}
+        if not gl_account:
+            return None, _('the request resolves no GL account — the '
+                           'financial signature is incomplete')
+
+        def _rid(value):
+            return value.id if hasattr(value, 'id') else value
+
+        gl_id = _rid(gl_account)
+        candidates = version.line_ids.filtered(
+            lambda l: l.gl_account_id.id == gl_id
+            and (l.org_unit_ref or False) == (org_unit_ref or False))
+        for level in self._effective_key_levels(gl_account):
+            given = level_values.get(level, level_values.get(str(level)))
+            given_id = _rid(given) if given else False
+            candidates = candidates.filtered(
+                lambda l, level=level, given_id=given_id:
+                (getattr(l, 'analytic_account_ids_level_%d' % level).id
+                 or False) == given_id)
+        if not candidates:
+            return None, _('no budget line of version %s carries this exact '
+                           'financial signature') % version.code
+        if len(candidates) > 1:
+            # duplicate signatures are a data-governance defect, not a
+            # requester choice: resolve deterministically and audit
+            candidates = candidates.sorted('id')
+            self.env['beast.audit.event'].log(
+                version._name, version.id, 'BUD-DUP-SIGNATURE',
+                reason=_('%d budget lines share one financial signature '
+                         '(%s) — resolved to "%s" (lowest id). Merge the '
+                         'duplicates.') % (len(candidates),
+                                           candidates[0].name,
+                                           candidates[0].name),
+                new_value=','.join(str(i) for i in candidates.ids))
+        return candidates[0], None
+
     # ------------------------------------------------------------------
     # FIND-OR-CREATE from clearance coordinates (no more hand-built lines)
     # ------------------------------------------------------------------
@@ -432,9 +502,10 @@ class BeastBudgetLine(models.Model):
                 notes.append(_('Budget version %s auto-created.')
                              % version.code)
 
-        # 2. MATCH first — GL is the primary key. With a GL supplied, match a
-        #    line carrying that EXACT GL (never borrow a wildcard/AA-only line);
-        #    if none exists, fall through to CREATE a GL-keyed line. Only when
+        # 2. MATCH first — by the EXACT financial signature (GL + effective
+        #    budget-keyed dimensions): each distinct signature owns its own
+        #    line, so a new signature under the same GL materializes a new
+        #    destination line rather than borrowing a neighbour. Only when
         #    NO GL is supplied do we fall back to an explicit analytic match.
         level_values = {}
         if aa1:
@@ -442,19 +513,16 @@ class BeastBudgetLine(models.Model):
         if aa2:
             level_values[2] = aa2
         gl_id = gl_account.id if hasattr(gl_account, 'id') else gl_account
-        candidates = [
-            l for l in version.line_ids
-            if l.matches(gl_account=gl_account, level_values=level_values)
-            and (l.gl_account_id or l.analytic_account_ids_level_1
-                 or l.analytic_account_ids_level_2)]
         if gl_id:
-            line = next((l for l in candidates
-                         if l.gl_account_id and l.gl_account_id.id == gl_id),
-                        None)
+            line, _why = self.resolve_exact(
+                version, gl_account=gl_account, level_values=level_values)
         else:
             line = next(
-                (l for l in candidates
-                 if (not aa1 or l.analytic_account_ids_level_1 == aa1)
+                (l for l in version.line_ids
+                 if not l.gl_account_id
+                 and (l.analytic_account_ids_level_1
+                      or l.analytic_account_ids_level_2)
+                 and (not aa1 or l.analytic_account_ids_level_1 == aa1)
                  and (not aa2 or l.analytic_account_ids_level_2 == aa2)),
                 None)
         if line is not None:
@@ -825,53 +893,31 @@ class BeastBudgetReservation(models.Model):
                 required_action=_('Activate the fiscal-year budget version or '
                                   'switch to external confirmation mode.'),
                 reference=reference)
+        # Schema-driven budget IDENTITY: the financial signature (company +
+        # exact GL + effective budget-keyed dimensions + period) IS the
+        # budget line. No scoring, no candidate choice, no override — the
+        # only remedies are dimension correction or a same-GL transfer.
         Line = self.env['beast.budget.line']
-        ranked = Line.rank_candidates(
+        line, why = Line.resolve_exact(
             version, gl_account=gl_account, org_unit_ref=org_unit_ref,
-            level_values=level_values, amount=amount)
-        line = ranked[0][0] if ranked else None
-        override_id = self.env.context.get('beast_budget_override_line_id')
-        if override_id:
-            override = Line.browse(override_id).exists()
-            if not (override and override.matches(
-                    gl_account=gl_account, org_unit_ref=org_unit_ref,
-                    level_values=level_values)):
-                Error.raise_error(
-                    'BUD-001',
-                    reason=_('The overridden budget line does not match the '
-                             'request coordinates.'),
-                    required_action=_('Pick an eligible line from the '
-                                      'ranked candidates.'),
-                    reference=reference)
-            reason = self.env.context.get(
-                'beast_budget_override_reason') or ''
-            if not reason.strip():
-                Error.raise_error(
-                    'THR-001',
-                    reason=_('Selecting a NON-RECOMMENDED budget line '
-                             'requires a documented reason.'),
-                    required_action=_('State why the recommended line is '
-                                      'not used.'),
-                    reference=reference)
-            if line and override != line:
-                self.env['beast.audit.event'].log(
-                    record._name, record.id, 'BUD-LINE-OVERRIDE',
-                    old_value=line.name, new_value=override.name,
-                    reason=reason)
-            line = override
+            level_values=level_values)
         if line is None:
             Error.raise_error(
                 'BUD-001',
-                reason=_('No budget line of version %s matches the request '
-                         'coordinates (GL account / org unit / key dimension '
-                         'levels). Required %s %.2f, available %s 0.00.')
-                       % (version.code, currency.name, amount, currency.name),
-                required_action=_('Correct the request coordinates or add a '
-                                  'matching budget line.'),
+                reason=_('No exact budget line: %s. Required %s %.2f, '
+                         'available %s 0.00.')
+                       % (why, currency.name, amount, currency.name),
+                required_action=_('Either correct the request\'s financial '
+                                  'dimensions so they resolve to an existing '
+                                  'same-GL budget line, or keep them and '
+                                  'fund their budget line through a same-GL '
+                                  'budget transfer.'),
                 reference=reference)
         if float_compare(line.available_amount, amount,
                          precision_rounding=currency.rounding or 0.01) < 0:
-            # Full-amount all-or-nothing — NO partial clearance ever.
+            # Full-amount all-or-nothing — NO partial clearance ever. The
+            # matched line stays the FIXED destination: fund it via the
+            # governed same-GL transfer, never a different budget.
             Error.raise_error(
                 'BUD-001',
                 reason=_('Insufficient budget on line "%s" (version %s): '
@@ -880,8 +926,11 @@ class BeastBudgetReservation(models.Model):
                        % (line.name, version.code,
                           currency.name, amount,
                           currency.name, line.available_amount),
-                required_action=_('Revise the request amount, transfer budget, '
-                                  'or return the request.'),
+                required_action=_('Fund line "%s" (the fixed destination) '
+                                  'through a same-GL budget transfer — '
+                                  'shortfall %s %.2f — or revise the request '
+                                  'amount.') % (line.name, currency.name,
+                                                amount - line.available_amount),
                 reference=reference)
         before = line.available_amount
         reservation = self.create({

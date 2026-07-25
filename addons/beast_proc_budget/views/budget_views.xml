@@ -461,20 +461,24 @@
                         reservation.
                     </div>
                 </group>
-                <group string="Eligible Lines — full matches scored, partial matches shown (internal mode)"
+                <group string="Budget Identity — the signature resolves THE line (internal mode)"
                        attrs="{'invisible': [('mode', '!=', 'internal')]}">
-                    <field name="recommended_line_id" invisible="1"/>
-                    <div colspan="2" class="text-muted" style="margin-bottom:4px;">
-                        Click a card to select the budget line to clear / transfer against.
-                        <span class="text-muted">✓ exact · * wildcard · ✗ mismatch · · not on the request</span>
+                    <field name="exact_line_id" invisible="1"/>
+                    <field name="exact_summary" nolabel="1" colspan="2"
+                           readonly="1" widget="html"
+                           attrs="{'invisible': [('exact_summary', '=', False)]}"/>
+                    <div colspan="2" class="text-muted" style="margin-bottom:4px;"
+                         attrs="{'invisible': [('candidate_ids', '=', [])]}">
+                        Same-GL transfer SOURCES — pick where the funds come from.
+                        The destination is fixed by the financial signature and never changes.
+                        <span class="text-muted">✓ same · ✗ differs · * unset · · not on the request</span>
                     </div>
-                    <field name="candidate_ids" nolabel="1" colspan="2" mode="kanban">
+                    <field name="candidate_ids" nolabel="1" colspan="2" mode="kanban"
+                           attrs="{'invisible': [('candidate_ids', '=', [])]}">
                         <kanban class="o_kanban_mobile" create="false"
                                 group_create="false" records_draggable="0">
-                            <field name="selected"/>
                             <field name="line_id"/>
                             <field name="kind"/>
-                            <field name="score"/>
                             <field name="covers"/>
                             <field name="available_amount"/>
                             <field name="needed_amount"/>
@@ -482,22 +486,19 @@
                             <field name="currency_id"/>
                             <templates>
                                 <t t-name="kanban-box">
-                                    <div t-attf-class="oe_kanban_card oe_kanban_global_area"
-                                         t-attf-style="padding:8px;margin:3px;border-radius:6px;border:#{record.selected.raw_value ? '2px solid #2e7d32' : '1px solid #d0d0d0'};background:#{record.selected.raw_value ? '#f3fbf5' : '#ffffff'};">
-                                        <button name="action_select" type="object"
-                                                t-attf-class="btn btn-sm #{record.selected.raw_value ? 'btn-success' : 'btn-primary'}"
+                                    <div class="oe_kanban_card oe_kanban_global_area"
+                                         style="padding:8px;margin:3px;border-radius:6px;border:1px solid #d0d0d0;background:#ffffff;">
+                                        <button name="action_transfer_from" type="object"
+                                                class="btn btn-sm btn-primary"
                                                 style="float:right;">
-                                            <t t-if="record.selected.raw_value">Selected ✓</t>
-                                            <t t-else="">Select</t>
+                                            Transfer from here…
                                         </button>
                                         <strong><field name="line_id"/></strong>
                                         <div style="margin:3px 0;">
-                                            <span t-attf-class="badge #{record.kind.raw_value == 'full' ? 'badge-success' : 'badge-warning'}">
-                                                <field name="kind"/>
-                                            </span>
-                                            <span> · available <field name="available_amount"/> / need <field name="needed_amount"/></span>
-                                            <span t-if="record.covers.raw_value" style="color:#155724;"> · covers</span>
-                                            <span t-if="!record.covers.raw_value" style="color:#856404;"> · short (transfer target)</span>
+                                            <span class="badge badge-info">source</span>
+                                            <span> · free <field name="available_amount"/></span>
+                                            <span t-if="record.covers.raw_value" style="color:#155724;"> · covers the shortfall</span>
+                                            <span t-if="!record.covers.raw_value" style="color:#856404;"> · partial cover</span>
                                         </div>
                                         <field name="detail_html" widget="html"/>
                                     </div>
@@ -505,20 +506,14 @@
                             </templates>
                         </kanban>
                     </field>
-                    <field name="candidate_summary" nolabel="1" readonly="1"
-                           widget="html" invisible="1"/>
                     <div colspan="2">
                         <button name="action_open_transfer" type="object"
-                                string="Transfer Budget Into the Target Line…"
+                                string="Request Budget Transfer…"
                                 icon="fa-exchange" class="btn-secondary"
+                                attrs="{'invisible': [('exact_line_id', '=', False)]}"
                                 groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
-                                help="Partial coverage? Move FREE budget from another line into the recommended (or overridden) line — governed, audited — then clear again."/>
+                                help="Shortfall? Move FREE same-GL budget INTO the exact line (the fixed destination) — governed, audited — then clear again."/>
                     </div>
-                    <field name="override_line_id"/>
-                    <field name="override_reason"
-                           attrs="{'required': [('override_line_id', '!=', False)],
-                                   'invisible': [('override_line_id', '=', False)]}"
-                           placeholder="Why the recommended line is not used — audited (BUD-LINE-OVERRIDE)."/>
                 </group>
                 <footer>
                     <button name="action_clear" type="object" string="Clear Full Amount"

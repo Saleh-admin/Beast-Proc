@@ -14,6 +14,13 @@ class TestBudgetStageWiring(TransactionCase):
 
     def setUp(self):
         super().setUp()
+        # pin the config this class is written for (external = Day-1
+        # default, no evidence mandate); beast_test persists other values
+        # and the param ormcache survives sibling-test rollbacks
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_budget.mode', 'external')
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_budget.external_evidence_required', 'False')
         self.workflow = self.env['beast.workflow.definition'].create({
             'code': 'TEST.BUDWIRE', 'name': 'Budget Wire Flow', 'model_name': 'res.partner',
             'entry_state': 'draft', 'exit_state': 'closed',

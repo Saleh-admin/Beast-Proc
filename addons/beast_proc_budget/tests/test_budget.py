@@ -223,40 +223,34 @@ class TestBudgetClearance(TestBudgetBase):
         self.assertAlmostEqual(line.available_amount, 10000.0)
         self.assertAlmostEqual(line.reserved_amount, 0.0)
 
-    def test_rank_candidates_and_logged_override(self):
-        """Batch 2.3 (F.11/SA.30): transparent score ranking; picking a
-        non-recommended line needs a reason and is audited."""
+    def test_exact_identity_no_candidate_choice(self):
+        """S1 rewrite (2026-07-25, TOTAL_AGREED §7.3): the financial
+        signature IS the budget — scoring-as-identity and the audited
+        override are retired. A GL-wildcard line is never borrowed and the
+        old override context is inert."""
         self._set_mode('internal')
         version = self._make_version('V-RANK')
+        exact = version.line_ids
         wildcard = self.env['beast.budget.line'].create({
             'version_id': version.id, 'name': 'Wildcard fallback',
             'amount': 50000.0})
-        ranked = self.env['beast.budget.line'].rank_candidates(
-            version, gl_account=self.gl_account,
-            org_unit_ref='OU-EVENTS', amount=1000.0)
-        # GL-first priority (hard tiering): a budget set at the GL level always
-        # wins — the GL-exact line is the SOLE eligible candidate and the
-        # GL-wildcard fallback drops out (it stays reachable only via an
-        # explicit, audited override below).
-        self.assertEqual(len(ranked), 1)
-        self.assertEqual(ranked[0][0], version.line_ids - wildcard)  # GL exact
-        self.assertNotIn(wildcard, [r[0] for r in ranked])
-        # override without a reason → THR-001
-        Reservation = self.env['beast.budget.reservation']
-        with self.assertRaises(BeastProcError) as cm,                 self.env.cr.savepoint():
-            Reservation.with_context(
-                beast_budget_override_line_id=wildcard.id).clear_for(
-                self.rec_a, 1000.0, gl_account=self.gl_account,
-                org_unit_ref='OU-EVENTS')
-        self.assertEqual(cm.exception.beast_code, 'THR-001')
-        # with a reason → clears on the override line, audited
-        reservation = Reservation.with_context(
+        line, why = self.env['beast.budget.line'].resolve_exact(
+            version, gl_account=self.gl_account, org_unit_ref='OU-EVENTS')
+        self.assertEqual(line, exact)
+        self.assertIsNone(why)
+        # no GL → incomplete signature, never the wildcard
+        line2, why2 = self.env['beast.budget.line'].resolve_exact(version)
+        self.assertIsNone(line2)
+        self.assertIn('GL', why2)
+        # the retired override context has NO effect: clearance lands on
+        # the exact line regardless
+        reservation = self.Reservation.with_context(
             beast_budget_override_line_id=wildcard.id,
-            beast_budget_override_reason='exact line reserved for opex'
+            beast_budget_override_reason='overrides are retired'
         ).clear_for(self.rec_a, 1000.0, gl_account=self.gl_account,
                     org_unit_ref='OU-EVENTS')
-        self.assertEqual(reservation.budget_line_id, wildcard)
-        self.assertTrue(self.env['beast.audit.event'].sudo().search([
+        self.assertEqual(reservation.budget_line_id, exact)
+        self.assertFalse(self.env['beast.audit.event'].sudo().search([
             ('model_name', '=', self.rec_a._name),
             ('res_id', '=', self.rec_a.id),
             ('action_code', '=', 'BUD-LINE-OVERRIDE')]))
@@ -423,3 +417,123 @@ class TestBudgetNamingPartialsTransfers(TestBudgetBase):
         for token in ('Budget Validation', 'PR/TEST/1', '123,456.78',
                       'Availability', 'Dimension completeness', 'WARNING'):
             self.assertIn(token, dialog.verdict_html)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestExactBudgetIdentity(TestBudgetBase):
+    """S1 (TOTAL_AGREED §7.3): schema-driven budget identity — the
+    signature (company + exact GL + effective budget-keyed dimensions +
+    period) resolves THE line; funds never promote a neighbour."""
+
+    def setUp(self):
+        super().setUp()
+        self._set_mode('internal')
+        self.Line = self.env['beast.budget.line']
+        self.version = self._make_version('V-EXACT', line_amount=8000.0)
+        self.base_line = self.version.line_ids   # GL + OU-EVENTS, no AAs
+        self.aa_a = self.env['account.analytic.account'].create(
+            {'name': 'SIG-A', 'code': 'SIG-A'})
+        self.aa_b = self.env['account.analytic.account'].create(
+            {'name': 'SIG-B', 'code': 'SIG-B'})
+        self.line_a = self.Line.create({
+            'version_id': self.version.id,
+            'gl_account_id': self.gl_account.id,
+            'org_unit_ref': 'OU-EVENTS',
+            'analytic_account_ids_level_1': self.aa_a.id,
+            'amount': 3000.0})
+        self.line_b = self.Line.create({
+            'version_id': self.version.id,
+            'gl_account_id': self.gl_account.id,
+            'org_unit_ref': 'OU-EVENTS',
+            'analytic_account_ids_level_1': self.aa_b.id,
+            'amount': 90000.0})
+
+    def test_signature_resolves_its_own_line(self):
+        """L1=A clears against line A even though line B holds 30x the
+        funds — availability never picks the budget."""
+        reservation = self.Reservation.clear_for(
+            self.rec_a, 1000.0, gl_account=self.gl_account,
+            org_unit_ref='OU-EVENTS', level_values={1: self.aa_a})
+        self.assertEqual(reservation.budget_line_id, self.line_a)
+
+    def test_empty_signature_matches_empty_line_only(self):
+        """No dimension values → the AA-less line, never a dimensioned
+        one (empty matches only empty; wildcards carry nothing)."""
+        reservation = self.Reservation.clear_for(
+            self.rec_b, 1000.0, gl_account=self.gl_account,
+            org_unit_ref='OU-EVENTS')
+        self.assertEqual(reservation.budget_line_id, self.base_line)
+
+    def test_shortfall_keeps_the_fixed_destination(self):
+        """Insufficient exact line → BUD-001 names IT as the fixed
+        destination with the same-GL transfer remedy; the flush
+        same-GL sibling is never borrowed."""
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            self.Reservation.clear_for(
+                self.rec_c, 5000.0, gl_account=self.gl_account,
+                org_unit_ref='OU-EVENTS', level_values={1: self.aa_a})
+        msg = str(ctx.exception)
+        self.assertEqual(ctx.exception.beast_code, 'BUD-001')
+        self.assertIn(self.line_a.name, msg)
+        self.assertIn('same-GL', msg)
+        self.assertIn('2000.00', msg)   # the shortfall
+        self.assertFalse(self.Reservation.search([
+            ('model_name', '=', self.rec_c._name),
+            ('res_id', '=', self.rec_c.id)]))
+
+    def test_unknown_signature_blocks_with_remedies(self):
+        """A signature no line carries → BUD-001 offering exactly the two
+        governed remedies (correct dimensions / same-GL transfer)."""
+        aa_new = self.env['account.analytic.account'].create(
+            {'name': 'SIG-NEW', 'code': 'SIG-NEW'})
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            self.Reservation.clear_for(
+                self.rec_c, 100.0, gl_account=self.gl_account,
+                org_unit_ref='OU-EVENTS',
+                level_values={1: self.aa_a, 2: aa_new})
+        msg = str(ctx.exception)
+        self.assertEqual(ctx.exception.beast_code, 'BUD-001')
+        self.assertIn('correct', msg)
+        self.assertIn('same-GL', msg)
+
+    def test_l2_exception_governs_budget_key(self):
+        """A governed GL exception that removes a dimension drops it from
+        the budget key: the request's L1 value stops keying the match."""
+        if 'beast.fd.gl.dimension' not in self.env:
+            self.skipTest('MoF L2 layer not installed')
+        version2 = self.env['beast.budget.version'].create({
+            'code': 'V-L2KEY', 'name': 'Budget V-L2KEY',
+            'fiscal_year': self.fy, 'company_id': self.company.id,
+            'line_ids': [(0, 0, {
+                'gl_account_id': self.gl_account.id,
+                'analytic_account_ids_level_1': self.aa_a.id,
+                'amount': 500.0})]})
+        keyed_line = version2.line_ids
+        # without the exception: L1=B is a different signature → no line
+        line, _why = self.Line.resolve_exact(
+            version2, gl_account=self.gl_account,
+            level_values={1: self.aa_b})
+        self.assertIsNone(line)
+        # governed exception: L1 not applicable for this GL → not keyed
+        dim = self.env['beast.fd.dimension'].search(
+            [('level_index', '=', 1)], limit=1)
+        if not dim:
+            dim = self.env['beast.fd.dimension'].create(
+                {'name': 'L2X Level 1', 'level_index': 1})
+        default = self.env['account.analytic.default'].create(
+            {'account_id': self.gl_account.id})
+        seeded = self.env['beast.fd.gl.dimension'].search([
+            ('default_id', '=', default.id),
+            ('dimension_id', '=', dim.id)])
+        if seeded:
+            seeded.write({'applicable': False})
+        else:
+            self.env['beast.fd.gl.dimension'].create({
+                'default_id': default.id, 'dimension_id': dim.id,
+                'applicable': False})
+        line, _why = self.Line.resolve_exact(
+            version2, gl_account=self.gl_account,
+            level_values={1: self.aa_b})
+        self.assertEqual(line, keyed_line)
