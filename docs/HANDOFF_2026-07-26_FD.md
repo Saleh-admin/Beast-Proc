@@ -69,6 +69,35 @@ end to end (its §10 delivery sequence), one validated commit per batch.
 6. Bills book to the APPROVED GL by default (audited align) —
    `beast_mof.bill_gl_mode` is the rollout dial.
 
+## FD-B6b (user live-testing findings, same day)
+
+- Coverage-hint crash on the checkout review step fixed
+  (`beast.framework.coverage.categories` is comma-separated; the old
+  wizard carried the same latent bug). Regression test added.
+- MULTIPLE supplier recommendations at intake
+  (`beast.buy.wizard.supplier` rows): existing vendor OR name+info;
+  each lands as `beast.pr.vendor.recommendation` on the PR; unknown
+  vendors route an ADD-VENDOR `beast.task` to the Procurement Buyer
+  pool. Considered-only — sourcing/qualification untouched.
+- `beast_proc_pr` now DEPENDS on `beast_proc_vendor` (it referenced
+  `beast.vendor.profile` comodels without the dependency — m2o degraded
+  to `_unknown` under a plain `-u beast_proc_pr`).
+
+## TESTING RECIPE CORRECTION (important)
+
+Test-result lines (setUp errors especially) do NOT reliably reach
+`--logfile`. Green-by-diff MUST capture the CONSOLE
+(`> run.log 2>&1`, no --logfile) and ALSO assert the final
+`odoo.tests.runner` summary line. The historical 44-name logfile
+baseline under-counted: the TRUE console-captured drift baseline is
+**67 names** (`$TEMP/base_names_console.txt`; regenerate from any
+console-captured run). The 31 newly visible names are dump drift in
+untouched paths — dispositioned in `docs/RELEASE_GATE_EVIDENCE.md`
+("Baseline correction"): TestAward claim-pool APR-001 (20),
+TestEvaluation Confirm-Qualified fixtures (10, gate shipped 2026-07-24
+commit 99182f1), capex classification (dump chart exposes NO
+expense-type account to the test user).
+
 ## Open threads
 
 1. User live-testing continues — their findings stay top priority.

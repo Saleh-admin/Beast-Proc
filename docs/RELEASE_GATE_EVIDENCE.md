@@ -100,6 +100,36 @@ Validated on the upgraded `beast_dev` (cascade `-u beast_proc_core`,
   `beast_gl_account_id`; `beast_mof.bill_gl_mode` defaults to `enforce`
   (audited FD-BILL-GL-ALIGN).
 
+## Baseline correction (2026-07-26, FD-B6b): the logfile blind spot
+
+Discovered while fixing the coverage-hint crash: **test-result lines
+(especially setUp errors) do not reliably reach ``--logfile``** — only
+the console stream and the final ``odoo.tests.runner`` summary are
+complete. The historical 44-name baseline was built from logfiles and
+therefore UNDER-COUNTED. A console-captured full run (987 tests) shows
+the TRUE drift set: **67 names** (the 36 logfile-visible ones — 8 of
+the old 44 now pass deterministically — plus 31 previously INVISIBLE
+ones). Root causes of the 31, all environmental dump drift in paths
+this program did not touch, verified by traceback:
+
+- ``TestAward.*`` (20): setUp walks the PR through approvals and hits
+  the documented claim-pool drift (APR-001 "unassigned role ticket …
+  must be claimed") — same family as the TestDirectLowJourney baseline
+  entries.
+- ``TestEvaluation.*`` (10): setUp hits the Confirm-Qualified envelope
+  gate (TND-001) introduced by the buyer-prebid batch — fixtures on the
+  drifted dump never claim/confirm.
+- ``TestBudgetValidation.test_capex_opex_classification``: the dump's
+  visible chart of accounts for the test user contains 2 accounts and
+  NO expense-type account — the fixture's expense line is GL-less, so
+  the mixed-classification scenario cannot form.
+
+Disposition: the drift baseline is now maintained as the
+CONSOLE-CAPTURED name set (``base_names_console.txt``, 67 names);
+green-by-diff runs must capture the console (not ``--logfile``) and
+assert the ``odoo.tests.runner`` summary. Formal closure stays with the
+production-shaped rebuild + re-baseline gate (unchanged).
+
 ## Remaining before release (§2 gates)
 
 - **P1.6/14–15 design gate** with real unfamiliar users (scenario 29) —
