@@ -249,6 +249,11 @@ class TestBudgetLineAutoGeneration(TransactionCase):
             })],
         })
         self.odoo_budget.action_budget_confirm()
+        # §2.1: the ACTIVE version is EXPLICIT fixture state — clearance
+        # never creates or activates one (its auto-create was removed)
+        self.fixture_version = env['beast.budget.version'].create({
+            'code': 'AUTOV-FIX', 'fiscal_year': str(self.today.year)})
+        self.fixture_version.action_activate()
 
     def test_version_defaults(self):
         version = self.env['beast.budget.version'].create({})
@@ -279,26 +284,31 @@ class TestBudgetLineAutoGeneration(TransactionCase):
         self.assertEqual(line2, line)
         self.assertEqual(how2, 'matched')
 
-    def test_preexisting_versions_never_collide(self):
+    def test_clearance_never_mutates_versions(self):
+        """§2.1 (corrective handoff): opening/using clearance must not
+        create a version, activate a draft, or supersede anything —
+        those are separate governed actions. Without an active version
+        the materializer BLOCKS pointing at ZBUD01."""
         Version = self.env['beast.budget.version']
         fy = str(self.today.year)
-        # a superseded version already owns the FY code → the materializer
-        # must NOT collide with the unique(code, company) constraint
-        stale = Version.create({'code': 'FY%s' % fy, 'fiscal_year': fy})
-        stale.write({'state': 'superseded'})
-        line, how, notes = self.Line.find_or_create_for(
-            gl_account=self.gl, aa1=self.aa1, period_date=self.today)
-        self.assertEqual(how, 'created')
-        self.assertNotEqual(line.version_id, stale)
-        self.assertEqual(line.version_id.state, 'active')
-        self.assertNotEqual(line.version_id.code, stale.code)
-        # a DRAFT version for the FY gets activated and reused instead
-        line.version_id.write({'state': 'superseded'})
-        draft = Version.create({'code': 'FY%s-DRAFT' % fy, 'fiscal_year': fy})
-        line2, how2, notes2 = self.Line.find_or_create_for(
-            gl_account=self.gl, aa1=self.aa1, period_date=self.today)
-        self.assertEqual(line2.version_id, draft)
-        self.assertEqual(draft.state, 'active')
+        actives = Version.search([
+            ('company_id', '=', self.env.company.id),
+            ('state', '=', 'active')])
+        actives.write({'state': 'closed'})   # test-local retirement
+        draft = Version.create({'code': 'AUTOV-DRAFT', 'fiscal_year': fy})
+        before = Version.search_count([])
+        with self.assertRaises(BeastProcError) as cm, \
+                self.env.cr.savepoint():
+            self.Line.find_or_create_for(
+                gl_account=self.gl, aa1=self.aa1, period_date=self.today)
+        self.assertEqual(cm.exception.beast_code, 'BUD-001')
+        self.assertIn('never creates or activates', str(cm.exception))
+        # NOTHING moved: the draft stays draft, no version appeared
+        self.assertEqual(draft.state, 'draft')
+        self.assertEqual(Version.search_count([]), before)
+        self.assertFalse(Version.search([
+            ('company_id', '=', self.env.company.id),
+            ('state', '=', 'active')]))
 
     def test_explicit_fpa_amount_when_no_odoo_budget(self):
         other_aa = self.env['account.analytic.account'].create(
@@ -329,6 +339,14 @@ class TestBudgetLineAutoGeneration(TransactionCase):
                 'analytic_account_ids_level_1': self.aa1.id,
             })],
         })
+        # FP&A materializes the line's budget line first (rule 5: a
+        # line-carrying record clears PER LINE; the wizard's single-
+        # coordinate find-or-create serves line-less records only)
+        budget_line, how, _notes = self.Line.find_or_create_for(
+            gl_account=self.gl, aa1=self.aa1, period_date=self.today,
+            version=self.fixture_version)
+        self.assertEqual(how, 'created')
+        self.assertEqual(budget_line.amount, 120000.0)
         wizard = self.env['beast.budget.clear.wizard'].with_context(
             active_model=pr._name, active_id=pr.id).create({
                 'model_name': pr._name, 'res_id': pr.id,
@@ -337,14 +355,23 @@ class TestBudgetLineAutoGeneration(TransactionCase):
                 'analytic_account_ids_level_1': self.aa1.id,
                 'period_date': self.today,
             })
+        # §2.1 version-first: the wizard DEFAULTED the applicable active
+        # version and shows it
+        self.assertEqual(wizard.budget_version_id, self.fixture_version)
+        # §2.2: the workspace carries one actionable row per line
+        self.assertEqual(len(wizard.line_row_ids), 1)
+        row = wizard.line_row_ids
+        self.assertEqual(row.gl_account_id, self.gl)
+        self.assertEqual(row.gl_source, 'explicit')
+        self.assertEqual(row.budget_line_id, budget_line)
+        self.assertEqual(row.state, 'ready')
         wizard.action_clear()
         reservation = self.env['beast.budget.reservation'].search([
             ('model_name', '=', pr._name), ('res_id', '=', pr.id)])
         self.assertEqual(reservation.state, 'cleared')
         self.assertEqual(reservation.kind, 'official')
-        self.assertTrue(reservation.budget_line_id)
+        self.assertEqual(reservation.budget_line_id, budget_line)
         self.assertEqual(reservation.budget_line_id.amount, 120000.0)
-        self.assertIn('auto-created', reservation.notes or '')
         # wizard defaults pre-fill the amount from the source record, but
         # NEVER a header GL from its lines (corrective handoff §1.3 — the
         # first line's GL stamping a heterogeneous request was the

@@ -21,3 +21,5 @@ access_beast_budget_policy_user,beast.budget.policy user,model_beast_budget_poli
 access_beast_budget_policy_admin,beast.budget.policy admin,model_beast_budget_policy,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_budget_mode_rule_user,beast.budget.mode.rule user,model_beast_budget_mode_rule,beast_proc_core.group_beast_user,1,0,0,0
 access_beast_budget_mode_rule_admin,beast.budget.mode.rule admin,model_beast_budget_mode_rule,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_budget_clear_wizard_line_user,beast.budget.clear.wizard.line user,model_beast_budget_clear_wizard_line,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_budget_gl_correct_wizard_user,beast.budget.gl.correct.wizard user,model_beast_budget_gl_correct_wizard,beast_proc_core.group_beast_user,1,1,1,1

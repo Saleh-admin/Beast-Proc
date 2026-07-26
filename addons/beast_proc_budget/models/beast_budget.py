@@ -523,10 +523,22 @@ class BeastBudgetLine(models.Model):
     @api.model
     def find_or_create_for(self, company=None, gl_account=None, aa1=None,
                            aa2=None, period_date=None, planned_amount=None,
-                           aa3=None):
+                           aa3=None, level_values=None, version=None):
         """Materialize the budget line from the coordinates a clearance
-        supplies (GL and/or analytic levels 1-2 + period) — MATCH FIRST,
+        supplies (GL and/or analytic level values + period) — MATCH FIRST,
         create only when nothing matches.
+
+        Corrective handoff §2.1: clearance NEVER mutates budget versions —
+        no auto-create, no draft activation, no supersession. Either the
+        caller supplies the (displayed, user-selected) ``version`` or the
+        active fiscal-year version must already exist; otherwise BUD-001
+        points at the governed version action (ZBUD01).
+
+        §2.4 governance on the CREATE branch: Budget-Approver authority
+        (config-first param key ``budget.line.materialize``), the selected
+        active version, complete signature (all supplied level values are
+        written — levels 1-10, never a 1-3 subset), no duplicate exact
+        signature (the MATCH step), audited BUD-LINE-AUTOCREATE.
 
         The planned AMOUNT never comes from the calling transaction (no
         circular self-funding): it pulls from the governing Odoo budget —
@@ -535,6 +547,9 @@ class BeastBudgetLine(models.Model):
         ``planned_amount``. Neither available → BUD-001 pointing at the
         external-attestation path.
 
+        :param level_values: {level_index: analytic account record} — the
+            FULL signature (supersedes the legacy aa1..aa3 kwargs, which
+            stay accepted).
         :returns: (line, 'matched'|'created', notes[list of str])
         """
         Error = self.env['beast.error.code']
@@ -543,76 +558,78 @@ class BeastBudgetLine(models.Model):
         fiscal_year = str(period_date.year)
         notes = []
 
-        # 1. the ACTIVE fiscal-year version — a pre-existing DRAFT version
-        #    is activated; superseded/closed ones stay untouched and a new
-        #    version is materialized with a collision-free code
+        # 1. the version is EXPLICIT or already active — clearance never
+        #    creates/activates/supersedes one (§2.1: separate governed
+        #    actions)
         Version = self.env['beast.budget.version']
-        version = Version.search([
-            ('company_id', '=', company.id),
-            ('fiscal_year', '=', fiscal_year),
-            ('state', '=', 'active')], limit=1)
-        if not version:
-            draft = Version.search([
+        if version is None:
+            version = Version.search([
                 ('company_id', '=', company.id),
                 ('fiscal_year', '=', fiscal_year),
-                ('state', '=', 'draft')], order='id desc', limit=1)
-            if draft:
-                draft.action_activate()
-                version = draft
-                notes.append(_('Existing draft budget version %s activated.')
-                             % version.code)
-            else:
-                code = 'FY%s' % fiscal_year
-                taken = Version.search_count([
-                    ('company_id', '=', company.id), ('code', '=', code)])
-                if taken:
-                    code = 'FY%s-AUTO%d' % (
-                        fiscal_year, Version.search_count([
-                            ('company_id', '=', company.id),
-                            ('fiscal_year', '=', fiscal_year)]) + 1)
-                version = Version.create({
-                    'code': code,
-                    'name': _('FY %s Budget (auto)') % fiscal_year,
-                    'fiscal_year': fiscal_year,
-                    'company_id': company.id,
-                })
-                version.action_activate()
-                self.env['beast.audit.event'].log(
-                    version._name, version.id, 'BUD-VERSION-AUTOCREATE',
-                    reason=_('Budget version %s materialized from clearance '
-                             'coordinates (no active FY %s version existed).')
-                    % (version.code, fiscal_year))
-                notes.append(_('Budget version %s auto-created.')
-                             % version.code)
+                ('state', '=', 'active')], limit=1)
+        if not version or version.state != 'active':
+            Error.raise_error(
+                'BUD-001',
+                reason=_('No ACTIVE budget version exists for %s / FY %s — '
+                         'clearance never creates or activates budget '
+                         'versions (a separate governed action does).')
+                % (company.name, fiscal_year),
+                required_action=_('Activate the fiscal-year budget version '
+                                  '(ZBUD01), then clear again.'),
+                owner=_('FP&A Reviewer / Budget Approver'))
 
         # 2. MATCH first — by the EXACT financial signature (GL + effective
         #    budget-keyed dimensions): each distinct signature owns its own
         #    line, so a new signature under the same GL materializes a new
         #    destination line rather than borrowing a neighbour. Only when
         #    NO GL is supplied do we fall back to an explicit analytic match.
-        level_values = {}
+        level_values = dict(level_values or {})
         if aa1:
-            level_values[1] = aa1
+            level_values.setdefault(1, aa1)
         if aa2:
-            level_values[2] = aa2
+            level_values.setdefault(2, aa2)
         if aa3:
-            level_values[3] = aa3
+            level_values.setdefault(3, aa3)
         gl_id = gl_account.id if hasattr(gl_account, 'id') else gl_account
         if gl_id:
             line, _why = self.resolve_exact(
                 version, gl_account=gl_account, level_values=level_values)
         else:
+            def _aa_match(l):
+                if l.gl_account_id:
+                    return False
+                fields_set = [
+                    'analytic_account_ids_level_%d' % lvl
+                    for lvl in range(1, 11)
+                    if 'analytic_account_ids_level_%d' % lvl in l._fields
+                    and l['analytic_account_ids_level_%d' % lvl]]
+                if not fields_set:
+                    return False
+                for lvl, value in level_values.items():
+                    if value and l['analytic_account_ids_level_%d'
+                                   % int(lvl)] != value:
+                        return False
+                return True
             line = next(
-                (l for l in version.line_ids
-                 if not l.gl_account_id
-                 and (l.analytic_account_ids_level_1
-                      or l.analytic_account_ids_level_2)
-                 and (not aa1 or l.analytic_account_ids_level_1 == aa1)
-                 and (not aa2 or l.analytic_account_ids_level_2 == aa2)
-                 and (not aa3 or l.analytic_account_ids_level_3 == aa3)),
-                None)
+                (l for l in version.line_ids if _aa_match(l)), None)
         if line is not None:
             return line, 'matched', notes
+
+        # §2.4: MATERIALIZING a line on the (active/official) version is a
+        # governed capability — matching above stays free. The gate is the
+        # config-first authority OR the budget-line create ACL (the two
+        # capability layers agree for real users; ACL alone lets the
+        # sanctioned system paths through).
+        if not self._beast_can_materialize():
+            Error.raise_error(
+                'BUD-001',
+                reason=_('No budget line carries this financial signature, '
+                         'and materializing one on version %s is an FP&A '
+                         'capability (Budget Approver).') % version.code,
+                required_action=_('Route the clearance to FP&A, or have '
+                                  'the destination line materialized '
+                                  'through the governed action.'),
+                owner=_('FP&A Reviewer / Budget Approver'))
 
         # 3. independent amount source: Odoo budget via budgetary position
         positions = self.env['account.budget.post'].search(
@@ -626,7 +643,8 @@ class BeastBudgetLine(models.Model):
                            'setup.') % gl_account.display_name)
         odoo_line = None
         if 'crossovered.budget.lines' in self.env:
-            for analytic in (aa1, aa2, aa3):
+            for _lvl, analytic in sorted(level_values.items(),
+                                         key=lambda kv: int(kv[0])):
                 if not analytic:
                     continue
                 domain = [
@@ -661,7 +679,10 @@ class BeastBudgetLine(models.Model):
                          'given — a reservation must never define its own '
                          'budget.')
                 % (gl_account and gl_account.display_name or '-',
-                   aa1 and aa1.display_name or '-'),
+                   ', '.join(v.display_name
+                             for _l, v in sorted(level_values.items(),
+                                                 key=lambda kv: int(kv[0]))
+                             if v) or '-'),
                 required_action=_('Load/confirm the Odoo budget for these '
                                   'coordinates, provide an FP&A planned '
                                   'amount, or clear through the external '
@@ -669,15 +690,19 @@ class BeastBudgetLine(models.Model):
                 owner=_('FP&A Reviewer / Budget Approver'))
 
         # 4. materialize — the name composes ITSELF from the coordinates
-        #    (the automated naming convention on beast.budget.line)
-        line = self.create({
+        #    (the automated naming convention on beast.budget.line); EVERY
+        #    supplied level value is written (§3: never a 1-3 subset — a
+        #    4th+ mandated dimension must not silently drop)
+        vals = {
             'version_id': version.id,
             'gl_account_id': gl_account and gl_account.id or False,
-            'analytic_account_ids_level_1': aa1 and aa1.id or False,
-            'analytic_account_ids_level_2': aa2 and aa2.id or False,
-            'analytic_account_ids_level_3': aa3 and aa3.id or False,
             'amount': amount,
-        })
+        }
+        for lvl, value in level_values.items():
+            field = 'analytic_account_ids_level_%d' % int(lvl)
+            if value and field in self._fields:
+                vals[field] = value.id if hasattr(value, 'id') else value
+        line = self.create(vals)
         self.env['beast.audit.event'].log(
             line._name, line.id, 'BUD-LINE-AUTOCREATE',
             reason=_('Budget line "%s" materialized from clearance '
@@ -688,6 +713,93 @@ class BeastBudgetLine(models.Model):
         notes.append(_('Budget line "%s" auto-created (amount from %s).')
                      % (line.name, source))
         return line, 'created', notes
+
+    @api.model
+    def _beast_can_materialize(self):
+        """§2.4 capability: the config-first Budget-Approver authority
+        (param key ``budget.line.materialize``) OR the budget-line create
+        ACL — generic unauthorized create stays blocked either way."""
+        return (self.env['beast.budget.transfer']._beast_user_in_authority(
+                    'beast_proc_core.group_role_budget_approver',
+                    param_key='budget.line.materialize')
+                or self.check_access_rights('create',
+                                            raise_exception=False))
+
+    @api.model
+    def materialize_zero_destination(self, version, gl_account,
+                                     level_values=None, org_unit_ref=None,
+                                     context_ref=None):
+        """§2.4: governed ZERO-balance destination materialization — an
+        active/official version's TOTAL is untouchable, but a missing
+        destination SIGNATURE may be added at zero balance from a linked
+        clearance/transfer context; value then moves only through the
+        governed transfer. Validates: Budget-Approver authority
+        (config-first ``budget.line.materialize``), the SELECTED active
+        version, GL + complete schema-mandated dimensions, no duplicate
+        exact signature; audited BUD-LINE-AUTOCREATE with the context."""
+        Error = self.env['beast.error.code']
+        if not self._beast_can_materialize():
+            Error.raise_error(
+                'BUD-001',
+                reason=_('Materializing a budget line is an FP&A '
+                         'capability (Budget Approver).'),
+                required_action=_('Route to FP&A.'),
+                owner=_('FP&A Reviewer / Budget Approver'))
+        if not version or version.state != 'active':
+            Error.raise_error(
+                'BUD-001',
+                reason=_('The destination line needs an ACTIVE, explicitly '
+                         'selected budget version — clearance never '
+                         'creates or activates versions.'),
+                required_action=_('Select/activate the version (ZBUD01).'))
+        if not gl_account:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('The financial signature is incomplete (no GL) — '
+                         'the destination budget line cannot be '
+                         'materialized.'),
+                required_action=_('Resolve/set the GL first.'))
+        level_values = {int(k): v for k, v in (level_values or {}).items()
+                        if v}
+        if 'beast.fd.rule' in self.env:
+            schema = self.env['beast.fd.rule'].resolve_schema(
+                company=version.company_id, gl_account=gl_account)
+            missing = self.env['beast.fd.rule'].schema_missing(
+                schema, level_values)
+            if missing:
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('The destination signature is incomplete '
+                             'under GL %s — its configuration mandates: '
+                             '%s.') % (gl_account.display_name,
+                                       ', '.join(s['label']
+                                                 for s in missing)),
+                    required_action=_('Supply the mandated dimension '
+                                      'values, then materialize.'),
+                    owner=_('FP&A Reviewer / Budget Approver'))
+        existing, _why = self.resolve_exact(
+            version, gl_account=gl_account, org_unit_ref=org_unit_ref,
+            level_values=level_values)
+        if existing is not None:
+            return existing
+        vals = {'version_id': version.id,
+                'gl_account_id': gl_account.id,
+                'org_unit_ref': org_unit_ref or False,
+                'amount': 0.0}
+        for lvl, value in level_values.items():
+            field = 'analytic_account_ids_level_%d' % lvl
+            if field in self._fields:
+                vals[field] = value.id if hasattr(value, 'id') else value
+        line = self.create(vals)
+        self.env['beast.audit.event'].log(
+            line._name, line.id, 'BUD-LINE-AUTOCREATE',
+            reason=_('Zero-balance destination "%s" materialized on '
+                     'version %s from the financial signature%s — value '
+                     'moves only through a governed transfer.')
+            % (line.name, version.code,
+               context_ref and _(' (context: %s)') % context_ref or ''),
+            new_value='0.00', evidence_ref=(context_ref or '')[:64])
+        return line
 
     def matches(self, gl_account=None, org_unit_ref=None, level_values=None):
         """True iff this line matches the given coordinates.
@@ -815,21 +927,11 @@ class BeastBudgetReservation(models.Model):
     # THE clearance API (Phase 4 wiring entry point)
     # ------------------------------------------------------------------
     @api.model
-    def clear_for(self, record, amount, gl_account=None, org_unit_ref=None,
-                  level_values=None, external_reference=None, attestation=None,
-                  evidence_attachment_id=None):
-        """Clear budget for ``record`` for the FULL ``amount`` — all-or-nothing,
-        no partial clearance ever (flow 9.3 / BUD-001).
-
-        Mode is configuration (``beast_budget.mode``): ``'external'`` (Day-1
-        default, D10) or ``'internal'``. BOTH modes return a ``state='cleared'``
-        reservation — the SAME outcome shape.
-        """
+    def _pre_clear_checks(self, record, company, currency):
+        """The blocking validations shared by every clearance entry point:
+        duplicate whole-record reservation, SoD, currency."""
         Error = self.env['beast.error.code']
-        company = getattr(record, 'company_id', False) or self.env.company
-        currency = company.currency_id
         reference = '%s,%s' % (record._name, record.id)
-
         # Duplicate/concurrent reservation check (blocking validation) —
         # whole-record reservations only: the per-line path guards each
         # LINE inside _clear_internal_per_line (rule 5).
@@ -849,7 +951,6 @@ class BeastBudgetReservation(models.Model):
                 required_action=_('Release the existing reservation before '
                                   'clearing again, or use it as-is.'),
                 reference=duplicate.reference)
-
         # SoD (SOD-08): the submitter of the record never clears its
         # budget — engine-driven, audit-based (su = sanctioned system path)
         if not self.env.su:
@@ -865,12 +966,32 @@ class BeastBudgetReservation(models.Model):
                 required_action=_('Align the request currency with the '
                                   'company budget currency.'),
                 reference=reference)
+
+    @api.model
+    def clear_for(self, record, amount, gl_account=None, org_unit_ref=None,
+                  level_values=None, external_reference=None, attestation=None,
+                  evidence_attachment_id=None, version=None):
+        """Clear budget for ``record`` for the FULL ``amount`` — all-or-nothing,
+        no partial clearance ever (flow 9.3 / BUD-001).
+
+        Mode is configuration (``beast_budget.mode``): ``'external'`` (Day-1
+        default, D10) or ``'internal'``. BOTH modes return a ``state='cleared'``
+        reservation — the SAME outcome shape.
+
+        ``version``: the user-selected budget version (§2.1 version-first —
+        the wizard passes it explicitly; without it the active fiscal-year
+        version must already exist).
+        """
+        company = getattr(record, 'company_id', False) or self.env.company
+        currency = company.currency_id
+        reference = '%s,%s' % (record._name, record.id)
+        self._pre_clear_checks(record, company, currency)
         mode = self._resolve_mode(record, company)
         if mode == 'internal':
             reservation = self._clear_internal(
                 record, amount, company, currency,
                 gl_account=gl_account, org_unit_ref=org_unit_ref,
-                level_values=level_values)
+                level_values=level_values, version=version)
         else:
             reservation = self._clear_external(
                 record, amount, company, currency,
@@ -993,7 +1114,8 @@ class BeastBudgetReservation(models.Model):
 
     @api.model
     def _clear_internal(self, record, amount, company, currency,
-                        gl_account=None, org_unit_ref=None, level_values=None):
+                        gl_account=None, org_unit_ref=None, level_values=None,
+                        version=None):
         Error = self.env['beast.error.code']
         reference = '%s,%s' % (record._name, record.id)
         lines = self._line_clearance_lines(record)
@@ -1003,13 +1125,14 @@ class BeastBudgetReservation(models.Model):
             # signature (wizard GL) never funds a multi-signature
             # request through one account
             return self._clear_internal_per_line(
-                record, lines, company, currency)
+                record, lines, company, currency, version=version)
         fiscal_year = str(fields.Date.context_today(self).year)
-        version = self.env['beast.budget.version'].search([
-            ('company_id', '=', company.id),
-            ('fiscal_year', '=', fiscal_year),
-            ('state', '=', 'active'),
-        ], limit=1)
+        if version is None:
+            version = self.env['beast.budget.version'].search([
+                ('company_id', '=', company.id),
+                ('fiscal_year', '=', fiscal_year),
+                ('state', '=', 'active'),
+            ], limit=1)
         if not version:
             self._create_blocking_budget_task(
                 record,
@@ -1091,18 +1214,22 @@ class BeastBudgetReservation(models.Model):
         return reservation
 
     @api.model
-    def line_clearance_preview(self, record):
+    def line_clearance_preview(self, record, version=None):
         """The DRY-RUN of the per-line clearance (S1f — the wizard's
-        visual truth): one row per signature line with its GL, its
-        exact budget line, cumulative availability and the verdict —
-        computed by the SAME resolver the clearance executes."""
+        visual truth): one row per signature line with its EFFECTIVE GL
+        (+ source), its exact budget line, cumulative availability and
+        the verdict — computed by the SAME resolver the clearance
+        executes, against the SAME (explicit, §2.1) budget version."""
         lines = self._line_clearance_lines(record)
         if not lines:
             return []
         company = getattr(record, 'company_id', False) or self.env.company
-        version = self.env['beast.budget.version'].sudo().search([
-            ('company_id', '=', company.id),
-            ('state', '=', 'active')], limit=1)
+        if version is None:
+            version = self.env['beast.budget.version'].sudo().search([
+                ('company_id', '=', company.id),
+                ('fiscal_year', '=', str(
+                    fields.Date.context_today(self).year)),
+                ('state', '=', 'active')], limit=1)
         covered = set(self.sudo().search([
             ('model_name', '=', record._name),
             ('res_id', '=', record.id),
@@ -1158,7 +1285,20 @@ class BeastBudgetReservation(models.Model):
         return rows
 
     @api.model
-    def _clear_internal_per_line(self, record, lines, company, currency):
+    def clear_lines_for(self, record, lines, version=None):
+        """§2.3 per-line action: clear/reserve a SUBSET of the record's
+        signature lines (each against its OWN exact budget line). Runs
+        the same blocking validations as ``clear_for``; the configured
+        all-or-nothing policy applies WITHIN the subset."""
+        company = getattr(record, 'company_id', False) or self.env.company
+        currency = company.currency_id
+        self._pre_clear_checks(record, company, currency)
+        return self._clear_internal_per_line(
+            record, lines, company, currency, version=version)
+
+    @api.model
+    def _clear_internal_per_line(self, record, lines, company, currency,
+                                 version=None):
         """Rule 5: EVERY line is checked and reserved independently
         against its OWN exact budget line — all-or-nothing across the
         request (any failing line aborts the whole clearance, naming
@@ -1168,11 +1308,12 @@ class BeastBudgetReservation(models.Model):
         Error = self.env['beast.error.code']
         reference = '%s,%s' % (record._name, record.id)
         fiscal_year = str(fields.Date.context_today(self).year)
-        version = self.env['beast.budget.version'].search([
-            ('company_id', '=', company.id),
-            ('fiscal_year', '=', fiscal_year),
-            ('state', '=', 'active'),
-        ], limit=1)
+        if version is None:
+            version = self.env['beast.budget.version'].search([
+                ('company_id', '=', company.id),
+                ('fiscal_year', '=', fiscal_year),
+                ('state', '=', 'active'),
+            ], limit=1)
         if not version:
             self._create_blocking_budget_task(
                 record,

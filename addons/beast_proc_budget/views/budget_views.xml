@@ -413,6 +413,11 @@
                         <field name="mode"/>
                         <field name="external_reference"
                                attrs="{'required': [('mode', '=', 'external')]}"/>
+                        <field name="company_id"/>
+                        <field name="budget_version_id"
+                               attrs="{'invisible': [('mode', '!=', 'internal')]}"
+                               options="{'no_create': True}"
+                               help="§2.1 version-first: shown and selectable among the eligible ACTIVE versions — never silently picked, never created/activated from here."/>
                     </group>
                 </group>
                 <group string="Attestation"
@@ -426,19 +431,61 @@
                            filename="evidence_filename"
                            attrs="{'required': [('evidence_required', '=', True)]}"/>
                 </group>
-                <group string="Per-line clearance (rule 5 — every line reserves against ITS budget)"
+                <group string="Per-line clearance workspace (rule 5 — every line reserves against ITS budget)"
                        attrs="{'invisible': [('has_signature_lines', '=', False)]}">
                     <field name="has_signature_lines" invisible="1"/>
-                    <field name="line_preview_html" nolabel="1"
-                           colspan="2" readonly="1" widget="html"/>
+                    <field name="line_row_ids" nolabel="1" colspan="2"
+                           readonly="0">
+                        <tree create="false" delete="false"
+                              decoration-success="state == 'ready'"
+                              decoration-danger="state == 'blocked'"
+                              decoration-info="state == 'cleared'">
+                            <field name="name"/>
+                            <field name="pool_path" optional="show"/>
+                            <field name="item_name" optional="hide"/>
+                            <field name="gl_account_id"/>
+                            <field name="gl_source"/>
+                            <field name="dims_summary" optional="show"/>
+                            <field name="budget_line_id"/>
+                            <field name="need" sum="Total"/>
+                            <field name="available"/>
+                            <field name="shortfall"/>
+                            <field name="verdict"/>
+                            <field name="state" invisible="1"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="line_res_id" invisible="1"/>
+                            <button name="action_reserve_line" type="object"
+                                    string="Reserve" icon="fa-lock"
+                                    attrs="{'invisible': [('state', '!=', 'ready')]}"
+                                    help="§2.3: confirm the exact line and create THIS line's reservation."/>
+                            <button name="action_correct_gl" type="object"
+                                    string="Correct GL" icon="fa-pencil"
+                                    groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                                    attrs="{'invisible': [('state', '=', 'cleared')]}"
+                                    help="Governed PER-LINE correction: mandatory reason; only this line changes; old/inherited/new audited; dimensions and budget identity re-resolve immediately."/>
+                            <button name="action_correct_dimensions" type="object"
+                                    string="Correct Dims" icon="fa-sliders"
+                                    attrs="{'invisible': [('state', '=', 'cleared')]}"
+                                    help="Governed dimension correction with mandatory reason and immediate re-resolution."/>
+                            <button name="action_create_destination" type="object"
+                                    string="Create Line" icon="fa-plus"
+                                    groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                                    attrs="{'invisible': ['|', ('state', '=', 'cleared'), ('budget_line_id', '!=', False)]}"
+                                    help="§2.4: governed ZERO-balance destination materialization (signature correct, line missing) — value then moves only through a governed transfer."/>
+                            <button name="action_transfer_line" type="object"
+                                    string="Transfer" icon="fa-exchange"
+                                    attrs="{'invisible': [('state', '=', 'cleared')]}"
+                                    help="Fund THIS line's fixed destination from a valid source — the PR amount never manufactures budget; a different budget line is a SOURCE, never an alternative destination."/>
+                        </tree>
+                    </field>
                     <div colspan="2" class="text-muted">
                         Clear Full Amount runs EVERY line against its own
                         budget line — one reservation per line, atomic
-                        across the request. Each line resolves its own
-                        EFFECTIVE GL automatically (explicit → catalogue
-                        item → L1 domain default); a blocked line names
-                        itself and its remedy (per-line correction /
-                        same-GL transfer). There is no bulk "apply one GL
+                        across the request (the configured all-or-nothing
+                        policy). Each line resolves its own EFFECTIVE GL
+                        automatically (explicit → catalogue item → L1
+                        domain default); a blocked line carries its direct
+                        remedy on the row. There is no bulk "apply one GL
                         to all lines" — one GL never stamps a
                         heterogeneous request.
                     </div>
@@ -535,6 +582,41 @@
         <field name="res_model">beast.budget.clear.wizard</field>
         <field name="view_mode">form</field>
         <field name="target">new</field>
+    </record>
+
+    <!-- Governed PER-LINE GL correction (handoff §1.3) — the bulk
+         write-back's replacement: one line, mandatory reason, full audit,
+         immediate re-resolution. -->
+    <record id="view_beast_budget_gl_correct_wizard_form" model="ir.ui.view">
+        <field name="name">beast.budget.gl.correct.wizard.form</field>
+        <field name="model">beast.budget.gl.correct.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <div class="alert alert-info" role="alert">
+                    Governed correction: ONLY this line changes. The old
+                    value, the inherited/resolved value, the new value,
+                    your reason, user and timestamp are audited; the
+                    line's dimensions and exact budget identity re-resolve
+                    immediately. Sibling lines are never touched.
+                </div>
+                <group>
+                    <field name="clear_wizard_id" invisible="1"/>
+                    <field name="line_model" invisible="1"/>
+                    <field name="line_res_id" invisible="1"/>
+                    <field name="line_label"/>
+                    <field name="current_gl_id"/>
+                    <field name="new_gl_account_id"/>
+                    <field name="reason"
+                           placeholder="Why this line books to a different GL — mandatory, audited."/>
+                </group>
+                <footer>
+                    <button name="action_apply" type="object"
+                            string="Apply Correction" class="btn-primary"/>
+                    <button string="Cancel" class="btn-secondary"
+                            special="cancel"/>
+                </footer>
+            </form>
+        </field>
     </record>
 
     <!-- ============ Menu ============ -->
