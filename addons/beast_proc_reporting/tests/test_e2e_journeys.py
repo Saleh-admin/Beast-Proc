@@ -92,14 +92,34 @@ class E2EBase(TransactionCase):
         self.aa = env['account.analytic.account'].create({'name': 'E2E-AA', 'code': 'E2E'})
 
     # ------------------------------------------------------------------
+    def _ready_pool(self):
+        env = self.env
+        pool = env['beast.spend.pool'].sudo().search(
+            [('code', '=', 'E2EJ-DOM')], limit=1)
+        if not pool:
+            gl = env['account.account'].sudo().create({
+                'code': 'E2EJGL', 'name': 'E2EJ GL',
+                'user_type_id': env.ref(
+                    'account.data_account_type_expenses').id,
+                'company_id': env.company.id})
+            product = env['product.product'].sudo().create(
+                {'name': 'E2EJ Fallback', 'type': 'service'})
+            pool = env['beast.spend.pool'].sudo().create({
+                'code': 'E2EJ-DOM', 'name': 'E2EJ Domain',
+                'level': 'domain', 'fallback_product_id': product.id,
+                'default_gl_account_id': gl.id})
+        return pool
+
     def _make_pr(self, amount=50000.0, lines=1):
         env = self.env
+        pool = self._ready_pool()
         pr = env['beast.proc.request'].with_user(self.requester).create({
             'context_type': 'corporate',
             'org_unit_ref': 'E2E-BU',
             'need_date': fields_date_in(env, 60),
             'line_ids': [(0, 0, {
                 'catalogue_item_id': self.item.id,
+                'spend_pool_id': pool.id,
                 'name': 'E2E line %d' % i,
                 'quantity': 1.0,
                 'uom_id': self.item.uom_id.id or env.ref('uom.product_uom_unit').id,

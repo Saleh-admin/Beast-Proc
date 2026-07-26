@@ -1463,12 +1463,13 @@ class BeastProcRequest(models.Model):
             # event-context requests carry the event as their org key
             self.write({'org_unit_ref': self.event_ref})
 
-        # 2a. R1 classification-first intake (feature/migration boundary,
-        #     handoff §8.2): once switched on, every line classifies and
-        #     its L1 domain is financially ready. OFF by default so legacy
-        #     header-only requests keep submitting until the R1 rollout.
+        # 2a. Classification-first intake — TOTAL_AGREED non-negotiable
+        #     rule 2 (P0.2, supersedes the R1 rollout boundary): every
+        #     line classifies and its L1 domain is financially ready.
+        #     ON by default; a deployment still mid-migration switches
+        #     the param off explicitly.
         if self.env['ir.config_parameter'].sudo().get_param(
-                'beast_pr.line_classification_required', 'False') \
+                'beast_pr.line_classification_required', 'True') \
                 in ('True', 'true', '1'):
             self.line_ids._assert_line_classified()
 

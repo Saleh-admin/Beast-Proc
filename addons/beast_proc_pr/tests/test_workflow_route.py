@@ -51,12 +51,24 @@ class TestWorkflowRoute(TransactionCase):
             'beast_proc_catalogue.catalogue_item_sample_laptop')
         from datetime import timedelta
         from odoo import fields
+        gl = self.env['account.account'].create({
+            'code': 'WRGL01', 'name': 'WR GL',
+            'user_type_id': self.env.ref(
+                'account.data_account_type_expenses').id,
+            'company_id': self.env.company.id})
+        product = self.env['product.product'].create(
+            {'name': 'WR Fallback', 'type': 'service'})
+        pool = self.env['beast.spend.pool'].create({
+            'code': 'WR-DOM', 'name': 'WR Domain', 'level': 'domain',
+            'fallback_product_id': product.id,
+            'default_gl_account_id': gl.id})
         pr = self.env['beast.proc.request'].create({
             'context_type': 'corporate', 'org_unit_ref': 'BU-WR',
             'need_date': fields.Date.context_today(self.env.user)
             + timedelta(days=30),
             'line_ids': [(0, 0, {
                 'catalogue_item_id': item.id, 'name': item.name,
+                'spend_pool_id': pool.id,
                 'quantity': 1.0, 'uom_id': item.uom_id.id,
                 'price_estimate': 5000.0,
                 'analytic_account_ids_level_1': self.env[

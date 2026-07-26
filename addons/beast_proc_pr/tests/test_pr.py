@@ -51,10 +51,22 @@ class TestPrSubmission(TransactionCase):
             'analytic_group_type_id_1': self.gtype.id,
             'analytic_group_type_id_2': self.gtype.id,
             'analytic_group_type_id_3': self.gtype.id})
+        # P0.2 (rule 2): every line classifies against a financially
+        # READY domain (default GL + fallback product)
+        self.pool_product = self.env['product.product'].create(
+            {'name': 'PRT Fallback Service', 'type': 'service'})
+        self.pool_domain = self.env['beast.spend.pool'].create({
+            'code': 'PRT-DOM', 'name': 'PRT Domain', 'level': 'domain',
+            'fallback_product_id': self.pool_product.id,
+            'default_gl_account_id': self.gl.id})
+        self.pool = self.env['beast.spend.pool'].create({
+            'code': 'PRT-CAT', 'name': 'PRT Category',
+            'level': 'category', 'parent_id': self.pool_domain.id})
 
     def _line_vals(self, item=None, **kw):
         vals = {
             'catalogue_item_id': (item or self.laptop).id,
+            'spend_pool_id': self.pool.id,
             'name': (item or self.laptop).name,
             'quantity': 2.0,
             'uom_id': (item or self.laptop).uom_id.id,
