@@ -376,8 +376,17 @@ class BeastSourcingCase(models.Model):
         return result
 
     def _pr_categories(self):
+        """The assessment categories of THIS execution package (§6): a
+        line-scoped case assesses its own lines' categories; a legacy
+        un-scoped case keeps the whole PR."""
         self.ensure_one()
-        return self._categories_of(self.pr_id)
+        seen, result = set(), []
+        for line in self.package_lines():
+            cat = line.catalogue_item_id.category or False
+            if cat and cat not in seen:
+                seen.add(cat)
+                result.append(cat)
+        return result
 
     def _pr_category(self):
         """First assessment category (legacy single-category callers)."""
@@ -517,6 +526,22 @@ class BeastSourcingCase(models.Model):
             return self._count_qualified_vendors(False)
         return min(self._count_qualified_vendors(c) for c in categories)
 
+    def _package_has_item_coverage(self):
+        """True when at least one of THIS package's lines resolves live
+        item-level framework coverage (the §6 grouping signal)."""
+        self.ensure_one()
+        Coverage = self.env['beast.framework.coverage']
+        pr = self.pr_id
+        for line in self.package_lines():
+            if not line.catalogue_item_id:
+                continue
+            cov_line, _reasons = Coverage.resolve_item_coverage(
+                line.catalogue_item_id, company=pr.company_id,
+                qty=line.quantity, event=pr.event_id)
+            if cov_line:
+                return True
+        return False
+
     def _best_framework(self, categories, company, amount):
         """The BEST active coverage covering EVERY category of the PR (not
         the first match): ranked by remaining headroom, then latest expiry,
@@ -613,9 +638,17 @@ class BeastSourcingCase(models.Model):
                 'and a framework must cover ALL of them.') % cats_label)
 
         # a. Framework coverage first (framework priority, Ticket 9.4
-        #    step 3) — the BEST covering framework, not the first match
+        #    step 3) — the BEST covering framework, not the first match.
+        #    Package-true (§6): with NO assessment categories the step
+        #    engages only when THIS package's lines actually resolve
+        #    item-level coverage — an open-ended framework never
+        #    vacuously claims a package with nothing it covers.
         matched_fw, fw_candidates = self._best_framework(
             categories, pr.company_id, amount)
+        if matched_fw and not categories \
+                and not self._package_has_item_coverage():
+            matched_fw, fw_candidates = (
+                self.env['beast.framework.coverage'], 0)
         if matched_fw:
             recommended = 'framework_calloff'
             basis_lines.append(_(

@@ -303,3 +303,48 @@ class TestTransferPendingChip(TestExecutionPackages):
         transfer.action_cancel()
         self.line_c.invalidate_cache()
         self.assertEqual(self.line_c.exact_budget_status, 'short')
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestPackageRouteScoping(TestExecutionPackages):
+    """§6: route assessment judges the PACKAGE — an open-ended framework
+    never vacuously claims a package none of whose lines it covers."""
+
+    def _framework(self, item=None):
+        env = self.env
+        partner = env['res.partner'].create(
+            {'name': 'RS Vendor', 'vat': '300000000000092'})
+        vendor = env['beast.vendor.profile'].sudo().create(
+            {'partner_id': partner.id,
+             'qualification_status': 'qualified'})
+        today = fields.Date.context_today(env['res.users'])
+        vals = {
+            'name': 'RS MSA', 'vendor_profile_id': vendor.id,
+            'date_from': fields.Date.subtract(today, days=1),
+            'date_to': fields.Date.add(today, days=30),
+            'ceiling_amount': 100000.0}
+        if item is not None:
+            vals['item_line_ids'] = [(0, 0, {
+                'catalogue_item_id': item.id, 'unit_price': 10.0})]
+        coverage = env['beast.framework.coverage'].create(vals)
+        coverage.action_activate()
+        return coverage
+
+    def test_uncovered_package_is_not_calloff_recommended(self):
+        item = self.env['beast.catalogue.item'].sudo().create(
+            {'name': 'RS Radios'})
+        self._framework(item=item)
+        # the package's lines carry NO items → the framework must not
+        # vacuously claim it
+        pkg = self.Case.create({
+            'pr_id': self.pr.id,
+            'line_ids': [(6, 0, (self.line_a + self.line_b).ids)]})
+        pkg.action_assess_route()
+        self.assertNotEqual(pkg.recommended_route, 'framework_calloff')
+        # the covered line's package still recommends the call-off
+        self.line_c.write({'catalogue_item_id': item.id})
+        pkg2 = self.Case.create({
+            'pr_id': self.pr.id,
+            'line_ids': [(6, 0, self.line_c.ids)]})
+        pkg2.action_assess_route()
+        self.assertEqual(pkg2.recommended_route, 'framework_calloff')
