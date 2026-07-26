@@ -9,6 +9,14 @@
         <field name="inherit_id" ref="beast_proc_pr.view_beast_proc_request_form"/>
         <field name="priority">90</field>
         <field name="arch" type="xml">
+            <!-- §4.4 cart truth: MSA coverage + resolved route per line -->
+            <xpath expr="//field[@name='line_ids']/tree/field[@name='exact_budget_status']"
+                   position="after">
+                <field name="msa_status" widget="badge" optional="show"
+                       decoration-success="msa_status == 'covered'"
+                       decoration-info="msa_status == 'uncovered'"/>
+                <field name="line_route" optional="show"/>
+            </xpath>
             <xpath expr="//page[@name='page_approvals']" position="after">
                 <page string="Sourcing" name="page_sourcing"
                       attrs="{'invisible': ['|', ('sourcing_case_id', '=', False), ('execution_package_count', '&gt;', 1)]}">

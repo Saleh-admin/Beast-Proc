@@ -460,3 +460,57 @@ class BeastBudgetReservation(models.Model):
         self.env['beast.budget.allocation']._sync_from_reservations(
             self, 'released')
         return res
+
+
+class BeastProcRequestLineBudgetStatus(models.Model):
+    """§4.4 cart truth: every requirement line carries its EXACT budget
+    status live — the same schema-driven identity the clearance uses
+    (S1 resolve_exact), never a score."""
+    _inherit = 'beast.proc.request.line'
+
+    exact_budget_status = fields.Selection([
+        ('unchecked', 'No active budget version'),
+        ('incomplete', 'Signature incomplete'),
+        ('missing', 'No budget line'),
+        ('short', 'Budget short'),
+        ('matched', 'Budget matched'),
+    ], compute='_compute_exact_budget_status', string='Budget',
+        help="The line's exact-budget identity check (§7.3): the "
+             "signature (GL + budget-keyed dimensions) either resolves "
+             "its ONE budget line — sufficient or short — or the line "
+             "needs dimension completion / a same-GL transfer. Resolved "
+             "sudo for DISPLAY only; amounts stay behind FP&A ACLs.")
+
+    @api.depends('gl_account_id', 'quantity', 'price_estimate',
+                 'request_id.company_id')
+    def _compute_exact_budget_status(self):
+        Version = self.env['beast.budget.version'].sudo()
+        Line = self.env['beast.budget.line'].sudo()
+        versions = {}
+        for line in self:
+            company = line.request_id.company_id or self.env.company
+            if company.id not in versions:
+                versions[company.id] = Version.search([
+                    ('company_id', '=', company.id),
+                    ('state', '=', 'active')], limit=1)
+            version = versions[company.id]
+            if not version:
+                line.exact_budget_status = 'unchecked'
+                continue
+            if not line.gl_account_id:
+                line.exact_budget_status = 'incomplete'
+                continue
+            level_values = {}
+            for level in Line._get_key_levels():
+                field = 'analytic_account_ids_level_%d' % level
+                if field in line._fields and line[field]:
+                    level_values[level] = line[field]
+            exact, _why = Line.resolve_exact(
+                version, gl_account=line.gl_account_id,
+                level_values=level_values or None)
+            if exact is None:
+                line.exact_budget_status = 'missing'
+            elif exact.available_amount >= (line.subtotal or 0.0):
+                line.exact_budget_status = 'matched'
+            else:
+                line.exact_budget_status = 'short'

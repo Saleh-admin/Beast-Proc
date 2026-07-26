@@ -1056,3 +1056,50 @@ class BeastProcRequestLinePackage(models.Model):
         help="The sourcing/execution package this line executes under "
              "(§6). Empty on legacy single-package requests — the PR's "
              "one un-scoped case covers every line.")
+
+
+class BeastProcRequestLineCartStatus(models.Model):
+    """§4.4 cart truth (sourcing half): MSA coverage and the resolved
+    route travel WITH the line."""
+    _inherit = 'beast.proc.request.line'
+
+    msa_status = fields.Selection([
+        ('covered', 'MSA covered'),
+        ('uncovered', 'No coverage'),
+        ('na', 'Not applicable'),
+    ], compute='_compute_msa_status', string='MSA',
+        help="Live framework-coverage resolution for the line's "
+             "catalogue item (§4.5): covered lines execute as call-offs.")
+    line_route = fields.Selection(
+        ROUTES, compute='_compute_line_route', string='Route',
+        help="The route of this line's execution package — selected, "
+             "else recommended (§4.4/§6).")
+
+    @api.depends('catalogue_item_id', 'quantity',
+                 'request_id.company_id', 'request_id.event_id')
+    def _compute_msa_status(self):
+        Coverage = self.env['beast.framework.coverage'].sudo()
+        for line in self:
+            if not line.catalogue_item_id:
+                line.msa_status = 'na'
+                continue
+            pr = line.request_id
+            cov_line, _reasons = Coverage.resolve_item_coverage(
+                line.catalogue_item_id,
+                company=pr.company_id or self.env.company,
+                qty=line.quantity, event=pr.event_id)
+            line.msa_status = 'covered' if cov_line else 'uncovered'
+
+    @api.depends('sourcing_case_id.selected_route',
+                 'sourcing_case_id.recommended_route')
+    def _compute_line_route(self):
+        Case = self.env['beast.sourcing.case'].sudo()
+        for line in self:
+            case = line.sourcing_case_id
+            if not case and line.request_id.id:
+                # legacy whole-PR case covers every line
+                case = Case.search([
+                    ('pr_id', '=', line.request_id.id),
+                    ('line_ids', '=', False)], limit=1)
+            line.line_route = case and (
+                case.selected_route or case.recommended_route) or False

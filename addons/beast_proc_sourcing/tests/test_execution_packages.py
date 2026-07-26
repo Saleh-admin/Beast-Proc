@@ -186,3 +186,75 @@ class TestPackageLineage(TestExecutionPackages):
         self.assertEqual(self.pr.execution_package_count, 1)
         self.assertIn('(whole PR)', legacy.line_summary)
         self.assertIn('Package line A', legacy.line_summary)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestCartLineStatus(TestExecutionPackages):
+    """P1-a (§4.4): the cart's line-level truth — exact-budget status,
+    MSA coverage and the resolved route on every requirement line."""
+
+    def test_exact_budget_status_states(self):
+        env = self.env
+        gl = env['account.account'].create({
+            'code': 'CART01', 'name': 'Cart GL',
+            'user_type_id': env.ref(
+                'account.data_account_type_expenses').id,
+            'company_id': env.company.id})
+        # (an 'unchecked' pre-state is landscape-dependent — beast_test
+        # carries a persisted active version, so it is not asserted)
+        version = env['beast.budget.version'].create({
+            'code': 'V-CART', 'name': 'Cart FY',
+            'fiscal_year': str(fields.Date.today().year),
+            'company_id': env.company.id,
+            'line_ids': [(0, 0, {'gl_account_id': gl.id,
+                                 'amount': 250.0})]})
+        version.action_activate()
+        (self.line_a + self.line_b + self.line_c).invalidate_cache()
+        # no GL on the line → signature incomplete
+        self.assertEqual(self.line_a.exact_budget_status, 'incomplete')
+        # GL set: line A (200) fits within 250 → matched
+        self.line_a.write({'gl_account_id': gl.id})
+        self.assertEqual(self.line_a.exact_budget_status, 'matched')
+        # line C (500) exceeds the 250 available → short
+        self.line_c.write({'gl_account_id': gl.id})
+        self.assertEqual(self.line_c.exact_budget_status, 'short')
+        # a different GL carries no budget line at all → missing
+        other_gl = env['account.account'].create({
+            'code': 'CART02', 'name': 'Cart GL 2',
+            'user_type_id': gl.user_type_id.id,
+            'company_id': env.company.id})
+        self.line_b.write({'gl_account_id': other_gl.id})
+        self.assertEqual(self.line_b.exact_budget_status, 'missing')
+
+    def test_msa_and_route_chips(self):
+        env = self.env
+        # free-text line: MSA not applicable
+        self.assertEqual(self.line_a.msa_status, 'na')
+        # covered catalogue item
+        item = env['beast.catalogue.item'].sudo().create(
+            {'name': 'Cart Crew'})
+        partner = env['res.partner'].create(
+            {'name': 'Cart Vendor', 'vat': '300000000000005'})
+        vendor = env['beast.vendor.profile'].sudo().create(
+            {'partner_id': partner.id,
+             'qualification_status': 'qualified'})
+        today = fields.Date.context_today(env['res.users'])
+        coverage = env['beast.framework.coverage'].create({
+            'name': 'Cart MSA', 'vendor_profile_id': vendor.id,
+            'date_from': fields.Date.subtract(today, days=1),
+            'date_to': fields.Date.add(today, days=30),
+            'ceiling_amount': 10000.0,
+            'item_line_ids': [(0, 0, {
+                'catalogue_item_id': item.id, 'unit_price': 10.0})]})
+        coverage.action_activate()
+        self.line_b.write({'catalogue_item_id': item.id})
+        self.assertEqual(self.line_b.msa_status, 'covered')
+        # route: the legacy whole-PR case backs every line
+        case = self.Case.create({'pr_id': self.pr.id})
+        case.sudo().write({'recommended_route': 'rfq'})
+        self.assertEqual(self.line_a.line_route, 'rfq')
+        # a scoped package's own selection wins for its lines
+        case.write({'line_ids': [(6, 0, self.line_c.ids)],
+                    'selected_route': 'tender'})
+        self.line_c.invalidate_cache()
+        self.assertEqual(self.line_c.line_route, 'tender')

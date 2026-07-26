@@ -313,6 +313,11 @@
                                     <field name="line_need_date" optional="show"/>
                                     <field name="delivery_location" optional="hide"/>
                                     <field name="subtotal" sum="Total"/>
+                                    <field name="exact_budget_status" widget="badge"
+                                           optional="show"
+                                           decoration-success="exact_budget_status == 'matched'"
+                                           decoration-warning="exact_budget_status == 'short'"
+                                           decoration-danger="exact_budget_status in ('missing', 'incomplete')"/>
                                     <field name="needs_cataloguing"
                                            string="To Catalogue" widget="boolean"
                                            optional="show"/>
