@@ -11,6 +11,20 @@ from datetime import date
 
 from odoo import fields, models
 
+#: §10.3 (TOTAL_AGREED): the six responsibility states — only
+#: MDLBEAST-provided (and subcontracted-on-our-account) resources enter
+#: MDLBEAST operational cost; supplier-provided/included stay zero
+#: (never double-counted); unresolved blocks completion.
+RESPONSIBILITIES = [
+    ('mdlbeast', 'MDLBEAST-provided'),
+    ('vendor_included', 'Included in supplier commercial price'),
+    ('vendor_separate', 'Supplier-provided'),
+    ('subcontracted', 'Third-party / subcontracted'),
+    ('excluded', 'Excluded from scope'),
+    ('not_required', 'Not applicable'),
+    ('unsure', 'Unresolved'),
+]
+
 
 class BeastEstimationDriver(models.Model):
     _name = 'beast.estimation.driver'
@@ -40,6 +54,61 @@ class BeastEstimationDriver(models.Model):
         help="Table column holding the end date (column_pair mode).")
     days_fixed = fields.Float()
     active = fields.Boolean(default=True)
+    # §10.3 responsibility-aware derivation (P2.2 — retires the
+    # hardcoded 'mdlbeast'): resolution order is row column → section
+    # gate answer → this configured default.
+    responsibility = fields.Selection(
+        RESPONSIBILITIES, default='mdlbeast', required=True,
+        string='Default Responsibility',
+        help="Who provides the derived resource when neither a row "
+             "column nor the section's responsibility gate says "
+             "otherwise. Only MDLBEAST-provided / subcontracted lines "
+             "carry internal cost.")
+    responsibility_column_hint = fields.Char(
+        help="Optional: substring of a table COLUMN whose row value "
+             "states the responsibility (e.g. 'Responsibility'). "
+             "Values containing 'beast' resolve MDLBEAST; 'includ' "
+             "resolves included-in-price; 'vendor'/'supplier' resolve "
+             "supplier-provided; anything else is UNRESOLVED and "
+             "blocks completion.")
+    responsibility_gate_hint = fields.Char(
+        help="Optional: substring of a yes/no question in the SAME "
+             "section whose answer decides responsibility (e.g. 'Will "
+             "the Supplier provide'): yes = supplier-provided, "
+             "no = MDLBEAST, unsure = unresolved.")
+
+    def resolve_responsibility(self, response, row=None):
+        """§10.3: the derived line's responsibility — row column first,
+        then the section gate answer, then the configured default."""
+        self.ensure_one()
+        hint = (self.responsibility_column_hint or '').strip().lower()
+        if hint and row:
+            column = next((c for c in row if hint in c.lower()), None)
+            if column:
+                value = (row.get(column) or '').strip().lower()
+                if not value:
+                    return 'unsure'
+                if 'beast' in value:
+                    return 'mdlbeast'
+                if 'includ' in value:
+                    return 'vendor_included'
+                if 'vendor' in value or 'supplier' in value:
+                    return 'vendor_separate'
+                return 'unsure'
+        gate = (self.responsibility_gate_hint or '').strip().lower()
+        if gate and response:
+            answer = response.answer_ids.filtered(
+                lambda a: a.question_id.section_id.code
+                == self.section_code
+                and gate in (a.question_id.name or '').lower())[:1]
+            if answer:
+                value = (answer.value_text or '').strip().lower()
+                if value == 'yes':
+                    return 'vendor_separate'
+                if value == 'no':
+                    return 'mdlbeast'
+                return 'unsure'
+        return self.responsibility
 
     # ------------------------------------------------------------------
     def _days_for(self, row, event):

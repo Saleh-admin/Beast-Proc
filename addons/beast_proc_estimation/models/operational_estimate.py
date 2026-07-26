@@ -17,14 +17,7 @@ from odoo.addons.beast_proc_tender.models.addendum_typed import (
     OWNER_TEAMS,
 )
 
-RESPONSIBILITIES = [
-    ('mdlbeast', 'MDLBEAST-provided'),
-    ('vendor_included', 'Vendor-provided and included'),
-    ('vendor_separate', 'Vendor-provided and separately priced'),
-    ('subcontracted', 'Third-party / subcontracted'),
-    ('not_required', 'Not required'),
-    ('unsure', 'Unsure'),
-]
+from .estimation_driver import RESPONSIBILITIES  # noqa: F401 — §10.3
 
 SECTION_STATUSES = [
     ('no_cost', 'No cost impact'),
@@ -158,12 +151,12 @@ class BeastOperationalEstimate(models.Model):
                                    'clarification',
                                    _('count %g; %s') % (count,
                                                         day_trace),
-                                   row_rec)
+                                   row_rec, row=row)
                     continue
                 self._add_line(driver, answer, count, days, None,
                                _('%g × %s') % (count, day_trace or
                                                _('1 (no day factor)')),
-                               row_rec)
+                               row_rec, row=row)
         elif question.answer_type == 'number':
             if hint not in (question.name or '').lower():
                 return
@@ -181,14 +174,25 @@ class BeastOperationalEstimate(models.Model):
                                            or _('1 (no day factor)')))
 
     def _add_line(self, driver, answer, count, days, force_status,
-                  qty_trace, row_rec=None):
+                  qty_trace, row_rec=None, row=None):
         self.ensure_one()
         quantity = count * days
+        # §10.3 responsibility-aware derivation (P2.2): row column →
+        # section gate answer → the driver's configured default. An
+        # UNRESOLVED responsibility is a clarification — it blocks
+        # finalization, never guesses; supplier-provided/included lines
+        # derive at ZERO internal cost (no double counting) but a rate
+        # gap on them never blocks.
+        responsibility = driver.resolve_responsibility(
+            self.response_id, row=row)
         rate, rate_line = self.env['beast.event.pricelist'].rate_for(
             self.event_id, driver.resource_id,
             pricelist=self._frozen_pricelist())
-        status = force_status or ('missing_rate' if rate is None
-                                  else 'proposed')
+        internal = responsibility in ('mdlbeast', 'subcontracted')
+        status = force_status or (
+            'clarification' if responsibility == 'unsure'
+            else 'missing_rate' if rate is None and internal
+            else 'proposed')
         self.env['beast.estimate.line'].create({
             'estimate_id': self.id,
             'section_code': driver.section_code,
@@ -197,11 +201,13 @@ class BeastOperationalEstimate(models.Model):
             'source_answer_id': answer.id,
             'source_row_id': row_rec.id if row_rec else False,
             'requirement': answer.question_id.name,
-            'qty_trace': qty_trace,
+            'qty_trace': qty_trace + (
+                responsibility == 'unsure'
+                and _(' — responsibility UNRESOLVED') or ''),
             'quantity': quantity,
             'rate': rate or 0.0,
             'rate_line_id': rate_line.id or False,
-            'responsibility': 'mdlbeast',
+            'responsibility': responsibility,
             'status': status,
         })
 
@@ -271,6 +277,24 @@ class BeastOperationalEstimate(models.Model):
         missing internal rate (spec §5, acceptance #9)."""
         for rec in self:
             rec._assert_editable()
+            # §10.3 / P2.2.3: unresolved responsibility blocks completion
+            unresolved = rec.line_ids.filtered(
+                lambda l: l.responsibility == 'unsure')
+            if unresolved:
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('%d line(s) carry UNRESOLVED responsibility '
+                             '— who provides decides whether the cost is '
+                             'internal at all: %s')
+                    % (len(unresolved), '; '.join(
+                        (u.requirement or u.resource_id.display_name
+                         or '?') for u in unresolved[:8])),
+                    required_action=_('Set each line to MDLBEAST-provided'
+                                      ', supplier-provided, included, '
+                                      'excluded or not applicable, then '
+                                      'finalize.'),
+                    owner=_('Estimating Teams'),
+                    reference=rec.display_name)
             blockers = rec.line_ids.filtered(
                 lambda l: l.status in ('clarification', 'missing_rate'))
             if blockers:
@@ -302,14 +326,21 @@ class BeastOperationalEstimate(models.Model):
             rec.write({'state': 'finalized',
                        'finalized_by_id': self.env.uid,
                        'finalized_at': fields.Datetime.now()})
+            supplier_side = rec.line_ids.filtered(
+                lambda l: l.responsibility in ('vendor_included',
+                                               'vendor_separate'))
             self.env['beast.audit.event'].log(
                 rec._name, rec.id, 'EST-FINALIZE',
                 new_value='%.2f' % rec.total_estimate,
                 reason=_('Internal operational estimate finalized: '
                          '%s %.2f over %d line(s) — every line traces '
-                         'to its vendor requirement and rate source.')
+                         'to its vendor requirement and rate source; '
+                         '%d supplier-provided/included line(s) carry '
+                         'ZERO internal cost (§10.3 — never '
+                         'double-counted against the commercial '
+                         'price).')
                 % (rec.currency_id.name, rec.total_estimate,
-                   len(rec.line_ids)))
+                   len(rec.line_ids), len(supplier_side)))
         return True
 
 

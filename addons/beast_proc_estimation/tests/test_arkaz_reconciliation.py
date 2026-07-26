@@ -245,3 +245,84 @@ class TestArkazReconciliation(TransactionCase):
         card = estimate.section_ids.filtered(
             lambda s: s.section_code == 'storage')
         self.assertEqual(card.status, 'clarification')
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestResponsibilityAwareEstimation(TestArkazReconciliation):
+    """P2.2 / §10.3 — responsibility-aware derivation: the hardcoded
+    'mdlbeast' is retired; supplier-provided derives at zero internal
+    cost; unresolved responsibility blocks finalization."""
+
+    def _radio_driver(self):
+        return self.env['beast.estimation.driver'].search(
+            [('question_hint', '=', 'Radio Quantity')], limit=1)
+
+    def test_gate_answer_drives_responsibility(self):
+        """The section's 'Will the Supplier provide...' gate decides:
+        'no' keeps MDLBEAST cost; 'yes' derives supplier-provided at
+        ZERO internal cost (never double-counted)."""
+        driver = self._radio_driver()
+        driver.write({
+            'responsibility_gate_hint': 'will the supplier provide'})
+        self.pricelist.action_approve()
+        estimate = self.env['beast.operational.estimate']\
+            .get_or_create_for(self.response)
+        estimate.action_derive()
+        radio = estimate.line_ids.filtered(
+            lambda l: l.resource_id == self.res_radio)
+        # fixture answered 'no' → MDLBEAST provides, cost counts
+        self.assertEqual(radio.responsibility, 'mdlbeast')
+        self.assertGreater(radio.amount, 0.0)
+        # flip to 'yes' → supplier provides, zero internal cost
+        onsite = self.addendum.section_ids.filtered(
+            lambda s: s.code == 'onsite')
+        gate = onsite.question_typed_ids.filtered(
+            lambda q: 'Will the Supplier provide' in q.name)
+        self.response.save_answers({gate.id: 'yes'})
+        estimate.action_derive()
+        radio = estimate.line_ids.filtered(
+            lambda l: l.resource_id == self.res_radio)
+        self.assertEqual(radio.responsibility, 'vendor_separate')
+        self.assertEqual(radio.amount, 0.0)
+        # a supplier-provided line never blocks on a missing rate
+        self.assertNotEqual(radio.status, 'missing_rate')
+
+    def test_unresolved_responsibility_blocks_finalize(self):
+        driver = self._radio_driver()
+        driver.write({
+            'responsibility_gate_hint': 'will the supplier provide'})
+        onsite = self.addendum.section_ids.filtered(
+            lambda s: s.code == 'onsite')
+        gate = onsite.question_typed_ids.filtered(
+            lambda q: 'Will the Supplier provide' in q.name)
+        self.response.save_answers({gate.id: 'unsure'})
+        self.pricelist.action_approve()
+        estimate = self.env['beast.operational.estimate']\
+            .get_or_create_for(self.response)
+        estimate.action_derive()
+        radio = estimate.line_ids.filtered(
+            lambda l: l.resource_id == self.res_radio)
+        self.assertEqual(radio.responsibility, 'unsure')
+        self.assertEqual(radio.status, 'clarification')
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            estimate.action_finalize()
+        self.assertIn('UNRESOLVED', str(ctx.exception))
+
+    def test_row_column_hint_resolution(self):
+        driver = self._radio_driver()
+        driver.write({'responsibility_column_hint': 'responsibility'})
+        resolve = driver.resolve_responsibility
+        self.assertEqual(
+            resolve(None, row={'Responsibility': 'Vendor provides'}),
+            'vendor_separate')
+        self.assertEqual(
+            resolve(None, row={'Responsibility': 'MDLBEAST'}),
+            'mdlbeast')
+        self.assertEqual(
+            resolve(None, row={'Responsibility': 'Included in price'}),
+            'vendor_included')
+        self.assertEqual(
+            resolve(None, row={'Responsibility': ''}), 'unsure')
+        self.assertEqual(
+            resolve(None, row={'Other column': 'x'}), 'mdlbeast')
