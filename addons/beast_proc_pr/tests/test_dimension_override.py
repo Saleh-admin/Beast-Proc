@@ -57,6 +57,48 @@ class TestDimensionOverride(TransactionCase):
         with self.assertRaises(BeastProcError), self.env.cr.savepoint():
             self._wizard(self.plain).action_apply()
 
+    def test_override_passes_the_post_submission_freeze(self):
+        """User-caught on PR/26/00293: the governed override IS the
+        sanctioned post-submission correction (handoff §2.3/§4) — the
+        version-preservation freeze admits it through its own audited
+        escape, the write runs as the REAL user, and the signature
+        re-resolves immediately. Ungoverned writes stay frozen."""
+        self.pr.with_context(beast_workflow_engine=True).write(
+            {'state': 'business_review'})
+        # ungoverned direct write: still frozen
+        with self.assertRaises(BeastProcError), self.env.cr.savepoint():
+            self.line.with_user(self.overrider).write(
+                {self.dim.field_name: self.acc_new.id})
+        # the governed override passes and re-resolves
+        self._wizard(self.overrider).action_apply()
+        self.assertEqual(self.line[self.dim.field_name], self.acc_new)
+        audit = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', 'beast.proc.request'),
+            ('res_id', '=', self.pr.id),
+            ('action_code', '=', 'PR-DIM-CORRECT')], limit=1)
+        self.assertTrue(audit)
+        self.assertIn('Correcting mis-code', audit.reason)
+        self.assertIn('FD Overrider', audit.reason)   # the REAL user
+
+    def test_override_returns_to_the_clearance_workspace(self):
+        """Opened from the workspace, applying the override lands back on
+        the SAVED workspace with rows re-resolved."""
+        self.pr.with_context(beast_workflow_engine=True).write(
+            {'state': 'budget_check'})
+        action = self.env['beast.budget.clear.wizard'].open_for(self.pr)
+        workspace = self.env['beast.budget.clear.wizard'].browse(
+            action['res_id'])
+        wiz = self.env['beast.fd.override.wizard'].with_user(
+            self.overrider).create({
+                'line_id': self.line.id, 'dimension_id': self.dim.id,
+                'new_account_id': self.acc_new.id,
+                'reason': 'Correcting mis-code',
+                'clear_wizard_id': workspace.id})
+        result = wiz.action_apply()
+        self.assertEqual(result.get('res_id'), workspace.id)
+        self.assertEqual(result.get('target'), 'current')
+        self.assertEqual(self.line[self.dim.field_name], self.acc_new)
+
     def test_route_can_forbid_override(self):
         route = self.env['beast.workflow.route'].create({
             'name': 'No-override route', 'context_type': 'corporate',

@@ -26,6 +26,10 @@ class BeastFdOverrideWizard(models.TransientModel):
         'beast.proc.request.line', required=True, readonly=True)
     request_id = fields.Many2one(
         related='line_id.request_id', readonly=True)
+    clear_wizard_id = fields.Many2one(
+        'beast.budget.clear.wizard', ondelete='set null',
+        help="Set when opened from the clearance workspace — applying "
+             "the override returns there with the rows re-resolved.")
     dimension_id = fields.Many2one(
         'beast.fd.dimension', string='Dimension', required=True,
         domain=[('enabled', '=', True)])
@@ -74,7 +78,6 @@ class BeastFdOverrideWizard(models.TransientModel):
         self.ensure_one()
         self._assert_route_allows()
         line = self.line_id
-        pr = line.request_id
         field = self.dimension_id.field_name
         old = line[field]
         # governed override: role gate + mandatory reason + append-only log +
@@ -83,13 +86,18 @@ class BeastFdOverrideWizard(models.TransientModel):
             line, 'FD-DIMENSION-OVERRIDE', self.reason,
             old_value=(old.display_name if old else _('(empty)')),
             new_value=self.new_account_id.display_name)
-        line.sudo().write({field: self.new_account_id.id})
-        # recompose the frozen cost string from the new dimensions
-        Dimension = self.env['beast.fd.dimension']
-        try:
-            _full, short, _complete = Dimension.compose_cost_string(
-                line, pr.company_id, pr.context_type)
-            line.sudo().write({'cost_string': short})
-        except Exception:  # cost-string recompose is best-effort
-            pass
+        # the SANCTIONED post-submission write (handoff §2.3 correction /
+        # §4 the only manual mapping action): the beast_fd_override flag
+        # is _check_editable's governed escape, the write runs as the
+        # REAL user (audited PR-DIM-CORRECT with their name), and the
+        # signature-change hook re-resolves dimensions, snapshot, cost
+        # string and conflicts immediately — flagging any now-stale
+        # reservation (never a silent stale clearance).
+        line.with_context(
+            beast_fd_override=True,
+            beast_dim_correction_reason=self.reason,
+        ).write({field: self.new_account_id.id})
+        if self.clear_wizard_id:
+            # straight back to the clearance workspace, rows re-resolved
+            return self.clear_wizard_id._reopen()
         return {'type': 'ir.actions.act_window_close'}

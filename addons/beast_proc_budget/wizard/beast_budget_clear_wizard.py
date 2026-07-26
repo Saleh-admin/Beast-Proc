@@ -686,7 +686,8 @@ class BeastBudgetClearWizardLine(models.TransientModel):
             'res_model': 'beast.fd.override.wizard',
             'view_mode': 'form',
             'target': 'new',
-            'context': {'default_line_id': self.line_res_id},
+            'context': {'default_line_id': self.line_res_id,
+                        'default_clear_wizard_id': self.wizard_id.id},
         }
 
     # ---- §2.3 action 3: governed zero-balance destination (§2.4)

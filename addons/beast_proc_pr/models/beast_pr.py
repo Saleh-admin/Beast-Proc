@@ -2288,17 +2288,35 @@ class BeastProcRequestLine(models.Model):
     # ------------------------------------------------------------------
     def _check_editable(self):
         for line in self:
-            # Governed late-GL write-back: FP&A sets the GL only at the
-            # budgeting stage (the requester rarely knows it earlier), which
-            # re-derives dimensions. Narrowly unfreeze the GL + dimension
-            # writes for the Budget Approver at budget_check, driven by an
-            # explicit context flag set by the Clear-Budget wizard; every
-            # such write is audited by the wizard.
+            # the ENGINE's own re-resolution writes (snapshot / cost
+            # string / derived defaults) triggered by a sanctioned
+            # signature change — the originating write already passed
+            # this guard and is audited
+            if self.env.context.get('beast_sig_revalidate'):
+                continue
+            # Governed late-GL correction: FP&A completes/corrects the GL
+            # through the clearance workspace (the requester rarely knows
+            # it), which re-derives dimensions. Narrowly unfreeze the
+            # GL + dimension writes for the Budget Approver in any ACTIVE
+            # post-draft state (the workspace's reach — terminal states
+            # stay frozen), driven by an explicit context flag; every
+            # such write is audited (PR-GL-BUDGET-SET / PR-DIM-CORRECT).
             if self.env.context.get('beast_budget_gl_writeback') \
-                    and line.request_id.state == 'budget_check' \
+                    and line.request_id.state not in (
+                        'closed', 'rejected', 'cancelled') \
                     and line.request_id._beast_user_in_authority(
                         'beast_proc_core.group_role_budget_approver',
                         param_key='budget.gl_writeback'):
+                continue
+            # Governed DIMENSION OVERRIDE (handoff §2.3/§4: THE sanctioned
+            # manual mapping action): the override wizard already enforced
+            # the Overrider role + route policy + mandatory reason +
+            # guardian audit (beast.override.log.record) — its write
+            # carries this flag and re-resolves immediately.
+            if self.env.context.get('beast_fd_override') \
+                    and line.request_id._beast_user_in_authority(
+                        'beast_proc_core.group_role_overrider',
+                        param_key='fd.dimension_override'):
                 continue
             if line.request_id.state not in ('draft', 'returned'):
                 self.env['beast.error.code'].raise_error(
