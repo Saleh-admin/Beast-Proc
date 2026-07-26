@@ -109,3 +109,86 @@ class BeastProcRequest(models.Model):
         if key == 'sourcing_case':
             return self.action_open_sourcing_case()
         return super().action_hq_run(key)
+
+
+class BeastProcRequestCart(models.Model):
+    """§4.4 — the CART: requirement lines grouped visually by spend
+    pool, each with its live chips (item/free-text, exact budget, MSA
+    coverage, route) — presentation only, the editable line grid stays
+    the system of record."""
+    _inherit = 'beast.proc.request'
+
+    cart_html = fields.Html(
+        compute='_compute_cart_html', sanitize=False, string='Cart')
+
+    _CART_BUDGET_STYLE = {
+        'matched': ('#d4edda', '#155724', 'Budget passed'),
+        'short': ('#fff3cd', '#856404', 'Budget short'),
+        'transfer_pending': ('#cfe2ff', '#084298',
+                             'Budget transfer pending'),
+        'missing': ('#f8d7da', '#721c24', 'No budget line'),
+        'incomplete': ('#f8d7da', '#721c24', 'Dimensions incomplete'),
+        'unchecked': ('#e2e3e5', '#41464b', 'Budget unchecked'),
+    }
+
+    def _compute_cart_html(self):
+        from odoo.tools import html_escape as esc
+        route_labels = dict(ROUTES)
+        for rec in self:
+            if not rec.line_ids:
+                rec.cart_html = False
+                continue
+            groups = {}
+            order = []
+            for line in rec.line_ids:
+                pool = line.spend_pool_id
+                key = pool.id or 0
+                if key not in groups:
+                    groups[key] = (pool, [])
+                    order.append(key)
+                groups[key][1].append(line)
+            blocks = []
+            for key in order:
+                pool, lines = groups[key]
+                rows = []
+                for line in lines:
+                    chips = []
+                    chips.append(
+                        '<span style="color:#6b7280;">%s</span>'
+                        % esc(line.catalogue_item_id
+                              and _('Catalogue item')
+                              or _('New requirement')))
+                    bg, fg, label = self._CART_BUDGET_STYLE.get(
+                        line.exact_budget_status,
+                        self._CART_BUDGET_STYLE['unchecked'])
+                    chips.append(
+                        '<span style="background:%s;color:%s;'
+                        'padding:0 7px;border-radius:9px;">%s</span>'
+                        % (bg, fg, esc(label)))
+                    if line.msa_status == 'covered':
+                        chips.append(
+                            '<span style="background:#d4edda;'
+                            'color:#155724;padding:0 7px;'
+                            'border-radius:9px;">%s</span>'
+                            % esc(_('MSA covered')))
+                    if line.line_route:
+                        chips.append(
+                            '<span style="color:#6b7280;">%s</span>'
+                            % esc(route_labels.get(line.line_route,
+                                                   line.line_route)))
+                    rows.append(
+                        '<div style="padding:3px 0 3px 18px;'
+                        'border-left:2px solid #e5e7eb;margin-left:6px;">'
+                        '<b>%s</b><br/>'
+                        '<span style="font-size:12px;">%s</span></div>'
+                        % (esc(line.name or line.display_name),
+                           ' &#183; '.join(chips)))
+                blocks.append(
+                    '<div style="margin-bottom:8px;">'
+                    '<div style="font-weight:700;color:#111827;">%s'
+                    '</div>%s</div>'
+                    % (esc(pool and pool.display_name
+                           or _('Unclassified')), ''.join(rows)))
+            rec.cart_html = (
+                '<div class="o_beast_cart" style="padding:6px 2px;">%s'
+                '</div>' % ''.join(blocks))

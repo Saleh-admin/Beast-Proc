@@ -17,6 +17,14 @@
                        decoration-info="msa_status == 'uncovered'"/>
                 <field name="line_route" optional="show"/>
             </xpath>
+            <!-- §4.4: the cart — lines grouped visually by spend pool
+                 with their live chips; presentation only, the grid
+                 below stays the system of record -->
+            <xpath expr="//field[@name='line_ids']" position="before">
+                <field name="cart_html" nolabel="1" readonly="1"
+                       widget="html"
+                       attrs="{'invisible': [('cart_html', '=', False)]}"/>
+            </xpath>
             <xpath expr="//page[@name='page_approvals']" position="after">
                 <page string="Sourcing" name="page_sourcing"
                       attrs="{'invisible': ['|', ('sourcing_case_id', '=', False), ('execution_package_count', '&gt;', 1)]}">

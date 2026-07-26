@@ -348,3 +348,27 @@ class TestPackageRouteScoping(TestExecutionPackages):
             'line_ids': [(6, 0, self.line_c.ids)]})
         pkg2.action_assess_route()
         self.assertEqual(pkg2.recommended_route, 'framework_calloff')
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestCartHtml(TestExecutionPackages):
+    """P1-e (§4.4): the cart groups lines visually by spend pool with
+    their live chips."""
+
+    def test_cart_groups_by_pool_with_chips(self):
+        Pool = self.env['beast.spend.pool']
+        dom = Pool.create({'code': 'CARTH-D', 'name': 'Cart Cleaning',
+                           'level': 'domain'})
+        self.line_a.write({'spend_pool_id': dom.id})
+        self.line_b.write({'spend_pool_id': dom.id})
+        html = self.pr.cart_html
+        self.assertIn('Cart Cleaning', html)
+        self.assertIn('Unclassified', html)      # line C has no pool
+        self.assertIn('Package line A', html)
+        self.assertIn('New requirement', html)
+        # the budget chip renders the live status (GL-less lines read
+        # 'Dimensions incomplete')
+        self.assertIn('Dimensions incomplete', html)
+        empty = self.env['beast.proc.request'].create({
+            'context_type': 'corporate'})
+        self.assertFalse(empty.cart_html)
