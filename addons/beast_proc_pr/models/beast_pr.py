@@ -1126,19 +1126,12 @@ class BeastProcRequest(models.Model):
                 self[field] = spec['default']
 
     def action_open_clear_budget(self):
-        """Open the ZFUND01 clearance wizard pre-filled with this PR (the
-        wizard's default_get reads the context and the record)."""
+        """Open the ZFUND01 clearance WORKSPACE pre-filled with this PR —
+        a SAVED record, full-screen, so the per-line actions execute
+        directly (user feedback: the unsaved dialog kept closing /
+        raising validation errors on every action)."""
         self.ensure_one()
-        return {
-            'type': 'ir.actions.act_window',
-            'name': _('Clear Budget — %s') % self.reference,
-            'res_model': 'beast.budget.clear.wizard',
-            'view_mode': 'form',
-            'target': 'new',
-            'context': {'active_model': self._name, 'active_id': self.id,
-                        'default_model_name': self._name,
-                        'default_res_id': self.id},
-        }
+        return self.env['beast.budget.clear.wizard'].open_for(self)
 
     def action_validate_budget(self):
         """On-demand run of the Budget Validation Engine (checkpoint 'pr').

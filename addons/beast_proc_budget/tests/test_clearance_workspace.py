@@ -62,6 +62,22 @@ class TestClearanceWorkspace(TransactionCase):
                 'model_name': self.pr._name, 'res_id': self.pr.id,
                 'amount': self.pr.amount_total})
 
+    def test_open_for_returns_saved_fullscreen_workspace(self):
+        """User feedback 2026-07-26: the workspace opens as a SAVED
+        record, full-screen — per-row actions run directly, no unsaved-
+        dialog save/validation dance."""
+        action = self.env['beast.budget.clear.wizard'].open_for(self.pr)
+        self.assertEqual(action['target'], 'current')
+        self.assertTrue(action.get('res_id'))
+        wizard = self.env['beast.budget.clear.wizard'].browse(
+            action['res_id'])
+        self.assertTrue(wizard.exists())
+        self.assertEqual(wizard.model_name, self.pr._name)
+        self.assertEqual(wizard.res_id, self.pr.id)
+        self.assertAlmostEqual(wizard.amount, self.pr.amount_total)
+        self.assertEqual(wizard.budget_version_id, self.version)
+        self.assertEqual(len(wizard.line_row_ids), 2)
+
     def test_version_first_default_and_rows(self):
         """§2.1 + §2.2: the applicable active version is defaulted AND
         displayed; one actionable row per line with GL provenance."""

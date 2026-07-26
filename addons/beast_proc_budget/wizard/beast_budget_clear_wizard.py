@@ -229,17 +229,37 @@ class BeastBudgetClearWizard(models.TransientModel):
             Row.create(vals)
         return True
 
-    def _reopen(self):
-        """Re-open the wizard after a per-row action, rows rebuilt."""
+    @api.model
+    def open_for(self, record):
+        """THE entry point for a record-bound clearance (user feedback
+        2026-07-26): the workspace opens as a SAVED record, FULL-SCREEN —
+        per-row actions execute directly instead of forcing the unsaved
+        dialog through a save/validation round that kept closing it."""
+        wizard = self.with_context(
+            active_model=record._name, active_id=record.id).create({
+                'model_name': record._name,
+                'res_id': record.id,
+            })
+        return wizard._reopen(
+            name=_('Clear Budget — %s')
+            % (getattr(record, 'reference', False) or record.display_name))
+
+    def action_refresh_rows(self):
+        """Header button: re-resolve every workspace row."""
+        self.ensure_one()
+        return self._reopen()
+
+    def _reopen(self, name=None):
+        """Re-open the workspace after a per-row action, rows rebuilt."""
         self.ensure_one()
         self._refresh_rows()
         return {
             'type': 'ir.actions.act_window',
-            'name': _('Clear Budget'),
+            'name': name or _('Clear Budget'),
             'res_model': self._name,
             'res_id': self.id,
             'view_mode': 'form',
-            'target': 'new',
+            'target': 'current',
         }
 
     @api.model_create_multi

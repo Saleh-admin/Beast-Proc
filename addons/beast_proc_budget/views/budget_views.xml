@@ -397,10 +397,19 @@
         <field name="model">beast.budget.clear.wizard</field>
         <field name="arch" type="xml">
             <form>
+                <header>
+                    <button name="action_clear" type="object"
+                            string="Clear Full Amount" class="btn-primary"
+                            confirm="Run the full-amount clearance now? Every line reserves against ITS OWN budget line, atomically (all-or-nothing)."/>
+                    <button name="action_refresh_rows" type="object"
+                            string="Refresh Rows" icon="fa-refresh"
+                            help="Re-resolve every workspace row (e.g. after a transfer or correction landed in another tab)."/>
+                </header>
                 <div class="alert alert-info" role="alert">
                     Full-amount clearance only — partial clearance is not available
                     (all-or-nothing). The operating mode is resolved from
-                    configuration, never chosen here.
+                    configuration, never chosen here. Per-line remedies live
+                    on each workspace row below.
                 </div>
                 <group>
                     <group>
@@ -568,11 +577,6 @@
                                 help="Shortfall or missing line? The exact line (materialized with zero balance when absent) is the FIXED destination — fund it with FREE same-GL budget; the clearance then re-checks and reserves automatically."/>
                     </div>
                 </group>
-                <footer>
-                    <button name="action_clear" type="object" string="Clear Full Amount"
-                            class="btn-primary"/>
-                    <button string="Cancel" class="btn-secondary" special="cancel"/>
-                </footer>
             </form>
         </field>
     </record>
@@ -581,7 +585,7 @@
         <field name="name">Clear Budget</field>
         <field name="res_model">beast.budget.clear.wizard</field>
         <field name="view_mode">form</field>
-        <field name="target">new</field>
+        <field name="target">current</field>
     </record>
 
     <!-- Governed PER-LINE GL correction (handoff §1.3) — the bulk
