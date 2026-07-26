@@ -26,3 +26,4 @@ access_beast_budget_allocation_admin,beast.budget.allocation admin,model_beast_b
 access_beast_buy_wizard_user,beast.buy.wizard user,model_beast_buy_wizard,beast_proc_core.group_beast_user,1,1,1,1
 access_beast_buy_wizard_line_user,beast.buy.wizard.line user,model_beast_buy_wizard_line,beast_proc_core.group_beast_user,1,1,1,1
 access_beast_buy_cart_line_user,beast.buy.cart.line user,model_beast_buy_cart_line,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_buy_wizard_supplier_user,beast.buy.wizard.supplier user,model_beast_buy_wizard_supplier,beast_proc_core.group_beast_user,1,1,1,1

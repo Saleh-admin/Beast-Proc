@@ -55,10 +55,14 @@ class BeastBuyWizard(models.TransientModel):
         'res.currency', default=lambda self: self.env.company.currency_id)
 
     # ---- Supplier context (informs controls, never bypasses them) -------
-    existing_supplier_id = fields.Many2one(
-        'beast.vendor.profile', string='Known supplier',
-        help="A supplier you already have in mind — Procurement still "
-             "runs the recommended method.")
+    supplier_rec_ids = fields.One2many(
+        'beast.buy.wizard.supplier', 'wizard_id',
+        string='Recommended suppliers',
+        help="ONE OR MORE suppliers you recommend Procurement consider. "
+             "Pick an existing vendor, or just give the name and contact "
+             "info of an unknown one — a request to ADD the vendor is "
+             "routed to the procurement team; nothing here chooses the "
+             "supplier or bypasses the sourcing method.")
     supplier_helped_define = fields.Boolean(
         string='A supplier helped define this requirement')
     single_capable = fields.Boolean(
@@ -125,6 +129,7 @@ class BeastBuyWizard(models.TransientModel):
             self._validate_cart()
             self.step = 'supplier'
         elif self.step == 'supplier':
+            self.supplier_rec_ids._validate()
             self._compute_review_preview()
             self.step = 'review'
         return self._reopen()
@@ -224,8 +229,16 @@ class BeastBuyWizard(models.TransientModel):
                       for line in self.line_ids
                       if line.catalogue_item_id
                       and line.catalogue_item_id.category}
-        hits = rows.filtered(
-            lambda r: not r.category or r.category in categories)
+
+        def _covers(row):
+            # coverage carries COMMA-SEPARATED category codes
+            # (``categories``; empty = all) — never a ``category`` field
+            if not row.categories:
+                return True
+            codes = {c.strip() for c in row.categories.split(',')
+                     if c.strip()}
+            return bool(codes & categories)
+        hits = rows.filtered(_covers)
         if hits:
             return _('%d existing framework agreement(s) may already '
                      'cover this — Procurement checks call-off '
@@ -270,9 +283,12 @@ class BeastBuyWizard(models.TransientModel):
     def _supplier_context_digest(self):
         self.ensure_one()
         answers = []
-        if self.existing_supplier_id:
-            answers.append(_('known supplier: %s')
-                           % self.existing_supplier_id.display_name)
+        for rec in self.supplier_rec_ids:
+            answers.append(_('recommended supplier: %s%s')
+                           % (rec.display_label(),
+                              '' if rec.vendor_profile_id
+                              else _(' (NEW — add-vendor request routed '
+                                     'to Procurement)')))
         if self.supplier_helped_define:
             answers.append(_('a supplier helped define the requirement'))
         if self.single_capable:
@@ -306,6 +322,7 @@ class BeastBuyWizard(models.TransientModel):
                 lambda l: not l.catalogue_item_id):
             line.action_request_cataloguing(
                 reason=self.justification)
+        self.supplier_rec_ids._record_on_request(pr)
         digest = self._supplier_context_digest()
         if digest:
             pr.message_post(body=_(
@@ -387,3 +404,101 @@ class BeastBuyWizardLine(models.TransientModel):
         if self.spend_pool_id and not self.catalogue_item_id:
             vals['spend_pool_id'] = self.spend_pool_id.id
         return vals
+
+
+class BeastBuyWizardSupplier(models.TransientModel):
+    """ONE recommended supplier at intake — an EXISTING vendor profile,
+    or just the name + contact info of an unknown one (a request to ADD
+    the vendor is then routed to the procurement team). Informational
+    only: recommendations never choose the supplier nor bypass the
+    sourcing method."""
+    _name = 'beast.buy.wizard.supplier'
+    _description = 'Buy Something Recommended Supplier'
+    _order = 'id'
+
+    wizard_id = fields.Many2one(
+        'beast.buy.wizard', required=True, ondelete='cascade', index=True)
+    vendor_profile_id = fields.Many2one(
+        'beast.vendor.profile', string='Existing Vendor',
+        help="Leave empty for a vendor not in the system yet — give the "
+             "name and contact info instead.")
+    vendor_name = fields.Char(
+        string='Vendor / Company',
+        help="Required for a NEW vendor (no existing profile picked).")
+    contact_name = fields.Char(string='Contact Person')
+    email = fields.Char()
+    phone = fields.Char()
+    note = fields.Char(
+        string='Why / info',
+        help="Why you recommend them, or anything Procurement should "
+             "know.")
+
+    @api.onchange('vendor_profile_id')
+    def _onchange_vendor_profile(self):
+        for rec in self:
+            if rec.vendor_profile_id:
+                rec.vendor_name = rec.vendor_profile_id.display_name
+
+    def display_label(self):
+        self.ensure_one()
+        return (self.vendor_profile_id.display_name
+                or self.vendor_name or _('(unnamed)'))
+
+    def _validate(self):
+        for rec in self:
+            if not rec.vendor_profile_id \
+                    and not (rec.vendor_name or '').strip():
+                raise UserError(_(
+                    'Recommended supplier rows need an existing vendor OR '
+                    'at least the vendor/company name.'))
+
+    def _record_on_request(self, pr):
+        """Persist the recommendations ON the request (the buyer's hub
+        surface, ``beast.pr.vendor.recommendation``) and route an
+        ADD-VENDOR task to the procurement team for every supplier that
+        has no profile yet — the requester never creates master data."""
+        self._validate()
+        Recommendation = (
+            self.env['beast.pr.vendor.recommendation']
+            if 'beast.pr.vendor.recommendation' in self.env else None)
+        Task = self.env['beast.task'].sudo()
+        buyer_group = self.env.ref(
+            'beast_proc_core.group_role_buyer', raise_if_not_found=False)
+        for rec in self:
+            reason = (rec.note or '').strip() or _(
+                'Recommended at intake by %s.') % self.env.user.name
+            record = None
+            if Recommendation is not None:
+                record = Recommendation.create({
+                    'request_id': pr.id,
+                    'vendor_profile_id': rec.vendor_profile_id.id or False,
+                    'vendor_name': rec.display_label(),
+                    'reason': reason,
+                })
+            if rec.vendor_profile_id:
+                continue
+            # unknown supplier → the ADD-VENDOR request for Procurement
+            info = '; '.join(filter(None, (
+                rec.contact_name and _('contact: %s') % rec.contact_name,
+                rec.email and _('email: %s') % rec.email,
+                rec.phone and _('phone: %s') % rec.phone)))
+            task = Task.create({
+                'name': _('Add recommended vendor "%s" (from %s)')
+                % (rec.vendor_name, pr.reference),
+                'model_name': (record and record._name) or pr._name,
+                'res_id': (record and record.id) or pr.id,
+                'role_group_id': buyer_group.id if buyer_group else False,
+                'description': _(
+                    'The requester recommended a vendor that is not in '
+                    'the system yet — review and, if appropriate, invite '
+                    'them to onboard (considered only; qualification '
+                    'gates unchanged).\nVendor: %s\n%s\nReason: %s\n'
+                    'Request: %s')
+                % (rec.vendor_name, info or _('(no contact info given)'),
+                   reason, pr.reference),
+            })
+            pr.message_post(body=_(
+                'Add-vendor request routed to Procurement for '
+                'recommended supplier "%s" (task %s).')
+                % (rec.vendor_name, task.display_name))
+        return True

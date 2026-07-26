@@ -185,8 +185,31 @@
                     </group>
                 </group>
                 <group attrs="{'invisible': [('step', '!=', 'supplier')]}">
+                    <group string="Recommended suppliers (optional — one or more)"
+                           colspan="2">
+                        <div colspan="2" class="text-muted">
+                            Pick an existing vendor, or for a supplier not
+                            in the system yet just give the name and
+                            contact info — a request to ADD the vendor is
+                            routed to the procurement team.
+                            Recommendations are considered, never chosen:
+                            the sourcing method and qualification gates
+                            stay untouched.
+                        </div>
+                        <field name="supplier_rec_ids" nolabel="1" colspan="2">
+                            <tree editable="bottom">
+                                <field name="vendor_profile_id"
+                                       options="{'no_create': True}"/>
+                                <field name="vendor_name"
+                                       attrs="{'required': [('vendor_profile_id', '=', False)]}"/>
+                                <field name="contact_name" optional="show"/>
+                                <field name="email" optional="show"/>
+                                <field name="phone" optional="hide"/>
+                                <field name="note"/>
+                            </tree>
+                        </field>
+                    </group>
                     <group string="Supplier context">
-                        <field name="existing_supplier_id"/>
                         <field name="supplier_helped_define"/>
                         <field name="single_capable"/>
                         <field name="recurring_need"/>

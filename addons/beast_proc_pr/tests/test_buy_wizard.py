@@ -107,3 +107,74 @@ class TestBuyWizard(TransactionCase):
         wiz.action_next()
         self.assertIn('R24', wiz.preview_lines)
         self.assertTrue(wiz.preview_playbook)
+
+    def test_coverage_hint_reads_categories_field(self):
+        """Regression (user-caught): beast.framework.coverage carries
+        COMMA-SEPARATED ``categories`` — the review step crashed with
+        AttributeError('category') once coverage rows existed."""
+        partner = self.env['res.partner'].create({'name': 'Cov Vendor'})
+        profile = self.env['beast.vendor.profile'].sudo().create(
+            {'partner_id': partner.id, 'qualification_status': 'qualified'})
+        today = fields.Date.context_today(self.Wizard)
+        self.env['beast.framework.coverage'].create({
+            'name': 'R24 Frame', 'vendor_profile_id': profile.id,
+            'date_from': today, 'date_to': fields.Date.add(today, days=90),
+            'categories': 'CLEAN, R24CAT'})
+        self.item.sudo().write({'category': 'R24CAT'})
+        wiz = self._wizard()
+        wiz.action_next()
+        wiz.action_next()          # crashed before the fix
+        self.assertIn('framework agreement', wiz.preview_coverage or '')
+
+    def test_multi_supplier_recommendations_and_add_vendor_request(self):
+        """User ask 2026-07-26: SEVERAL supplier recommendations at
+        intake; an unknown one (name + info only) becomes an add-vendor
+        request routed to the procurement team."""
+        partner = self.env['res.partner'].create({'name': 'Known Vendor'})
+        known = self.env['beast.vendor.profile'].sudo().create(
+            {'partner_id': partner.id, 'qualification_status': 'qualified'})
+        wiz = self._wizard(supplier_rec_ids=[
+            (0, 0, {'vendor_profile_id': known.id,
+                    'note': 'did last year well'}),
+            (0, 0, {'vendor_name': 'Brand New Rigging LLC',
+                    'contact_name': 'Sara', 'email': 'sara@bnr.example',
+                    'note': 'local, fast mobilization'}),
+        ])
+        # a nameless free-text row blocks with a clear message
+        bad = self._wizard(supplier_rec_ids=[(0, 0, {'note': 'no name'})])
+        bad.action_next()          # cart -> supplier
+        with self.assertRaises(UserError):
+            bad.action_next()      # supplier -> review validates rows
+        wiz.action_next()
+        wiz.action_next()
+        res = wiz.action_create_request()
+        pr = self.env['beast.proc.request'].browse(res['res_id'])
+        # both recommendations recorded ON the request (buyer's surface)
+        recs = self.env['beast.pr.vendor.recommendation'].search(
+            [('request_id', '=', pr.id)])
+        self.assertEqual(len(recs), 2)
+        by_name = {r.vendor_name: r for r in recs}
+        self.assertIn(known.display_name, by_name,
+                      'keys=%r wiz_rows=%r' % (
+                          list(by_name),
+                          [(r.vendor_profile_id.id, r.vendor_name)
+                           for r in wiz.supplier_rec_ids]))
+        self.assertEqual(by_name[known.display_name].vendor_profile_id,
+                         known)
+        self.assertFalse(
+            by_name['Brand New Rigging LLC'].vendor_profile_id)
+        # the UNKNOWN one routed the add-vendor task to Procurement —
+        # and no vendor master data was created by the requester
+        task = self.env['beast.task'].sudo().search([
+            ('name', 'like', 'Brand New Rigging LLC')], limit=1)
+        self.assertTrue(task)
+        self.assertIn('sara@bnr.example', task.description)
+        self.assertIn(pr.reference, task.description)
+        self.assertFalse(self.env['beast.vendor.profile'].sudo().search(
+            [('partner_id.name', '=', 'Brand New Rigging LLC')]))
+        # digest on the PR names both, flagging the new one
+        digest = pr.message_ids.filtered(
+            lambda m: 'supplier context' in (m.body or ''))
+        self.assertTrue(digest)
+        self.assertIn('Brand New Rigging LLC', digest[0].body)
+        self.assertIn('NEW', digest[0].body)

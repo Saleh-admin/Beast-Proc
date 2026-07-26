@@ -24,9 +24,12 @@ class TestBuySomethingCatalogueFirst(TransactionCase):
         self.Wizard = env['beast.buy.wizard']
         self.pool = env['beast.spend.pool'].create({
             'code': 'BUY-DOM', 'name': 'Buy Domain', 'level': 'domain'})
+        self.cat = env['beast.spend.pool'].create({
+            'code': 'BUY-CAT', 'name': 'Buy Category',
+            'level': 'category', 'parent_id': self.pool.id})
         self.sub = env['beast.spend.pool'].create({
             'code': 'BUY-SUB', 'name': 'Buy Subcategory',
-            'level': 'subcategory', 'parent_id': self.pool.id})
+            'level': 'subcategory', 'parent_id': self.cat.id})
         self.item_a = env['beast.catalogue.item'].create({
             'name': 'Buy Item A', 'state': 'published',
             'suggested_spend_pool_id': self.sub.id})
