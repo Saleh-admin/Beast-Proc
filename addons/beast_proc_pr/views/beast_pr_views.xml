@@ -489,6 +489,11 @@
                                     <field name="event_ref" readonly="1"/>
                                 </group>
                             </group>
+                            <group string="Business Justification (once for the whole request)">
+                                <field name="business_justification" nolabel="1"
+                                       placeholder="Why the business needs this request and what happens without it."
+                                       attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>
+                            </group>
                             <group string="Description">
                                 <field name="description" nolabel="1"
                                        attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"/>

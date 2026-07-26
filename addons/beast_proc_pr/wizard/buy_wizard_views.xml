@@ -1,34 +1,187 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
+    <!-- ============ Catalogue-FIRST browse (corrective handoff §6.1) ====
+         "Buy Something" opens a REAL browsable catalogue: cards with
+         image/name/UoM/description, search + filters, spend-pool
+         navigation (searchpanel), Add to Cart, persistent cart banner
+         with Checkout and "Can't find an item?". ============ -->
+    <record id="view_beast_catalogue_item_buy_kanban" model="ir.ui.view">
+        <field name="name">beast.catalogue.item.buy.kanban</field>
+        <field name="model">beast.catalogue.item</field>
+        <field name="arch" type="xml">
+            <kanban banner_route="/beast_proc_pr/buy_cart_banner"
+                    create="false" group_create="false"
+                    records_draggable="0" sample="1">
+                <field name="id"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="description"/>
+                <field name="item_type"/>
+                <field name="item_class"/>
+                <field name="uom_id"/>
+                <field name="suggested_spend_pool_id"/>
+                <field name="buy_cart_qty"/>
+                <templates>
+                    <t t-name="kanban-box">
+                        <div class="oe_kanban_card oe_kanban_global_click"
+                             style="display:flex;padding:10px;">
+                            <div style="flex:0 0 72px;margin-right:10px;">
+                                <img t-att-src="kanban_image('beast.catalogue.item', 'image_128', record.id.raw_value)"
+                                     alt="Item" class="o_image_64_cover"
+                                     style="width:64px;height:64px;object-fit:cover;border-radius:6px;"/>
+                            </div>
+                            <div style="flex:1 1 auto;min-width:0;">
+                                <strong><field name="name"/></strong>
+                                <div class="text-muted" style="font-size:11px;">
+                                    <field name="code"/> ·
+                                    <field name="item_type"/>
+                                    <t t-if="record.uom_id.raw_value">
+                                        · <field name="uom_id"/>
+                                    </t>
+                                </div>
+                                <div class="text-muted o_text_overflow"
+                                     style="font-size:11px;">
+                                    <field name="suggested_spend_pool_id"/>
+                                </div>
+                                <div style="margin-top:6px;">
+                                    <button name="action_add_to_buy_cart"
+                                            type="object"
+                                            class="btn btn-primary btn-sm">
+                                        <i class="fa fa-cart-plus"/> Add to Cart
+                                    </button>
+                                    <span t-if="record.buy_cart_qty.raw_value"
+                                          class="badge badge-info"
+                                          style="margin-left:6px;">
+                                        In cart:
+                                        <t t-esc="record.buy_cart_qty.value"/>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="view_beast_catalogue_item_buy_search" model="ir.ui.view">
+        <field name="name">beast.catalogue.item.buy.search</field>
+        <field name="model">beast.catalogue.item</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"
+                       filter_domain="['|', '|', ('name', 'ilike', self), ('code', 'ilike', self), ('synonym_text', 'ilike', self)]"
+                       string="Item / keyword"/>
+                <field name="suggested_spend_pool_id"/>
+                <filter name="filter_goods" string="Goods"
+                        domain="[('item_type', '=', 'goods')]"/>
+                <filter name="filter_service" string="Services"
+                        domain="[('item_type', '=', 'service')]"/>
+                <filter name="filter_rental" string="Rentals"
+                        domain="[('item_type', '=', 'rental')]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_pool" string="Spend Classification"
+                            context="{'group_by': 'suggested_spend_pool_id'}"/>
+                    <filter name="group_type" string="Type"
+                            context="{'group_by': 'item_type'}"/>
+                </group>
+                <searchpanel>
+                    <field name="suggested_spend_pool_id" icon="fa-sitemap"
+                           string="Spend Classification" enable_counters="1"/>
+                </searchpanel>
+            </search>
+        </field>
+    </record>
+
+    <!-- The XMLID every entry point (Command Center tile) already uses:
+         Buy Something now opens the CATALOGUE first. -->
+    <record id="action_beast_buy_wizard" model="ir.actions.act_window">
+        <field name="name">Buy Something — Browse the Catalogue</field>
+        <field name="res_model">beast.catalogue.item</field>
+        <field name="view_mode">kanban,tree</field>
+        <field name="view_id" ref="view_beast_catalogue_item_buy_kanban"/>
+        <field name="search_view_id"
+               ref="view_beast_catalogue_item_buy_search"/>
+        <field name="domain">[('state', '=', 'published')]</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Browse the catalogue</p>
+            <p>Add items to your cart, then Checkout (cart banner above).
+               Can't find an item? Open the cart — a free-text requirement
+               with its spend classification is a first-class request
+               line; the catalogue team is engaged in parallel.</p>
+        </field>
+    </record>
+
+    <record id="action_beast_buy_checkout" model="ir.actions.act_window">
+        <field name="name">Checkout — Create My Request</field>
+        <field name="res_model">beast.buy.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">current</field>
+    </record>
+
+    <!-- ============ Checkout (§6.3: mixed cart + shared header) ======= -->
     <record id="view_beast_buy_wizard_form" model="ir.ui.view">
         <field name="name">beast.buy.wizard.form</field>
         <field name="model">beast.buy.wizard</field>
         <field name="arch" type="xml">
-            <form string="Buy Something">
-                <field name="step" widget="statusbar" readonly="1"/>
-                <group attrs="{'invisible': [('step', '!=', 'need')]}">
-                    <group string="What do you need?">
-                        <field name="entry_choice" widget="radio"/>
-                        <field name="event_id"
-                               attrs="{'invisible': [('entry_choice', '!=', 'event')],
-                                       'required': [('entry_choice', '=', 'event'), ('step', '=', 'need')]}"/>
+            <form string="Buy Something — Checkout">
+                <header>
+                    <button name="action_back" type="object" string="Back"
+                            attrs="{'invisible': [('step', '=', 'cart')]}"/>
+                    <button name="action_next" type="object" string="Next"
+                            class="btn-primary"
+                            attrs="{'invisible': [('step', '=', 'review')]}"/>
+                    <button name="action_create_request" type="object"
+                            string="Create Request" class="btn-primary"
+                            attrs="{'invisible': [('step', '!=', 'review')]}"/>
+                    <field name="step" widget="statusbar"/>
+                </header>
+                <group attrs="{'invisible': [('step', '!=', 'cart')]}">
+                    <group string="Your cart" colspan="2">
+                        <div colspan="2" class="text-muted">
+                            Existing catalogue items and free-text
+                            requirements coexist. For a requirement you
+                            could not find, add a row WITHOUT a catalogue
+                            item — describe it and pick its spend
+                            classification (mandatory per free-text
+                            line); the catalogue team is engaged in
+                            parallel, your request does not wait.
+                        </div>
+                        <field name="line_ids" nolabel="1" colspan="2">
+                            <tree editable="bottom">
+                                <field name="catalogue_item_id"
+                                       options="{'no_create': True}"/>
+                                <field name="description"/>
+                                <field name="spend_pool_id"
+                                       attrs="{'required': [('catalogue_item_id', '=', False)]}"/>
+                                <field name="quantity"/>
+                                <field name="uom_id"/>
+                                <field name="price_estimate" sum="Estimate"/>
+                                <field name="specification" optional="hide"/>
+                                <field name="delivery_location" optional="hide"/>
+                                <field name="currency_id" invisible="1"/>
+                                <field name="cart_line_id" invisible="1"/>
+                            </tree>
+                        </field>
+                        <button name="action_browse_catalogue" type="object"
+                                string="⟵ Keep browsing the catalogue"
+                                class="btn-link" colspan="2"/>
                     </group>
-                    <group string="The need">
-                        <field name="description"/>
-                        <field name="catalogue_item_id"
-                               attrs="{'invisible': [('entry_choice', '=', 'new_item')]}"/>
-                        <field name="spend_pool_id"
-                               attrs="{'invisible': [('catalogue_item_id', '!=', False)]}"/>
-                        <field name="quantity"/>
-                        <field name="uom_id"/>
-                        <field name="price_estimate"/>
-                        <field name="currency_id" invisible="1"/>
-                        <field name="need_date"/>
-                        <field name="delivery_location"/>
-                    </group>
-                    <group string="Why" colspan="2">
-                        <field name="justification" nolabel="1"
-                               placeholder="Why the business needs it and what happens without it..."/>
+                    <group string="Shared context (stated ONCE for the whole request)"
+                           colspan="2">
+                        <group>
+                            <field name="entry_choice" widget="radio"/>
+                            <field name="event_id"
+                                   attrs="{'invisible': [('entry_choice', '!=', 'event')],
+                                           'required': [('entry_choice', '=', 'event'), ('step', '=', 'cart')]}"/>
+                            <field name="need_date"/>
+                            <field name="delivery_location"/>
+                            <field name="currency_id" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="justification" nolabel="0"
+                                   placeholder="Why the business needs this and what happens without it — once, for the whole request."/>
+                        </group>
                     </group>
                 </group>
                 <group attrs="{'invisible': [('step', '!=', 'supplier')]}">
@@ -46,37 +199,18 @@
                     </group>
                 </group>
                 <group attrs="{'invisible': [('step', '!=', 'review')]}">
-                    <group string="Review">
-                        <field name="preview_pool" string="Classification"/>
-                        <field name="preview_gl" string="Financial coding"/>
-                        <field name="preview_coverage" string="Frameworks"
-                               attrs="{'invisible': [('preview_coverage', '=', False)]}"/>
+                    <group string="Your lines" colspan="2">
+                        <field name="preview_lines" nolabel="1" readonly="1"/>
                     </group>
                     <group string="What happens next" colspan="2">
                         <field name="preview_playbook" nolabel="1" readonly="1"/>
+                        <field name="preview_coverage" string="Frameworks"
+                               attrs="{'invisible': [('preview_coverage', '=', False)]}"/>
                         <field name="preview_notes" nolabel="1" readonly="1"
                                attrs="{'invisible': [('preview_notes', '=', False)]}"/>
                     </group>
                 </group>
-                <footer>
-                    <button name="action_back" type="object" string="Back"
-                            attrs="{'invisible': [('step', '=', 'need')]}"/>
-                    <button name="action_next" type="object" string="Next"
-                            class="btn-primary"
-                            attrs="{'invisible': [('step', '=', 'review')]}"/>
-                    <button name="action_create_request" type="object"
-                            string="Create Request" class="btn-primary"
-                            attrs="{'invisible': [('step', '!=', 'review')]}"/>
-                    <button string="Cancel" special="cancel"/>
-                </footer>
             </form>
         </field>
-    </record>
-
-    <record id="action_beast_buy_wizard" model="ir.actions.act_window">
-        <field name="name">Buy Something</field>
-        <field name="res_model">beast.buy.wizard</field>
-        <field name="view_mode">form</field>
-        <field name="target">new</field>
     </record>
 </odoo>

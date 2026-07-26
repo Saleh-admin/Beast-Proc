@@ -1,15 +1,17 @@
 # -*- coding: utf-8 -*-
-"""R2.4 — Buy Something: the guided intake over the R1 line model
-(Command Center design prompt §B, pilot slice).
+"""Buy Something CHECKOUT (corrective handoff §6 — catalogue-first).
 
-Orchestration ONLY: the wizard walks a first-time requester through
-Need → Supplier context → Review, then creates an ordinary DRAFT
-``beast.proc.request`` through the existing machinery (catalogue items
-supply their classification server-side, descriptive lines flag
-``needs_cataloguing``, the emergency path stays the PR's governed red
-button). It never asks the requester to pick RFQ/RFP/tender — the
-review step SHOWS what the playbook recommends; the sourcing engine
-still decides after approval.
+The intake is catalogue-FIRST: "Buy Something" opens the browsable
+catalogue (cards, search, spend-pool navigation, Add to Cart, persistent
+cart banner). THIS wizard is the checkout over that cart: the mixed cart
+(existing catalogue items + "can't find it" free-text requirements,
+§6.3) becomes ONE draft ``beast.proc.request``; the shared business
+context — justification, event, need date — is captured ONCE, never per
+line. Orchestration only: catalogue items supply their classification
+server-side, unmatched lines stay first-class (``needs_cataloguing``)
+and open their governed item request routed to the category manager with
+the requester's REAL justification. The review step still SHOWS what the
+playbook recommends; the sourcing engine decides after approval.
 """
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
@@ -20,45 +22,37 @@ ENTRY_CHOICES = [
     ('event', 'Event-related requirement'),
     ('framework', 'Use an existing contract / framework'),
     ('emergency', 'Emergency requirement'),
-    ('new_item', 'Request a new catalogue item'),
 ]
 
 
 class BeastBuyWizard(models.TransientModel):
     _name = 'beast.buy.wizard'
-    _description = 'Buy Something (guided intake)'
+    _description = 'Buy Something (checkout over the catalogue cart)'
 
     step = fields.Selection(
-        [('need', 'Need'), ('supplier', 'Supplier'), ('review', 'Review')],
-        default='need', required=True)
+        [('cart', 'Cart'), ('supplier', 'Supplier'), ('review', 'Review')],
+        default='cart', required=True)
     entry_choice = fields.Selection(
         ENTRY_CHOICES, default='goods', required=True,
-        string='What do you need?')
+        string='What kind of need?')
 
-    # ---- Need -----------------------------------------------------------
-    description = fields.Char(
-        string='What is needed', help="One line a colleague outside your "
-        "team would understand.")
+    # ---- Cart (loaded from the persistent per-user cart) -----------------
+    line_ids = fields.One2many(
+        'beast.buy.wizard.line', 'wizard_id', string='Cart',
+        help="Existing catalogue items AND free-text requirements coexist "
+             "(§6.3). Add a row without an item for a \"can't find it\" "
+             "requirement — its spend classification is then mandatory; "
+             "a catalogue item is never forced (§6.2).")
+    # ---- Shared context — captured ONCE, never per line (§6.3) -----------
     justification = fields.Text(
         string='Business justification',
-        help="Why the business needs it and what happens without it.")
-    catalogue_item_id = fields.Many2one(
-        'beast.catalogue.item', string='Catalogue Item',
-        help="Pick from the catalogue when possible — the item carries "
-             "its own classification and financial coding.")
-    spend_pool_id = fields.Many2one(
-        'beast.spend.pool', string='Spend Classification',
-        domain="[('selectable', '=', True)]",
-        help="For describe-what-I-need lines; a catalogue item supplies "
-             "its own.")
-    quantity = fields.Float(default=1.0)
-    uom_id = fields.Many2one('uom.uom', string='UoM')
-    price_estimate = fields.Monetary(currency_field='currency_id')
-    currency_id = fields.Many2one(
-        'res.currency', default=lambda self: self.env.company.currency_id)
+        help="Why the business needs this request and what happens "
+             "without it — stated ONCE for the whole request.")
     need_date = fields.Date(string='Needed by')
     delivery_location = fields.Char()
     event_id = fields.Many2one('beast.event', string='Event')
+    currency_id = fields.Many2one(
+        'res.currency', default=lambda self: self.env.company.currency_id)
 
     # ---- Supplier context (informs controls, never bypasses them) -------
     existing_supplier_id = fields.Many2one(
@@ -74,23 +68,38 @@ class BeastBuyWizard(models.TransientModel):
         string='Subcontracting is expected')
 
     # ---- Review (computed, read-only) ------------------------------------
-    preview_pool = fields.Char(readonly=True)
-    preview_gl = fields.Char(readonly=True)
+    preview_lines = fields.Text(readonly=True)
     preview_playbook = fields.Text(readonly=True)
     preview_coverage = fields.Char(readonly=True)
     preview_notes = fields.Text(readonly=True)
 
-    @api.onchange('catalogue_item_id')
-    def _onchange_item(self):
-        for wiz in self:
-            if wiz.catalogue_item_id:
-                Line = self.env['beast.proc.request.line']
-                wiz.spend_pool_id = Line._item_supplied_pool(
-                    wiz.catalogue_item_id)
-                if not wiz.description:
-                    wiz.description = wiz.catalogue_item_id.name
-                if wiz.catalogue_item_id.uom_id:
-                    wiz.uom_id = wiz.catalogue_item_id.uom_id
+    @api.model
+    def default_get(self, fields_list):
+        res = super().default_get(fields_list)
+        if 'line_ids' in fields_list and not res.get('line_ids'):
+            commands = []
+            for cart in self.env['beast.buy.cart.line'].my_cart():
+                commands.append((0, 0, {
+                    'cart_line_id': cart.id,
+                    'catalogue_item_id': cart.catalogue_item_id.id or False,
+                    'description': cart.description,
+                    'spend_pool_id': cart.spend_pool_id.id or False,
+                    'quantity': cart.quantity or 1.0,
+                    'uom_id': cart.uom_id.id or False,
+                    'price_estimate': cart.price_estimate,
+                    'delivery_location': cart.delivery_location,
+                    'specification': cart.specification,
+                }))
+                if cart.need_date and 'need_date' in fields_list \
+                        and not res.get('need_date'):
+                    res['need_date'] = cart.need_date
+            res['line_ids'] = commands
+        return res
+
+    def action_browse_catalogue(self):
+        """Back to the catalogue-first browse page (cart persists)."""
+        return self.env['ir.actions.act_window']._for_xml_id(
+            'beast_proc_pr.action_beast_buy_wizard')
 
     # ------------------------------------------------------------------
     # Step transitions
@@ -102,29 +111,45 @@ class BeastBuyWizard(models.TransientModel):
             'res_model': self._name,
             'res_id': self.id,
             'view_mode': 'form',
-            'target': 'new',
+            'target': 'current',
         }
 
     def action_back(self):
         self.ensure_one()
-        self.step = 'need' if self.step == 'supplier' else 'supplier'
+        self.step = 'cart' if self.step == 'supplier' else 'supplier'
         return self._reopen()
 
     def action_next(self):
         self.ensure_one()
-        if self.step == 'need':
-            self._validate_need()
+        if self.step == 'cart':
+            self._validate_cart()
             self.step = 'supplier'
         elif self.step == 'supplier':
             self._compute_review_preview()
             self.step = 'review'
         return self._reopen()
 
-    def _validate_need(self):
+    def _validate_cart(self):
         self.ensure_one()
         problems = []
-        if not (self.description or '').strip():
-            problems.append(_("say WHAT is needed"))
+        if not self.line_ids:
+            problems.append(_("add at least one item or requirement to "
+                              "the cart"))
+        for line in self.line_ids:
+            if not line.catalogue_item_id:
+                # §6.2: a free-text requirement needs its description and
+                # its spend classification — a catalogue item is OPTIONAL
+                if not (line.description or '').strip():
+                    problems.append(_("describe the unmatched "
+                                      "requirement on every free-text "
+                                      "line"))
+                if not line.spend_pool_id:
+                    problems.append(_('pick the spend classification on '
+                                      'the free-text line "%s"')
+                                    % (line.description or _('(empty)')))
+        if not (self.justification or '').strip():
+            problems.append(_("state the business justification (once "
+                              "for the whole request)"))
         if self.entry_choice == 'event' and not self.event_id:
             problems.append(_("pick the EVENT this belongs to"))
         if not self.need_date:
@@ -137,8 +162,8 @@ class BeastBuyWizard(models.TransientModel):
     # Review preview — read-only orchestration over existing engines
     # ------------------------------------------------------------------
     def _preview_request(self):
-        """An in-memory (never saved) PR carrying the wizard's answers,
-        so the existing resolvers judge exactly what will be created."""
+        """An in-memory (never saved) PR carrying the cart, so the
+        existing resolvers judge exactly what will be created."""
         self.ensure_one()
         return self.env['beast.proc.request'].new({
             'context_type': ('event' if self.entry_choice == 'event'
@@ -146,35 +171,26 @@ class BeastBuyWizard(models.TransientModel):
             'event_id': self.event_id.id,
             'need_date': self.need_date,
             'company_id': self.env.company.id,
-            'line_ids': [(0, 0, self._line_vals())],
+            'line_ids': [(0, 0, line._line_vals())
+                         for line in self.line_ids],
         })
-
-    def _line_vals(self):
-        self.ensure_one()
-        vals = {
-            'name': self.description,
-            'quantity': self.quantity or 1.0,
-            'price_estimate': self.price_estimate,
-            'delivery_location': self.delivery_location,
-        }
-        if self.uom_id:
-            vals['uom_id'] = self.uom_id.id
-        if self.catalogue_item_id:
-            vals['catalogue_item_id'] = self.catalogue_item_id.id
-        elif self.spend_pool_id:
-            vals['spend_pool_id'] = self.spend_pool_id.id
-        return vals
 
     def _compute_review_preview(self):
         self.ensure_one()
-        pool = self.spend_pool_id
-        self.preview_pool = (pool.complete_name if pool
-                             else _('Unclassified — Procurement will '
-                                    'classify it with you'))
-        gl = pool and pool.top_domain().effective_gl_account()
-        self.preview_gl = (
-            '%s %s' % (gl.code, gl.name) if gl
-            else _('Financial coding will be completed by Finance'))
+        rows = []
+        for line in self.line_ids:
+            pool = line.effective_pool()
+            gl = pool and pool.top_domain().effective_gl_account()
+            rows.append('%s — %s | %s | %s' % (
+                line.description or line.catalogue_item_id.name,
+                _('catalogue: %s') % line.catalogue_item_id.code
+                if line.catalogue_item_id
+                else _('to catalogue (governed request opens)'),
+                pool and pool.complete_name
+                or _('Unclassified — Procurement classifies it with you'),
+                gl and '%s %s' % (gl.code, gl.name)
+                or _('Financial coding completed by Finance')))
+        self.preview_lines = '\n'.join(rows)
         pr = self._preview_request()
         playbook = self.env['beast.procurement.playbook'].resolve_for(pr)
         if playbook:
@@ -204,11 +220,12 @@ class BeastBuyWizard(models.TransientModel):
         domain = ['|', ('company_id', '=', False),
                   ('company_id', '=', self.env.company.id)]
         rows = Coverage.search(domain, limit=50)
-        category = (self.catalogue_item_id.category
-                    if self.catalogue_item_id else False)
+        categories = {line.catalogue_item_id.category
+                      for line in self.line_ids
+                      if line.catalogue_item_id
+                      and line.catalogue_item_id.category}
         hits = rows.filtered(
-            lambda r: not r.category or (category
-                                         and r.category == category))
+            lambda r: not r.category or r.category in categories)
         if hits:
             return _('%d existing framework agreement(s) may already '
                      'cover this — Procurement checks call-off '
@@ -227,11 +244,14 @@ class BeastBuyWizard(models.TransientModel):
                 '"Emergency request" button on it — eligibility is '
                 'checked there and the Head of Procurement decides '
                 'within the policy deadline.'))
-        if self.entry_choice == 'new_item':
+        unmatched = self.line_ids.filtered(
+            lambda l: not l.catalogue_item_id)
+        if unmatched:
             notes.append(_(
-                'The line is carried as describe-what-I-need and flagged '
-                'for cataloguing; the catalogue team turns it into a '
-                'reusable item.'))
+                '%d line(s) are carried as describe-what-I-need and '
+                'flagged for cataloguing; a governed item request is '
+                'routed to the category manager — your request does NOT '
+                'wait for it (policy-configurable).') % len(unmatched))
         if self.single_capable or self.supplier_helped_define:
             notes.append(_(
                 'Your supplier answers are recorded on the request: '
@@ -266,22 +286,33 @@ class BeastBuyWizard(models.TransientModel):
 
     def action_create_request(self):
         self.ensure_one()
-        self._validate_need()
+        self._validate_cart()
         vals = {
             'context_type': ('event' if self.entry_choice == 'event'
                              else 'corporate'),
             'need_date': self.need_date,
-            'description': self.justification or self.description,
-            'line_ids': [(0, 0, self._line_vals())],
+            'business_justification': self.justification,
+            'description': self.justification,
+            'line_ids': [(0, 0, line._line_vals())
+                         for line in self.line_ids],
         }
         if self.event_id:
             vals['event_id'] = self.event_id.id
         pr = self.env['beast.proc.request'].create(vals)
+        # §6.2: every unmatched line opens its governed item request with
+        # the requester's REAL justification — no forced item creation,
+        # and the PR continues in parallel (policy-configurable gate)
+        for line in pr.line_ids.filtered(
+                lambda l: not l.catalogue_item_id):
+            line.action_request_cataloguing(
+                reason=self.justification)
         digest = self._supplier_context_digest()
         if digest:
             pr.message_post(body=_(
                 'Buy Something — supplier context stated at intake: %s'
             ) % digest)
+        # the cart is consumed by the created request
+        self.env['beast.buy.cart.line'].my_cart().unlink()
         return {
             'type': 'ir.actions.act_window',
             'name': _('My Request'),
@@ -290,3 +321,69 @@ class BeastBuyWizard(models.TransientModel):
             'view_mode': 'form',
             'target': 'current',
         }
+
+
+class BeastBuyWizardLine(models.TransientModel):
+    """One cart row at checkout — a catalogue item OR a first-class
+    free-text requirement (§6.2: item optional, spend pool mandatory
+    per unmatched line)."""
+    _name = 'beast.buy.wizard.line'
+    _description = 'Buy Something Checkout Line'
+    _order = 'id'
+
+    wizard_id = fields.Many2one(
+        'beast.buy.wizard', required=True, ondelete='cascade', index=True)
+    cart_line_id = fields.Many2one(
+        'beast.buy.cart.line', string='Cart Origin', ondelete='set null')
+    catalogue_item_id = fields.Many2one(
+        'beast.catalogue.item', string='Catalogue Item',
+        domain="[('state', '=', 'published')]",
+        help="OPTIONAL (§6.2) — leave empty for a free-text requirement.")
+    description = fields.Char(string='What is needed')
+    spend_pool_id = fields.Many2one(
+        'beast.spend.pool', string='Spend Classification',
+        domain="[('selectable', '=', True)]",
+        help="Mandatory for a free-text line; a catalogue item supplies "
+             "its own.")
+    quantity = fields.Float(default=1.0)
+    uom_id = fields.Many2one('uom.uom', string='UoM')
+    price_estimate = fields.Monetary(currency_field='currency_id')
+    currency_id = fields.Many2one(related='wizard_id.currency_id')
+    delivery_location = fields.Char()
+    specification = fields.Text(string='Additional Specification')
+
+    @api.onchange('catalogue_item_id')
+    def _onchange_item(self):
+        Line = self.env['beast.proc.request.line']
+        for rec in self:
+            item = rec.catalogue_item_id
+            if item:
+                rec.description = rec.description or item.name
+                rec.uom_id = item.uom_id or rec.uom_id
+                rec.spend_pool_id = Line._item_supplied_pool(item)
+
+    def effective_pool(self):
+        self.ensure_one()
+        if self.catalogue_item_id:
+            return self.env['beast.proc.request.line']._item_supplied_pool(
+                self.catalogue_item_id) or self.spend_pool_id
+        return self.spend_pool_id
+
+    def _line_vals(self):
+        self.ensure_one()
+        vals = {
+            'name': self.description
+            or self.catalogue_item_id.name,
+            'quantity': self.quantity or 1.0,
+            'price_estimate': self.price_estimate,
+            'delivery_location':
+                self.delivery_location or self.wizard_id.delivery_location,
+            'description': self.specification or False,
+        }
+        if self.uom_id:
+            vals['uom_id'] = self.uom_id.id
+        if self.catalogue_item_id:
+            vals['catalogue_item_id'] = self.catalogue_item_id.id
+        if self.spend_pool_id and not self.catalogue_item_id:
+            vals['spend_pool_id'] = self.spend_pool_id.id
+        return vals

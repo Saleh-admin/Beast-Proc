@@ -115,4 +115,16 @@
         <field name="perm_create" eval="True"/>
         <field name="perm_unlink" eval="True"/>
     </record>
+
+    <!-- The Buy Something cart is strictly PERSONAL (handoff §6.1:
+         persistent per-user cart). -->
+    <record id="buy_cart_rule_own" model="ir.rule">
+        <field name="name">Buy cart: own lines only</field>
+        <field name="model_id" ref="model_beast_buy_cart_line"/>
+        <field name="domain_force">[('user_id', '=', user.id)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
 </odoo>

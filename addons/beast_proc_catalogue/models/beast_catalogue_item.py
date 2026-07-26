@@ -32,6 +32,10 @@ class BeastCatalogueItem(models.Model):
     code = fields.Char(readonly=True, copy=False, index=True,
                        help="Assigned from the CAT/ sequence at creation.")
     name = fields.Char(required=True)
+    image_128 = fields.Image(
+        string='Image', max_width=256, max_height=256,
+        help="Card image for the catalogue-first browsing experience "
+             "(corrective handoff §6.1).")
     item_type = fields.Selection(ITEM_TYPES, required=True, default='goods')
     description = fields.Text()
     uom_id = fields.Many2one('uom.uom', string='Unit of Measure')

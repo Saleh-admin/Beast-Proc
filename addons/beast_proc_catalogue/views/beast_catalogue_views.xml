@@ -49,6 +49,7 @@
                     <field name="state" widget="statusbar" statusbar_visible="draft,published"/>
                 </header>
                 <sheet>
+                    <field name="image_128" widget="image" class="oe_avatar"/>
                     <div class="oe_title">
                         <h1><field name="code" readonly="1" placeholder="CAT/…"/></h1>
                         <h2><field name="name" placeholder="Item name"/></h2>
