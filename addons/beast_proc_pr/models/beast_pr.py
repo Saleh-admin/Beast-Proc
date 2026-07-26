@@ -2291,11 +2291,57 @@ class BeastProcRequestLine(models.Model):
         lines._check_editable()
         return lines
 
+    #: the financial-signature fields whose post-submission correction
+    #: is a GOVERNED act (TOTAL_AGREED §7.3): old/new/user/reason audited
+    _SIGNATURE_FIELDS = ('gl_account_id',) + tuple(
+        'analytic_account_ids_level_%d' % level
+        for level in range(1, 11))
+
+    def _audit_dimension_corrections(self, vals):
+        """§7.3: every changed signature value on a POST-SUBMISSION line
+        records old value, new value, user, timestamp and reason
+        (context beast_dim_correction_reason, else the sanctioned
+        path). The chips and the exact-budget identity re-resolve
+        automatically (non-stored computes) — the previous budget check
+        is invalidated by construction."""
+        touched = [f for f in self._SIGNATURE_FIELDS
+                   if f in vals and f in self._fields]
+        if not touched:
+            return
+        reason = (self.env.context.get('beast_dim_correction_reason')
+                  or self.env.context.get('beast_budget_gl_writeback')
+                  and 'FP&A late-GL write-back (budget clearance)'
+                  or 'sanctioned correction path')
+        Audit = self.env['beast.audit.event'].sudo()
+        for line in self:
+            request = line.request_id
+            if not request.id or request.state in ('draft', 'returned'):
+                continue
+            for field in touched:
+                old = line[field]
+                new = vals[field] and self.env[
+                    self._fields[field].comodel_name].browse(
+                    vals[field]) or False
+                if (old.id if old else False) == (
+                        new.id if new else False):
+                    continue
+                Audit.log(
+                    request._name, request.id, 'PR-DIM-CORRECT',
+                    old_value=old.display_name if old else '(none)',
+                    new_value=new.display_name if new else '(none)',
+                    reason='Line "%s": %s corrected by %s — %s. The '
+                           'budget identity re-resolves against the '
+                           'new signature.' % (
+                               line.display_name,
+                               self._fields[field].string or field,
+                               self.env.user.name, reason))
+
     def write(self, vals):
         if PROTECTED_LINE_FIELDS & set(vals):
             self._check_editable()
         if vals.get('catalogue_item_id'):
             vals = self._sync_pool_from_item(vals)
+        self._audit_dimension_corrections(vals)
         return super().write(vals)
 
     def unlink(self):

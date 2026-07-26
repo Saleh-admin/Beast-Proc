@@ -1052,3 +1052,81 @@ class TestPrSubmission(TransactionCase):
         pr.action_submit()
         self.assertEqual(pr.line_ids.analytic_account_ids_level_1, default_aa)
         self.assertEqual(pr.line_ids.cost_string, 'PRTDEF-PRT200-PRT300')
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestDimensionCorrectionAudit(TransactionCase):
+    """§7.3 / scenario 30: a post-submission signature correction
+    records old value, new value, user and reason — and the identity
+    re-resolves. Standalone fixture (subclassing the submission suite
+    would re-run it and trip shared claim-pool artifacts)."""
+
+    def _fixture(self):
+        env = self.env
+        exp = env.ref('account.data_account_type_expenses')
+        gl = env['account.account'].search(
+            [('code', '=', 'DCAGL1')], limit=1) or env[
+            'account.account'].create({
+                'code': 'DCAGL1', 'name': 'DCA GL',
+                'user_type_id': exp.id, 'company_id': env.company.id})
+        pool = env['beast.spend.pool'].search(
+            [('code', '=', 'DCA-DOM')], limit=1)
+        if not pool:
+            product = env['product.product'].create(
+                {'name': 'DCA Fallback', 'type': 'service'})
+            pool = env['beast.spend.pool'].create({
+                'code': 'DCA-DOM', 'name': 'DCA Domain',
+                'level': 'domain',
+                'fallback_product_id': product.id,
+                'default_gl_account_id': gl.id})
+        pr = env['beast.proc.request'].create({
+            'context_type': 'corporate', 'org_unit_ref': 'DCA-BU',
+            'need_date': fields.Date.add(
+                fields.Date.context_today(env.user), days=15),
+            'line_ids': [(0, 0, {
+                'name': 'DCA need', 'quantity': 1.0,
+                'uom_id': env.ref('uom.product_uom_unit').id,
+                'price_estimate': 100.0, 'spend_pool_id': pool.id,
+                'gl_account_id': gl.id})]})
+        return pr, gl, exp
+
+    def test_correction_audits_old_new_user_reason(self):
+        pr, gl, exp = self._fixture()
+        pr.action_submit()
+        # the governed writeback window opens at budget_check
+        # (sanctioned fixture shortcut through the engine context)
+        pr.sudo().with_context(beast_workflow_engine=True).write(
+            {'state': 'budget_check'})
+        line = pr.line_ids
+        new_gl = self.env['account.account'].create({
+            'code': 'DCAGL2', 'name': 'DCA Corrected GL',
+            'user_type_id': exp.id,
+            'company_id': self.env.company.id})
+        fpa = self.env['res.users'].create({
+            'name': 'DCA FPA', 'login': 'dca_fpa',
+            'email': 'dca_fpa@beast.test',
+            'groups_id': [(6, 0, [
+                self.env.ref('base.group_user').id,
+                self.env.ref('beast_proc_core.group_beast_user').id,
+                self.env.ref(
+                    'beast_proc_core.group_role_budget_approver').id])]})
+        line.with_user(fpa).with_context(
+            beast_budget_gl_writeback=True,
+            beast_dim_correction_reason='wrong cost nature — '
+                                        'reclassified to services'
+        ).write({'gl_account_id': new_gl.id})
+        audit = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', pr._name), ('res_id', '=', pr.id),
+            ('action_code', '=', 'PR-DIM-CORRECT')])
+        self.assertEqual(len(audit), 1)
+        self.assertIn('DCAGL1', audit.old_value)
+        self.assertIn('DCAGL2', audit.new_value)
+        self.assertIn('reclassified to services', audit.reason)
+        self.assertIn('re-resolves', audit.reason)
+        # draft lines correct silently (drafting is not a correction)
+        draft_pr, _gl, _exp = self._fixture()
+        draft_pr.line_ids.write({'gl_account_id': new_gl.id})
+        self.assertFalse(self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', draft_pr._name),
+            ('res_id', '=', draft_pr.id),
+            ('action_code', '=', 'PR-DIM-CORRECT')]))
