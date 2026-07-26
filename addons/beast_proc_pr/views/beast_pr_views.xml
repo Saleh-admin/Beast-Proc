@@ -317,6 +317,7 @@
                                            optional="show"
                                            decoration-success="exact_budget_status == 'matched'"
                                            decoration-warning="exact_budget_status == 'short'"
+                                           decoration-info="exact_budget_status == 'transfer_pending'"
                                            decoration-danger="exact_budget_status in ('missing', 'incomplete')"/>
                                     <field name="needs_cataloguing"
                                            string="To Catalogue" widget="boolean"

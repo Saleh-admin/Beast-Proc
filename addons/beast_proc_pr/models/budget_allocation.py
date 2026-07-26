@@ -473,13 +473,17 @@ class BeastProcRequestLineBudgetStatus(models.Model):
         ('incomplete', 'Signature incomplete'),
         ('missing', 'No budget line'),
         ('short', 'Budget short'),
+        ('transfer_pending', 'Budget transfer pending'),
         ('matched', 'Budget matched'),
     ], compute='_compute_exact_budget_status', string='Budget',
         help="The line's exact-budget identity check (§7.3): the "
              "signature (GL + budget-keyed dimensions) either resolves "
              "its ONE budget line — sufficient or short — or the line "
-             "needs dimension completion / a same-GL transfer. Resolved "
-             "sudo for DISPLAY only; amounts stay behind FP&A ACLs.")
+             "needs dimension completion / a same-GL transfer. A live "
+             "draft transfer wired to this request (or funding the "
+             "line's exact budget) reads 'transfer pending' (§4.4 "
+             "in-context tracking). Resolved sudo for DISPLAY only; "
+             "amounts stay behind FP&A ACLs.")
 
     @api.depends('gl_account_id', 'quantity', 'price_estimate',
                  'request_id.company_id')
@@ -509,8 +513,30 @@ class BeastProcRequestLineBudgetStatus(models.Model):
                 version, gl_account=line.gl_account_id,
                 level_values=level_values or None)
             if exact is None:
-                line.exact_budget_status = 'missing'
+                status = 'missing'
             elif exact.available_amount >= (line.subtotal or 0.0):
-                line.exact_budget_status = 'matched'
+                status = 'matched'
             else:
-                line.exact_budget_status = 'short'
+                status = 'short'
+            if status in ('missing', 'short') \
+                    and line.request_id.id \
+                    and self._line_transfer_pending(line, exact):
+                status = 'transfer_pending'
+            line.exact_budget_status = status
+
+    @api.model
+    def _line_transfer_pending(self, line, exact):
+        """§4.4 in-context tracking: a DRAFT same-GL transfer is live for
+        this line — wired to its request through the S1c re-check, or
+        funding the line's exact budget line directly."""
+        Transfer = self.env['beast.budget.transfer'].sudo()
+        request = line.request_id
+        recheck = [
+            '&', ('recheck_model', '=', request._name),
+            ('recheck_res_id', '=', request.id)]
+        if exact:
+            sub = ['|'] + recheck + [('dest_line_id', '=', exact.id)]
+        else:
+            sub = recheck
+        return bool(Transfer.search_count(
+            [('state', '=', 'draft')] + sub))

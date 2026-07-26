@@ -258,3 +258,48 @@ class TestCartLineStatus(TestExecutionPackages):
                     'selected_route': 'tender'})
         self.line_c.invalidate_cache()
         self.assertEqual(self.line_c.line_route, 'tender')
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestTransferPendingChip(TestExecutionPackages):
+    """P1-b (§4.4/§16.10): a live draft transfer wired to the request
+    reads 'Budget transfer pending' on the short line's chip."""
+
+    def test_short_line_shows_transfer_pending(self):
+        env = self.env
+        gl = env['account.account'].create({
+            'code': 'CART03', 'name': 'Cart GL 3',
+            'user_type_id': env.ref(
+                'account.data_account_type_expenses').id,
+            'company_id': env.company.id})
+        version = env['beast.budget.version'].create({
+            'code': 'V-CARTT', 'name': 'Cart Transfer FY',
+            'fiscal_year': str(fields.Date.today().year),
+            'company_id': env.company.id,
+            'line_ids': [
+                (0, 0, {'gl_account_id': gl.id, 'amount': 100.0}),
+            ]})
+        version.action_activate()
+        dest = version.line_ids
+        source = env['beast.budget.line'].create({
+            'version_id': version.id, 'gl_account_id': gl.id,
+            'analytic_account_ids_level_1': env[
+                'account.analytic.account'].create(
+                {'name': 'CART-SRC'}).id,
+            'amount': 5000.0})
+        self.line_c.write({'gl_account_id': gl.id})   # 500 > 100 avail
+        self.assertEqual(self.line_c.exact_budget_status, 'short')
+        transfer = env['beast.budget.transfer'].create({
+            'version_id': version.id,
+            'source_line_id': source.id,
+            'dest_line_id': dest.id,
+            'amount': 400.0, 'reason': 'fund the cart line',
+            'recheck_model': self.pr._name,
+            'recheck_res_id': self.pr.id,
+            'recheck_amount': 500.0})
+        self.line_c.invalidate_cache()
+        self.assertEqual(self.line_c.exact_budget_status,
+                         'transfer_pending')
+        transfer.action_cancel()
+        self.line_c.invalidate_cache()
+        self.assertEqual(self.line_c.exact_budget_status, 'short')
