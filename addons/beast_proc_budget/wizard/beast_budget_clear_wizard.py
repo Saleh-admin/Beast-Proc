@@ -83,6 +83,8 @@ class BeastBudgetClearWizard(models.TransientModel):
         'account.analytic.account', string='Analytic Account 1')
     analytic_account_ids_level_2 = fields.Many2one(
         'account.analytic.account', string='Analytic Account 2')
+    analytic_account_ids_level_3 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 3')
     period_date = fields.Date(
         string='Budget Period Date',
         default=fields.Date.context_today,
@@ -132,7 +134,8 @@ class BeastBudgetClearWizard(models.TransientModel):
              "conflicts flagged for an Overrider to resolve.")
 
     @api.onchange('gl_account_id', 'analytic_account_ids_level_1',
-                  'analytic_account_ids_level_2', 'amount')
+                  'analytic_account_ids_level_2',
+                  'analytic_account_ids_level_3', 'amount')
     def _onchange_resolve_identity(self):
         """Schema-driven identity: the signature resolves THE budget line.
         Ranking survives only to suggest same-GL transfer SOURCES when the
@@ -192,6 +195,8 @@ class BeastBudgetClearWizard(models.TransientModel):
             level_values[1] = self.analytic_account_ids_level_1
         if self.analytic_account_ids_level_2:
             level_values[2] = self.analytic_account_ids_level_2
+        if self.analytic_account_ids_level_3:
+            level_values[3] = self.analytic_account_ids_level_3
         return level_values
 
     @api.model
@@ -323,7 +328,9 @@ class BeastBudgetClearWizard(models.TransientModel):
         for field, wf in (('analytic_account_ids_level_1',
                            'analytic_account_ids_level_1'),
                           ('analytic_account_ids_level_2',
-                           'analytic_account_ids_level_2')):
+                           'analytic_account_ids_level_2'),
+                          ('analytic_account_ids_level_3',
+                           'analytic_account_ids_level_3')):
             if wf in fields_list and field in record._fields and record[field]:
                 res[wf] = record[field].id
         if 'gl_account_id' in fields_list:
@@ -448,12 +455,15 @@ class BeastBudgetClearWizard(models.TransientModel):
                 gl_account=self.gl_account_id,
                 aa1=self.analytic_account_ids_level_1,
                 aa2=self.analytic_account_ids_level_2,
+                aa3=self.analytic_account_ids_level_3,
                 period_date=self.period_date,
                 planned_amount=self.fpa_planned_amount or None)
         if self.analytic_account_ids_level_1:
             level_values[1] = self.analytic_account_ids_level_1
         if self.analytic_account_ids_level_2:
             level_values[2] = self.analytic_account_ids_level_2
+        if self.analytic_account_ids_level_3:
+            level_values[3] = self.analytic_account_ids_level_3
         evidence_id = None
         if self.evidence_file:
             evidence_id = self.env['ir.attachment'].create({

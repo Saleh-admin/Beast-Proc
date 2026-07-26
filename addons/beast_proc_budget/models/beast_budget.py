@@ -440,7 +440,8 @@ class BeastBudgetLine(models.Model):
     # ------------------------------------------------------------------
     @api.model
     def find_or_create_for(self, company=None, gl_account=None, aa1=None,
-                           aa2=None, period_date=None, planned_amount=None):
+                           aa2=None, period_date=None, planned_amount=None,
+                           aa3=None):
         """Materialize the budget line from the coordinates a clearance
         supplies (GL and/or analytic levels 1-2 + period) — MATCH FIRST,
         create only when nothing matches.
@@ -512,6 +513,8 @@ class BeastBudgetLine(models.Model):
             level_values[1] = aa1
         if aa2:
             level_values[2] = aa2
+        if aa3:
+            level_values[3] = aa3
         gl_id = gl_account.id if hasattr(gl_account, 'id') else gl_account
         if gl_id:
             line, _why = self.resolve_exact(
@@ -523,7 +526,8 @@ class BeastBudgetLine(models.Model):
                  and (l.analytic_account_ids_level_1
                       or l.analytic_account_ids_level_2)
                  and (not aa1 or l.analytic_account_ids_level_1 == aa1)
-                 and (not aa2 or l.analytic_account_ids_level_2 == aa2)),
+                 and (not aa2 or l.analytic_account_ids_level_2 == aa2)
+                 and (not aa3 or l.analytic_account_ids_level_3 == aa3)),
                 None)
         if line is not None:
             return line, 'matched', notes
@@ -540,7 +544,7 @@ class BeastBudgetLine(models.Model):
                            'setup.') % gl_account.display_name)
         odoo_line = None
         if 'crossovered.budget.lines' in self.env:
-            for analytic in (aa1, aa2):
+            for analytic in (aa1, aa2, aa3):
                 if not analytic:
                     continue
                 domain = [
@@ -589,6 +593,7 @@ class BeastBudgetLine(models.Model):
             'gl_account_id': gl_account and gl_account.id or False,
             'analytic_account_ids_level_1': aa1 and aa1.id or False,
             'analytic_account_ids_level_2': aa2 and aa2.id or False,
+            'analytic_account_ids_level_3': aa3 and aa3.id or False,
             'amount': amount,
         })
         self.env['beast.audit.event'].log(

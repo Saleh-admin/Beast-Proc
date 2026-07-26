@@ -448,6 +448,7 @@
                     <group>
                         <field name="analytic_account_ids_level_1"/>
                         <field name="analytic_account_ids_level_2"/>
+                        <field name="analytic_account_ids_level_3"/>
                         <field name="fpa_planned_amount"
                                attrs="{'invisible': [('auto_create_line', '=', False)]}"/>
                     </group>
