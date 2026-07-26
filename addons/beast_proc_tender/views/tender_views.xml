@@ -298,6 +298,8 @@
                             <field name="min_invitation_exception"
                                    attrs="{'readonly': [('state', 'not in', ('draft', 'approved_release'))]}"
                                    placeholder="Documented ONLY when releasing below the configured minimum — the release is guardian-flagged."/>
+                            <field name="require_catalogue_response"
+                                   attrs="{'readonly': [('state', 'not in', ('draft', 'approved_release', 'released'))]}"/>
                         </group>
                     </group>
                     <group>
