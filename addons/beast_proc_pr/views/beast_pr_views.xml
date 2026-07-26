@@ -51,10 +51,11 @@
                     <button name="action_refuse_request" type="object"
                             string="Refuse"
                             attrs="{'invisible': [('my_pending_approval_id', '=', False)]}"/>
+                    <field name="budget_fully_cleared" invisible="1"/>
                     <button name="action_open_clear_budget" type="object"
                             string="Clear Budget"
                             groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
-                            attrs="{'invisible': ['|', ('state', 'in', ('draft', 'closed', 'rejected', 'cancelled')), ('budget_reservation_count', '>', 0)]}"/>
+                            attrs="{'invisible': ['|', ('state', 'in', ('draft', 'closed', 'rejected', 'cancelled')), ('budget_fully_cleared', '=', True)]}"/>
                     <button name="action_validate_budget" type="object"
                             string="Validate Budget"
                             attrs="{'invisible': [('state', 'in', ('draft', 'closed', 'rejected', 'cancelled'))]}"/>

@@ -407,6 +407,13 @@ class BeastProcRequest(models.Model):
              "decision buttons appear only after the claim.")
     budget_reservation_count = fields.Integer(
         compute='_compute_budget_reservation_count')
+    budget_fully_cleared = fields.Boolean(
+        compute='_compute_budget_fully_cleared',
+        help="EVERY signature line carries an active reservation "
+             "(line-less requests: any active whole-record reservation). "
+             "Under per-line clearance ONE reserved line must not hide "
+             "the Clear Budget entry — the remaining lines still need "
+             "it (user-caught on PR/26/00293).")
     # Budget Validation Engine — last structured verdict (platform service
     # in beast_proc_budget; reused at PR / Award / PO checkpoints)
     budget_validation_status = fields.Selection([
@@ -1153,6 +1160,30 @@ class BeastProcRequest(models.Model):
                 self.env['beast.budget.reservation'].search_count([
                     ('model_name', '=', rec._name),
                     ('res_id', '=', rec.id)]) or 0
+
+    def _compute_budget_fully_cleared(self):
+        has_budget = 'beast.budget.reservation' in self.env
+        active_states = ('draft', 'cleared', 'consumed')
+        for rec in self:
+            if not has_budget or not rec.id:
+                rec.budget_fully_cleared = False
+                continue
+            Reservation = self.env['beast.budget.reservation'].sudo()
+            lines = Reservation._line_clearance_lines(rec)
+            if not lines:
+                rec.budget_fully_cleared = bool(
+                    Reservation.search_count([
+                        ('model_name', '=', rec._name),
+                        ('res_id', '=', rec.id),
+                        ('state', 'in', active_states)]))
+                continue
+            covered = set(Reservation.search([
+                ('model_name', '=', rec._name),
+                ('res_id', '=', rec.id),
+                ('state', 'in', active_states),
+                ('line_res_id', 'in', lines.ids)]).mapped('line_res_id'))
+            rec.budget_fully_cleared = all(
+                line.id in covered for line in lines)
 
     def action_view_budget_reservations(self):
         self.ensure_one()

@@ -149,6 +149,18 @@ class TestEffectiveGlClearance(TransactionCase):
         self.assertEqual(row_a['gl_source'], 'explicit')
         self.assertEqual(row_a['budget_line'], self.bline_b)
 
+    def test_clear_budget_entry_stays_until_every_line_reserved(self):
+        """User-caught on PR/26/00293: ONE reserved line hid the Clear
+        Budget button (count>0 was whole-record-era logic) — it must
+        stay until EVERY signature line carries its reservation."""
+        self.assertFalse(self.pr.budget_fully_cleared)
+        self.Reservation.clear_lines_for(self.pr, self.line_a)
+        self.pr.invalidate_cache(['budget_fully_cleared'], self.pr.ids)
+        self.assertFalse(self.pr.budget_fully_cleared)   # B uncovered
+        self.Reservation.clear_lines_for(self.pr, self.line_b)
+        self.pr.invalidate_cache(['budget_fully_cleared'], self.pr.ids)
+        self.assertTrue(self.pr.budget_fully_cleared)
+
     def test_wizard_default_never_seeds_a_header_gl_from_lines(self):
         """The 00291 bulk stamp is gone: the wizard's single-coordinate GL
         stays empty for a line-carrying record, and the bulk apply
