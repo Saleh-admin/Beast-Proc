@@ -926,18 +926,22 @@ class BeastProcRequest(models.Model):
                            bad_lines.mapped('display_name'))
                        if bad_lines else ''))
 
-        pending = self.line_ids.filtered(
-            lambda l: not l.catalogue_item_id
-            and l.pending_catalogue_request_id
-            and l.pending_catalogue_request_id.state != 'approved')
-        checks.append((not pending,
-                       _('No unresolved new-item requests'),
-                       _('In the cataloguing cycle (you will be notified): '
-                         '%s.') % ', '.join(
-                           pending.mapped('pending_catalogue_request_id.name'))
-                       if pending else ''))
+        # §4.6: free-text lines are first-class by default — the
+        # catalogue-only checks apply only when the policy control
+        # explicitly blocks free lines (param set to False)
         if self.env['ir.config_parameter'].sudo().get_param(
-                'beast_pr.allow_free_lines', 'False') != 'True':
+                'beast_pr.allow_free_lines', 'True') != 'True':
+            pending = self.line_ids.filtered(
+                lambda l: not l.catalogue_item_id
+                and l.pending_catalogue_request_id
+                and l.pending_catalogue_request_id.state != 'approved')
+            checks.append((not pending,
+                           _('No unresolved new-item requests'),
+                           _('In the cataloguing cycle (you will be '
+                             'notified): %s.') % ', '.join(
+                               pending.mapped(
+                                   'pending_catalogue_request_id.name'))
+                           if pending else ''))
             free = self.line_ids.filtered(
                 lambda l: not l.catalogue_item_id
                 and not l.pending_catalogue_request_id)
@@ -1562,8 +1566,12 @@ class BeastProcRequest(models.Model):
         #    new-item request; NON-catalogue lines are allowed through with a
         #    description — the item is identified and catalogued later
         #    (needs_cataloguing carries them). 5. Mandatory smart questions.
+        # §4.6 (TOTAL_AGREED, supersedes the 2026-07-16 catalogue-only
+        # default): a free-text line is immediately valid — the PR
+        # continues without waiting for catalogue approval UNLESS the
+        # policy control explicitly blocks it (param set to False).
         allow_free_lines = self.env['ir.config_parameter'].sudo().get_param(
-            'beast_pr.allow_free_lines', 'False') == 'True'
+            'beast_pr.allow_free_lines', 'True') == 'True'
         for line in self.line_ids:
             lref = '%s / %s' % (ref, line.display_name)
             # capex sub-form mandate (merge plan 2.5): an asset-account
@@ -1586,7 +1594,11 @@ class BeastProcRequest(models.Model):
                     reference=lref)
             if not line.catalogue_item_id:
                 pending = line.pending_catalogue_request_id
-                if pending and pending.state != 'approved':
+                if pending and pending.state != 'approved' \
+                        and not allow_free_lines:
+                    # catalogue-only policy: the cycle must finish first.
+                    # §4.6 default: the PR continues while the linked
+                    # request runs its governance in parallel.
                     Err.raise_error(
                         'ATT-001',
                         reason=_('Catalogue item request #%s ("%s") is still '

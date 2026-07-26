@@ -167,13 +167,24 @@ class TestPrSubmission(TransactionCase):
         self._assert_blocks(pr, 'AA-001')
 
     def test_unresolved_catalogue_request_blocks_att_001(self):
-        request = self.env['beast.catalogue.request'].create({
-            'name': 'Missing Item', 'justification': 'Not in catalogue yet.'})
-        line = self._line_vals()
-        line.update(catalogue_item_id=False, pending_catalogue_request_id=request.id)
-        pr = self._pr(lines=[line])
-        exc = self._assert_blocks(pr, 'ATT-001')
-        self.assertIn('still in the cataloguing cycle', exc.args[0])
+        """§4.6 rewrite (2026-07-26): the pending-cycle block is part of
+        the OPT-IN catalogue-only policy — by default the PR submits
+        while the request runs its governance in parallel."""
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_pr.allow_free_lines', 'False')
+        try:
+            request = self.env['beast.catalogue.request'].create({
+                'name': 'Missing Item',
+                'justification': 'Not in catalogue yet.'})
+            line = self._line_vals()
+            line.update(catalogue_item_id=False,
+                        pending_catalogue_request_id=request.id)
+            pr = self._pr(lines=[line])
+            exc = self._assert_blocks(pr, 'ATT-001')
+            self.assertIn('still in the cataloguing cycle', exc.args[0])
+        finally:
+            self.env['ir.config_parameter'].sudo().set_param(
+                'beast_pr.allow_free_lines', 'True')
 
     def test_unanswered_smart_questions_block_att_001(self):
         survey = self.env['survey.survey'].create({'title': 'Laptop Smart Questions'})
@@ -699,30 +710,46 @@ class TestPrSubmission(TransactionCase):
     # cataloguing cycle; the legacy carry-over needs the opt-in param
     # ------------------------------------------------------------------
     def test_free_line_blocked_under_catalogue_only_policy(self):
-        free = self._line_vals()
-        free.update(catalogue_item_id=False,
-                    name='Custom stage rigging — nature TBD')
-        pr = self._pr(lines=[self._line_vals(), free])
-        self._assert_blocks(pr, 'ATT-001')
-
-    def test_free_line_with_description_submits_when_opted_in(self):
+        """§4.6 rewrite (2026-07-26): catalogue-only is now the explicit
+        OPT-IN policy control — free text is first-class by default."""
         self.env['ir.config_parameter'].sudo().set_param(
-            'beast_pr.allow_free_lines', 'True')
+            'beast_pr.allow_free_lines', 'False')
         try:
             free = self._line_vals()
             free.update(catalogue_item_id=False,
                         name='Custom stage rigging — nature TBD')
             pr = self._pr(lines=[self._line_vals(), free])
-            pr.action_submit()
-            self.assertEqual(pr.state, 'submitted')
-            flagged = pr.line_ids.filtered('needs_cataloguing')
-            self.assertEqual(len(flagged), 1)
-            self.assertFalse(flagged.catalogue_item_id)
-            # the catalogue snapshot only covers catalogued lines
-            self.assertIn(self.laptop.code, pr.catalogue_snapshot)
+            self._assert_blocks(pr, 'ATT-001')
         finally:
             self.env['ir.config_parameter'].sudo().set_param(
-                'beast_pr.allow_free_lines', 'False')
+                'beast_pr.allow_free_lines', 'True')
+
+    def test_free_line_with_description_submits_by_default(self):
+        """§4.6: a described free-text line submits WITHOUT any opt-in —
+        the linked cataloguing runs in parallel, never blocking."""
+        free = self._line_vals()
+        free.update(catalogue_item_id=False,
+                    name='Custom stage rigging — nature TBD')
+        pr = self._pr(lines=[self._line_vals(), free])
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
+        flagged = pr.line_ids.filtered('needs_cataloguing')
+        self.assertEqual(len(flagged), 1)
+        self.assertFalse(flagged.catalogue_item_id)
+        # the catalogue snapshot only covers catalogued lines
+        self.assertIn(self.laptop.code, pr.catalogue_snapshot)
+
+    def test_pending_cataloguing_never_blocks_by_default(self):
+        """§4.6: a line whose catalogue request is still in the cycle
+        submits — the request continues its governance in parallel."""
+        free = self._line_vals()
+        free.update(catalogue_item_id=False,
+                    name='Pending rigging works')
+        pr = self._pr(lines=[free])
+        pr.line_ids.action_request_cataloguing()
+        self.assertTrue(pr.line_ids.pending_catalogue_request_id)
+        pr.action_submit()
+        self.assertEqual(pr.state, 'submitted')
 
     def test_free_line_without_description_blocks_att_001(self):
         free = self._line_vals()
