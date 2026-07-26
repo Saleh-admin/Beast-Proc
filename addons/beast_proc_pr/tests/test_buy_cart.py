@@ -126,6 +126,36 @@ class TestBuySomethingCatalogueFirst(TransactionCase):
             lambda l: l.catalogue_item_id == self.item_a)
         self.assertAlmostEqual(qty_a.quantity, 2.0)
 
+    def test_requester_creates_request_without_accounting_acls(self):
+        """Regression (user-caught): a plain requester creating a PR hit
+        an AccessError on account.account.type — _compute_is_capex now
+        resolves the EFFECTIVE GL (config-derived), so its asset/expense
+        classification must read as config (sudo), never demand
+        accounting ACLs from the requester."""
+        env = self.env
+        expense = env.ref('account.data_account_type_expenses').id
+        gl = env['account.account'].sudo().create({
+            'code': 'REQ62X', 'name': 'Requester Domain GL',
+            'user_type_id': expense, 'company_id': env.company.id})
+        self.pool.sudo().write({'default_gl_account_id': gl.id})
+        requester = env['res.users'].create({
+            'name': 'Plain Requester', 'login': 'buy_plain_requester',
+            'email': 'buy_plain_requester@beast.test',
+            'groups_id': [(6, 0, [
+                env.ref('base.group_user').id,
+                env.ref('beast_proc_core.group_beast_user').id])]})
+        pr = env['beast.proc.request'].with_user(requester).create({
+            'context_type': 'corporate',
+            'line_ids': [(0, 0, {
+                'name': 'requester line', 'quantity': 1.0,
+                'price_estimate': 100.0,
+                'spend_pool_id': self.sub.id})]})
+        line = pr.with_user(requester).line_ids
+        # the compute chain resolves the inherited GL without demanding
+        # accounting ACLs from the requester
+        self.assertFalse(line.is_capex)
+        self.assertEqual(line.effective_line_gl(), gl)
+
     def test_checkout_requires_cart_and_shared_context(self):
         wizard = self.Wizard.create(
             self.Wizard.default_get(list(self.Wizard.fields_get())))

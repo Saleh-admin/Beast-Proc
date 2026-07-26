@@ -1870,8 +1870,12 @@ class BeastProcRequestLine(models.Model):
     def _compute_is_capex(self):
         for line in self:
             gl = line.effective_line_gl()
+            # sudo: the asset/expense classification of the CONFIG-derived
+            # GL is configuration metadata, not user data (§8.2 —
+            # requesters hold no accounting ACLs, and account.account.type
+            # is gated to accounting/purchase groups)
             line.is_capex = bool(
-                gl and gl.user_type_id.internal_group == 'asset')
+                gl and gl.sudo().user_type_id.internal_group == 'asset')
 
     catalogue_suggestion = fields.Char(
         compute='_compute_catalogue_suggestion', string='Catalogue Hint',
