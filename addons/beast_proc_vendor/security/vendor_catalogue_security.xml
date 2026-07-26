@@ -30,5 +30,29 @@
             <field name="domain_force">[(1, '=', 1)]</field>
             <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_user'))]"/>
         </record>
+        <record id="rule_vendor_import_batch_portal_own" model="ir.rule">
+            <field name="name">BEAST vendor imports: vendors own their batches</field>
+            <field name="model_id" ref="model_beast_vendor_import_batch"/>
+            <field name="domain_force">[('portal_user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        </record>
+        <record id="rule_vendor_import_row_portal_own" model="ir.rule">
+            <field name="name">BEAST vendor import rows: vendors own their rows</field>
+            <field name="model_id" ref="model_beast_vendor_import_row"/>
+            <field name="domain_force">[('portal_user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        </record>
+        <record id="rule_vendor_import_batch_internal" model="ir.rule">
+            <field name="name">BEAST vendor imports: internal read-across</field>
+            <field name="model_id" ref="model_beast_vendor_import_batch"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_user'))]"/>
+        </record>
+        <record id="rule_vendor_import_row_internal" model="ir.rule">
+            <field name="name">BEAST vendor import rows: internal read-across</field>
+            <field name="model_id" ref="model_beast_vendor_import_row"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_user'))]"/>
+        </record>
     </data>
 </odoo>

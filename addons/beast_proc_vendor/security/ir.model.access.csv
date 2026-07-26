@@ -30,3 +30,11 @@ access_beast_vendor_item_price_user,beast.vendor.item.price user,model_beast_ven
 access_beast_vendor_item_price_cm,beast.vendor.item.price category manager,model_beast_vendor_item_price,beast_proc_core.group_role_category_manager,1,1,1,0
 access_beast_vendor_item_price_admin,beast.vendor.item.price admin,model_beast_vendor_item_price,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_vendor_item_price_portal,beast.vendor.item.price portal,model_beast_vendor_item_price,base.group_portal,1,1,1,0
+access_beast_vendor_import_batch_user,beast.vendor.import.batch user,model_beast_vendor_import_batch,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_vendor_import_batch_cm,beast.vendor.import.batch category manager,model_beast_vendor_import_batch,beast_proc_core.group_role_category_manager,1,1,1,0
+access_beast_vendor_import_batch_admin,beast.vendor.import.batch admin,model_beast_vendor_import_batch,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_vendor_import_batch_portal,beast.vendor.import.batch portal,model_beast_vendor_import_batch,base.group_portal,1,1,1,0
+access_beast_vendor_import_row_user,beast.vendor.import.row user,model_beast_vendor_import_row,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_vendor_import_row_cm,beast.vendor.import.row category manager,model_beast_vendor_import_row,beast_proc_core.group_role_category_manager,1,1,1,1
+access_beast_vendor_import_row_admin,beast.vendor.import.row admin,model_beast_vendor_import_row,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_vendor_import_row_portal,beast.vendor.import.row portal,model_beast_vendor_import_row,base.group_portal,1,1,1,1

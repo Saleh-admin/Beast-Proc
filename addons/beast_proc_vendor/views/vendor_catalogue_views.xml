@@ -108,4 +108,81 @@
               action="action_beast_vendor_catalogue"
               sequence="35"
               groups="beast_proc_core.group_role_category_manager,beast_proc_core.group_role_buyer,beast_proc_core.group_role_vendor_performance_owner,beast_proc_core.group_beast_admin"/>
+
+    <!-- §9.2 structured Excel import -->
+    <record id="view_beast_vendor_import_batch_form" model="ir.ui.view">
+        <field name="name">beast.vendor.import.batch.form</field>
+        <field name="model">beast.vendor.import.batch</field>
+        <field name="arch" type="xml">
+            <form>
+                <header>
+                    <button name="action_download_template" type="object"
+                            string="Download Template" icon="fa-download"
+                            class="btn-secondary"/>
+                    <button name="action_parse" type="object"
+                            string="Parse &amp; Validate" class="btn-primary"
+                            attrs="{'invisible': [('state', 'in', ('imported',))]}"/>
+                    <button name="action_import" type="object"
+                            string="Import (atomic)" class="btn-primary"
+                            attrs="{'invisible': [('state', '!=', 'validated')]}"
+                            confirm="Import every staged row atomically? Errors abort the whole import; the receipt is immutable."/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="uploaded,validated,imported"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="reference" readonly="1"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="vendor_profile_id"
+                                   attrs="{'readonly': [('state', '!=', 'uploaded')]}"/>
+                            <field name="file" filename="file_name"
+                                   attrs="{'readonly': [('state', '=', 'imported')]}"/>
+                            <field name="file_name" invisible="1"/>
+                            <field name="template_schema"/>
+                        </group>
+                        <group>
+                            <field name="create_count"/>
+                            <field name="update_count"/>
+                            <field name="error_count"/>
+                        </group>
+                    </group>
+                    <group attrs="{'invisible': [('reject_reason', '=', False)]}">
+                        <field name="reject_reason" nolabel="1"/>
+                    </group>
+                    <notebook>
+                        <page string="Preview" name="rows">
+                            <field name="row_ids" readonly="1" nolabel="1">
+                                <tree decoration-danger="state == 'error'"
+                                      decoration-info="state == 'update'"
+                                      decoration-success="state == 'create'">
+                                    <field name="row_number"/>
+                                    <field name="external_key"/>
+                                    <field name="state" widget="badge"/>
+                                    <field name="message"/>
+                                    <field name="item_id"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Receipt" name="receipt"
+                              attrs="{'invisible': [('receipt', '=', False)]}">
+                            <field name="receipt" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_vendor_import" model="ir.actions.act_window">
+        <field name="name">Catalogue Imports</field>
+        <field name="res_model">beast.vendor.import.batch</field>
+        <field name="view_mode">tree,form</field>
+    </record>
+
+    <menuitem id="menu_beast_vendor_import"
+              name="Catalogue Imports"
+              parent="menu_beast_vendor"
+              action="action_beast_vendor_import"
+              sequence="36"
+              groups="beast_proc_core.group_role_category_manager,beast_proc_core.group_role_buyer,beast_proc_core.group_beast_admin"/>
 </odoo>
