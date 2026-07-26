@@ -139,9 +139,16 @@ class BeastBudgetValidation(models.AbstractModel):
                 'record_value': value,
             })
         gl_accounts = self.env['account.account']
+        Reservation = self.env['beast.budget.reservation']
         for line in lines:
-            if 'gl_account_id' in line._fields and line.gl_account_id:
-                gl_accounts |= line.gl_account_id
+            if 'gl_account_id' not in line._fields:
+                continue
+            # the EFFECTIVE GL (handoff §1.2): a line whose GL is implied
+            # by its catalogue item or L1 domain still contributes its
+            # financial identity to the validation context
+            gl = Reservation._line_effective_gl(line)
+            if gl:
+                gl_accounts |= gl
         cost_string = getattr(record, 'cost_string', False)
         if not cost_string:
             _full, cost_string, _ok = Dimension.compose_cost_string(

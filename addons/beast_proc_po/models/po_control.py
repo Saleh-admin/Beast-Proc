@@ -632,11 +632,17 @@ class BeastPoControl(models.Model):
     @api.model
     def _pol_signature_key(self, pool, pr_line):
         """The consolidation-compatibility key (§11.6): L1 spend domain
-        + GL + effective dimension values — consolidation can never
-        cross GL or required-dimension signatures."""
+        + EFFECTIVE GL + effective dimension values — consolidation can
+        never cross GL or required-dimension signatures (corrective
+        handoff §3.5: a line whose GL is implied by its item/domain
+        carries that identity into the key, never a false blank)."""
         domain_id = pool and pool.ancestor_and_self_ids()[-1] or False
-        gl = (pr_line is not None and 'gl_account_id' in pr_line._fields
-              and pr_line.gl_account_id.id) or False
+        gl = False
+        if pr_line is not None:
+            if hasattr(pr_line, 'effective_line_gl'):
+                gl = pr_line.effective_line_gl().id or False
+            elif 'gl_account_id' in pr_line._fields:
+                gl = pr_line.gl_account_id.id or False
         dims = tuple(
             (pr_line[f].id if (pr_line is not None
                                and f in pr_line._fields and pr_line[f])

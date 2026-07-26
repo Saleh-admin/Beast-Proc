@@ -33,6 +33,235 @@ class BeastFdRule(models.Model):
             in ('True', 'true', '1')
 
     @api.model
+    def _gl_default_record(self, gl_account, company=None, date=None,
+                           product=None, partner=None):
+        """The GL's best-match GL-Account-Defaults record. sudo: resolving
+        dimension CONFIG is not user data (Ticket §8.2 — requesters hold no
+        analytic ACLs). The dimension config (per-level group types + our
+        curated lines) may live on EITHER an auto-assign default
+        (is_default_domain=False) OR a "default domain" record
+        (is_default_domain=True — the native home for per-level domain
+        config). account_get filters on that flag, so we try BOTH and keep
+        the match that actually carries dimension config."""
+        if not gl_account:
+            return self.env['account.analytic.default']
+        company = company or self.env.company
+        Default = self.env['account.analytic.default'].sudo()
+        date = date or fields.Date.context_today(self)
+        candidates = self.env['account.analytic.default']
+        for as_domain in (False, True):
+            rec = Default.account_get(
+                product.id if product else None,
+                partner.id if partner else None,
+                gl_account.id, self.env.uid, date, company.id,
+                as_domain=as_domain)
+            if rec:
+                candidates |= rec
+
+        def _has_config(rec):
+            if rec.beast_dimension_line_ids:
+                return True
+            return any(
+                getattr(rec, 'analytic_group_type_id_%d' % i, False)
+                or getattr(rec, 'boolean_account_%d' % i, False)
+                for i in range(1, 11))
+        return candidates.filtered(_has_config)[:1] or candidates[:1]
+
+    # ------------------------------------------------------------------
+    # THE canonical schema service (corrective handoff §3.1)
+    # ------------------------------------------------------------------
+    @api.model
+    def resolve_schema(self, company=None, gl_account=None, context_type=None,
+                       department=None, effective_date=None, product=None,
+                       partner=None):
+        """The ONE configured financial-dimension schema for a GL + context —
+        every surface (PR, budget, clearance, transfers, PO, accounting
+        prep) consumes THIS instead of reimplementing resolution.
+
+        Precedence (§3.2): (1) the company MoF dimension tree is the
+        BASELINE — every enabled, effective, company/context-scoped registry
+        dimension applies with its tree mandate and value domain; (2) the
+        GL's Account-Defaults record refines domains/static defaults (and
+        ``is_tag_required`` strengthens the mandate); (3) the governed
+        per-GL L2 curated lines are the REPLACEMENT set when present
+        (production semantics, matching ``resolve_line``: covered dimensions
+        carry the line's applicability/mandate/values; uncovered enabled
+        dimensions do NOT apply under that GL). Explicit transaction values
+        are the CALLER's to validate against this schema
+        (``schema_missing`` / ``schema_conflicts``).
+
+        NOTE the deliberate difference from legacy ``resolve_line``: with no
+        GL (or no GL defaults record) the TREE BASELINE applies here
+        (handoff §3.2), where ``resolve_line`` returns nothing-applicable.
+        ``resolve_line`` keeps its behaviour for existing callers until each
+        consumer migrates deliberately.
+
+        Returns ``{'company_id', 'gl_account_id', 'effective_date',
+        'dimensions': {level: spec}}`` — each spec carries ``code`` (stable
+        identity), ``level``, ``label``, ``field``, ``applicable``,
+        ``visible``, ``mandatory``, ``default``, ``domain`` and ``source``
+        ('l1_tree' | 'analytic_default' | 'gl_exception' | 'none').
+        """
+        company = company or self.env.company
+        effective_date = effective_date or fields.Date.context_today(self)
+        dims = self.env['beast.fd.dimension'].get_enabled(
+            company, context_type, effective_date)
+        specs = {}
+        for dim in dims:
+            lvl = dim.level_index
+            specs[lvl] = {
+                'code': dim.code or 'DIM_%d' % lvl,
+                'level': lvl,
+                'label': dim.name,
+                'field': dim.field_name
+                or 'analytic_account_ids_level_%d' % lvl,
+                'applicable': True, 'visible': True,
+                'mandatory': dim.mandatory_default,
+                'default': False,
+                'domain': dim.value_domain(),
+                'source': 'l1_tree',
+            }
+        default = self._gl_default_record(
+            gl_account, company=company, date=effective_date,
+            product=product, partner=partner) if gl_account else False
+        if not default:
+            return self._schema_result(company, gl_account, effective_date,
+                                       specs)
+        curated = default.sudo().beast_dimension_line_ids
+        if curated:
+            covered = set()
+            for line in curated:
+                dim = line.dimension_id
+                lvl = dim.level_index
+                covered.add(lvl)
+                spec = specs.get(lvl)
+                if spec is None:
+                    # the GOVERNED per-GL exception may activate a dimension
+                    # the L1 tree does not enable (S1g: richer GL schemas —
+                    # a deviation, logged as FD-L2-DEVIATION by the L2 layer)
+                    spec = specs[lvl] = {
+                        'code': dim.code or 'DIM_%d' % lvl,
+                        'level': lvl,
+                        'label': dim.name,
+                        'field': dim.field_name
+                        or 'analytic_account_ids_level_%d' % lvl,
+                        'applicable': False, 'visible': False,
+                        'mandatory': False, 'default': False,
+                        'domain': dim.value_domain(),
+                        'source': 'gl_exception',
+                    }
+                if line.applicable:
+                    # the per-GL row is the GL's LAW: it applies even when
+                    # the tree row is disabled or context-scoped elsewhere
+                    # (matches resolve_line, which never context-filters
+                    # curated rows)
+                    spec['applicable'] = True
+                    spec['visible'] = True
+                    spec['source'] = 'gl_exception'
+                    spec['mandatory'] = line.mandatory_effective
+                    if line.value_group_id:
+                        spec['domain'] = [
+                            ('group_id', '=', line.value_group_id.id)]
+                    if line.default_account_id:
+                        spec['default'] = line.default_account_id.id
+                    elif getattr(default, 'boolean_account_%d' % lvl, False):
+                        static_value = getattr(
+                            default, 'analytic_account_ids_level_%d' % lvl,
+                            False)
+                        if static_value:
+                            spec['default'] = static_value.id
+                else:
+                    # EXPLICIT per-GL exclusion — distinguishable (source)
+                    # from a merely-uncovered dimension
+                    spec.update(applicable=False, visible=False,
+                                mandatory=False, source='gl_exception')
+            for lvl, spec in specs.items():
+                if lvl not in covered:
+                    spec.update(applicable=False, visible=False,
+                                mandatory=False, source='none')
+            return self._schema_result(company, gl_account, effective_date,
+                                       specs)
+        # GL defaults with no curated lines: tree baseline + native
+        # refinements (per-level group type domain, static account default,
+        # is_tag_required mandate)
+        require_all = bool(getattr(default, 'is_tag_required', False))
+        for lvl, spec in specs.items():
+            group_type = getattr(
+                default, 'analytic_group_type_id_%d' % lvl, False)
+            if group_type:
+                spec['domain'] = [
+                    ('group_id.analytical_group_type_id', '=',
+                     group_type.id)]
+                spec['source'] = 'analytic_default'
+            if getattr(default, 'boolean_account_%d' % lvl, False):
+                static_value = getattr(
+                    default, 'analytic_account_ids_level_%d' % lvl, False)
+                if static_value:
+                    spec['default'] = static_value.id
+                    spec['source'] = 'analytic_default'
+            if require_all:
+                spec['mandatory'] = True
+        return self._schema_result(company, gl_account, effective_date,
+                                   specs)
+
+    @api.model
+    def _schema_result(self, company, gl_account, effective_date, specs):
+        return {
+            'company_id': company.id,
+            'gl_account_id': gl_account.id if gl_account else False,
+            'effective_date': fields.Date.to_string(effective_date),
+            'dimensions': specs,
+        }
+
+    @api.model
+    def schema_by_code(self, schema):
+        """The schema keyed by STABLE identity — the §5.2 mapping surface:
+        cross-GL value transport matches by code, never by level."""
+        return {spec['code']: spec
+                for spec in schema['dimensions'].values()}
+
+    @api.model
+    def schema_missing(self, schema, values):
+        """Mandatory + applicable dimensions with no value.
+        ``values``: {level: record-or-id}. Returns the missing specs,
+        level-ordered."""
+        missing = []
+        for lvl in sorted(schema['dimensions']):
+            spec = schema['dimensions'][lvl]
+            if spec['applicable'] and spec['mandatory'] \
+                    and not (values or {}).get(
+                        lvl, (values or {}).get(str(lvl))):
+                missing.append(spec)
+        return missing
+
+    @api.model
+    def schema_conflicts(self, schema, values):
+        """Values that CONFLICT with the schema — populated on a
+        non-applicable dimension, or outside the permitted domain. Conflicts
+        are retained and flagged, never silently dropped (§3.3/§3.4).
+        Returns [{'level', 'spec', 'value_id', 'why'}]."""
+        AA = self.env['account.analytic.account'].sudo()
+        conflicts = []
+        for lvl, value in (values or {}).items():
+            if not value:
+                continue
+            lvl = int(lvl)
+            value_id = value.id if hasattr(value, 'id') else value
+            spec = schema['dimensions'].get(lvl)
+            if spec is None or not spec['applicable']:
+                conflicts.append({'level': lvl, 'spec': spec,
+                                  'value_id': value_id,
+                                  'why': 'not_applicable'})
+                continue
+            domain = spec.get('domain')
+            if domain and not AA.search_count(
+                    [('id', '=', value_id)] + domain):
+                conflicts.append({'level': lvl, 'spec': spec,
+                                  'value_id': value_id,
+                                  'why': 'out_of_domain'})
+        return conflicts
+
+    @api.model
     def resolve_line(self, company=None, context_applicability='corporate',
                      gl_account=None, category=None, product=None, partner=None,
                      date=None, dim0_account=None, department=None):
@@ -57,36 +286,9 @@ class BeastFdRule(models.Model):
         company = company or self.env.company
         Dimension = self.env['beast.fd.dimension']
         result = {}
-        # the GL's best-match defaults record. sudo: resolving dimension CONFIG
-        # is not user data (Ticket §8.2 — requesters hold no analytic ACLs).
-        # The dimension config (per-level group types + our curated lines) may
-        # live on EITHER an auto-assign default (is_default_domain=False) OR a
-        # "default domain" record (is_default_domain=True — the native home for
-        # per-level domain config). account_get filters on that flag, so we try
-        # BOTH and keep the match that actually carries dimension config.
-        default = False
-        if gl_account:
-            Default = self.env['account.analytic.default'].sudo()
-            date = date or fields.Date.context_today(self)
-            candidates = self.env['account.analytic.default']
-            for as_domain in (False, True):
-                rec = Default.account_get(
-                    product.id if product else None,
-                    partner.id if partner else None,
-                    gl_account.id, self.env.uid, date, company.id,
-                    as_domain=as_domain)
-                if rec:
-                    candidates |= rec
-            # prefer a candidate that carries dimension config
-            def _has_config(rec):
-                if rec.beast_dimension_line_ids:
-                    return True
-                return any(
-                    getattr(rec, 'analytic_group_type_id_%d' % i, False)
-                    or getattr(rec, 'boolean_account_%d' % i, False)
-                    for i in range(1, 11))
-            default = (candidates.filtered(_has_config)[:1]
-                       or candidates[:1])
+        default = self._gl_default_record(
+            gl_account, company=company, date=date,
+            product=product, partner=partner) if gl_account else False
 
         def _blank(dim):
             lvl = dim.level_index

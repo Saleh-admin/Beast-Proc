@@ -33,6 +33,13 @@ class BeastFdDimension(models.Model):
     name = fields.Char(
         string='Business Label', required=True,
         help="Label shown to requesters (never 'Analytic Account').")
+    code = fields.Char(
+        string='Stable Code', index=True, copy=False,
+        help="The dimension's STABLE identity (corrective handoff §5.2): "
+             "configuration and cross-GL mapping key by MEANING "
+             "(COST_CENTRE, DEPARTMENT, EVENT, ...) — the business label "
+             "stays freely renamable and the level stays storage. "
+             "Auto-derived (DIM_<level>) when not set explicitly.")
     level_index = fields.Integer(
         required=True,
         help="The mixin level (1..10) this dimension governs. Levels 1–8 are the "
@@ -122,9 +129,59 @@ class BeastFdDimension(models.Model):
 
     _sql_constraints = [
         ('level_uniq', 'unique(level_index)', 'One registry row per level.'),
+        ('code_uniq', 'unique(code)', 'Stable dimension codes must be unique.'),
         ('level_range', 'CHECK (level_index >= 1 AND level_index <= 10)',
          'Level must be between 1 and 10.'),
     ]
+
+    # ------------------------------------------------------------------
+    # Stable identity (handoff §5.2): meaning-keyed, never level-keyed
+    # ------------------------------------------------------------------
+    # matches the seeded registry labels; DIM_<n> only for a row created
+    # outside the seed without an explicit code
+    _DEFAULT_LEVEL_CODES = {
+        1: 'COST_CENTRE', 2: 'DEPARTMENT', 3: 'EVENT_PROJECT',
+        4: 'CATEGORY', 5: 'LOCATION', 6: 'FUNDING_SOURCE',
+        7: 'STRATEGIC_INITIATIVE', 8: 'INTERCOMPANY', 9: 'EVENT',
+        10: 'SUB_EVENT'}
+
+    @api.model
+    def _default_code_for_level(self, level):
+        return self._DEFAULT_LEVEL_CODES.get(level, 'DIM_%d' % level)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            if not vals.get('code') and vals.get('level_index'):
+                vals['code'] = self._default_code_for_level(
+                    vals['level_index'])
+        return super().create(vals_list)
+
+    def init(self):
+        # stable-code backfill for UPGRADED databases whose registry rows
+        # predate the field (runs before the unique constraint is applied)
+        self._cr.execute(
+            "SELECT id, level_index FROM beast_fd_dimension "
+            "WHERE code IS NULL OR code = ''")
+        for row_id, level in self._cr.fetchall():
+            self._cr.execute(
+                "UPDATE beast_fd_dimension SET code = %s WHERE id = %s",
+                (self._default_code_for_level(level), row_id))
+
+    @api.model
+    def by_code(self, code):
+        """The registry row for a stable code (empty when unknown)."""
+        return self.search([('code', '=', code)], limit=1)
+
+    @api.model
+    def level_for_code(self, token):
+        """Level index for a stable code OR a numeric token — the single
+        place configuration references (key levels, funding-source
+        dimension, ...) translate identity to storage. None when unknown."""
+        token = (token or '').strip()
+        if token.isdigit():
+            return int(token)
+        return self.by_code(token).level_index or None
 
     @api.constrains('enabled', 'group_type_id', 'analytic_group_ids')
     def _check_group_link(self):
@@ -200,12 +257,20 @@ class BeastFdDimension(models.Model):
         return domain
 
     @api.model
-    def _beast_relabel_arch(self, arch_string):
+    def _beast_relabel_arch(self, arch_string, context_field=None):
         """Rewrite EVERY ``analytic_account_ids_level_N`` field node in a view
         arch: set its label to the dimension's business name and its value
         domain to the dimension's analytic group (its own AA values); hide the
-        node for a disabled/ineffective dimension. Shared by every surface that
-        shows dimension fields (PR keeps its own copy + event-context nuance).
+        node for a disabled/ineffective dimension. THE canonical relabeler,
+        shared by every surface that shows dimension fields (the former PR and
+        apply-common forks are merged here).
+
+        ``context_field``: name of the record's context selector (e.g.
+        ``context_type``) — when given, a context-scoped dimension (registry
+        ``context_applicability`` != 'both') is shown only in its applicable
+        context; inside an embedded subview the selector is reached through
+        ``parent.<context_field>``.
+
         Returns the rewritten arch string; a no-op if there are no level fields.
         """
         if 'analytic_account_ids_level_' not in (arch_string or ''):
@@ -229,6 +294,15 @@ class BeastFdDimension(models.Model):
                 domain = dim.value_domain()
                 if domain:
                     node.set('domain', str(domain))
+                if context_field and not in_tree \
+                        and dim.context_applicability != 'both':
+                    in_subview = any(a.tag == 'field'
+                                     for a in node.iterancestors())
+                    modifiers['invisible'] = [
+                        ('parent.%s' % context_field if in_subview
+                         else context_field,
+                         '!=' if dim.context_applicability == 'event'
+                         else '=', 'event')]
             node.set('modifiers', json.dumps(modifiers))
         return etree.tostring(arch, encoding='unicode')
 

@@ -8,6 +8,7 @@
             <tree decoration-muted="not enabled">
                 <field name="sequence" widget="handle"/>
                 <field name="level_index"/>
+                <field name="code"/>
                 <field name="name"/>
                 <field name="field_name"/>
                 <field name="group_type_id"/>
@@ -30,6 +31,7 @@
                     <group>
                         <group string="Mapping onto the existing substrate">
                             <field name="level_index"/>
+                            <field name="code"/>
                             <field name="field_name"/>
                             <field name="group_type_id"
                                    attrs="{'required': ['&amp;', ('enabled', '=', True), ('analytic_group_ids', '=', [])]}"/>

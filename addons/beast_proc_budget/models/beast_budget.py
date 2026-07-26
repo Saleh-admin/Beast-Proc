@@ -378,37 +378,55 @@ class BeastBudgetLine(models.Model):
     def _get_key_levels(self):
         """The configured dimension-subset key (D10/A9) — which analytic
         levels participate in budget matching. Registry-driven, never
-        hardcoded."""
+        hardcoded; a token is a numeric level OR a stable dimension code
+        (COST_CENTRE, EVENT, ...) resolved through the registry (§5.2)."""
         raw = self.env['ir.config_parameter'].sudo().get_param(
             KEY_LEVELS_PARAM, '1,2,3')
+        Dimension = (self.env['beast.fd.dimension'].sudo()
+                     if 'beast.fd.dimension' in self.env else None)
         levels = []
         for token in (raw or '').split(','):
             token = token.strip()
-            if token.isdigit() and ('analytic_account_ids_level_%s' % token) in self._fields:
-                levels.append(int(token))
+            if not token:
+                continue
+            if token.isdigit():
+                level = int(token)
+            elif Dimension is not None:
+                level = Dimension.level_for_code(token)
+            else:
+                level = None
+            if level and ('analytic_account_ids_level_%d' % level) \
+                    in self._fields and level not in levels:
+                levels.append(level)
         return levels or [1, 2, 3]
+
+    @api.model
+    def _gl_schema(self, gl_account):
+        """The canonical schema for a GL (beast.fd.rule.resolve_schema) —
+        None when the resolver service is unavailable."""
+        if 'beast.fd.rule' not in self.env:
+            return None
+        gl_id = gl_account.id if hasattr(gl_account, 'id') else gl_account
+        gl = self.env['account.account'].browse(gl_id) if gl_id else None
+        return self.env['beast.fd.rule'].resolve_schema(gl_account=gl)
 
     @api.model
     def _gl_mandatory_levels(self, gl_account):
         """S1g: the dimension levels the GL's governed configuration
-        MANDATES (a cross-GL transfer destination must carry them all).
-        L2 per-GL rows win (applicable + mandatory-effective); with no
-        GL rows the L1 tree's enabled+mandatory dimensions apply.
-        Returns {level_index: dimension name} for levels that exist on
-        budget lines."""
+        MANDATES (a cross-GL transfer destination must carry them all) —
+        now answered by the canonical resolver (handoff §3.1): applicable +
+        mandatory under the GL's schema (L2 rows win; the L1 tree is the
+        baseline). Returns {level_index: dimension name} for levels that
+        exist on budget lines."""
         gl_id = gl_account.id if hasattr(gl_account, 'id') else gl_account
+        schema = self._gl_schema(gl_id) if gl_id else None
+        if schema is not None:
+            return {lvl: spec['label']
+                    for lvl, spec in schema['dimensions'].items()
+                    if spec['applicable'] and spec['mandatory']
+                    and 'analytic_account_ids_level_%d' % lvl in self._fields}
+        # resolver unavailable (mof not installed): registry-only fallback
         result = {}
-        if gl_id and 'beast.fd.gl.dimension' in self.env:
-            rows = self.env['beast.fd.gl.dimension'].sudo().search([
-                ('default_id.account_id', '=', gl_id),
-                ('applicable', '=', True)])
-            for row in rows:
-                if row.mandatory_effective:
-                    result[row.level_index] = row.dimension_id.name
-            if rows:
-                return {lvl: name for lvl, name in result.items()
-                        if 'analytic_account_ids_level_%d' % lvl
-                        in self._fields}
         if 'beast.fd.dimension' in self.env:
             for dim in self.env['beast.fd.dimension'].sudo().search([
                     ('enabled', '=', True),
@@ -421,12 +439,24 @@ class BeastBudgetLine(models.Model):
     def _effective_key_levels(self, gl_account=None):
         """The budget-keyed dimension levels EFFECTIVE for a GL: the
         registry key (``beast_budget.key_levels``) minus any level the GL's
-        governed L2 exception (``beast.fd.gl.dimension``) marks
-        not-applicable — the exception layer governs budget-key
-        participation per GL."""
+        governed L2 exception marks not-applicable — the exception layer
+        governs budget-key participation per GL. Answered by the canonical
+        resolver; only an EXPLICIT per-GL exclusion (source
+        'gl_exception') removes a key level — a merely-uncovered level
+        stays in the key (production semantics preserved)."""
         levels = self._get_key_levels()
         gl_id = (gl_account.id if hasattr(gl_account, 'id') else gl_account)
-        if gl_id and 'beast.fd.gl.dimension' in self.env:
+        if not gl_id:
+            return levels
+        schema = self._gl_schema(gl_id)
+        if schema is not None:
+            removed = {lvl for lvl, spec in schema['dimensions'].items()
+                       if not spec['applicable']
+                       and spec['source'] == 'gl_exception'}
+            if removed:
+                levels = [lvl for lvl in levels if lvl not in removed]
+            return levels
+        if 'beast.fd.gl.dimension' in self.env:
             removed = self.env['beast.fd.gl.dimension'].sudo().search([
                 ('default_id.account_id', '=', gl_id),
                 ('applicable', '=', False),
@@ -950,6 +980,18 @@ class BeastBudgetReservation(models.Model):
         return lines.filtered(lambda l: (l.subtotal or 0.0) > 0)
 
     @api.model
+    def _line_effective_gl(self, line):
+        """The line's EFFECTIVE GL (corrective handoff §1.2/§1.3): the
+        canonical mixin resolution — explicit GL, else catalogue item's,
+        else the classification's L1 domain default — when the line model
+        provides it; the raw stored field otherwise. Clearance consumers
+        must NEVER read ``line.gl_account_id`` directly."""
+        if hasattr(line, 'effective_line_gl'):
+            return line.effective_line_gl()
+        return (getattr(line, 'gl_account_id', False)
+                or self.env['account.account'])
+
+    @api.model
     def _clear_internal(self, record, amount, company, currency,
                         gl_account=None, org_unit_ref=None, level_values=None):
         Error = self.env['beast.error.code']
@@ -1070,15 +1112,21 @@ class BeastBudgetReservation(models.Model):
         rows, planned = [], {}
         for line in lines:
             need = line.subtotal or 0.0
-            row = {'line': line, 'gl': line.gl_account_id,
+            gl = self._line_effective_gl(line)
+            gl_source = (line.effective_gl_source()
+                         if hasattr(line, 'effective_gl_source')
+                         else (gl and 'explicit' or 'none'))
+            row = {'line': line, 'gl': gl, 'gl_source': gl_source,
                    'need': need, 'budget_line': None,
                    'available': 0.0, 'verdict': '', 'state': 'blocked'}
             if line.id in covered:
                 row.update(verdict=_('already reserved'),
                            state='cleared')
-            elif not line.gl_account_id:
-                row.update(verdict=_('no GL — signature incomplete '
-                                     '(FP&A write-back)'))
+            elif not gl:
+                row.update(verdict=_('no GL — signature incomplete: no '
+                                     'explicit GL, no catalogue-item GL, '
+                                     'and the classification\'s L1 domain '
+                                     'carries no default'))
             elif not version:
                 row.update(verdict=_('no active budget version'))
             else:
@@ -1088,7 +1136,7 @@ class BeastBudgetReservation(models.Model):
                     if field in line._fields and line[field]:
                         level_values[level] = line[field]
                 exact, why = Line.resolve_exact(
-                    version, gl_account=line.gl_account_id,
+                    version, gl_account=gl,
                     level_values=level_values or None)
                 if exact is None:
                     row.update(verdict=_('no exact budget line — '
@@ -1154,17 +1202,21 @@ class BeastBudgetReservation(models.Model):
                 continue    # idempotent — the line stays reserved
             lref = '%s / %s' % (getattr(record, 'reference', None)
                                 or reference, line.display_name)
-            if not line.gl_account_id:
+            gl = self._line_effective_gl(line)
+            if not gl:
                 Error.raise_error(
                     'BUD-001',
-                    reason=_('line "%s" resolves NO GL account — its '
-                             'financial signature is incomplete, and a '
-                             'missing PR dimension blocks the line '
-                             '(rule 5: every line clears against its '
-                             'OWN budget).') % line.display_name,
-                    required_action=_('Complete the line\'s GL/'
-                                      'dimensions (FP&A late-GL '
-                                      'write-back), then clear again.'),
+                    reason=_('line "%s" resolves NO GL account — no '
+                             'explicit GL, no catalogue-item GL, and the '
+                             'classification\'s L1 domain carries no '
+                             'default: its financial signature is '
+                             'incomplete (rule 5: every line clears '
+                             'against its OWN budget).')
+                    % line.display_name,
+                    required_action=_('Classify the line (or complete '
+                                      'the L1 domain\'s Financial '
+                                      'Control / a governed line-GL '
+                                      'correction), then clear again.'),
                     owner=_('FP&A Reviewer / Budget Approver'),
                     reference=lref)
             level_values = {}
@@ -1173,7 +1225,7 @@ class BeastBudgetReservation(models.Model):
                 if field in line._fields and line[field]:
                     level_values[level] = line[field]
             exact, why = Line.resolve_exact(
-                version, gl_account=line.gl_account_id,
+                version, gl_account=gl,
                 level_values=level_values or None)
             if exact is None:
                 Error.raise_error(

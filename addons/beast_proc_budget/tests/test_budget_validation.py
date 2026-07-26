@@ -345,12 +345,15 @@ class TestBudgetLineAutoGeneration(TransactionCase):
         self.assertTrue(reservation.budget_line_id)
         self.assertEqual(reservation.budget_line_id.amount, 120000.0)
         self.assertIn('auto-created', reservation.notes or '')
-        # wizard defaults pre-fill from the source record
+        # wizard defaults pre-fill the amount from the source record, but
+        # NEVER a header GL from its lines (corrective handoff §1.3 — the
+        # first line's GL stamping a heterogeneous request was the
+        # PR/26/00291 failure; lines resolve their own effective GL)
         defaults = self.env['beast.budget.clear.wizard'].with_context(
             active_model=pr._name, active_id=pr.id).default_get(
             ['model_name', 'res_id', 'amount', 'gl_account_id',
              'analytic_account_ids_level_1'])
-        self.assertEqual(defaults.get('gl_account_id'), self.gl.id)
+        self.assertFalse(defaults.get('gl_account_id'))
         self.assertEqual(defaults.get('amount'), 30000.0)
 
 

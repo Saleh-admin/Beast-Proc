@@ -95,6 +95,66 @@ class BeastFrozenChildMixin(models.AbstractModel):
         return super().unlink()
 
 
+class BeastFinancialLineMixin(models.AbstractModel):
+    """The EFFECTIVE financial signature of a requirement line (corrective
+    handoff §1.3/§3): one canonical server-side GL resolution that every
+    consumer — clearance, validation, PO consolidation, reporting — uses
+    instead of reading the raw stored field. Precedence: the governed
+    explicit line GL, else the catalogue item's GL mapping, else the spend
+    classification's L1 domain default.
+
+    Duck-typed over OPTIONAL fields (``gl_account_id``,
+    ``catalogue_item_id``, ``spend_pool_id``, the analytic level fields) so
+    any line-shaped model participates without hard module dependencies."""
+    _name = 'beast.financial.line.mixin'
+    _description = 'BEAST PROC Financial Line Mixin'
+
+    def effective_line_gl(self):
+        """The line's effective GL account (may be an empty recordset —
+        the signature is then genuinely incomplete)."""
+        self.ensure_one()
+        gl = getattr(self, 'gl_account_id', False)
+        if gl:
+            return gl
+        item = getattr(self, 'catalogue_item_id', False)
+        if item and getattr(item, 'gl_account_id', False):
+            return item.gl_account_id
+        pool = getattr(self, 'spend_pool_id', False)
+        if pool and hasattr(pool, 'effective_gl_account'):
+            gl = pool.effective_gl_account()
+            if gl:
+                return gl
+        return self.env['account.account']
+
+    def effective_gl_source(self):
+        """Where the effective GL comes from — surfaced to the user
+        (clearance workspace §2.2): 'explicit' | 'catalogue' |
+        'inherited_l1' | 'none'."""
+        self.ensure_one()
+        if getattr(self, 'gl_account_id', False):
+            return 'explicit'
+        item = getattr(self, 'catalogue_item_id', False)
+        if item and getattr(item, 'gl_account_id', False):
+            return 'catalogue'
+        pool = getattr(self, 'spend_pool_id', False)
+        if pool and hasattr(pool, 'effective_gl_account') \
+                and pool.effective_gl_account():
+            return 'inherited_l1'
+        return 'none'
+
+    def effective_level_values(self, levels=None):
+        """The line's OWN dimension values: ``{level_index: analytic
+        account}`` for every set level field, optionally restricted to
+        ``levels``."""
+        self.ensure_one()
+        out = {}
+        for level in (levels if levels is not None else range(1, 11)):
+            field = 'analytic_account_ids_level_%d' % level
+            if field in self._fields and self[field]:
+                out[level] = self[field]
+        return out
+
+
 class BeastTransactionMixin(models.AbstractModel):
     _name = 'beast.transaction.mixin'
     _inherit = ['beast.authority.mixin']

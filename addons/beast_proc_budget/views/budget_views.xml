@@ -426,19 +426,6 @@
                            filename="evidence_filename"
                            attrs="{'required': [('evidence_required', '=', True)]}"/>
                 </group>
-                <group string="GL Account &amp; Financial Mapping">
-                    <field name="gl_account_id"/>
-                    <field name="apply_gl_to_lines"/>
-                    <button name="action_apply_gl" type="object"
-                            string="Apply GL &amp; Derive Dimensions"
-                            icon="fa-cogs" class="btn-secondary"
-                            attrs="{'invisible': [('gl_account_id', '=', False)]}"
-                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
-                            help="Write this GL onto the request's line(s) that have no GL yet, then derive their financial dimensions from the GL Account Defaults. Requester rarely knows the GL up front."/>
-                    <field name="derivation_summary" nolabel="1" colspan="2"
-                           readonly="1" widget="html"
-                           attrs="{'invisible': [('derivation_summary', '=', False)]}"/>
-                </group>
                 <group string="Per-line clearance (rule 5 — every line reserves against ITS budget)"
                        attrs="{'invisible': [('has_signature_lines', '=', False)]}">
                     <field name="has_signature_lines" invisible="1"/>
@@ -447,14 +434,19 @@
                     <div colspan="2" class="text-muted">
                         Clear Full Amount runs EVERY line against its own
                         budget line — one reservation per line, atomic
-                        across the request. A blocked line names itself;
-                        fix it (GL write-back above / same-GL transfer),
-                        then clear again.
+                        across the request. Each line resolves its own
+                        EFFECTIVE GL automatically (explicit → catalogue
+                        item → L1 domain default); a blocked line names
+                        itself and its remedy (per-line correction /
+                        same-GL transfer). There is no bulk "apply one GL
+                        to all lines" — one GL never stamps a
+                        heterogeneous request.
                     </div>
                 </group>
                 <group string="Budget Line Coordinates (line-less records only)"
                        attrs="{'invisible': ['|', ('mode', '!=', 'internal'), ('has_signature_lines', '=', True)]}">
                     <group>
+                        <field name="gl_account_id"/>
                         <field name="auto_create_line"/>
                         <field name="period_date"/>
                     </group>

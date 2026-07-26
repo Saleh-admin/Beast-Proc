@@ -7,10 +7,6 @@ Governance is untouched: the wizard writes through the ordinary line
 ``write()``, so the frozen-content and targeted-return scope guards apply
 exactly as if the user edited each line by hand.
 """
-import json
-
-from lxml import etree
-
 from odoo import api, fields, models, _
 
 
@@ -69,33 +65,13 @@ class BeastPrApplyCommonWizard(models.TransientModel):
     @api.model
     def fields_view_get(self, view_id=None, view_type='form', toolbar=False,
                         submenu=False):
-        """Registry-driven dimension presentation, same rules as the PR
-        form: business label, value-group domain, hidden when disabled,
-        context-scoped visibility."""
+        """Registry-driven dimension presentation via the CANONICAL
+        relabeler (former local fork merged into it): business label,
+        value-group domain, hidden when disabled, context-scoped
+        visibility."""
         res = super().fields_view_get(view_id=view_id, view_type=view_type,
                                       toolbar=toolbar, submenu=submenu)
-        if view_type != 'form':
-            return res
-        dims = {d.level_index: d
-                for d in self.env['beast.fd.dimension'].sudo().search([])}
-        arch = etree.fromstring(res['arch'])
-        for node in arch.xpath(
-                "//field[starts-with(@name, 'analytic_account_ids_level_')]"):
-            level = int(node.get('name').rsplit('_', 1)[1])
-            dim = dims.get(level)
-            modifiers = json.loads(node.get('modifiers') or '{}')
-            if not (dim and dim.enabled and dim._is_effective()):
-                modifiers['invisible'] = True
-            else:
-                node.set('string', dim.name)
-                domain = dim.value_domain()
-                if domain:
-                    node.set('domain', str(domain))
-                if dim.context_applicability != 'both':
-                    modifiers['invisible'] = [
-                        ('context_type',
-                         '!=' if dim.context_applicability == 'event'
-                         else '=', 'event')]
-            node.set('modifiers', json.dumps(modifiers))
-        res['arch'] = etree.tostring(arch, encoding='unicode')
+        if view_type == 'form' and res.get('arch'):
+            res['arch'] = self.env['beast.fd.dimension']._beast_relabel_arch(
+                res['arch'], context_field='context_type')
         return res

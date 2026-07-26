@@ -14,7 +14,7 @@
              placeholders pending Finance's authoritative names (START_HERE
              open item 3) — labels are configuration, freely renamable. -->
         <record id="fd_dimension_1" model="beast.fd.dimension">
-            <field name="level_index">1</field>
+            <field name="level_index">1</field><field name="code">COST_CENTRE</field>
             <field name="sequence">1</field>
             <field name="name">Cost Center</field>
             <field name="enabled" eval="True"/>
@@ -23,7 +23,7 @@
             <field name="cost_string_seq">1</field>
         </record>
         <record id="fd_dimension_2" model="beast.fd.dimension">
-            <field name="level_index">2</field>
+            <field name="level_index">2</field><field name="code">DEPARTMENT</field>
             <field name="sequence">2</field>
             <field name="name">Department / BU</field>
             <field name="enabled" eval="True"/>
@@ -32,7 +32,7 @@
             <field name="cost_string_seq">2</field>
         </record>
         <record id="fd_dimension_3" model="beast.fd.dimension">
-            <field name="level_index">3</field>
+            <field name="level_index">3</field><field name="code">EVENT_PROJECT</field>
             <field name="sequence">3</field>
             <field name="name">Event / Project</field>
             <field name="enabled" eval="True"/>
@@ -44,34 +44,34 @@
              Level 9 ships ENABLED as the Event dimension: the event IS a
              financial-dimension value, scoped to the Event context. -->
         <record id="fd_dimension_4" model="beast.fd.dimension">
-            <field name="level_index">4</field><field name="sequence">4</field>
+            <field name="level_index">4</field><field name="code">CATEGORY</field><field name="sequence">4</field>
             <field name="name">Category / Product Line</field>
         </record>
         <record id="fd_dimension_5" model="beast.fd.dimension">
-            <field name="level_index">5</field><field name="sequence">5</field>
+            <field name="level_index">5</field><field name="code">LOCATION</field><field name="sequence">5</field>
             <field name="name">Location / Venue</field>
         </record>
         <record id="fd_dimension_6" model="beast.fd.dimension">
-            <field name="level_index">6</field><field name="sequence">6</field>
+            <field name="level_index">6</field><field name="code">FUNDING_SOURCE</field><field name="sequence">6</field>
             <field name="name">Funding Source</field>
         </record>
         <record id="fd_dimension_7" model="beast.fd.dimension">
-            <field name="level_index">7</field><field name="sequence">7</field>
+            <field name="level_index">7</field><field name="code">STRATEGIC_INITIATIVE</field><field name="sequence">7</field>
             <field name="name">Strategic Initiative</field>
         </record>
         <record id="fd_dimension_8" model="beast.fd.dimension">
-            <field name="level_index">8</field><field name="sequence">8</field>
+            <field name="level_index">8</field><field name="code">INTERCOMPANY</field><field name="sequence">8</field>
             <field name="name">Intercompany</field>
         </record>
         <record id="fd_dimension_9" model="beast.fd.dimension">
-            <field name="level_index">9</field><field name="sequence">9</field>
+            <field name="level_index">9</field><field name="code">EVENT</field><field name="sequence">9</field>
             <field name="name">Event</field>
             <field name="enabled" eval="True"/>
             <field name="group_type_id" ref="aag_type_beast"/>
             <field name="context_applicability">event</field>
         </record>
         <record id="fd_dimension_10" model="beast.fd.dimension">
-            <field name="level_index">10</field><field name="sequence">10</field>
+            <field name="level_index">10</field><field name="code">SUB_EVENT</field><field name="sequence">10</field>
             <field name="name">Sub-Event / Activation</field>
             <field name="context_applicability">event</field>
         </record>

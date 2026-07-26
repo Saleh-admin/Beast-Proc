@@ -486,6 +486,7 @@ class BeastProcRequestLineBudgetStatus(models.Model):
              "amounts stay behind FP&A ACLs.")
 
     @api.depends('gl_account_id', 'quantity', 'price_estimate',
+                 'catalogue_item_id.gl_account_id', 'spend_pool_id',
                  'request_id.company_id')
     def _compute_exact_budget_status(self):
         Version = self.env['beast.budget.version'].sudo()
@@ -501,7 +502,8 @@ class BeastProcRequestLineBudgetStatus(models.Model):
             if not version:
                 line.exact_budget_status = 'unchecked'
                 continue
-            if not line.gl_account_id:
+            gl = line.effective_line_gl()   # handoff §1.3: never raw
+            if not gl:
                 line.exact_budget_status = 'incomplete'
                 continue
             level_values = {}
@@ -510,7 +512,7 @@ class BeastProcRequestLineBudgetStatus(models.Model):
                 if field in line._fields and line[field]:
                     level_values[level] = line[field]
             exact, _why = Line.resolve_exact(
-                version, gl_account=line.gl_account_id,
+                version, gl_account=gl,
                 level_values=level_values or None)
             if exact is None:
                 status = 'missing'

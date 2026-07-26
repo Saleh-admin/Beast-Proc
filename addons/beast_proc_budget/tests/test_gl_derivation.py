@@ -2,10 +2,12 @@
 """Budgeting-stage GL write-back + dimension re-derivation, and GL-first
 budget priority.
 
-The requester rarely knows the GL up front; FP&A supplies it at the
-budget_check stage in the Clear-Budget wizard, which writes it back onto the
-line(s) and re-derives dimensions from the GL Account Defaults (fill empties,
-flag conflicts). Budget matching then always prefers a GL-keyed budget line.
+The requester rarely knows the GL up front; FP&A corrects it at the
+budget_check stage through the GOVERNED PER-LINE correction
+(governed_set_gl — the retired bulk write-back's replacement, corrective
+handoff §1.3), which re-derives dimensions from the GL Account Defaults
+(fill empties, flag conflicts). Budget matching then always prefers a
+GL-keyed budget line.
 """
 from odoo import fields
 from odoo.tests.common import TransactionCase, tagged
@@ -107,12 +109,6 @@ class TestGlWriteBack(TransactionCase):
             {'state': 'budget_check'})
         return pr, pr.line_ids
 
-    def _wizard(self, pr):
-        return self.env['beast.budget.clear.wizard'].create({
-            'model_name': 'beast.proc.request', 'res_id': pr.id,
-            'amount': 100.0, 'gl_account_id': self.gl.id,
-            'apply_gl_to_lines': True})
-
     def test_fpa_writeback_sets_gl_and_derives(self):
         # GL-first: a GL rule (GL Account Defaults) with a STATIC value for
         # dim1's level → re-derivation fills the empty dimension level.
@@ -127,7 +123,7 @@ class TestGlWriteBack(TransactionCase):
         self.assertFalse(line.gl_account_id)
         self.assertFalse(line[self.dim1.field_name])
 
-        self._wizard(pr)._apply_gl_to_lines()
+        line.governed_set_gl(self.gl, 'test correction')
 
         self.assertEqual(line.gl_account_id, self.gl)
         self.assertEqual(line[self.dim1.field_name], acc_default)
@@ -154,7 +150,7 @@ class TestGlWriteBack(TransactionCase):
         self.assertFalse(item[self.dim1.field_name])
         v0 = item.version
 
-        self._wizard(pr)._apply_gl_to_lines()
+        line.governed_set_gl(self.gl, 'test correction')
 
         # line carries the GL + the FP&A flag
         self.assertEqual(line.gl_account_id, self.gl)
@@ -179,7 +175,7 @@ class TestGlWriteBack(TransactionCase):
         pr, line = self._pr_at_budget_check()
         line.catalogue_item_id.sudo().write({'gl_account_id': preset_gl.id})
         v0 = line.catalogue_item_id.version
-        self._wizard(pr)._apply_gl_to_lines()
+        line.governed_set_gl(self.gl, 'test correction')
         # item GL untouched (was already set); no version bump for GL
         self.assertEqual(line.catalogue_item_id.gl_account_id, preset_gl)
 
@@ -198,7 +194,7 @@ class TestGlWriteBack(TransactionCase):
         pr, line = self._pr_at_budget_check(
             line_extra={self.dim2.field_name: acc_out.id})
 
-        self._wizard(pr)._apply_gl_to_lines()
+        line.governed_set_gl(self.gl, 'test correction')
 
         # the out-of-domain value is FLAGGED, never silently changed
         self.assertTrue(line.dimension_conflict_note)

@@ -14,8 +14,6 @@ only a targeted return (state ``returned``) reopens it for correction.
 import json
 from datetime import timedelta
 
-from lxml import etree
-
 from odoo import api, fields, models, _
 from odoo.osv import expression
 
@@ -470,10 +468,29 @@ class BeastProcRequest(models.Model):
     LEVEL_FIELDS = ['analytic_account_ids_level_%d' % i for i in range(1, 11)]
 
     def _apply_header_dimensions(self, lines=None):
+        """Header → line fill-empty, FILTERED per line by its effective
+        GL's schema (corrective handoff §3.4): a header value copies onto
+        a line only when that line's GL configuration makes the dimension
+        APPLICABLE — the PR/26/00291 failure was every line inheriting the
+        header's dims regardless of its own GL."""
         self.ensure_one()
+        Rule = (self.env['beast.fd.rule']
+                if 'beast.fd.rule' in self.env else None)
         for line in (lines if lines is not None else self.line_ids):
+            allowed = None
+            if Rule is not None:
+                gl = (line.effective_line_gl()
+                      if hasattr(line, 'effective_line_gl')
+                      else line.gl_account_id)
+                schema = Rule.resolve_schema(
+                    company=self.company_id, gl_account=gl or None,
+                    context_type=self.context_type or None)
+                allowed = {spec['field']
+                           for spec in schema['dimensions'].values()
+                           if spec['applicable']}
             vals = {f: self[f].id for f in self.LEVEL_FIELDS
-                    if self[f] and not line[f]}
+                    if self[f] and not line[f]
+                    and (allowed is None or f in allowed)}
             if vals:
                 line.write(vals)
 
@@ -501,39 +518,13 @@ class BeastProcRequest(models.Model):
                         submenu=False):
         res = super().fields_view_get(view_id=view_id, view_type=view_type,
                                       toolbar=toolbar, submenu=submenu)
-        if view_type != 'form':
-            return res
-        dims = {d.level_index: d
-                for d in self.env['beast.fd.dimension'].sudo().search([])}
-        arch = etree.fromstring(res['arch'])
-        for node in arch.xpath(
-                "//field[starts-with(@name, 'analytic_account_ids_level_')]"):
-            level = int(node.get('name').rsplit('_', 1)[1])
-            dim = dims.get(level)
-            in_tree = node.getparent() is not None and any(
-                a.tag == 'tree' for a in node.iterancestors())
-            # inside an embedded subview (e.g. the line detail form) the
-            # request's fields are only reachable through parent.*
-            in_subview = node.getparent() is not None and any(
-                a.tag == 'field' for a in node.iterancestors())
-            modifiers = json.loads(node.get('modifiers') or '{}')
-            if not (dim and dim.enabled and dim._is_effective()):
-                modifiers['column_invisible' if in_tree
-                          else 'invisible'] = True
-                node.set('optional', 'hide')
-            else:
-                node.set('string', dim.name)
-                domain = dim.value_domain()
-                if domain:
-                    node.set('domain', str(domain))
-                if not in_tree and dim.context_applicability != 'both':
-                    modifiers['invisible'] = [
-                        ('parent.context_type' if in_subview
-                         else 'context_type',
-                         '!=' if dim.context_applicability == 'event'
-                         else '=', 'event')]
-            node.set('modifiers', json.dumps(modifiers))
-        res['arch'] = etree.tostring(arch, encoding='unicode')
+        if view_type == 'form' and res.get('arch'):
+            # the CANONICAL relabeler (former local fork merged into it):
+            # business labels, value-group domains, disabled dims hidden,
+            # context-scoped dims shown only in their context (parent.*
+            # inside the embedded line subview)
+            res['arch'] = self.env['beast.fd.dimension']._beast_relabel_arch(
+                res['arch'], context_field='context_type')
         return res
 
     # ------------------------------------------------------------------
@@ -969,7 +960,7 @@ class BeastProcRequest(models.Model):
                 resolved = Rule.resolve_line(
                     company=self.company_id,
                     context_applicability=self.context_type or 'corporate',
-                    gl_account=line.gl_account_id,
+                    gl_account=line.effective_line_gl() or None,
                     category=line.catalogue_item_id.category,
                     product=None, partner=None,
                     department=self.department_id or None)
@@ -1584,7 +1575,7 @@ class BeastProcRequest(models.Model):
                     'ATT-001',
                     reason=_('Line "%s" books to an ASSET account (%s) — '
                              'the capex details are incomplete.')
-                    % (line.display_name, line.gl_account_id.code),
+                    % (line.display_name, line.effective_line_gl().code),
                     required_action=_('Open the line and complete the '
                                       'Capex Asset Details: asset class '
                                       'and useful life (months) are '
@@ -1767,7 +1758,7 @@ class BeastProcRequest(models.Model):
 class BeastProcRequestLine(models.Model):
     _name = 'beast.proc.request.line'
     _description = 'BEAST PROC Purchase Request Line'
-    _inherit = ['analytic.account.mixin']
+    _inherit = ['analytic.account.mixin', 'beast.financial.line.mixin']
     _order = 'request_id, sequence, id'
     _rec_name = 'name'
 
@@ -1869,13 +1860,13 @@ class BeastProcRequestLine(models.Model):
         string='Useful Life (months)',
         help="Depreciation horizon in months.")
 
-    @api.depends('gl_account_id', 'gl_account_id.user_type_id')
+    @api.depends('gl_account_id', 'gl_account_id.user_type_id',
+                 'catalogue_item_id.gl_account_id', 'spend_pool_id')
     def _compute_is_capex(self):
         for line in self:
+            gl = line.effective_line_gl()
             line.is_capex = bool(
-                line.gl_account_id
-                and line.gl_account_id.user_type_id.internal_group
-                == 'asset')
+                gl and gl.user_type_id.internal_group == 'asset')
 
     catalogue_suggestion = fields.Char(
         compute='_compute_catalogue_suggestion', string='Catalogue Hint',
@@ -2001,7 +1992,10 @@ class BeastProcRequestLine(models.Model):
         resolved = Rule.resolve_line(
             company=company,
             context_applicability=context_type,
-            gl_account=self.gl_account_id,
+            # the EFFECTIVE GL (handoff §1.3): a line whose GL is implied
+            # by its catalogue item or L1 domain derives dimensions from
+            # THAT GL's configuration, not from "no GL"
+            gl_account=self.effective_line_gl() or None,
             category=self.catalogue_item_id.category,
             product=None, partner=None,
             department=department or None)
@@ -2069,6 +2063,51 @@ class BeastProcRequestLine(models.Model):
                      'fill-empty).') % self.display_name)
         return True
 
+    def governed_set_gl(self, gl_account, reason):
+        """The governed PER-LINE GL correction (corrective handoff §1.3) —
+        THE only manual mapping action; it replaced the retired bulk
+        "apply one GL to all lines" write-back. Changes ONLY this line;
+        records old value, inherited/resolved value, new value, reason,
+        user and timestamp; re-resolves dimensions and the exact budget
+        identity immediately (fill-empty + conflict flags — never a
+        silent change); reverse-engineers the mapping onto the linked
+        catalogue item (fill-empty). Sibling lines are never touched.
+        The role/stage gate is ``_check_editable``'s
+        ``beast_budget_gl_writeback`` context (Budget Approver at the
+        budgeting stage). Returns the conflict list."""
+        self.ensure_one()
+        Err = self.env['beast.error.code']
+        if not (reason or '').strip():
+            Err.raise_error(
+                'THR-001',
+                reason=_('Correcting a line\'s GL requires a documented '
+                         'reason (governed override).'),
+                required_action=_('State why the GL changes.'),
+                reference=self.request_id.reference)
+        old = self.gl_account_id
+        inherited = self.effective_line_gl()
+        line = self.with_context(beast_budget_gl_writeback=True)
+        line.write({'gl_account_id': gl_account.id if gl_account else False})
+        _short, conflicts = line._resolve_and_apply_dimensions(
+            getattr(self.request_id, 'context_type', False) or 'corporate',
+            self.request_id.department_id)
+        line.write({'dimensions_set_by_fpa': True})
+        line._backfill_item_from_fpa()
+        self.request_id.beast_audit(
+            'PR-GL-BUDGET-SET',
+            old_value=(old.display_name if old else _('(none)')),
+            new_value=(gl_account.display_name if gl_account
+                       else _('(none)')),
+            reason=_('Governed line-GL correction on "%s" by %s — reason: '
+                     '%s. Inherited/resolved value was %s. Dimensions '
+                     're-derived from the GL Account Defaults; the exact '
+                     'budget identity re-resolves on the next check.%s')
+            % (self.display_name, self.env.user.name, reason,
+               inherited.display_name if inherited else _('(none)'),
+               (_(' Conflicts flagged: %s') % '; '.join(conflicts))
+               if conflicts else ''))
+        return conflicts
+
     # ------------------------------------------------------------------
     # R1.2 — line classification (classification-first intake)
     # ------------------------------------------------------------------
@@ -2109,18 +2148,11 @@ class BeastProcRequestLine(models.Model):
             vals = dict(vals, spend_pool_id=pool.id)
         return vals
 
-    def effective_line_gl(self):
-        """Server-side GL resolution (spec §4.1/§8.3): the explicit line
-        GL, else the catalogue item's mapping, else the classification's
-        L1 domain default."""
-        self.ensure_one()
-        if self.gl_account_id:
-            return self.gl_account_id
-        if self.catalogue_item_id.gl_account_id:
-            return self.catalogue_item_id.gl_account_id
-        if self.spend_pool_id:
-            return self.spend_pool_id.effective_gl_account()
-        return self.env['account.account']
+    # effective_line_gl() / effective_gl_source() / effective_level_values()
+    # come from beast.financial.line.mixin — the canonical server-side GL
+    # resolution (spec §4.1/§8.3, corrective handoff §1.3): explicit line
+    # GL, else the catalogue item's mapping, else the classification's L1
+    # domain default.
 
     def _assert_line_classified(self):
         """The R1 consumption gate, enforced at submission when
