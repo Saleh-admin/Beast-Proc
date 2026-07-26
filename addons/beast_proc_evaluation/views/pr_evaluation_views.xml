@@ -16,11 +16,14 @@
             </xpath>
             <xpath expr="//field[@name='spend_pool_id']" position="after">
                 <field name="route_allowed_template_ids" invisible="1"/>
+                <!-- UI-R1: procurement configuration, not requester
+                     content - gated to procurement roles; the
+                     requester-may-edit-surveys toggle is retired from
+                     the form (user review 2026-07-26). -->
                 <field name="suggested_evaluation_template_id"
                        domain="[('id', 'in', route_allowed_template_ids)]"
+                       groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"
                        attrs="{'readonly': [('state', 'not in', ('draft', 'returned', 'sourcing', 'tendering'))]}"/>
-                <field name="allow_requester_response_edit"
-                       groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_head_procurement,beast_proc_core.group_beast_admin"/>
             </xpath>
             <xpath expr="//page[@name='page_approvals']" position="after">
                 <page string="Evaluation" name="page_evaluation"

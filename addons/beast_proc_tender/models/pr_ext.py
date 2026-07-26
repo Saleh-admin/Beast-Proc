@@ -134,22 +134,9 @@ class BeastProcRequest(models.Model):
     # ---- Action HQ contributions ----
     def _hq_actions(self):
         acts = super()._hq_actions()
-        # Requester vendor recommendation: buyer/head may always recommend;
-        # the requester when the PR/template/config gate is open (E2).
-        is_buyer = (
-            self.env.user.has_group('beast_proc_core.group_role_buyer')
-            or self.env.user.has_group(
-                'beast_proc_core.group_role_head_procurement')
-            or self.env.user.has_group('beast_proc_core.group_beast_admin'))
-        if is_buyer or self._requester_recommendation_allowed():
-            acts.append({'key': 'recommend_vendor',
-                         'name': _('Recommend a Vendor'),
-                         'group': _('Vendors'), 'sequence': 40})
-        if self.vendor_recommendation_count:
-            acts.append({'key': 'vendor_recommendations',
-                         'name': _('Recommended Vendors (%d)')
-                         % self.vendor_recommendation_count,
-                         'group': _('Vendors'), 'sequence': 40.5})
+        # UI-R1 (user review 2026-07-26): the requester vendor-
+        # recommendation actions are retired from Action HQ; the model
+        # and its history stay intact for auditors.
         if self.sudo().tender_event_ids:
             acts.append({'key': 'tender_workspace',
                          'name': _('Open Tender Workspace'),

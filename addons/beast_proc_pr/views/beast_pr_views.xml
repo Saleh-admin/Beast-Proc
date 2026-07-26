@@ -190,10 +190,12 @@
                             <field name="amount_total"/>
                             <field name="cost_string" readonly="1"/>
                             <field name="suggested_spend_pool_id" invisible="1"/>
-                            <field name="spend_pool_id"
-                                   attrs="{'readonly': [('state', 'not in', ('draft', 'returned'))]}"
-                                   placeholder="Suggested from the catalogue / amount"
-                                   help="Drives route, evaluation, committee and governance."/>
+                            <!-- UI-R1 (user review): the HEADER carries no
+                                 classification (TOTAL_AGREED SS4.2) - every
+                                 LINE owns its spend pool. The field stays
+                                 as an invisible anchor for inheriting
+                                 views. -->
+                            <field name="spend_pool_id" invisible="1"/>
                         </group>
                     </group>
                     <group string="Financial Dimensions">
@@ -275,13 +277,19 @@
                             <div class="mb-2"
                                  attrs="{'invisible': [('state', 'not in', ('draft', 'returned'))]}">
                                 <button name="action_browse_catalogue"
-                                        type="object" string="Browse Catalogue"
+                                        type="object" string="Add Items from Catalogue"
                                         icon="fa-search" class="btn-primary"
                                         help="Start here: search the published catalogue and tick one or more items to add as lines (GL + financial dimensions are auto-set from each item). Can't find your item? Apply for a new one — usable immediately and routed to the category manager."/>
                                 <button name="%(action_beast_pr_split_wizard)d"
                                         type="action" string="Split Request"
                                         icon="fa-scissors" class="btn-secondary"
                                         help="Carve lines out into their own governed request — the audited alternative to partial budget clearance."/>
+                            </div>
+                            <div class="text-muted mb-2">
+                                Every line carries its <b>own spend pool</b> (mandatory):
+                                catalogue items supply it automatically; a free-text
+                                line picks one. There is no single request-level
+                                classification.
                             </div>
                             <group attrs="{'invisible': [('split_origin_id', '=', False), ('split_child_ids', '=', [])]}">
                                 <field name="split_origin_id" readonly="1"
@@ -301,7 +309,7 @@
                                          (read-only then); descriptive
                                          lines pick a selectable node -->
                                     <field name="spend_pool_id"
-                                           optional="show"
+                                           string="Spend Pool *"
                                            options="{'no_create': True}"
                                            attrs="{'readonly': [('catalogue_item_id', '!=', False)]}"/>
                                     <field name="name" string="Description"
