@@ -143,11 +143,12 @@ class BeastBudgetReclassifyWizard(models.TransientModel):
 
     def _signature_compliant(self, bline):
         """User ruling 2026-07-27: a pickable line must carry the SAME
-        dimensional coverage the GL's configuration mandates — mandated
-        values present, every value domain-valid, nothing stale on
-        non-applicable levels. Without a compliant line, the remedy is
-        materialize + governed transfer, never adopting a broken
-        identity."""
+        dimensional COVERAGE the GL's configuration mandates — every
+        mandated dimension FILLED. Coverage only: which dimensions are
+        set, never whether each value sits inside a configured analytic
+        group (strings are what they are — group-membership policing on
+        existing data made reclassification impossible on landscapes
+        whose values predate the group links)."""
         if 'beast.fd.rule' not in self.env:
             return True
         Rule = self.env['beast.fd.rule']
@@ -157,8 +158,7 @@ class BeastBudgetReclassifyWizard(models.TransientModel):
         values = {lvl: bline['analytic_account_ids_level_%d' % lvl]
                   for lvl in range(1, 11)
                   if bline['analytic_account_ids_level_%d' % lvl]}
-        return not (Rule.schema_missing(schema, values)
-                    or Rule.schema_conflicts(schema, values))
+        return not Rule.schema_missing(schema, values)
 
     def _refresh_signatures(self):
         self.ensure_one()
@@ -268,33 +268,28 @@ class BeastBudgetReclassifyWizard(models.TransientModel):
                 result_values[lvl] = self[field]
             if (line[field].id or False) != new_id:
                 vals[field] = new_id
-        # the RESULT must carry the GL's mandated coverage (user ruling:
-        # signatures without it are never allowed without a transfer/
-        # materialization path)
+        # the RESULT must carry the GL's mandated COVERAGE — mandated
+        # dimensions FILLED (user ruling: coverage only; a value's
+        # group-membership is config hygiene, never a reclassification
+        # gate)
         if 'beast.fd.rule' in self.env and self.gl_account_id:
             Rule = self.env['beast.fd.rule']
             schema = Rule.resolve_schema(
                 company=self.version_id.company_id or self.env.company,
                 gl_account=self.gl_account_id)
-            problems = []
-            for spec in Rule.schema_missing(schema, result_values):
-                problems.append(_('%s is mandated by the GL and missing')
-                                % spec['label'])
-            for conflict in Rule.schema_conflicts(schema, result_values):
-                label = (conflict['spec'] or {}).get(
-                    'label', _('Level %d') % conflict['level'])
-                problems.append(_('%s is outside the GL\'s value domain')
-                                % label)
-            if problems:
+            missing = [spec['label'] for spec in
+                       Rule.schema_missing(schema, result_values)]
+            if missing:
                 Error.raise_error(
                     'FD-001',
                     reason=_('the reclassified signature does not carry '
-                             'GL %s\'s mandated dimensional coverage: '
-                             '%s.') % (self.gl_account_id.display_name,
-                                       '; '.join(problems)),
-                    required_action=_('Complete/correct the values, or '
-                                      'materialize the destination and '
-                                      'fund it through a governed '
+                             'GL %s\'s mandated dimensional coverage — '
+                             'missing: %s.')
+                    % (self.gl_account_id.display_name,
+                       ', '.join(missing)),
+                    required_action=_('Fill the mandated dimension(s), '
+                                      'or materialize the destination '
+                                      'and fund it through a governed '
                                       'transfer.'),
                     owner=_('FP&A Reviewer / Budget Approver'),
                     reference=self.line_label)

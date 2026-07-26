@@ -114,24 +114,28 @@ class TestReclassify(TransactionCase):
         # empty-matches-empty: the plain line is now the exact identity
         self.assertEqual(row.budget_line_id, self.b_plain)
 
-    def test_non_compliant_candidates_never_listed(self):
-        """User ruling: a signature without the GL's mandated coverage
-        (out-of-domain / missing mandated values) is NEVER pickable —
-        without a compliant line the remedy is materialize + transfer."""
+    def test_candidates_require_mandated_coverage_only(self):
+        """User ruling (refined 2026-07-27, second pass): a pickable line
+        must FILL every dimension the GL mandates — COVERAGE only. A
+        value's group-membership is config hygiene, never a filter
+        (values that predate the group links stay pickable). With a
+        mandate no candidate carries, NOTHING is pickable — the remedy
+        is materialize + transfer."""
         env = self.env
         other_stray = env['account.analytic.account'].create(
             {'name': 'RCL-STRAY-2', 'code': 'RCL-STRAY-2'})   # no group
-        env['beast.budget.line'].create({
+        stray_line = env['beast.budget.line'].create({
             'version_id': self.version.id, 'gl_account_id': self.gl_a.id,
             'analytic_account_ids_level_1': other_stray.id,
             'amount': 99999.0})
+        # dim1 mandated → only lines FILLING it are pickable; the
+        # group-less value does NOT exclude its line (coverage only)
+        self.dim1.write({'mandatory_default': True})
         _workspace, wizard = self._reclassify()
-        # the rich-but-broken line is EXCLUDED; the two compliant ones stay
-        self.assertEqual(len(wizard.signature_row_ids), 2)
-        self.assertNotIn(
-            other_stray,
-            wizard.signature_row_ids.mapped(
-                'budget_line_id.analytic_account_ids_level_1'))
+        picked = wizard.signature_row_ids.mapped('budget_line_id')
+        self.assertIn(self.b_cc1, picked)        # in-domain value
+        self.assertIn(stray_line, picked)        # group-less value: OK
+        self.assertNotIn(self.b_plain, picked)   # L1 EMPTY → no coverage
         # a GL mandate no candidate carries → NOTHING is pickable
         default = env['account.analytic.default'].create(
             {'account_id': self.gl_a.id})
@@ -142,6 +146,12 @@ class TestReclassify(TransactionCase):
             'applicable': True, 'mandatory_override': 'mandatory'})
         wizard._refresh_signatures()
         self.assertFalse(wizard.signature_row_ids)
+        # ... and the manually edited RESULT needs the same coverage
+        wizard.write({'reason': 'coverage check'})
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            wizard.action_apply_manual()
+        self.assertIn('missing', str(ctx.exception))
 
     def test_config_static_dimension_is_locked(self):
         """User ruling: reclassification changes VALUES only — a
