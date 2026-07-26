@@ -9,7 +9,7 @@ proven but the literal scenario shape lacks its own end-to-end script;
 
 | # | Scenario (abridged) | Status | Evidence |
 |---|---|---|---|
-| 1 | Mixed catalogue + free-text cart across 3 pools | PARTIAL | Free text first-class: `test_free_line_with_description_submits_by_default`, `test_pending_cataloguing_never_blocks_by_default`; multi-pool cart live on demo PR/26/00274. No single e2e of the literal 3+2 shape. |
+| 1 | Mixed catalogue + free-text cart across 3 pools | PROVEN | FD-B6 `TestBuySomethingCatalogueFirst.test_multi_item_cart_and_mixed_checkout` (persistent cart, mixed lines, per-line pool mandate, one shared justification, classification preserved) + `test_free_line_with_description_submits_by_default`.
 | 2 | Per-line GL/dims/exactly one budget | PROVEN | `TestExactBudgetIdentity` (S1b); one-allocation-per-line `_check_one_active_per_line` + `TestR1ExitGate` (S1a); line chips `TestCartLineStatus`. |
 | 3 | Shortfall → in-context transfer → auto recheck+reserve | PROVEN | `TestInContextTransfer.test_post_rechecks_and_reserves` (S1c). |
 | 4 | No borrowing across dimensions on a GL match | PROVEN | `test_signature_resolves_its_own_line`, `test_shortfall_keeps_the_fixed_destination`. |
@@ -31,14 +31,14 @@ proven but the literal scenario shape lacks its own end-to-end script;
 | 20 | No-subitem award → valid PO lines from sealed parents | PARTIAL | Single-line packages price at the ACTUAL award; multi-line emit frozen estimates UNSCALED with the PRICE control surfacing drift (`test_no_subitems_*`). Deviation: detail is kept per sealed line rather than consolidated per domain — stricter, documented in S4. |
 | 21 | Event PR addendum with no pool-specific template | PROVEN | S2 default-fallback tests (`test_no_event_never_requires_and_config_gaps_default`). |
 | 22 | Same-GL cross-dimension transfer creates its destination atomically, then rechecks | PROVEN | `test_wizard_materializes_zero_balance_destination` + `test_post_rechecks_and_reserves`. |
-| 23 | Different-GL transfer rejected | PROVEN | `test_same_gl_guard` (S1c). |
+| 23 | Different-GL transfer rejected | PROVEN | Standard flow BLOCKS cross-GL (FD-B4 `test_cross_gl_reforms_under_destination_rules`: 'SEPARATELY GOVERNED'); the governed cross-GL class needs explicit opt-in + elevated authority + evidence + destination-schema validation (§5.4, supersedes the plain S1g allow).
 | 24 | Full-catalogue workbook upload, no cross-vendor leakage | PROVEN | `TestVendorExcelImport` (P3-b) incl. `test_cross_vendor_update_impossible`; isolation `test_isolation_vendor_sees_only_own`. |
 | 25 | Vendor prices versioned + immutable, product cost untouched | PROVEN | `test_price_versions_freeze_and_supersede` (P3-a — no product linkage exists at all). |
 | 26 | Require-response toggle blocks finalization + close | PROVEN | `TestCatalogueResponseGate` (P3-c) incl. governed waiver. |
 | 27 | Standing delegate without a DoA stage | PROVEN | S3: `_beast_retire_doa_stage` (beast_dev verified 0 stages, 2 repointed), follow-on band approval tests (`test_advance_stage_button` rewrite, e2e journey), `delegation_notes` on the approval. |
 | 28 | Requester lives in the Command Center only; no back-office access | PARTIAL | 65 navigation gates + `TestNavigationGating` (which caught the P3-a menu leak); B-track record rules; CC front door (`_beast_login_destination`). Full lifecycle-through-CC e2e rides the design gate. |
 | 29 | First-time users pass the P1 design test unaided | **PENDING** | The mandatory P1.6 gate — real unfamiliar users; blocking findings must resolve before P2 rollout scenarios are final. |
-| 30 | Authorized dimension correction resolves an existing budget + before/after audit | PARTIAL | Correction machinery + PR-GL-BUDGET-SET audits exist (FP&A write-back); identity re-resolution is automatic (chips/clearance). The §7.3 correction-specific audit trail (old/new/reason per changed value + snapshot invalidation) lacks its own scenario test. |
+| 30 | Authorized dimension correction resolves an existing budget + before/after audit | PROVEN | FD-B2 `governed_set_gl` (old/inherited/new/reason/user/time; sibling isolation — `test_governed_correction_touches_one_line_only`) + FD-B4 `_revalidate_signature_change` (immediate re-resolution + guardian BUD-SIGNATURE-CHANGED on stale reservations).
 | 31 | Correct dims → auto-created destination + governed funding | PROVEN | Zero-balance materialization + transfer + auto recheck (S1c tests). |
 
 ## §18 must-not rules — spot check
@@ -72,6 +72,33 @@ new failures tolerated, name-normalized so FAIL↔ERROR flips can't
 hide). Formal closure = the §2 "production-shaped migration" work item:
 rebuild the test landscape from a fresh production image with filestore
 and re-baseline (expected near-zero) — scheduled with P4.
+
+## Corrective handoff 2026-07-26 — live evidence (FD-B0..B6)
+
+Program: `docs/CLAUDE_HANDOFF_FINANCIAL_DIMENSIONS_CLEARANCE_CATALOGUE_TENDER_IDEMPOTENCY.md`;
+blast radius `docs/FD_BLAST_RADIUS_2026-07-26.md`; commits FD-B0..FD-B6.
+Validated on the upgraded `beast_dev` (cascade `-u beast_proc_core`,
+2026-07-26) and green-by-diff on `beast_test`:
+
+- **PR/26/00291** (the reported defect): `line_clearance_preview` rows
+  now resolve line 372 → **E2E62** and line 373 → **DEMO62** (source
+  `inherited_l1`) instead of the false "no GL — signature incomplete";
+  the block is the TRUE one ("no exact budget line — correct dimensions
+  or same-GL transfer") and the workspace rows carry the per-line
+  actions with dimension provenance ("Cost Center: — ✗ (mandatory)").
+  The wizard seeds NO header GL from lines; version "test" is displayed
+  and selectable, never silently consumed.
+- **PR/26/00239**: the 8 legacy draft tenders + 7 evaluations are
+  PRESERVED (disposition = business decision); a direct create of a 9th
+  active tender on SRC/2026/00016 is BLOCKED (TND-001, model-level
+  `_check_single_active_tender`). Harness rerun evidence: two
+  consecutive `seed_cycle` runs on beast_dev → tender count 17 → 18 →
+  18; identical fixture ids; the fixture is the harness's OWN
+  PR/26/00295 (`UIFC-CYCLE`), and the business case still carries
+  exactly its 8.
+- Bill-boundary propagation live: PO lines now carry
+  `beast_gl_account_id`; `beast_mof.bill_gl_mode` defaults to `enforce`
+  (audited FD-BILL-GL-ALIGN).
 
 ## Remaining before release (§2 gates)
 
