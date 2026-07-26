@@ -326,6 +326,11 @@ class BeastProcRequest(models.Model):
     cost_estimate_filename = fields.Char(copy=False)
     need_date = fields.Date(help="Required at submission; must not be in the past.")
     description = fields.Text()
+    business_justification = fields.Text(
+        string='Business Justification',
+        help="Why the business needs this request and what happens "
+             "without it — stated ONCE for the whole request (handoff "
+             "§6.3: never repeated per line).")
     currency_id = fields.Many2one(
         'res.currency', required=True,
         default=lambda self: self.env.company.currency_id)
@@ -1894,10 +1899,12 @@ class BeastProcRequestLine(models.Model):
                     'Similar catalogue items exist: %s — pick one instead '
                     'of free text.') % ', '.join(matches.mapped('name'))
 
-    def action_request_cataloguing(self):
+    def action_request_cataloguing(self, reason=None):
         """One-page flow item 9: burn down needs-cataloguing debt — a free
         line files its new-item request in one click (the Category Manager
-        gets the worklist task via the request's own create hook)."""
+        gets the worklist task via the request's own create hook).
+        ``reason``: the requester's REAL justification (handoff §6.2 —
+        never an auto-filled placeholder when the caller has it)."""
         for line in self:
             ref = '%s / %s' % (line.request_id.reference, line.display_name)
             if line.catalogue_item_id:
@@ -1929,7 +1936,9 @@ class BeastProcRequestLine(models.Model):
                 'name': line.name,
                 'description': line.description or line.name,
                 'needed_by': line.request_id.need_date,
-                'justification': _('Requested from PR line %s') % ref,
+                'justification': (reason or '').strip()
+                or _('Requested from PR line %s') % ref,
+                'suggested_spend_pool_id': line.spend_pool_id.id or False,
                 'pr_line_ref': '%s,%s' % (line._name, line.id),
             })
             line.pending_catalogue_request_id = request
@@ -2374,7 +2383,54 @@ class BeastProcRequestLine(models.Model):
         if vals.get('catalogue_item_id'):
             vals = self._sync_pool_from_item(vals)
         self._audit_dimension_corrections(vals)
-        return super().write(vals)
+        res = super().write(vals)
+        self._revalidate_signature_change(vals)
+        return res
+
+    def _revalidate_signature_change(self, vals):
+        """Corrective handoff §3.4/B4: a POST-SUBMISSION signature
+        mutation is no longer audit-only — the line RE-RESOLVES
+        immediately (snapshot + cost string + conflict flags refresh)
+        and a still-active budget clearance is guardian-flagged as
+        invalidated-by-change so it re-checks, never silently stale."""
+        if self.env.context.get('beast_sig_revalidate'):
+            return   # the re-resolution's own fill-empty writes
+        touched = [f for f in self._SIGNATURE_FIELDS
+                   if f in vals and f in self._fields]
+        if not touched:
+            return
+        Audit = self.env['beast.audit.event'].sudo()
+        Reservation = (self.env['beast.budget.reservation'].sudo()
+                       if 'beast.budget.reservation' in self.env else None)
+        for line in self:
+            request = line.request_id
+            if not request.id or request.state in ('draft', 'returned'):
+                continue
+            # immediate re-resolution against the (possibly new) GL
+            line.with_context(beast_budget_gl_writeback=True,
+                              beast_sig_revalidate=True)\
+                ._resolve_and_apply_dimensions(
+                    request.context_type or 'corporate',
+                    request.department_id)
+            if Reservation is None:
+                continue
+            stale = Reservation.search([
+                ('model_name', '=', request._name),
+                ('res_id', '=', request.id),
+                ('line_res_id', '=', line.id),
+                ('state', 'in', ('draft', 'cleared'))])
+            if stale:
+                Audit.log(
+                    request._name, request.id, 'BUD-SIGNATURE-CHANGED',
+                    guardian_flag=True,
+                    new_value=', '.join(stale.mapped('reference')),
+                    reason=_('Line "%s": the financial signature changed '
+                             'AFTER clearance — reservation(s) %s no '
+                             'longer match the approved identity and '
+                             'must be re-checked (release + re-clear or '
+                             'governed correction).')
+                    % (line.display_name,
+                       ', '.join(stale.mapped('reference'))))
 
     def unlink(self):
         self._check_editable()

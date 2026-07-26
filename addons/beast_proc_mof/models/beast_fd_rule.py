@@ -235,6 +235,66 @@ class BeastFdRule(models.Model):
         return missing
 
     @api.model
+    def assert_signature(self, lines, checkpoint, company=None,
+                         context_type=None, reference=None):
+        """§3.4 SERVER-SIDE enforcement — callable at EVERY control point
+        (submission, award, PO readiness/confirm, transfer, accounting
+        prep), not just PR submit. For each line: resolve the canonical
+        schema for its EFFECTIVE GL and block on missing mandatory
+        values, out-of-domain values, or populated non-applicable
+        dimensions (§3.4 — stale values copied from another GL).
+        Line models without dimension fields pass silently (nothing to
+        validate)."""
+        Error = self.env['beast.error.code']
+        for line in lines:
+            if 'analytic_account_ids_level_1' not in line._fields:
+                continue
+            gl = (line.effective_line_gl()
+                  if hasattr(line, 'effective_line_gl')
+                  else getattr(line, 'gl_account_id', False))
+            schema = self.resolve_schema(
+                company=company
+                or getattr(line, 'company_id', False) or self.env.company,
+                gl_account=gl or None, context_type=context_type)
+            values = (line.effective_level_values()
+                      if hasattr(line, 'effective_level_values')
+                      else {lvl: line['analytic_account_ids_level_%d' % lvl]
+                            for lvl in range(1, 11)
+                            if 'analytic_account_ids_level_%d' % lvl
+                            in line._fields
+                            and line['analytic_account_ids_level_%d' % lvl]})
+            missing = self.schema_missing(schema, values)
+            conflicts = self.schema_conflicts(schema, values)
+            if not (missing or conflicts):
+                continue
+            parts = []
+            if missing:
+                parts.append(_('missing mandatory dimension(s): %s')
+                             % ', '.join(s['label'] for s in missing))
+            for conflict in conflicts:
+                label = (conflict['spec'] or {}).get(
+                    'label', _('Level %d') % conflict['level'])
+                parts.append(
+                    _('%s: value outside the set GL %s allows')
+                    % (label, gl and gl.code or '-')
+                    if conflict['why'] == 'out_of_domain'
+                    else _('%s carries a value although GL %s does not '
+                           'apply it (stale copy?)')
+                    % (label, gl and gl.code or '-'))
+            Error.raise_error(
+                'FD-001',
+                reason=_('financial signature of line "%s" fails the %s '
+                         'control point — %s.')
+                % (line.display_name, checkpoint, '; '.join(parts)),
+                required_action=_('Correct the line\'s GL/dimensions '
+                                  '(governed correction), then retry — '
+                                  'values are never silently dropped or '
+                                  'remapped.'),
+                owner=_('FP&A Reviewer / Budget Approver'),
+                reference=reference or line.display_name)
+        return True
+
+    @api.model
     def schema_conflicts(self, schema, values):
         """Values that CONFLICT with the schema — populated on a
         non-applicable dimension, or outside the permitted domain. Conflicts

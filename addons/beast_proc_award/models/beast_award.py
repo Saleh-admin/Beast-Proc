@@ -431,6 +431,14 @@ class BeastAward(models.Model):
             if 'beast.budget.validation' in self.env:
                 self.env['beast.budget.validation'].assert_valid(
                     rec.pr_id, checkpoint='award')
+            # the FINANCIAL SIGNATURE must still validate too (corrective
+            # handoff §3.4: enforcement at EVERY control point, not just
+            # PR submit) — same canonical resolver, 'award' checkpoint
+            if 'beast.fd.rule' in self.env:
+                self.env['beast.fd.rule'].assert_signature(
+                    rec.pr_id.line_ids, 'award',
+                    company=rec.pr_id.company_id,
+                    reference=rec.reference)
             reservation = self.env['beast.budget.reservation'].search([
                 ('model_name', '=', 'beast.proc.request'),
                 ('res_id', '=', rec.pr_id.id),

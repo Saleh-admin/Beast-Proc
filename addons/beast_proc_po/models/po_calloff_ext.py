@@ -187,12 +187,11 @@ class BeastPoControl(models.Model):
             }
             if po_taxes:
                 vals['taxes_id'] = [(6, 0, po_taxes.ids)]
-            POLine = self.env['purchase.order.line']
-            for level in range(1, 11):
-                field = 'analytic_account_ids_level_%d' % level
-                if field in POLine._fields and field in pr_line._fields \
-                        and pr_line[field]:
-                    vals[field] = pr_line[field].id
+            # the SHARED identity write-through (handoff §3.5): levels
+            # 1..10 + the effective GL — the MSA call-off carries the
+            # same financial identity as a standard PO line
+            vals = self.env['beast.po.control']._pol_dims_from_pr_line(
+                pr_line, vals)
             line_vals.append((0, 0, vals))
         return line_vals
 

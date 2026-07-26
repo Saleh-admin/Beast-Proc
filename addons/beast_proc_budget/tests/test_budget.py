@@ -603,21 +603,50 @@ class TestInContextTransfer(TestBudgetBase):
         stranger = self.Line.create({
             'version_id': self.version.id,
             'gl_account_id': other_gl.id, 'amount': 0.0})
+        # §5.4 / §9.3 case 13: the STANDARD flow blocks cross-GL movement
+        # — it is a separately governed class, never silent
+        standard = self.Transfer.create({
+            'version_id': self.version.id,
+            'source_line_id': self.source.id,
+            'dest_line_id': stranger.id,
+            'amount': 100.0, 'reason': 'attempted standard cross-GL'})
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            standard.action_execute()
+        self.assertIn('SEPARATELY GOVERNED', str(ctx.exception))
+        standard.action_cancel()
+        # the governed class: explicit opt-in + evidence + elevated
+        # authority (defaults to the Budget Approver key)
         transfer = self.Transfer.create({
             'version_id': self.version.id,
             'source_line_id': self.source.id,
             'dest_line_id': stranger.id,
+            'transfer_type': 'cross_gl',
             'amount': 100.0, 'reason': 'governed cross-GL move'})
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            transfer.action_execute()
+        self.assertIn('EVIDENCE', str(ctx.exception))
+        transfer.write({'evidence_ref': 'FPA-REVIEW-XGL-1'})
         with self.assertRaises(BeastProcError) as ctx, \
                 self.env.cr.savepoint():
             transfer.action_execute()
         self.assertIn('CROSS-GL', str(ctx.exception))
         self.assertIn('2 dimension(s)', str(ctx.exception))
-        # set the mandated dimensions per the destination GL's rules
-        aa1 = self.env['account.analytic.account'].create(
-            {'name': 'XGL-A1'})
-        aa4 = self.env['account.analytic.account'].create(
-            {'name': 'XGL-A4'})
+        # set the mandated dimensions per the destination GL's rules —
+        # with DOMAIN-VALID values (§5.2: a value is copied/kept only
+        # when the receiving GL's schema permits it)
+        def _valid_value(level, name):
+            dim = Dim.search([('level_index', '=', level)], limit=1)
+            group = dim.analytic_group_ids[:1]
+            if not group and dim.group_type_id:
+                group = self.env['account.analytic.group'].create({
+                    'name': 'XGL G%d' % level,
+                    'analytical_group_type_id': dim.group_type_id.id})
+            return self.env['account.analytic.account'].create(
+                {'name': name, 'group_id': group.id if group else False})
+        aa1 = _valid_value(1, 'XGL-A1')
+        aa4 = _valid_value(4, 'XGL-A4')
         stranger.write({'analytic_account_ids_level_1': aa1.id,
                         'analytic_account_ids_level_4': aa4.id})
         transfer.action_execute()
@@ -693,6 +722,97 @@ class TestInContextTransfer(TestBudgetBase):
             ('res_id', '=', self.rec_b.id),
             ('action_code', '=', 'BUD-RECHECK')])
         self.assertEqual(recheck.new_value, 'blocked')
+
+    def test_transfer_materializes_destination_in_form(self):
+        """§5.1/§5.3 + §9.3 cases 8-11: the destination is materialized
+        IN-FORM at zero balance from the signature; a second transfer
+        with the same signature REUSES it (duplicate prevention)."""
+        aa_new = self.env['account.analytic.account'].create(
+            {'name': 'CTX-MAT', 'code': 'CTX-MAT'})
+        transfer = self.Transfer.create({
+            'version_id': self.version.id,
+            'source_line_id': self.source.id,
+            'dest_mode': 'materialize',
+            'dest_gl_account_id': self.gl_account.id,
+            'analytic_account_ids_level_1': aa_new.id,
+            'amount': 500.0, 'reason': 'fund a new signature in-form'})
+        transfer.action_execute()
+        dest = transfer.dest_line_id
+        self.assertTrue(dest)
+        self.assertEqual(dest.gl_account_id, self.gl_account)
+        self.assertEqual(dest.analytic_account_ids_level_1, aa_new)
+        self.assertAlmostEqual(transfer.dest_before, 0.0)   # zero-balance
+        self.assertAlmostEqual(dest.amount, 500.0)
+        # duplicate prevention: the same signature reuses THE line
+        again = self.Transfer.create({
+            'version_id': self.version.id,
+            'source_line_id': self.source.id,
+            'dest_mode': 'materialize',
+            'dest_gl_account_id': self.gl_account.id,
+            'analytic_account_ids_level_1': aa_new.id,
+            'amount': 200.0, 'reason': 'top up the same signature'})
+        again.action_execute()
+        self.assertEqual(again.dest_line_id, dest)
+        self.assertAlmostEqual(dest.amount, 700.0)
+
+    def test_signature_mapping_by_stable_identity(self):
+        """§5.2: source→destination value transport matches by stable
+        CODE, and a destination-only mandate reads Required-new."""
+        if 'beast.fd.rule' not in self.env:
+            self.skipTest('resolver service not installed')
+        Dim = self.env['beast.fd.dimension']
+        gtype = self.env['account.analytic.group.type'].create(
+            {'name': 'XMAP Type'})
+        agroup = self.env['account.analytic.group'].create(
+            {'name': 'XMAP Group', 'analytical_group_type_id': gtype.id})
+        dim1 = self.env.ref('beast_proc_mof.fd_dimension_1')
+        dim1.write({'enabled': True, 'group_type_id': gtype.id,
+                    'analytic_group_ids': [(5, 0, 0)],
+                    'company_ids': [(5, 0, 0)],
+                    'effective_from': False, 'effective_to': False})
+        aa1 = self.env['account.analytic.account'].create(
+            {'name': 'XMAP-A1', 'code': 'XMAP-A1',
+             'group_id': agroup.id})
+        self.source.write({'analytic_account_ids_level_1': aa1.id})
+        other_gl = self.env['account.account'].create({
+            'code': 'XMAPGL', 'name': 'XMAP GL',
+            'user_type_id': self.gl_account.user_type_id.id,
+            'company_id': self.company.id})
+        # the destination GL mandates dim 4 (destination-only)
+        default = self.env['account.analytic.default'].create(
+            {'account_id': other_gl.id})
+        dim4 = Dim.search([('level_index', '=', 4)], limit=1)
+        row4 = self.env['beast.fd.gl.dimension'].search([
+            ('default_id', '=', default.id),
+            ('dimension_id', '=', dim4.id)])
+        vals = {'applicable': True, 'mandatory_override': 'mandatory'}
+        if row4:
+            row4.write(vals)
+        else:
+            self.env['beast.fd.gl.dimension'].create(dict(
+                vals, default_id=default.id, dimension_id=dim4.id))
+        row1 = self.env['beast.fd.gl.dimension'].search([
+            ('default_id', '=', default.id),
+            ('dimension_id', '=', dim1.id)])
+        if not row1:
+            self.env['beast.fd.gl.dimension'].create({
+                'default_id': default.id, 'dimension_id': dim1.id,
+                'applicable': True})
+        transfer = self.Transfer.new({
+            'version_id': self.version.id,
+            'source_line_id': self.source.id,
+            'dest_mode': 'materialize',
+            'dest_gl_account_id': other_gl.id})
+        rows, mapped = transfer._signature_mapping(
+            self.source, other_gl, {})
+        by_label = {label: (src, dst, status)
+                    for label, src, dst, status in rows}
+        src, dst, status = by_label[dim1.name]
+        self.assertEqual(status, 'reused')     # same stable identity
+        self.assertEqual(dst, aa1)
+        self.assertEqual(mapped[1], aa1)
+        _src4, _dst4, status4 = by_label[dim4.name]
+        self.assertEqual(status4, 'required')  # destination-only mandate
 
     def test_wizard_materializes_zero_balance_destination(self):
         """No line carries the signature → the wizard materializes the

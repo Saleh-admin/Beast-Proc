@@ -42,9 +42,33 @@ class BeastBudgetTransfer(models.Model):
         readonly=True, copy=False, default=lambda self: _('New'), index=True)
     version_id = fields.Many2one(
         'beast.budget.version', required=True, string='Budget Version',
+        # §2.1: default the APPLICABLE active fiscal-year version —
+        # displayed and changeable, never an arbitrary first-active pick
         default=lambda self: self.env['beast.budget.version'].search(
             [('company_id', '=', self.env.company.id),
+             ('fiscal_year', '=', str(fields.Date.context_today(
+                 self).year)),
              ('state', '=', 'active')], limit=1))
+    transfer_type = fields.Selection(
+        [('standard', 'Standard (same GL)'),
+         ('cross_gl', 'Cross-GL (separately governed)')],
+        default='standard', required=True,
+        help="§5.4: the STANDARD transfer moves budget within ONE GL. A "
+             "cross-GL movement is a separately governed class — explicit "
+             "opt-in, elevated authority (config key "
+             "budget.transfer.cross_gl), evidence, both-side schema "
+             "validation, guardian audit. Never silent.")
+    evidence_ref = fields.Char(
+        string='Evidence Reference',
+        help="Cross-GL: the accounting/FP&A review evidence reference "
+             "(mandatory for the governed cross-GL class).")
+    signature_map_html = fields.Html(
+        readonly=True, sanitize=False, string='Signature Mapping',
+        help="§5.2: source vs destination signatures mapped by STABLE "
+             "dimension identity (code) — Reused / Not applicable / "
+             "Required-new / Incompatible per dimension. Derivation is "
+             "automatic on every input change; there is no derive "
+             "button.")
     company_id = fields.Many2one(
         related='version_id.company_id', store=True, readonly=True)
     currency_id = fields.Many2one(
@@ -53,8 +77,42 @@ class BeastBudgetTransfer(models.Model):
         'beast.budget.line', required=True, string='From Line',
         domain="[('version_id', '=', version_id)]")
     dest_line_id = fields.Many2one(
-        'beast.budget.line', required=True, string='To Line',
-        domain="[('version_id', '=', version_id)]")
+        'beast.budget.line', string='To Line',
+        domain="[('version_id', '=', version_id)]",
+        help="The existing exact destination — or leave empty and "
+             "MATERIALIZE it in-form (§5.1: the user never leaves the "
+             "transfer to configure the destination elsewhere).")
+    dest_mode = fields.Selection(
+        [('existing', 'Existing exact line'),
+         ('materialize', 'Materialize zero-balance destination (§2.4)')],
+        default='existing', required=True, string='Destination')
+    dest_gl_account_id = fields.Many2one(
+        'account.account', string='Destination GL',
+        help="Materialize mode: the destination signature's GL — its "
+             "schema derives AUTOMATICALLY (§5.3, no derive button); "
+             "compatible source values map by stable identity.")
+    # destination signature coordinates (materialize mode) — named like
+    # the mixin levels so the canonical relabeler applies
+    analytic_account_ids_level_1 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 1')
+    analytic_account_ids_level_2 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 2')
+    analytic_account_ids_level_3 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 3')
+    analytic_account_ids_level_4 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 4')
+    analytic_account_ids_level_5 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 5')
+    analytic_account_ids_level_6 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 6')
+    analytic_account_ids_level_7 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 7')
+    analytic_account_ids_level_8 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 8')
+    analytic_account_ids_level_9 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 9')
+    analytic_account_ids_level_10 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account 10')
     source_available = fields.Monetary(
         related='source_line_id.available_amount', readonly=True,
         currency_field='currency_id', string='Source Available')
@@ -103,6 +161,175 @@ class BeastBudgetTransfer(models.Model):
                     'beast.budget.transfer') or _('New')
         return super().create(vals_list)
 
+    @api.model
+    def fields_view_get(self, view_id=None, view_type='form', toolbar=False,
+                        submenu=False):
+        """Business labels + value domains on the destination coordinate
+        fields (the canonical relabeler)."""
+        res = super().fields_view_get(
+            view_id=view_id, view_type=view_type, toolbar=toolbar,
+            submenu=submenu)
+        if res.get('arch') and 'analytic_account_ids_level_' in res['arch'] \
+                and 'beast.fd.dimension' in self.env:
+            res['arch'] = self.env['beast.fd.dimension']._beast_relabel_arch(
+                res['arch'])
+        return res
+
+    def _dest_level_values(self):
+        self.ensure_one()
+        return {lvl: self['analytic_account_ids_level_%d' % lvl]
+                for lvl in range(1, 11)
+                if self['analytic_account_ids_level_%d' % lvl]}
+
+    def _signature_mapping(self, source_line, dest_gl, dest_values):
+        """§5.2/§5.3: map source → destination by STABLE dimension
+        identity (code), never by numeric level. Returns
+        (rows, mapped_values): rows are (label, source, destination,
+        status) with status Reused / Set / Not applicable / Required-new /
+        Incompatible / Open; mapped_values are the destination-valid
+        values (a source value is reused ONLY when the destination
+        domain permits it — incompatible values are flagged, kept in the
+        display, never transported)."""
+        Rule = (self.env['beast.fd.rule']
+                if 'beast.fd.rule' in self.env else None)
+        if Rule is None or not dest_gl:
+            return [], {}
+        company = self.version_id.company_id or self.env.company
+        src_schema = Rule.resolve_schema(
+            company=company,
+            gl_account=source_line.gl_account_id or None) \
+            if source_line else None
+        dst_schema = Rule.resolve_schema(company=company,
+                                         gl_account=dest_gl)
+        src_by_code = (Rule.schema_by_code(src_schema)
+                       if src_schema else {})
+        rows, mapped = [], {}
+        for lvl in sorted(dst_schema['dimensions']):
+            spec = dst_schema['dimensions'][lvl]
+            code = spec['code']
+            src_spec = src_by_code.get(code)
+            src_val = False
+            if source_line and src_spec and src_spec['applicable']:
+                src_val = source_line[
+                    'analytic_account_ids_level_%d' % src_spec['level']]
+            if not spec['applicable']:
+                if src_val:
+                    # source-only value: retained in the audit display,
+                    # never a destination key (§5.2)
+                    rows.append((spec['label'], src_val, False,
+                                 'not_applicable'))
+                continue
+            candidate = dest_values.get(lvl) or src_val
+            if candidate:
+                if Rule.schema_conflicts(dst_schema, {lvl: candidate}):
+                    rows.append((spec['label'], src_val, candidate,
+                                 'incompatible'))
+                    continue
+                mapped[lvl] = candidate
+                rows.append((spec['label'], src_val, candidate,
+                             'reused' if src_val and candidate == src_val
+                             else 'set'))
+            elif spec['mandatory']:
+                rows.append((spec['label'], False, False, 'required'))
+            else:
+                rows.append((spec['label'], False, False, 'open'))
+        return rows, mapped
+
+    @api.onchange('source_line_id', 'dest_line_id', 'dest_mode',
+                  'dest_gl_account_id',
+                  'analytic_account_ids_level_1',
+                  'analytic_account_ids_level_2',
+                  'analytic_account_ids_level_3',
+                  'analytic_account_ids_level_4',
+                  'analytic_account_ids_level_5',
+                  'analytic_account_ids_level_6',
+                  'analytic_account_ids_level_7',
+                  'analytic_account_ids_level_8',
+                  'analytic_account_ids_level_9',
+                  'analytic_account_ids_level_10')
+    def _onchange_signature_map(self):
+        """§5.3 AUTOMATIC destination derivation — on every relevant
+        input change (no derive button): resolve the destination schema,
+        map compatible source values by stable identity, prefill, flag
+        incompatibles, and reuse an existing exact destination when the
+        mapped signature already lives on the version."""
+        from odoo.tools import html_escape as esc
+        status_style = {
+            'reused': ('Reused', '#d4edda', '#155724'),
+            'set': ('Set', '#d4edda', '#155724'),
+            'not_applicable': ('Not applicable', '#e2e3e5', '#41464b'),
+            'required': ('Required — new', '#fff3cd', '#856404'),
+            'incompatible': ('Incompatible', '#f8d7da', '#721c24'),
+            'open': ('Optional — open', '#eef2f7', '#6b7280'),
+        }
+        for rec in self:
+            rec.signature_map_html = False
+            dest_gl = (rec.dest_line_id.gl_account_id
+                       if rec.dest_mode == 'existing' and rec.dest_line_id
+                       else rec.dest_gl_account_id)
+            if rec.source_line_id and dest_gl:
+                rec.transfer_type = (
+                    'cross_gl'
+                    if rec.source_line_id.gl_account_id
+                    and rec.source_line_id.gl_account_id != dest_gl
+                    else 'standard')
+            if not dest_gl:
+                continue
+            dest_values = (
+                {lvl: rec.dest_line_id['analytic_account_ids_level_%d'
+                                       % lvl]
+                 for lvl in range(1, 11)
+                 if rec.dest_line_id['analytic_account_ids_level_%d'
+                                     % lvl]}
+                if rec.dest_mode == 'existing' and rec.dest_line_id
+                else rec._dest_level_values())
+            rows, mapped = rec._signature_mapping(
+                rec.source_line_id, dest_gl, dest_values)
+            if rec.dest_mode == 'materialize':
+                for lvl, value in mapped.items():
+                    field = 'analytic_account_ids_level_%d' % lvl
+                    if not rec[field]:
+                        rec[field] = value
+                # an exact destination already carrying the mapped
+                # signature is REUSED, never duplicated (§5.3 step 7)
+                if rec.version_id and dest_gl:
+                    exact, _why = self.env[
+                        'beast.budget.line'].resolve_exact(
+                        rec.version_id, gl_account=dest_gl,
+                        level_values=mapped or None)
+                    if exact is not None:
+                        rec.dest_line_id = exact
+                        rec.dest_mode = 'existing'
+            if not rows:
+                continue
+            body = []
+            for label, src, dst, status in rows:
+                text, bg, fg = status_style[status]
+                body.append(
+                    '<tr><td style="padding:4px 8px;">%s</td>'
+                    '<td style="padding:4px 8px;">%s</td>'
+                    '<td style="padding:4px 8px;">%s</td>'
+                    '<td style="padding:4px 8px;"><span style="background:'
+                    '%s;color:%s;padding:0 8px;border-radius:9px;">%s'
+                    '</span></td></tr>'
+                    % (esc(label),
+                       esc(src.display_name if src else '—'),
+                       esc(dst.display_name if dst else '—'),
+                       bg, fg, esc(text)))
+            rec.signature_map_html = (
+                '<table style="width:100%%;border-collapse:collapse;'
+                'background:#fff;border:1px solid #e5e7eb;">'
+                '<thead><tr style="color:#6b7280;font-size:11px;'
+                'text-transform:uppercase;">'
+                '<th style="padding:4px 8px;text-align:left;">%s</th>'
+                '<th style="padding:4px 8px;text-align:left;">%s</th>'
+                '<th style="padding:4px 8px;text-align:left;">%s</th>'
+                '<th style="padding:4px 8px;text-align:left;">%s</th>'
+                '</tr></thead><tbody>%s</tbody></table>'
+                % (esc(_('Dimension')), esc(_('Source')),
+                   esc(_('Destination')), esc(_('Status')),
+                   ''.join(body)))
+
     def _check_authority(self):
         if not self._beast_user_in_authority(
                 'beast_proc_core.group_role_budget_approver',
@@ -126,6 +353,25 @@ class BeastBudgetTransfer(models.Model):
                     reason=_('Transfer %s is already %s — transfers execute '
                              'exactly once.') % (rec.reference, rec.state),
                     reference=rec.reference)
+            if rec.dest_mode == 'materialize' and not rec.dest_line_id:
+                # §5.1/§2.4: the destination is materialized IN-FORM at
+                # zero balance from the mapped signature — the user
+                # never leaves the transfer to configure it elsewhere
+                rec.dest_line_id = self.env[
+                    'beast.budget.line'].materialize_zero_destination(
+                    rec.version_id,
+                    rec.dest_gl_account_id,
+                    level_values=rec._dest_level_values(),
+                    context_ref=rec.reference)
+            if not rec.dest_line_id:
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('The transfer has no destination — pick the '
+                             'existing exact line or materialize the '
+                             'zero-balance destination in-form.'),
+                    required_action=_('Set the destination, then '
+                                      'execute.'),
+                    reference=rec.reference)
             if rec.source_line_id == rec.dest_line_id:
                 Error.raise_error(
                     'BUD-001',
@@ -144,12 +390,45 @@ class BeastBudgetTransfer(models.Model):
             cross_gl = (rec.source_line_id.gl_account_id
                         != rec.dest_line_id.gl_account_id)
             if cross_gl:
-                # S1g (user ruling 2026-07-26, supersedes the same-GL-
-                # only block): budget MAY move across GLs, but the
-                # destination budget RE-FORMS under the destination
-                # GL's dimension rules — every dimension that GL's
-                # governed configuration mandates must be set on the
-                # destination line before the posting.
+                # §5.4 (refines the S1g ruling — cross-GL movement stays
+                # POSSIBLE, but as a SEPARATELY GOVERNED class): explicit
+                # opt-in, elevated authority (own config key), evidence,
+                # destination re-formed under the destination GL's rules.
+                if rec.transfer_type != 'cross_gl':
+                    Error.raise_error(
+                        'BUD-001',
+                        reason=_('Source and destination carry DIFFERENT '
+                                 'GLs — cross-GL movement is a '
+                                 'SEPARATELY GOVERNED transfer class, '
+                                 'never the standard flow.'),
+                        required_action=_('Switch the transfer type to '
+                                          'Cross-GL (governed): elevated '
+                                          'authority, evidence reference '
+                                          'and full audit apply.'),
+                        owner=_('FP&A Reviewer / Budget Approver'),
+                        reference=rec.reference)
+                if not self._beast_user_in_authority(
+                        'beast_proc_core.group_role_budget_approver',
+                        param_key='budget.transfer.cross_gl'):
+                    Error.raise_error(
+                        'BUD-001',
+                        reason=_('Cross-GL transfers demand the ELEVATED '
+                                 'authority (config key '
+                                 'budget.transfer.cross_gl).'),
+                        required_action=_('Route to the configured '
+                                          'cross-GL authority.'),
+                        owner=_('FP&A Reviewer / Budget Approver'),
+                        reference=rec.reference)
+                if not (rec.evidence_ref or '').strip():
+                    Error.raise_error(
+                        'BUD-001',
+                        reason=_('Cross-GL transfers require the '
+                                 'accounting/FP&A review EVIDENCE '
+                                 'reference (§5.4).'),
+                        required_action=_('Record the evidence reference '
+                                          '(review/approval), then '
+                                          'execute.'),
+                        reference=rec.reference)
                 dest = rec.dest_line_id
                 if not dest.gl_account_id:
                     Error.raise_error(
@@ -160,6 +439,9 @@ class BeastBudgetTransfer(models.Model):
                         required_action=_('Pick/create the destination '
                                           'under its GL.'),
                         reference=rec.reference)
+                # S1g: the destination budget RE-FORMS under the
+                # destination GL's dimension rules — every dimension that
+                # GL's governed configuration mandates must be set
                 mandated = self.env[
                     'beast.budget.line']._gl_mandatory_levels(
                     dest.gl_account_id)
@@ -183,6 +465,43 @@ class BeastBudgetTransfer(models.Model):
                                           'execute.'),
                         owner=_('FP&A Reviewer / Budget Approver'),
                         reference=rec.reference)
+                # §5.2: destination values must be VALID under the
+                # destination GL — a stale/incompatible transported value
+                # blocks by name (both sides validated; the source side
+                # is immutable evidence and validates by construction)
+                if 'beast.fd.rule' in self.env:
+                    Rule = self.env['beast.fd.rule']
+                    dst_schema = Rule.resolve_schema(
+                        company=rec.version_id.company_id,
+                        gl_account=dest.gl_account_id)
+                    dest_values = {
+                        lvl: dest['analytic_account_ids_level_%d' % lvl]
+                        for lvl in range(1, 11)
+                        if dest['analytic_account_ids_level_%d' % lvl]}
+                    conflicts = Rule.schema_conflicts(
+                        dst_schema, dest_values)
+                    if conflicts:
+                        labels = []
+                        for conflict in conflicts:
+                            spec = conflict['spec'] or {}
+                            labels.append('%s (%s)' % (
+                                spec.get('label',
+                                         _('Level %d')
+                                         % conflict['level']),
+                                conflict['why']))
+                        Error.raise_error(
+                            'BUD-001',
+                            reason=_('CROSS-GL transfer: destination '
+                                     'value(s) conflict with GL %s\'s '
+                                     'schema: %s — a value is copied '
+                                     'only when valid under the '
+                                     'receiving GL.')
+                            % (dest.gl_account_id.display_name,
+                               ', '.join(labels)),
+                            required_action=_('Correct the destination '
+                                              'dimension values, then '
+                                              'execute.'),
+                            reference=rec.reference)
             if rec.version_id.state != 'active':
                 Error.raise_error(
                     'BUD-001',
@@ -243,11 +562,13 @@ class BeastBudgetTransfer(models.Model):
                 rec.currency_id.name, rec.amount, rec.source_line_id.name,
                 rec.dest_line_id.name, self.env.user.name, rec.reason)
             if cross_gl:
-                note += _(' CROSS-GL: %s -> %s — the destination budget '
-                          're-formed under the destination GL\'s '
-                          'mandated dimensions.') % (
+                note += _(' CROSS-GL (governed class): %s -> %s — the '
+                          'destination budget re-formed under the '
+                          'destination GL\'s mandated dimensions; review '
+                          'evidence: %s.') % (
                     rec.source_line_id.gl_account_id.code,
-                    rec.dest_line_id.gl_account_id.code)
+                    rec.dest_line_id.gl_account_id.code,
+                    rec.evidence_ref)
             Audit.log(rec._name, rec.id,
                       'BUD-TRANSFER-XGL' if cross_gl else 'BUD-TRANSFER',
                       reason=note, evidence_ref=rec.reference,

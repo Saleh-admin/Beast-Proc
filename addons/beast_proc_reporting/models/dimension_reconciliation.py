@@ -43,16 +43,32 @@ class BeastDimensionReconciliationWizard(models.TransientModel):
     # Compare helper (unit-testable with new() records)
     # ------------------------------------------------------------------
     @api.model
+    def _applicable_levels(self, po_line):
+        """The levels the canonical schema makes APPLICABLE for the PO
+        line's approved GL (corrective handoff B4) — comparing
+        non-applicable levels only produces noise. Without an approved
+        GL (or the resolver), all 10 levels compare as before."""
+        gl = getattr(po_line, 'beast_gl_account_id', False)
+        if not gl or 'beast.fd.rule' not in self.env:
+            return DIMENSION_LEVELS
+        schema = self.env['beast.fd.rule'].resolve_schema(
+            company=po_line.company_id, gl_account=gl)
+        applicable = [lvl for lvl, spec in schema['dimensions'].items()
+                      if spec['applicable']]
+        return applicable or DIMENSION_LEVELS
+
+    @api.model
     def _compare_lines(self, po_line, move_lines):
-        """Compare the 10 dimension levels of one PO line against each of
-        its journal entry lines.
+        """Compare the schema-applicable dimension levels of one PO line
+        against each of its journal entry lines.
 
         :return: list of dicts {move_line, level_index, po_value, je_value}
                  — one per divergent level per move line.
         """
         diffs = []
+        levels = self._applicable_levels(po_line)
         for move_line in move_lines:
-            for level in DIMENSION_LEVELS:
+            for level in levels:
                 fname = 'analytic_account_ids_level_%d' % level
                 po_val = getattr(po_line, fname, False)
                 je_val = getattr(move_line, fname, False)

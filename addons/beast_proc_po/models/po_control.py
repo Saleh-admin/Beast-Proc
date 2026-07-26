@@ -339,35 +339,69 @@ class BeastPoControl(models.Model):
 
         results.append(self._row_vendor())
 
-        # DIMENSIONS — the snapshotted mandatory dimensions must still be
-        # set on every PR line (Spec §5.5 propagation starts from the PR
-        # snapshot; the write-through happens at PO creation)
+        # DIMENSIONS — LIVE re-resolution through the canonical schema
+        # (corrective handoff §3.4: the snapshot-only check silently
+        # passed un-snapshotted lines and never re-resolved). The frozen
+        # snapshot stays the historical evidence; readiness re-validates
+        # against the CURRENT configuration for every line — signature
+        # completeness (effective GL) included.
         missing = []
-        for line in pr.line_ids:
-            if not line.dimension_rules_snapshot:
-                continue  # never submitted through the FD engine — nothing
-                          # was snapshotted to re-verify
-            try:
-                resolved = json.loads(line.dimension_rules_snapshot)
-            except ValueError:
-                missing.append(_('%s: unreadable dimension snapshot')
-                               % line.display_name)
-                continue
-            for level, spec in resolved.items():
-                if not isinstance(spec, dict) or not spec.get('mandatory'):
-                    continue
-                field = spec.get('field') or \
-                    'analytic_account_ids_level_%s' % level
-                if field in line._fields and not line[field]:
+        if 'beast.fd.rule' in self.env:
+            Rule = self.env['beast.fd.rule']
+            for line in pr.line_ids:
+                gl = (line.effective_line_gl()
+                      if hasattr(line, 'effective_line_gl')
+                      else line.gl_account_id)
+                # no effective GL → the TREE BASELINE schema governs
+                # (same semantics as assert_signature; the budget stage
+                # is where a missing GL blocks — BUD-001, per line)
+                # NO context filter (production canon: resolve_line
+                # never context-filters — registry scoping is display-side)
+                schema = Rule.resolve_schema(
+                    company=pr.company_id, gl_account=gl or None)
+                values = (line.effective_level_values()
+                          if hasattr(line, 'effective_level_values')
+                          else {})
+                for spec in Rule.schema_missing(schema, values):
                     missing.append(
-                        _('%s: mandatory dimension "%s" (level %s) is no '
-                          'longer set') % (line.display_name,
-                                           spec.get('label') or field, level))
+                        _('%s: mandatory dimension "%s" is not set')
+                        % (line.display_name, spec['label']))
+                for conflict in Rule.schema_conflicts(schema, values):
+                    label = (conflict['spec'] or {}).get(
+                        'label', _('Level %d') % conflict['level'])
+                    missing.append(
+                        _('%s: "%s" value conflicts with GL %s (%s)')
+                        % (line.display_name, label,
+                           gl.code if gl else _('(tree)'),
+                           conflict['why']))
+        else:
+            # resolver unavailable — fall back to the snapshot check
+            for line in pr.line_ids:
+                if not line.dimension_rules_snapshot:
+                    continue
+                try:
+                    resolved = json.loads(line.dimension_rules_snapshot)
+                except ValueError:
+                    missing.append(_('%s: unreadable dimension snapshot')
+                                   % line.display_name)
+                    continue
+                for level, spec in resolved.items():
+                    if not isinstance(spec, dict) \
+                            or not spec.get('mandatory'):
+                        continue
+                    field = spec.get('field') or \
+                        'analytic_account_ids_level_%s' % level
+                    if field in line._fields and not line[field]:
+                        missing.append(
+                            _('%s: mandatory dimension "%s" (level %s) is '
+                              'no longer set')
+                            % (line.display_name,
+                               spec.get('label') or field, level))
         results.append((
             'DIMENSIONS', dict(READINESS_CODES)['DIMENSIONS'], not missing,
             missing and '; '.join(missing)
-            or _('All snapshotted mandatory dimensions are set on every '
-                 'PR line.')))
+            or _('Every PR line re-validates against the CURRENT '
+                 'dimension configuration (effective GL + schema).')))
 
         results.append(self._row_price_alignment())
 
@@ -617,16 +651,25 @@ class BeastPoControl(models.Model):
 
     @api.model
     def _pol_dims_from_pr_line(self, pr_line, vals):
-        """DIMENSION WRITE-THROUGH (Spec §5.5 propagation start): copy
-        analytic levels 1..10 from the PR line to the PO line — the
-        existing PO→JE propagation carries them into the journal
-        entries (R-001, untouched)."""
+        """FINANCIAL-IDENTITY WRITE-THROUGH (Spec §5.5 / corrective
+        handoff §3.5): copy analytic levels 1..10 AND the EFFECTIVE GL
+        from the PR line to the PO line — the existing PO→JE propagation
+        carries the levels into the journal entries (R-001, untouched);
+        the approved GL reconciles at accounting preparation."""
         POLine = self.env['purchase.order.line']
+        if pr_line is None:
+            return vals
         for level in range(1, 11):
             field = 'analytic_account_ids_level_%d' % level
-            if (pr_line is not None and field in POLine._fields
+            if (field in POLine._fields
                     and field in pr_line._fields and pr_line[field]):
                 vals[field] = pr_line[field].id
+        if 'beast_gl_account_id' in POLine._fields:
+            gl = (pr_line.effective_line_gl()
+                  if hasattr(pr_line, 'effective_line_gl')
+                  else getattr(pr_line, 'gl_account_id', False))
+            if gl:
+                vals['beast_gl_account_id'] = gl.id
         return vals
 
     @api.model

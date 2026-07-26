@@ -232,8 +232,21 @@ class TestPoControl(TransactionCase):
     # PO creation — dimension write-through, origin, reservation consume
     # ------------------------------------------------------------------
     def test_create_po_dimension_write_through(self):
-        l1 = self.env['account.analytic.account'].create({'name': 'AA L1'})
-        l9 = self.env['account.analytic.account'].create({'name': 'AA L9'})
+        # DOMAIN-VALID values (handoff §3.4: readiness re-validates every
+        # value against the canonical schema — an out-of-domain value now
+        # fails the DIMENSIONS row instead of silently propagating)
+        def _valid_value(level, name):
+            dim = self.env['beast.fd.dimension'].search(
+                [('level_index', '=', level)], limit=1)
+            group = dim.analytic_group_ids[:1]
+            if not group and dim.group_type_id:
+                group = self.env['account.analytic.group'].create({
+                    'name': 'POWT G%d' % level,
+                    'analytical_group_type_id': dim.group_type_id.id})
+            return self.env['account.analytic.account'].create(
+                {'name': name, 'group_id': group.id if group else False})
+        l1 = _valid_value(1, 'AA L1')
+        l9 = _valid_value(9, 'AA L9')
         self.pr_line.write({
             'analytic_account_ids_level_1': l1.id,
             'analytic_account_ids_level_9': l9.id,

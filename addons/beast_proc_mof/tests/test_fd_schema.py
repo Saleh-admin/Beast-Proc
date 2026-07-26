@@ -155,3 +155,35 @@ class TestFdSchemaService(TransactionCase):
         # identity-keyed view for cross-GL mapping (§5.2)
         by_code = self.Rule.schema_by_code(schema)
         self.assertEqual(by_code['COST_CENTRE']['level'], 1)
+
+    # ------------------------------------------------------------------
+    # §3.4: the control-point enforcement hook (B4)
+    # ------------------------------------------------------------------
+    def test_assert_signature_control_point(self):
+        from odoo.addons.beast_proc_core.models.beast_error_code import (
+            BeastProcError,
+        )
+        self.dim1.write({'mandatory_default': True})
+        in_domain = self.env['account.analytic.account'].create({
+            'name': 'Sig In', 'code': 'SIGIN', 'group_id': self.agroup.id})
+        stray = self.env['account.analytic.account'].create({
+            'name': 'Sig Stray', 'code': 'SIGSTRAY',
+            'group_id': self.other_group.id})
+        Line = self.env['beast.budget.line']
+        # missing mandatory dimension blocks, naming the checkpoint
+        bad = Line.new({'gl_account_id': self.gl.id})
+        with self.assertRaises(BeastProcError) as cm:
+            self.Rule.assert_signature(bad, 'award', company=self.company)
+        self.assertIn('award', str(cm.exception))
+        self.assertIn('missing mandatory', str(cm.exception))
+        # out-of-domain value blocks (never silently dropped/remapped)
+        bad2 = Line.new({'gl_account_id': self.gl.id,
+                         'analytic_account_ids_level_1': stray.id})
+        with self.assertRaises(BeastProcError) as cm:
+            self.Rule.assert_signature(bad2, 'po', company=self.company)
+        self.assertIn('outside the set', str(cm.exception))
+        # a clean signature passes
+        good = Line.new({'gl_account_id': self.gl.id,
+                         'analytic_account_ids_level_1': in_domain.id})
+        self.assertTrue(self.Rule.assert_signature(
+            good, 'po', company=self.company))

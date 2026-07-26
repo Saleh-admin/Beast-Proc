@@ -182,6 +182,13 @@ class PurchaseOrder(models.Model):
             if 'beast.budget.validation' in self.env:
                 self.env['beast.budget.validation'].assert_valid(
                     control.pr_id, checkpoint='po')
+            # (2c) the FINANCIAL SIGNATURE re-validates too (corrective
+            #      handoff §3.4): same canonical resolver, 'po' checkpoint
+            if 'beast.fd.rule' in self.env:
+                self.env['beast.fd.rule'].assert_signature(
+                    control.pr_id.line_ids, 'po',
+                    company=control.pr_id.company_id,
+                    reference=order.name)
             # (3) the control must have generated this PO (>= po_created)
             if control.state not in ('po_created', 'issued',
                                      'acknowledged', 'closed'):
@@ -404,6 +411,13 @@ class PurchaseOrderLine(models.Model):
     beast_pr_line_id = fields.Many2one(
         'beast.proc.request.line', string='Source PR Line',
         readonly=True, copy=False, ondelete='set null')
+    beast_gl_account_id = fields.Many2one(
+        'account.account', string='Approved GL (BEAST)',
+        readonly=True, copy=False,
+        help="The EFFECTIVE GL of the approved financial identity carried "
+             "from the PR line (corrective handoff §3.5) — the GL no "
+             "longer stops at the PR. Accounting preparation reconciles "
+             "against it (beast_mof.bill_gl_mode).")
     beast_rfp_parent_line_id = fields.Many2one(
         'beast.rfp.parent.line', string='Sealed RFP Line',
         readonly=True, copy=False, ondelete='set null')
@@ -430,6 +444,49 @@ class PurchaseOrderLine(models.Model):
         if snapshot:
             orders._beast_amendment_postcheck(snapshot)
         return lines
+
+    def _prepare_account_move_line(self, move=False):
+        """§3.5 accounting boundary: the bill line must reconcile with the
+        APPROVED financial identity carried on the PO line. Mode is
+        configuration (``beast_mof.bill_gl_mode``): 'enforce' (default —
+        the approved GL becomes the bill line's account, audited: the
+        deterministic propagation of the approved identity, never a
+        silent remap), 'flag' (guardian-audited deviation, account kept)
+        or 'off'. Non-BEAST PO lines (no approved GL) keep today's
+        behavior untouched."""
+        vals = super()._prepare_account_move_line(move)
+        gl = self.beast_gl_account_id
+        if not gl:
+            return vals
+        mode = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_mof.bill_gl_mode', 'enforce')
+        if mode == 'off' or vals.get('account_id') == gl.id:
+            return vals
+        Audit = self.env['beast.audit.event'].sudo()
+        old_id = vals.get('account_id')
+        old = self.env['account.account'].browse(old_id) if old_id else None
+        if mode == 'flag':
+            Audit.log(
+                self.order_id._name, self.order_id.id,
+                'FD-BILL-GL-DEVIATION', guardian_flag=True,
+                old_value=old and old.code or '-', new_value=gl.code,
+                reason=_('Bill line for PO line "%s" books to %s while '
+                         'the APPROVED identity is %s — flagged '
+                         '(beast_mof.bill_gl_mode=flag).')
+                % (self.display_name, old and old.display_name or '-',
+                   gl.display_name))
+            return vals
+        vals['account_id'] = gl.id
+        Audit.log(
+            self.order_id._name, self.order_id.id, 'FD-BILL-GL-ALIGN',
+            old_value=old and old.code or '-', new_value=gl.code,
+            reason=_('Bill line for PO line "%s" aligned to the APPROVED '
+                     'GL %s (was %s) — the financial identity propagates '
+                     'PR → PO → bill (handoff §3.5), audited, never '
+                     'silent.')
+            % (self.display_name, gl.display_name,
+               old and old.display_name or _('(none)')))
+        return vals
 
     def unlink(self):
         orders = self.mapped('order_id')

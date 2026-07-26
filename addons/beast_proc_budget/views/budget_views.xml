@@ -688,11 +688,17 @@
                     <div class="alert alert-info" role="alert"
                          attrs="{'invisible': [('state', '!=', 'draft')]}">
                         A transfer moves budget authority between dimension
-                        signatures WITHIN one GL: the blocked clearance's exact
-                        line is the FIXED destination — pick a same-GL source
-                        with free budget. Committed reservations never move;
-                        the linked clearance re-checks and reserves
-                        automatically after posting.
+                        signatures: the blocked clearance's exact line is the
+                        FIXED destination — pick a source with free budget.
+                        The standard class stays WITHIN one GL; a cross-GL
+                        movement is a separately governed class (elevated
+                        authority + evidence). Committed reservations never
+                        move; the linked clearance re-checks and reserves
+                        automatically after posting. A missing destination is
+                        materialized IN-FORM at zero balance — its schema
+                        derives automatically from the destination GL, and
+                        compatible source values map by stable identity (no
+                        derive button anywhere).
                     </div>
                     <group>
                         <group>
@@ -701,14 +707,50 @@
                             <field name="source_line_id"
                                    attrs="{'readonly': [('state', '!=', 'draft')]}"/>
                             <field name="source_available"/>
+                            <field name="transfer_type" widget="radio"
+                                   attrs="{'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="evidence_ref"
+                                   attrs="{'invisible': [('transfer_type', '!=', 'cross_gl')],
+                                           'required': [('transfer_type', '=', 'cross_gl')],
+                                           'readonly': [('state', '!=', 'draft')]}"/>
                         </group>
                         <group>
                             <field name="amount"
                                    attrs="{'readonly': [('state', '!=', 'draft')]}"/>
-                            <field name="dest_line_id"
+                            <field name="dest_mode" widget="radio"
                                    attrs="{'readonly': [('state', '!=', 'draft')]}"/>
-                            <field name="dest_available"/>
+                            <field name="dest_line_id"
+                                   attrs="{'invisible': [('dest_mode', '=', 'materialize')],
+                                           'readonly': [('state', '!=', 'draft')]}"/>
+                            <field name="dest_available"
+                                   attrs="{'invisible': [('dest_mode', '=', 'materialize')]}"/>
+                            <field name="dest_gl_account_id"
+                                   attrs="{'invisible': [('dest_mode', '!=', 'materialize')],
+                                           'required': [('dest_mode', '=', 'materialize'), ('state', '=', 'draft')],
+                                           'readonly': [('state', '!=', 'draft')]}"/>
                         </group>
+                    </group>
+                    <group string="Destination signature (materialized at zero balance)"
+                           attrs="{'invisible': [('dest_mode', '!=', 'materialize')]}">
+                        <group>
+                            <field name="analytic_account_ids_level_1"/>
+                            <field name="analytic_account_ids_level_2"/>
+                            <field name="analytic_account_ids_level_3"/>
+                            <field name="analytic_account_ids_level_4"/>
+                            <field name="analytic_account_ids_level_5"/>
+                        </group>
+                        <group>
+                            <field name="analytic_account_ids_level_6"/>
+                            <field name="analytic_account_ids_level_7"/>
+                            <field name="analytic_account_ids_level_8"/>
+                            <field name="analytic_account_ids_level_9"/>
+                            <field name="analytic_account_ids_level_10"/>
+                        </group>
+                    </group>
+                    <group string="Source ↔ destination signature mapping (by stable identity)"
+                           attrs="{'invisible': [('signature_map_html', '=', False)]}">
+                        <field name="signature_map_html" nolabel="1"
+                               colspan="2" readonly="1" widget="html"/>
                     </group>
                     <group string="Posted balances (immutable)"
                            attrs="{'invisible': [('state', '!=', 'done')]}">
