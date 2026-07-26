@@ -155,11 +155,47 @@ class BeastBudgetTransfer(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        Line = self.env['beast.budget.line']
         for vals in vals_list:
             if not vals.get('reference') or vals['reference'] == _('New'):
                 vals['reference'] = self.env['ir.sequence'].next_by_code(
                     'beast.budget.transfer') or _('New')
+            # AUTO-CLASSIFY the transfer type from the facts (the class is
+            # a fact; the GOVERNANCE — elevated authority + evidence — is
+            # what the cross-GL execution demands): records created
+            # programmatically never ran the onchange
+            if not vals.get('transfer_type'):
+                src_gl = (Line.browse(vals['source_line_id']).gl_account_id
+                          if vals.get('source_line_id') else False)
+                dest_gl = (Line.browse(vals['dest_line_id']).gl_account_id
+                           if vals.get('dest_line_id') else False)
+                if not dest_gl and vals.get('dest_gl_account_id'):
+                    dest_gl = self.env['account.account'].browse(
+                        vals['dest_gl_account_id'])
+                if src_gl and dest_gl and src_gl != dest_gl:
+                    vals['transfer_type'] = 'cross_gl'
         return super().create(vals_list)
+
+    def action_fix_destination_dims(self):
+        """User ask 2026-07-27 (BTRF/2026/00012): the §5.2 destination-
+        schema block names invalid values but gave no path — this opens
+        the governed one-screen dimension editor ON the destination
+        budget line (business labels + configured value domains applied),
+        so the values can be corrected to domain-valid ones and the
+        transfer re-executed."""
+        self.ensure_one()
+        Error = self.env['beast.error.code']
+        if not self.dest_line_id:
+            Error.raise_error(
+                'BUD-001',
+                reason=_('No destination line to correct — pick or '
+                         'materialize the destination first.'),
+                required_action=_('Set the destination, then correct its '
+                                  'dimensions.'),
+                reference=self.reference)
+        return self.env['beast.budget.reclassify.wizard'].open_for_line(
+            self.dest_line_id, self.version_id,
+            self.dest_line_id.gl_account_id, need=self.amount)
 
     @api.model
     def fields_view_get(self, view_id=None, view_type='form', toolbar=False,
@@ -498,8 +534,11 @@ class BeastBudgetTransfer(models.Model):
                                      'receiving GL.')
                             % (dest.gl_account_id.display_name,
                                ', '.join(labels)),
-                            required_action=_('Correct the destination '
-                                              'dimension values, then '
+                            required_action=_('Use "Fix Destination '
+                                              'Dimensions" on this '
+                                              'transfer to correct the '
+                                              'values to the GL\'s '
+                                              'configured domains, then '
                                               'execute.'),
                             reference=rec.reference)
             if rec.version_id.state != 'active':

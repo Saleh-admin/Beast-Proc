@@ -670,25 +670,17 @@ class BeastBudgetClearWizardLine(models.TransientModel):
             },
         }
 
-    # ---- §2.3 action 2b: governed per-dimension correction
+    # ---- §2.3 action 2b: governed RECLASSIFICATION — pick an existing
+    #      funded signature under the GL, or edit every dimension on one
+    #      screen (user ask 2026-07-27)
     def action_correct_dimensions(self):
         self.ensure_one()
-        if 'beast.fd.override.wizard' not in self.env:
-            self.env['beast.error.code'].raise_error(
-                'FD-001',
-                reason=_('The dimension-override wizard is not installed '
-                         'on this landscape.'),
-                required_action=_('Correct the dimensions on the request '
-                                  'line directly (governed edit).'))
-        return {
-            'type': 'ir.actions.act_window',
-            'name': _('Correct Financial Dimension (governed)'),
-            'res_model': 'beast.fd.override.wizard',
-            'view_mode': 'form',
-            'target': 'new',
-            'context': {'default_line_id': self.line_res_id,
-                        'default_clear_wizard_id': self.wizard_id.id},
-        }
+        return self.env['beast.budget.reclassify.wizard'].open_for_line(
+            self._source_line(),
+            self.wizard_id._selected_version(),
+            self.gl_account_id,
+            need=self.need,
+            clear_wizard=self.wizard_id)
 
     # ---- §2.3 action 3: governed zero-balance destination (§2.4)
     def action_create_destination(self):

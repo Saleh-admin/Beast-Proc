@@ -604,11 +604,14 @@ class TestInContextTransfer(TestBudgetBase):
             'version_id': self.version.id,
             'gl_account_id': other_gl.id, 'amount': 0.0})
         # §5.4 / §9.3 case 13: the STANDARD flow blocks cross-GL movement
-        # — it is a separately governed class, never silent
+        # — it is a separately governed class, never silent. (An
+        # UNSPECIFIED type auto-classifies from the facts, so the
+        # standard-flow attempt is explicit here.)
         standard = self.Transfer.create({
             'version_id': self.version.id,
             'source_line_id': self.source.id,
             'dest_line_id': stranger.id,
+            'transfer_type': 'standard',
             'amount': 100.0, 'reason': 'attempted standard cross-GL'})
         with self.assertRaises(BeastProcError) as ctx, \
                 self.env.cr.savepoint():

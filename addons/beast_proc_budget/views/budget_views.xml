@@ -588,6 +588,83 @@
         <field name="target">current</field>
     </record>
 
+    <!-- Governed RECLASSIFICATION (2026-07-27): pick an EXISTING funded
+         signature under the GL, or edit every dimension on one screen. -->
+    <record id="view_beast_budget_reclassify_wizard_form" model="ir.ui.view">
+        <field name="name">beast.budget.reclassify.wizard.form</field>
+        <field name="model">beast.budget.reclassify.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <div class="alert alert-info" role="alert">
+                    Reclassification changes the LINE's financial identity
+                    so it resolves to an existing funded budget line — it
+                    never moves money (funding a shortfall stays a
+                    governed transfer). Pick an existing signature below,
+                    or edit the dimensions directly. A reason is
+                    mandatory; every changed value is audited and the
+                    line re-resolves immediately.
+                </div>
+                <group>
+                    <group>
+                        <field name="line_label"/>
+                        <field name="gl_account_id"/>
+                    </group>
+                    <group>
+                        <field name="version_id"/>
+                        <field name="need"/>
+                        <field name="currency_id" invisible="1"/>
+                        <field name="clear_wizard_id" invisible="1"/>
+                        <field name="line_model" invisible="1"/>
+                        <field name="line_res_id" invisible="1"/>
+                    </group>
+                </group>
+                <group string="Reason (mandatory — audited)">
+                    <field name="reason" nolabel="1"
+                           placeholder="Why this line reclassifies (audited on every changed value)..."/>
+                </group>
+                <group string="Pick an EXISTING signature under this GL"
+                       attrs="{'invisible': [('signature_row_ids', '=', [])]}">
+                    <field name="signature_row_ids" nolabel="1" colspan="2">
+                        <tree create="false" delete="false"
+                              decoration-success="covers"
+                              decoration-muted="not covers">
+                            <field name="dims_summary"/>
+                            <field name="budget_line_id"/>
+                            <field name="available"/>
+                            <field name="covers"/>
+                            <field name="currency_id" invisible="1"/>
+                            <button name="action_use_signature" type="object"
+                                    string="Use This Signature" icon="fa-check"
+                                    help="Align the line's key dimensions to this budget line exactly (extra key values are cleared so the identity truly matches). Reason above is mandatory."/>
+                        </tree>
+                    </field>
+                </group>
+                <group string="… or edit the dimensions directly (one screen)">
+                    <group>
+                        <field name="analytic_account_ids_level_1"/>
+                        <field name="analytic_account_ids_level_2"/>
+                        <field name="analytic_account_ids_level_3"/>
+                        <field name="analytic_account_ids_level_4"/>
+                        <field name="analytic_account_ids_level_5"/>
+                    </group>
+                    <group>
+                        <field name="analytic_account_ids_level_6"/>
+                        <field name="analytic_account_ids_level_7"/>
+                        <field name="analytic_account_ids_level_8"/>
+                        <field name="analytic_account_ids_level_9"/>
+                        <field name="analytic_account_ids_level_10"/>
+                    </group>
+                </group>
+                <footer>
+                    <button name="action_apply_manual" type="object"
+                            string="Apply Dimensions" class="btn-primary"/>
+                    <button string="Close" class="btn-secondary"
+                            special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
     <!-- Governed PER-LINE GL correction (handoff §1.3) — the bulk
          write-back's replacement: one line, mandatory reason, full audit,
          immediate re-resolution. -->
@@ -682,6 +759,11 @@
                             states="draft"
                             groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
                             confirm="Move the amount between the two budget lines? Only FREE budget moves — reservations stay where they are. The transfer is audited on both lines."/>
+                    <button name="action_fix_destination_dims" type="object"
+                            string="Fix Destination Dimensions"
+                            groups="beast_proc_core.group_role_budget_approver,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', ('state', '!=', 'draft'), ('dest_line_id', '=', False)]}"
+                            help="Governed one-screen editor on the DESTINATION budget line (business labels + configured value domains) — for §5.2 blocks: 'destination value(s) conflict with the receiving GL's schema'."/>
                     <button name="action_cancel" type="object" string="Cancel"
                             states="draft"/>
                     <field name="state" widget="statusbar"
