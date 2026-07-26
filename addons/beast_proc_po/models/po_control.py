@@ -954,13 +954,15 @@ class BeastPoControl(models.Model):
                           self.env.user.name,
                           rec._po_alignment_baseline()))
 
-            # Budget: the cleared reservation is consumed by the PO
-            reservation = self.env['beast.budget.reservation'].sudo().search([
+            # Budget: EVERY cleared reservation is consumed by the PO
+            # (rule 5 — one reservation per line)
+            reservations = self.env['beast.budget.reservation'].sudo(
+            ).search([
                 ('model_name', '=', pr._name),
                 ('res_id', '=', pr.id),
                 ('state', '=', 'cleared'),
-            ], limit=1)
-            if reservation:
+            ])
+            for reservation in reservations:
                 reservation.action_consume()
         return True
 

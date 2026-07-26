@@ -471,8 +471,16 @@ class BeastBudgetClearWizard(models.TransientModel):
             attestation=self.attestation or None,
             evidence_attachment_id=evidence_id)
         if notes:
-            reservation.write({'notes': '\n'.join(
-                ([reservation.notes] if reservation.notes else []) + notes)})
+            reservation.write({'notes': '\n'.join(notes)})
+        if len(reservation) > 1:
+            # rule 5: one reservation PER LINE — show them all
+            return {
+                'type': 'ir.actions.act_window',
+                'name': _('Budget Reservations (per line)'),
+                'res_model': 'beast.budget.reservation',
+                'domain': [('id', 'in', reservation.ids)],
+                'view_mode': 'tree,form',
+            }
         return {
             'type': 'ir.actions.act_window',
             'name': _('Budget Reservation'),

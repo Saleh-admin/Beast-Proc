@@ -478,34 +478,54 @@ class BeastBudgetValidation(models.AbstractModel):
         return True, _('No duplicate or conflicting reservations.'), False
 
     def _check_reservation(self, record, amount, ctx):
-        reservation = self.env['beast.budget.reservation'].sudo().search([
+        reservations = self.env['beast.budget.reservation'].sudo().search([
             ('model_name', '=', record._name),
             ('res_id', '=', record.id),
-            ('state', 'in', ('cleared', 'consumed'))], limit=1)
-        if not reservation:
+            ('state', 'in', ('cleared', 'consumed'))])
+        if not reservations:
             return (False,
                     _('No cleared budget reservation exists (full amount '
                       'required: %s %.2f — all-or-nothing, no partial '
                       'clearance).') % (ctx['currency'].name, amount), False)
-        if reservation.is_expired():
+        expired = reservations.filtered(lambda r: r.is_expired())
+        if expired:
             return (False,
                     _('Reservation %s EXPIRED on %s — re-clear the budget '
                       'before proceeding (validity window is '
                       'configuration: beast_budget.'
                       'reservation_validity_days).')
-                    % (reservation.reference, reservation.expiry_date),
+                    % (expired[0].reference, expired[0].expiry_date),
                     False)
+        # rule 5: per-line reservations must cover EVERY signature line
+        line_scoped = reservations.filtered('line_res_id')
+        lines = getattr(record, 'line_ids', None)
+        if line_scoped and lines is not None and lines \
+                and 'subtotal' in lines._fields:
+            covered = set(line_scoped.mapped('line_res_id'))
+            uncovered = lines.filtered(
+                lambda l: (l.subtotal or 0.0) > 0
+                and l.id not in covered)
+            if uncovered:
+                return (False,
+                        _('%d line(s) carry NO cleared reservation '
+                          '(rule 5 — every line reserves against its '
+                          'own budget): %s')
+                        % (len(uncovered), ', '.join(
+                            uncovered.mapped('display_name'))), False)
         rounding = ctx['currency'].rounding or 0.01
-        if amount and float_compare(reservation.amount, amount,
+        total = sum(reservations.mapped('amount'))
+        if amount and float_compare(total, amount,
                                     precision_rounding=rounding) < 0:
             return (False,
-                    _('Reservation %s covers %s %.2f but %s %.2f is now '
-                      'required — adjust the reservation.')
-                    % (reservation.reference, ctx['currency'].name,
-                       reservation.amount, ctx['currency'].name, amount),
+                    _('Reservation(s) %s cover %s %.2f but %s %.2f is '
+                      'now required — adjust the reservation(s).')
+                    % (', '.join(reservations.mapped('reference')),
+                       ctx['currency'].name, total,
+                       ctx['currency'].name, amount),
                     False)
-        return True, _('Reservation %s (%s) covers the amount.') % (
-            reservation.reference, reservation.state), False
+        return True, _('Reservation(s) %s (%s) cover the amount.') % (
+            ', '.join(reservations.mapped('reference')),
+            ', '.join(set(reservations.mapped('state')))), False
 
     # ------------------------------------------------------------------
     # Blocking helper (checkpoint gates call this)

@@ -667,6 +667,14 @@ class BeastBudgetReservation(models.Model):
         'beast.budget.line', string='Budget Line', index=True,
         help="Internal mode only (or set by reconciliation of a provisional "
              "reservation).")
+    line_res_id = fields.Integer(
+        string='Source Line', index=True, copy=False,
+        help="Rule 5 (TOTAL_AGREED): budget is checked and reserved "
+             "independently PER LINE — the id of the source requirement "
+             "line this reservation covers. 0/unset = a whole-record "
+             "reservation (external mode / line-less records).")
+    line_display = fields.Char(
+        readonly=True, copy=False, string='Source Line Name')
     kind = fields.Selection([
         ('official', 'Official (internal budget)'),
         ('provisional', 'Provisional (external budget)'),
@@ -735,10 +743,13 @@ class BeastBudgetReservation(models.Model):
         currency = company.currency_id
         reference = '%s,%s' % (record._name, record.id)
 
-        # Duplicate/concurrent reservation check (blocking validation).
+        # Duplicate/concurrent reservation check (blocking validation) —
+        # whole-record reservations only: the per-line path guards each
+        # LINE inside _clear_internal_per_line (rule 5).
         duplicate = self.search([
             ('model_name', '=', record._name),
             ('res_id', '=', record.id),
+            ('line_res_id', 'in', (0, False)),
             ('state', 'in', ('draft',) + RESERVING_STATES),
         ], limit=1)
         if duplicate:
@@ -868,10 +879,32 @@ class BeastBudgetReservation(models.Model):
             MODE_PARAM, 'external')
 
     @api.model
+    def _line_clearance_lines(self, record):
+        """Rule 5 (TOTAL_AGREED): a record whose lines carry their own
+        financial signatures clears PER LINE — never one signature for
+        the whole request. Returns the clearable lines, or None for
+        line-less records (the legacy whole-record path)."""
+        lines = getattr(record, 'line_ids', None)
+        if not lines:
+            return None
+        if 'gl_account_id' not in lines._fields \
+                or 'subtotal' not in lines._fields:
+            return None
+        return lines.filtered(lambda l: (l.subtotal or 0.0) > 0)
+
+    @api.model
     def _clear_internal(self, record, amount, company, currency,
                         gl_account=None, org_unit_ref=None, level_values=None):
         Error = self.env['beast.error.code']
         reference = '%s,%s' % (record._name, record.id)
+        lines = self._line_clearance_lines(record)
+        if lines:
+            # rule 5 / P0.2.3: each line resolves ITS OWN budget line
+            # and gets ITS OWN reservation — the caller's single
+            # signature (wizard GL) never funds a multi-signature
+            # request through one account
+            return self._clear_internal_per_line(
+                record, lines, company, currency)
         fiscal_year = str(fields.Date.context_today(self).year)
         version = self.env['beast.budget.version'].search([
             ('company_id', '=', company.id),
@@ -957,6 +990,143 @@ class BeastBudgetReservation(models.Model):
                before, before - amount),
             new_value='cleared')
         return reservation
+
+    @api.model
+    def _clear_internal_per_line(self, record, lines, company, currency):
+        """Rule 5: EVERY line is checked and reserved independently
+        against its OWN exact budget line — all-or-nothing across the
+        request (any failing line aborts the whole clearance, naming
+        it). Idempotent per line: a line already carrying an active
+        reservation is skipped. Lines sharing one budget line consume
+        its availability cumulatively."""
+        Error = self.env['beast.error.code']
+        reference = '%s,%s' % (record._name, record.id)
+        fiscal_year = str(fields.Date.context_today(self).year)
+        version = self.env['beast.budget.version'].search([
+            ('company_id', '=', company.id),
+            ('fiscal_year', '=', fiscal_year),
+            ('state', '=', 'active'),
+        ], limit=1)
+        if not version:
+            self._create_blocking_budget_task(
+                record,
+                _('Budget configuration required: no ACTIVE budget '
+                  'version exists for %s / FY %s — activate one '
+                  '(ZBUD01), then clear again.')
+                % (company.name, fiscal_year))
+            Error.raise_error(
+                'BUD-001',
+                reason=_('No active budget version exists for %s / FY '
+                         '%s.') % (company.name, fiscal_year),
+                required_action=_('Activate the fiscal-year budget '
+                                  'version or switch to external '
+                                  'confirmation mode.'),
+                reference=reference)
+        Line = self.env['beast.budget.line']
+        existing = self.search([
+            ('model_name', '=', record._name),
+            ('res_id', '=', record.id),
+            ('state', 'in', ('draft',) + RESERVING_STATES),
+            ('line_res_id', 'in', lines.ids)])
+        covered_ids = set(existing.mapped('line_res_id'))
+        plan = []
+        planned = {}
+        for line in lines:
+            if line.id in covered_ids:
+                continue    # idempotent — the line stays reserved
+            lref = '%s / %s' % (getattr(record, 'reference', None)
+                                or reference, line.display_name)
+            if not line.gl_account_id:
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('line "%s" resolves NO GL account — its '
+                             'financial signature is incomplete, and a '
+                             'missing PR dimension blocks the line '
+                             '(rule 5: every line clears against its '
+                             'OWN budget).') % line.display_name,
+                    required_action=_('Complete the line\'s GL/'
+                                      'dimensions (FP&A late-GL '
+                                      'write-back), then clear again.'),
+                    owner=_('FP&A Reviewer / Budget Approver'),
+                    reference=lref)
+            level_values = {}
+            for level in Line._get_key_levels():
+                field = 'analytic_account_ids_level_%d' % level
+                if field in line._fields and line[field]:
+                    level_values[level] = line[field]
+            exact, why = Line.resolve_exact(
+                version, gl_account=line.gl_account_id,
+                level_values=level_values or None)
+            if exact is None:
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('line "%s": %s.')
+                    % (line.display_name, why),
+                    required_action=_('Either correct the line\'s '
+                                      'financial dimensions so they '
+                                      'resolve to an existing same-GL '
+                                      'budget line, or keep them and '
+                                      'fund their budget line through '
+                                      'a same-GL transfer.'),
+                    reference=lref)
+            need = line.subtotal or 0.0
+            available = exact.available_amount - planned.get(exact.id,
+                                                             0.0)
+            if float_compare(available, need,
+                             precision_rounding=currency.rounding
+                             or 0.01) < 0:
+                Error.raise_error(
+                    'BUD-001',
+                    reason=_('line "%s": insufficient budget on its '
+                             'exact line "%s" — required %s %.2f vs '
+                             'available %s %.2f%s. Partial clearance '
+                             'is not permitted (all-or-nothing per '
+                             'line AND per request).')
+                    % (line.display_name, exact.name, currency.name,
+                       need, currency.name, available,
+                       planned.get(exact.id)
+                       and _(' (after %s %.2f planned for sibling '
+                             'lines)') % (currency.name,
+                                          planned[exact.id]) or ''),
+                    required_action=_('Fund line "%s" (the fixed '
+                                      'destination) through a same-GL '
+                                      'budget transfer, or revise the '
+                                      'request.') % exact.name,
+                    reference=lref)
+            plan.append((line, exact, need))
+            planned[exact.id] = planned.get(exact.id, 0.0) + need
+        created = self.browse()
+        for line, budget_line, need in plan:
+            before = budget_line.available_amount
+            reservation = self.create({
+                'model_name': record._name,
+                'res_id': record.id,
+                'line_res_id': line.id,
+                'line_display': line.display_name,
+                'amount': need,
+                'currency_id': currency.id,
+                'company_id': company.id,
+                'budget_version_id': version.id,
+                'budget_line_id': budget_line.id,
+                'kind': 'official',
+                'state': 'cleared',
+                'cleared_by_id': self.env.uid,
+                'cleared_at': fields.Datetime.now(),
+                'before_balance': before,
+                'after_balance': before - need,
+            })
+            reservation._stamp_expiry()
+            reservation._audit(
+                'BUD-CLEARED',
+                _('Line "%s" cleared for its full %s %.2f on ITS budget '
+                  'line "%s" (version %s, rule 5 — one line, one '
+                  'budget, one reservation). Balance %.2f → %.2f.')
+                % (line.display_name, currency.name, need,
+                   budget_line.name, version.code, before,
+                   before - need),
+                new_value='cleared')
+            created |= reservation
+        return created or existing
 
     @api.model
     def _clear_external(self, record, amount, company, currency,

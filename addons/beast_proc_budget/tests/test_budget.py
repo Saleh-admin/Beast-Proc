@@ -683,3 +683,107 @@ class TestInContextTransfer(TestBudgetBase):
             ('model_name', '=', dest._name), ('res_id', '=', dest.id),
             ('action_code', '=', 'BUD-LINE-AUTOCREATE')])
         self.assertTrue(audit)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestPerLineClearance(TestBudgetBase):
+    """S1d (rule 5 / P0.2.3, user-caught): a PR with lines on TWO GLs
+    can never clear everything through one account — every line checks
+    and reserves independently against ITS OWN exact budget line."""
+
+    def setUp(self):
+        super().setUp()
+        self._set_mode('internal')
+        env = self.env
+        self.gl2 = env['account.account'].create({
+            'code': '999902', 'name': 'BEAST Budget Test Expense 2',
+            'user_type_id': env.ref(
+                'account.data_account_type_expenses').id,
+            'company_id': self.company.id})
+        self.version = env['beast.budget.version'].create({
+            'code': 'V-PLC', 'name': 'Per-line FY',
+            'fiscal_year': self.fy, 'company_id': self.company.id,
+            'line_ids': [
+                (0, 0, {'gl_account_id': self.gl_account.id,
+                        'amount': 40000.0}),
+                (0, 0, {'gl_account_id': self.gl2.id,
+                        'amount': 200000.0}),
+            ]})
+        self.version.action_activate()
+        self.bline1 = self.version.line_ids.filtered(
+            lambda l: l.gl_account_id == self.gl_account)
+        self.bline2 = self.version.line_ids - self.bline1
+        self.pr = env['beast.proc.request'].create({
+            'context_type': 'corporate', 'org_unit_ref': 'PLC-BU',
+            'line_ids': [
+                (0, 0, {'name': 'Cleaners', 'quantity': 10.0,
+                        'price_estimate': 2000.0,
+                        'gl_account_id': self.gl_account.id}),
+                (0, 0, {'name': 'Deep clean', 'quantity': 1.0,
+                        'price_estimate': 15000.0,
+                        'gl_account_id': self.gl_account.id}),
+                (0, 0, {'name': 'Radios', 'quantity': 40.0,
+                        'price_estimate': 120.0,
+                        'gl_account_id': self.gl2.id}),
+            ]})
+
+    def test_each_line_reserves_its_own_budget(self):
+        reservations = self.Reservation.clear_for(
+            self.pr, self.pr.amount_total)
+        self.assertEqual(len(reservations), 3)
+        by_line = {r.line_res_id: r for r in reservations}
+        l1, l2, l3 = self.pr.line_ids
+        self.assertEqual(by_line[l1.id].budget_line_id, self.bline1)
+        self.assertEqual(by_line[l2.id].budget_line_id, self.bline1)
+        self.assertEqual(by_line[l3.id].budget_line_id, self.bline2)
+        self.assertAlmostEqual(by_line[l1.id].amount, 20000.0)
+        self.assertAlmostEqual(by_line[l3.id].amount, 4800.0)
+        # shared budget line: running before/after balances
+        self.assertAlmostEqual(by_line[l1.id].before_balance, 40000.0)
+        self.assertAlmostEqual(by_line[l2.id].before_balance, 20000.0)
+        self.assertAlmostEqual(by_line[l2.id].after_balance, 5000.0)
+        self.assertAlmostEqual(self.bline2.available_amount, 195200.0)
+        # idempotent: a re-clear creates nothing new
+        again = self.Reservation.clear_for(
+            self.pr, self.pr.amount_total)
+        self.assertEqual(again, reservations)
+
+    def test_one_account_can_never_fund_the_rest(self):
+        """The user-caught violation: even with 200k free on GL2, the
+        GL1 lines must clear against GL1 — a GL1 shortfall blocks the
+        WHOLE clearance naming the line, and nothing persists."""
+        self.bline1.write({'amount': 30000.0})   # 35k needed on GL1
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            self.Reservation.clear_for(self.pr, self.pr.amount_total)
+        msg = str(ctx.exception)
+        self.assertIn('Deep clean', msg)          # the failing line
+        self.assertIn('sibling', msg)             # cumulative math
+        self.assertFalse(self.Reservation.search([
+            ('model_name', '=', self.pr._name),
+            ('res_id', '=', self.pr.id)]))
+
+    def test_gl_less_line_blocks_naming_it(self):
+        self.pr.line_ids[2].write({'gl_account_id': False})
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            self.Reservation.clear_for(self.pr, self.pr.amount_total)
+        self.assertIn('Radios', str(ctx.exception))
+        self.assertIn('signature is incomplete', str(ctx.exception))
+
+    def test_validation_engine_requires_every_line_covered(self):
+        def reservation_check():
+            result = self.env['beast.budget.validation'].validate(
+                self.pr, checkpoint='pr')
+            return next(c for c in result['checks']
+                        if c['code'] == 'reservation_status')
+
+        reservations = self.Reservation.clear_for(
+            self.pr, self.pr.amount_total)
+        self.assertEqual(reservation_check()['status'], 'pass')
+        # release ONE line's reservation → the engine names the gap
+        by_line = {r.line_res_id: r for r in reservations}
+        by_line[self.pr.line_ids[0].id].action_release()
+        check = reservation_check()
+        self.assertNotEqual(check['status'], 'pass')
+        self.assertIn('Cleaners', check['message'])
