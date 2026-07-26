@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="portal_catalogue_no_vendor" name="Vendor Catalogue — no vendor">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <h3>Vendor catalogue</h3>
+                <div class="alert alert-warning">No vendor profile is linked
+                    to your portal account — contact MDLBEAST Procurement.</div>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_catalogue_home" name="Vendor Catalogue">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <h3>My catalogue — <t t-esc="profile.partner_id.name"/></h3>
+                <p class="text-muted">Maintain your COMPLETE catalogue —
+                    items unrelated to any current request included. Your
+                    data stays yours: it never publishes MDLBEAST master
+                    data, and prices freeze once submitted.</p>
+                <div class="mb-3">
+                    <a href="/vendor/beast/catalogue/template"
+                       class="btn btn-secondary">
+                        <i class="fa fa-download"/> Download Excel template
+                    </a>
+                </div>
+                <form action="/vendor/beast/catalogue/upload" method="post"
+                      enctype="multipart/form-data" class="form-inline mb-4">
+                    <input type="hidden" name="csrf_token"
+                           t-att-value="request.csrf_token()"/>
+                    <input type="file" name="workbook" accept=".xlsx"
+                           class="form-control-file mr-2" required="required"/>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fa fa-upload"/> Upload filled workbook
+                    </button>
+                </form>
+
+                <h5>Items (<t t-esc="len(items)"/>)</h5>
+                <table class="table table-sm">
+                    <thead><tr>
+                        <th>Key</th><th>Name</th><th>UoM</th>
+                        <th>Current price</th><th>Status</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr t-foreach="items" t-as="item">
+                            <td><t t-esc="item.external_key"/></td>
+                            <td><t t-esc="item.name"/></td>
+                            <td><t t-esc="item.uom_name or '-'"/></td>
+                            <td>
+                                <t t-if="item.current_price_id">
+                                    <t t-esc="item.current_price_id.unit_price"/>
+                                    <t t-esc="item.current_price_id.currency_id.name"/>
+                                </t>
+                                <t t-else="">—</t>
+                            </td>
+                            <td><span t-att-class="'badge badge-%s' % ('success' if item.status == 'active' else 'secondary')">
+                                <t t-esc="item.status"/></span></td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h5>Recent imports</h5>
+                <table class="table table-sm">
+                    <thead><tr>
+                        <th>Reference</th><th>State</th>
+                        <th>Create / Update / Errors</th><th></th>
+                    </tr></thead>
+                    <tbody>
+                        <tr t-foreach="batches" t-as="batch">
+                            <td><t t-esc="batch.reference"/></td>
+                            <td><t t-esc="batch.state"/></td>
+                            <td><t t-esc="batch.create_count"/> /
+                                <t t-esc="batch.update_count"/> /
+                                <t t-esc="batch.error_count"/></td>
+                            <td><a t-attf-href="/vendor/beast/catalogue/import/#{batch.id}">open</a></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </t>
+    </template>
+
+    <template id="portal_catalogue_preview" name="Vendor Catalogue Import">
+        <t t-call="portal.portal_layout">
+            <div class="container py-4">
+                <h3>Catalogue import <t t-esc="batch.reference"/></h3>
+                <p><a href="/vendor/beast/catalogue">&#8592; back to my catalogue</a></p>
+                <div t-if="batch.state == 'rejected'" class="alert alert-danger">
+                    Rejected: <t t-esc="batch.reject_reason"/>
+                </div>
+                <div t-if="import_error" class="alert alert-danger">
+                    <t t-esc="import_error"/>
+                </div>
+                <div t-if="batch.state == 'validated'" class="alert alert-info">
+                    Preview: <b><t t-esc="batch.create_count"/></b> to create,
+                    <b><t t-esc="batch.update_count"/></b> to update,
+                    <b><t t-esc="batch.error_count"/></b> error(s).
+                    The import is all-or-nothing — errors block everything.
+                </div>
+                <div t-if="batch.state == 'imported'" class="alert alert-success">
+                    Imported. The receipt below is immutable.
+                </div>
+                <table class="table table-sm" t-if="batch.row_ids">
+                    <thead><tr>
+                        <th>Row</th><th>Key</th><th>Outcome</th><th>Detail</th>
+                    </tr></thead>
+                    <tbody>
+                        <tr t-foreach="batch.row_ids" t-as="row"
+                            t-att-class="'table-danger' if row.state == 'error' else ''">
+                            <td><t t-esc="row.row_number"/></td>
+                            <td><t t-esc="row.external_key"/></td>
+                            <td><t t-esc="row.state"/></td>
+                            <td><t t-esc="row.message or ''"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <form t-if="batch.state == 'validated' and not batch.error_count"
+                      t-attf-action="/vendor/beast/catalogue/import/#{batch.id}/confirm"
+                      method="post">
+                    <input type="hidden" name="csrf_token"
+                           t-att-value="request.csrf_token()"/>
+                    <button type="submit" class="btn btn-primary">
+                        Confirm atomic import
+                    </button>
+                </form>
+                <div t-if="batch.receipt" class="mt-3">
+                    <h5>Receipt (immutable)</h5>
+                    <pre style="background:#f8f9fa;padding:8px;"><t t-esc="batch.receipt"/></pre>
+                </div>
+            </div>
+        </t>
+    </template>
+</odoo>
