@@ -321,17 +321,19 @@ class BeastPoControl(models.Model):
         results.append(self._row_anchor_approved())
         results.append(self._row_contract_gate())
 
-        # BUDGET — a CLEARED reservation must exist for the PR
+        # BUDGET — a CLEARED (or already CONSUMED by a sibling package's
+        # PO — rule 5: one reservation per line, several POs per PR)
+        # reservation must exist for the PR
         reservation = self.env['beast.budget.reservation'].sudo().search([
             ('model_name', '=', pr._name),
             ('res_id', '=', pr.id),
-            ('state', '=', 'cleared'),
+            ('state', 'in', ('cleared', 'consumed')),
         ], limit=1)
         results.append((
             'BUDGET', dict(READINESS_CODES)['BUDGET'], bool(reservation),
-            reservation and _('Cleared reservation %s (%s %.2f).')
-            % (reservation.reference, reservation.currency_id.name,
-               reservation.amount)
+            reservation and _('Reservation %s (%s, %s %.2f).')
+            % (reservation.reference, reservation.state,
+               reservation.currency_id.name, reservation.amount)
             or _('No cleared budget reservation exists for PR %s.')
             % pr.reference))
 
@@ -595,16 +597,23 @@ class BeastPoControl(models.Model):
     def _awarded_subitems(self):
         """The frozen awarded package: the winning invitation's PAYABLE
         cost-sheet sub-items — explicitly priced, tied to a sealed RFP
-        parent or vendor-defined. Included-elsewhere / excluded lines
-        stay evidence on the schedule, never charged; blank blocked at
-        submission."""
+        parent or vendor-defined. A SPLIT award line scoped to specific
+        sealed parents (§11.6) generates ONLY from sub-items under those
+        parents. Included-elsewhere / excluded lines stay evidence on
+        the schedule, never charged; blank blocked at submission."""
         self.ensure_one()
         invitation = self.award_line_id.invitation_id
         if not invitation or 'cost_line_ids' not in invitation._fields:
             return self.env['beast.cost.line']
-        return invitation.cost_line_ids.filtered(
+        subitems = invitation.cost_line_ids.filtered(
             lambda l: l.pricing_status == 'priced'
             and (l.parent_line_id or l.vendor_defined))
+        scope = getattr(self.award_line_id, 'awarded_parent_line_ids',
+                        None)
+        if scope:
+            subitems = subitems.filtered(
+                lambda l: l.parent_line_id in scope)
+        return subitems
 
     @api.model
     def _pol_dims_from_pr_line(self, pr_line, vals):

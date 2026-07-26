@@ -881,6 +881,12 @@ class BeastAwardLine(models.Model):
         related='award_id.currency_id', store=True, readonly=True)
     scope_note = fields.Char(
         help="Which lots / items this vendor is awarded (split awards).")
+    awarded_parent_line_ids = fields.Many2many(
+        'beast.rfp.parent.line', string='Awarded Requirement Lines',
+        help="SPLIT awards (§11.6): the sealed RFP parents THIS vendor "
+             "package is awarded — its PO generates only from sub-items "
+             "under these parents. Empty = the vendor's whole package "
+             "(single-vendor award).")
 
     def _frozen_parent_assert(self, awards):
         if self.env.context.get('beast_award_lock'):

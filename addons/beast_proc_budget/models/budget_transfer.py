@@ -267,13 +267,17 @@ class BeastBudgetTransfer(models.Model):
                          'clear: %s') % (self.reference, exc),
                 new_value='blocked', evidence_ref=self.reference)
             return False
+        # rule 5: the recheck may clear PER LINE — one reservation each
         Audit.log(
             self.recheck_model, self.recheck_res_id, 'BUD-RECHECK',
             reason=_('Automatic re-check after transfer %s cleared '
-                     'reservation %s for the full %s %.2f.')
-            % (self.reference, reservation.reference,
-               self.currency_id.name, amount),
-            new_value='cleared', evidence_ref=reservation.reference)
+                     '%d reservation(s) [%s] totalling %s %.2f.')
+            % (self.reference, len(reservation),
+               ', '.join(reservation.mapped('reference')),
+               self.currency_id.name,
+               sum(reservation.mapped('amount'))),
+            new_value='cleared',
+            evidence_ref=', '.join(reservation.mapped('reference'))[:64])
         return reservation
 
     def write(self, vals):

@@ -466,15 +466,35 @@ class BeastBudgetValidation(models.AbstractModel):
             kind, ', '.join(ctx['gl_accounts'].mapped('code'))), False
 
     def _check_duplicates(self, record):
+        """Rule 5: line-scoped reservations are legitimate SIBLINGS —
+        one per line. A duplicate is >1 active reservation on the SAME
+        line, >1 whole-record reservation, or a whole-record one mixed
+        with line-scoped ones (double counting)."""
         active = self.env['beast.budget.reservation'].sudo().search([
             ('model_name', '=', record._name),
             ('res_id', '=', record.id),
             ('state', 'in', ('draft', 'cleared', 'consumed'))])
-        if len(active) > 1:
-            return (False, _('%d concurrent reservations exist (%s) — a '
-                             'transaction may carry exactly one.')
-                    % (len(active), ', '.join(active.mapped('reference'))),
-                    False)
+        whole = active.filtered(lambda r: not r.line_res_id)
+        per_line = {}
+        for r in active - whole:
+            per_line.setdefault(r.line_res_id, []).append(r.reference)
+        problems = []
+        if len(whole) > 1:
+            problems.append(_('%d whole-record reservations (%s)')
+                            % (len(whole),
+                               ', '.join(whole.mapped('reference'))))
+        if whole and len(active) > len(whole):
+            problems.append(_('whole-record reservation %s coexists '
+                              'with per-line ones (double counting)')
+                            % whole[0].reference)
+        for line_id, refs in per_line.items():
+            if len(refs) > 1:
+                problems.append(_('line #%d carries %d reservations '
+                                  '(%s)') % (line_id, len(refs),
+                                             ', '.join(refs)))
+        if problems:
+            return (False, _('Duplicate/conflicting reservations: %s.')
+                    % '; '.join(problems), False)
         return True, _('No duplicate or conflicting reservations.'), False
 
     def _check_reservation(self, record, amount, ctx):

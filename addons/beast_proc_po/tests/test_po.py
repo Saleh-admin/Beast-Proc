@@ -754,3 +754,23 @@ class TestAwardedContentPo(TestPoControl):
         _code, _name, ok, note = self.control._row_price_alignment()
         self.assertFalse(ok)
         self.assertIn('drift', note)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestSplitAwardScoping(TestAwardedContentPo):
+    """§11.6 split awards: an award line scoped to specific sealed
+    parents generates its PO ONLY from sub-items under those parents."""
+
+    def test_scoped_award_line_generates_its_lot_only(self):
+        self._seed_awarded_package()
+        self.award_line.with_context(beast_award_lock=True).write({
+            'amount': 40000.0,
+            'awarded_parent_line_ids': [(6, 0, self.parent_b.ids)]})
+        po = self._created_po()
+        # ONLY the lighting lot (parent_b): one line, 40000 — the rig
+        # sub-items and the vendor-defined pack stay out
+        self.assertEqual(len(po.order_line), 1)
+        self.assertEqual(po.order_line.beast_cost_line_id, self.sub_b1)
+        self.assertAlmostEqual(po.amount_untaxed, 40000.0, places=2)
+        self.assertAlmostEqual(po.amount_untaxed,
+                               self.award_line.amount, places=2)
