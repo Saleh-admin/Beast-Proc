@@ -439,8 +439,21 @@
                            readonly="1" widget="html"
                            attrs="{'invisible': [('derivation_summary', '=', False)]}"/>
                 </group>
-                <group string="Budget Line Coordinates (internal mode)"
-                       attrs="{'invisible': [('mode', '!=', 'internal')]}">
+                <group string="Per-line clearance (rule 5 — every line reserves against ITS budget)"
+                       attrs="{'invisible': [('has_signature_lines', '=', False)]}">
+                    <field name="has_signature_lines" invisible="1"/>
+                    <field name="line_preview_html" nolabel="1"
+                           colspan="2" readonly="1" widget="html"/>
+                    <div colspan="2" class="text-muted">
+                        Clear Full Amount runs EVERY line against its own
+                        budget line — one reservation per line, atomic
+                        across the request. A blocked line names itself;
+                        fix it (GL write-back above / same-GL transfer),
+                        then clear again.
+                    </div>
+                </group>
+                <group string="Budget Line Coordinates (line-less records only)"
+                       attrs="{'invisible': ['|', ('mode', '!=', 'internal'), ('has_signature_lines', '=', True)]}">
                     <group>
                         <field name="auto_create_line"/>
                         <field name="period_date"/>
@@ -462,8 +475,8 @@
                         reservation.
                     </div>
                 </group>
-                <group string="Budget Identity — the signature resolves THE line (internal mode)"
-                       attrs="{'invisible': [('mode', '!=', 'internal')]}">
+                <group string="Budget Identity — the signature resolves THE line (line-less records)"
+                       attrs="{'invisible': ['|', ('mode', '!=', 'internal'), ('has_signature_lines', '=', True)]}">
                     <field name="exact_line_id" invisible="1"/>
                     <field name="exact_summary" nolabel="1" colspan="2"
                            readonly="1" widget="html"

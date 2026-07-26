@@ -102,6 +102,73 @@ class BeastBudgetClearWizard(models.TransientModel):
              "coordinates — an explicit FP&A entry, never the request "
              "amount by default.")
     line_notes = fields.Text(readonly=True)
+    has_signature_lines = fields.Boolean(
+        compute='_compute_line_preview',
+        help="The record's lines carry their own financial signatures "
+             "(rule 5): the clearance runs PER LINE and the single-"
+             "coordinate tools below only serve line-less records.")
+    line_preview_html = fields.Html(
+        compute='_compute_line_preview', sanitize=False,
+        string='Per-line Clearance',
+        help="One row per requirement line: its GL, ITS exact budget "
+             "line, availability and verdict — the same resolver the "
+             "clearance executes (S1f).")
+
+    def _compute_line_preview(self):
+        from odoo.tools import html_escape as esc
+        Reservation = self.env['beast.budget.reservation']
+        for wizard in self:
+            wizard.has_signature_lines = False
+            wizard.line_preview_html = False
+            if wizard.mode != 'internal' or not wizard.res_id                     or wizard.model_name not in self.env:
+                continue
+            record = self.env[wizard.model_name].browse(wizard.res_id)
+            if not record.exists():
+                continue
+            rows = Reservation.line_clearance_preview(record)
+            if not rows:
+                continue
+            wizard.has_signature_lines = True
+            colors = {'ready': ('#d4edda', '#155724'),
+                      'cleared': ('#cfe2ff', '#084298'),
+                      'blocked': ('#f8d7da', '#721c24')}
+            body = []
+            for row in rows:
+                bg, fg = colors[row['state']]
+                body.append(
+                    '<tr><td style="padding:5px 8px;">%s</td>'
+                    '<td style="padding:5px 8px;">%s</td>'
+                    '<td style="padding:5px 8px;">%s</td>'
+                    '<td style="padding:5px 8px;text-align:right;">'
+                    '%s</td>'
+                    '<td style="padding:5px 8px;text-align:right;">'
+                    '%s</td>'
+                    '<td style="padding:5px 8px;"><span style="'
+                    'background:%s;color:%s;padding:0 8px;'
+                    'border-radius:9px;">%s</span></td></tr>'
+                    % (esc(row['line'].name or ''),
+                       esc(row['gl'].code if row['gl'] else '—'),
+                       esc(row['budget_line'].name
+                           if row['budget_line'] else '—'),
+                       '{:,.2f}'.format(row['need']),
+                       '{:,.2f}'.format(row['available']),
+                       bg, fg, esc(row['verdict'])))
+            wizard.line_preview_html = (
+                '<table style="width:100%%;border-collapse:collapse;'
+                'background:#fff;border:1px solid #e5e7eb;">'
+                '<thead><tr style="color:#6b7280;font-size:11px;'
+                'text-transform:uppercase;">'
+                '<th style="padding:4px 8px;text-align:left;">%s</th>'
+                '<th style="padding:4px 8px;text-align:left;">%s</th>'
+                '<th style="padding:4px 8px;text-align:left;">%s</th>'
+                '<th style="padding:4px 8px;text-align:right;">%s</th>'
+                '<th style="padding:4px 8px;text-align:right;">%s</th>'
+                '<th style="padding:4px 8px;text-align:left;">%s</th>'
+                '</tr></thead><tbody>%s</tbody></table>'
+                % (esc(_('Line')), esc(_('GL')),
+                   esc(_('Its budget line')), esc(_('Needs')),
+                   esc(_('Available')), esc(_('Verdict')),
+                   ''.join(body)))
     exact_summary = fields.Html(
         readonly=True, sanitize=False, string='Budget Identity',
         help="The ONE budget line identified by the financial signature "

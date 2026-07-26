@@ -570,13 +570,36 @@ class TestInContextTransfer(TestBudgetBase):
             'analytic_account_ids_level_1': self.aa.id,
             'amount': 1000.0})
 
-    def test_same_gl_guard(self):
-        """Different-GL movement is a separate Finance process — never
-        this flow."""
+    def test_cross_gl_reforms_under_destination_rules(self):
+        """S1g rewrite (user ruling 2026-07-26): budget MAY cross GLs,
+        but the destination re-forms under the DESTINATION GL's
+        mandated dimensions — missing ones block by name; a compliant
+        posting carries the guardian-flagged BUD-TRANSFER-XGL audit."""
+        if 'beast.fd.gl.dimension' not in self.env:
+            self.skipTest('MoF L2 layer not installed')
         other_gl = self.env['account.account'].create({
             'code': 'CTXGL2', 'name': 'CTX Other GL',
             'user_type_id': self.gl_account.user_type_id.id,
             'company_id': self.company.id})
+        # the destination GL's configuration mandates dims 1 AND 4
+        default = self.env['account.analytic.default'].create(
+            {'account_id': other_gl.id})
+        Dim = self.env['beast.fd.dimension']
+        for level in (1, 4):
+            dim = Dim.search([('level_index', '=', level)], limit=1) \
+                or Dim.create({'name': 'XGL L%d' % level,
+                               'level_index': level})
+            row = self.env['beast.fd.gl.dimension'].search([
+                ('default_id', '=', default.id),
+                ('dimension_id', '=', dim.id)])
+            vals = {'applicable': True,
+                    'mandatory_override': 'mandatory'}
+            if row:
+                row.write(vals)
+            else:
+                self.env['beast.fd.gl.dimension'].create(dict(
+                    vals, default_id=default.id,
+                    dimension_id=dim.id))
         stranger = self.Line.create({
             'version_id': self.version.id,
             'gl_account_id': other_gl.id, 'amount': 0.0})
@@ -584,11 +607,28 @@ class TestInContextTransfer(TestBudgetBase):
             'version_id': self.version.id,
             'source_line_id': self.source.id,
             'dest_line_id': stranger.id,
-            'amount': 100.0, 'reason': 'cross-GL attempt'})
+            'amount': 100.0, 'reason': 'governed cross-GL move'})
         with self.assertRaises(BeastProcError) as ctx, \
                 self.env.cr.savepoint():
             transfer.action_execute()
-        self.assertIn('GL', str(ctx.exception))
+        self.assertIn('CROSS-GL', str(ctx.exception))
+        self.assertIn('2 dimension(s)', str(ctx.exception))
+        # set the mandated dimensions per the destination GL's rules
+        aa1 = self.env['account.analytic.account'].create(
+            {'name': 'XGL-A1'})
+        aa4 = self.env['account.analytic.account'].create(
+            {'name': 'XGL-A4'})
+        stranger.write({'analytic_account_ids_level_1': aa1.id,
+                        'analytic_account_ids_level_4': aa4.id})
+        transfer.action_execute()
+        self.assertEqual(transfer.state, 'done')
+        audit = self.env['beast.audit.event'].sudo().search([
+            ('model_name', '=', transfer._name),
+            ('res_id', '=', transfer.id),
+            ('action_code', '=', 'BUD-TRANSFER-XGL')])
+        self.assertTrue(audit)
+        self.assertTrue(audit.guardian_flag)
+        self.assertAlmostEqual(stranger.available_amount, 100.0)
 
     def test_post_rechecks_and_reserves(self):
         """The posted transfer funds the fixed destination, then the SAME
@@ -787,3 +827,38 @@ class TestPerLineClearance(TestBudgetBase):
         check = reservation_check()
         self.assertNotEqual(check['status'], 'pass')
         self.assertIn('Cleaners', check['message'])
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestLineClearancePreview(TestPerLineClearance):
+    """S1f — the wizard's per-line truth comes from the SAME resolver
+    the clearance executes."""
+
+    def test_preview_mirrors_the_engine(self):
+        rows = self.Reservation.line_clearance_preview(self.pr)
+        self.assertEqual(len(rows), 3)
+        by_name = {r['line'].name: r for r in rows}
+        self.assertEqual(by_name['Cleaners']['state'], 'ready')
+        self.assertEqual(by_name['Cleaners']['budget_line'], self.bline1)
+        self.assertEqual(by_name['Radios']['budget_line'], self.bline2)
+        # cumulative planning: shrink the shared budget so the SECOND
+        # cleaning line goes short in the preview, exactly like the run
+        self.bline1.write({'amount': 30000.0})
+        rows = self.Reservation.line_clearance_preview(self.pr)
+        by_name = {r['line'].name: r for r in rows}
+        self.assertEqual(by_name['Cleaners']['state'], 'ready')
+        self.assertEqual(by_name['Deep clean']['state'], 'blocked')
+        self.assertIn('SHORT', by_name['Deep clean']['verdict'])
+        # a GL-less line reads incomplete
+        self.pr.line_ids[2].write({'gl_account_id': False})
+        rows = self.Reservation.line_clearance_preview(self.pr)
+        by_name = {r['line'].name: r for r in rows}
+        self.assertIn('signature incomplete',
+                      by_name['Radios']['verdict'])
+        # cleared lines read as reserved
+        self.pr.line_ids[2].write(
+            {'gl_account_id': self.gl2.id})
+        self.bline1.write({'amount': 40000.0})
+        self.Reservation.clear_for(self.pr, self.pr.amount_total)
+        rows = self.Reservation.line_clearance_preview(self.pr)
+        self.assertTrue(all(r['state'] == 'cleared' for r in rows))

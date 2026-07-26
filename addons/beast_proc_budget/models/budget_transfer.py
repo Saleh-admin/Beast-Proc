@@ -141,20 +141,48 @@ class BeastBudgetTransfer(models.Model):
                              'a transfer never crosses versions.')
                     % rec.version_id.code,
                     reference=rec.reference)
-            if rec.source_line_id.gl_account_id != rec.dest_line_id.gl_account_id:
-                Error.raise_error(
-                    'BUD-001',
-                    reason=_('A transfer moves budget between dimension '
-                             'signatures WITHIN one GL: source GL %s vs '
-                             'destination GL %s. Different-GL movement is a '
-                             'separate Finance process, never this flow.')
-                    % (rec.source_line_id.gl_account_id.display_name
-                       or _('(none)'),
-                       rec.dest_line_id.gl_account_id.display_name
-                       or _('(none)')),
-                    required_action=_('Pick a source line carrying the same '
-                                      'GL as the destination.'),
-                    reference=rec.reference)
+            cross_gl = (rec.source_line_id.gl_account_id
+                        != rec.dest_line_id.gl_account_id)
+            if cross_gl:
+                # S1g (user ruling 2026-07-26, supersedes the same-GL-
+                # only block): budget MAY move across GLs, but the
+                # destination budget RE-FORMS under the destination
+                # GL's dimension rules — every dimension that GL's
+                # governed configuration mandates must be set on the
+                # destination line before the posting.
+                dest = rec.dest_line_id
+                if not dest.gl_account_id:
+                    Error.raise_error(
+                        'BUD-001',
+                        reason=_('A cross-GL transfer needs a GL-keyed '
+                                 'destination line — the destination '
+                                 'carries none.'),
+                        required_action=_('Pick/create the destination '
+                                          'under its GL.'),
+                        reference=rec.reference)
+                mandated = self.env[
+                    'beast.budget.line']._gl_mandatory_levels(
+                    dest.gl_account_id)
+                missing = [
+                    name for level, name in sorted(mandated.items())
+                    if not dest['analytic_account_ids_level_%d' % level]]
+                if missing:
+                    Error.raise_error(
+                        'BUD-001',
+                        reason=_('CROSS-GL transfer: the destination '
+                                 'budget re-forms under GL %s, whose '
+                                 'configuration mandates %d '
+                                 'dimension(s) the destination line '
+                                 'does not carry: %s.')
+                        % (dest.gl_account_id.display_name,
+                           len(missing), ', '.join(missing)),
+                        required_action=_('Set the mandated dimension '
+                                          'values on the destination '
+                                          'budget line per the GL\'s '
+                                          'configuration, then '
+                                          'execute.'),
+                        owner=_('FP&A Reviewer / Budget Approver'),
+                        reference=rec.reference)
             if rec.version_id.state != 'active':
                 Error.raise_error(
                     'BUD-001',
@@ -214,8 +242,16 @@ class BeastBudgetTransfer(models.Model):
             note = _('%s %.2f moved from "%s" to "%s" by %s. Reason: %s') % (
                 rec.currency_id.name, rec.amount, rec.source_line_id.name,
                 rec.dest_line_id.name, self.env.user.name, rec.reason)
-            Audit.log(rec._name, rec.id, 'BUD-TRANSFER',
+            if cross_gl:
+                note += _(' CROSS-GL: %s -> %s — the destination budget '
+                          're-formed under the destination GL\'s '
+                          'mandated dimensions.') % (
+                    rec.source_line_id.gl_account_id.code,
+                    rec.dest_line_id.gl_account_id.code)
+            Audit.log(rec._name, rec.id,
+                      'BUD-TRANSFER-XGL' if cross_gl else 'BUD-TRANSFER',
                       reason=note, evidence_ref=rec.reference,
+                      guardian_flag=cross_gl or None,
                       new_value='done')
             Audit.log(rec.source_line_id._name, rec.source_line_id.id,
                       'BUD-TRANSFER-OUT', reason=note,

@@ -172,6 +172,30 @@ class BeastBudgetLine(models.Model):
     analytic_account_ids_level_3 = fields.Many2one(
         'account.analytic.account', string='Analytic Account Level 3',
         help="Empty = wildcard for this level.")
+    # S1g: richer GL schemas (a destination GL may mandate more
+    # dimensions than the source carried) — the full level range exists
+    # on budget lines; the budget KEY stays beast_budget.key_levels.
+    analytic_account_ids_level_4 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 4',
+        help="Empty = wildcard for this level.")
+    analytic_account_ids_level_5 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 5',
+        help="Empty = wildcard for this level.")
+    analytic_account_ids_level_6 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 6',
+        help="Empty = wildcard for this level.")
+    analytic_account_ids_level_7 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 7',
+        help="Empty = wildcard for this level.")
+    analytic_account_ids_level_8 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 8',
+        help="Empty = wildcard for this level.")
+    analytic_account_ids_level_9 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 9',
+        help="Empty = wildcard for this level.")
+    analytic_account_ids_level_10 = fields.Many2one(
+        'account.analytic.account', string='Analytic Account Level 10',
+        help="Empty = wildcard for this level.")
     amount = fields.Monetary(string='Budget Amount', currency_field='currency_id')
     reserved_amount = fields.Monetary(
         compute='_compute_amounts', store=True, currency_field='currency_id',
@@ -183,9 +207,8 @@ class BeastBudgetLine(models.Model):
         'beast.budget.reservation', 'budget_line_id', string='Reservations')
 
     @api.depends('version_id.fiscal_year', 'gl_account_id', 'org_unit_ref',
-                 'analytic_account_ids_level_1',
-                 'analytic_account_ids_level_2',
-                 'analytic_account_ids_level_3')
+                 *['analytic_account_ids_level_%d' % level
+                   for level in range(1, 11)])
     def _compute_name(self):
         """The naming convention is AUTOMATED — the visible string is always
         composed from the filled coordinate fields, never hand-typed:
@@ -204,7 +227,7 @@ class BeastBudgetLine(models.Model):
             parts.append(position and position.name
                          or self.gl_account_id.code
                          or self.gl_account_id.display_name)
-        for level in (1, 2, 3):
+        for level in range(1, 11):
             aa = getattr(self, 'analytic_account_ids_level_%d' % level)
             if aa:
                 parts.append(aa.code or aa.name)
@@ -364,6 +387,35 @@ class BeastBudgetLine(models.Model):
             if token.isdigit() and ('analytic_account_ids_level_%s' % token) in self._fields:
                 levels.append(int(token))
         return levels or [1, 2, 3]
+
+    @api.model
+    def _gl_mandatory_levels(self, gl_account):
+        """S1g: the dimension levels the GL's governed configuration
+        MANDATES (a cross-GL transfer destination must carry them all).
+        L2 per-GL rows win (applicable + mandatory-effective); with no
+        GL rows the L1 tree's enabled+mandatory dimensions apply.
+        Returns {level_index: dimension name} for levels that exist on
+        budget lines."""
+        gl_id = gl_account.id if hasattr(gl_account, 'id') else gl_account
+        result = {}
+        if gl_id and 'beast.fd.gl.dimension' in self.env:
+            rows = self.env['beast.fd.gl.dimension'].sudo().search([
+                ('default_id.account_id', '=', gl_id),
+                ('applicable', '=', True)])
+            for row in rows:
+                if row.mandatory_effective:
+                    result[row.level_index] = row.dimension_id.name
+            if rows:
+                return {lvl: name for lvl, name in result.items()
+                        if 'analytic_account_ids_level_%d' % lvl
+                        in self._fields}
+        if 'beast.fd.dimension' in self.env:
+            for dim in self.env['beast.fd.dimension'].sudo().search([
+                    ('enabled', '=', True),
+                    ('mandatory_default', '=', True)]):
+                result[dim.level_index] = dim.name
+        return {lvl: name for lvl, name in result.items()
+                if 'analytic_account_ids_level_%d' % lvl in self._fields}
 
     @api.model
     def _effective_key_levels(self, gl_account=None):
@@ -995,6 +1047,67 @@ class BeastBudgetReservation(models.Model):
                before, before - amount),
             new_value='cleared')
         return reservation
+
+    @api.model
+    def line_clearance_preview(self, record):
+        """The DRY-RUN of the per-line clearance (S1f — the wizard's
+        visual truth): one row per signature line with its GL, its
+        exact budget line, cumulative availability and the verdict —
+        computed by the SAME resolver the clearance executes."""
+        lines = self._line_clearance_lines(record)
+        if not lines:
+            return []
+        company = getattr(record, 'company_id', False) or self.env.company
+        version = self.env['beast.budget.version'].sudo().search([
+            ('company_id', '=', company.id),
+            ('state', '=', 'active')], limit=1)
+        covered = set(self.sudo().search([
+            ('model_name', '=', record._name),
+            ('res_id', '=', record.id),
+            ('state', 'in', ('draft',) + RESERVING_STATES),
+            ('line_res_id', 'in', lines.ids)]).mapped('line_res_id'))
+        Line = self.env['beast.budget.line'].sudo()
+        rows, planned = [], {}
+        for line in lines:
+            need = line.subtotal or 0.0
+            row = {'line': line, 'gl': line.gl_account_id,
+                   'need': need, 'budget_line': None,
+                   'available': 0.0, 'verdict': '', 'state': 'blocked'}
+            if line.id in covered:
+                row.update(verdict=_('already reserved'),
+                           state='cleared')
+            elif not line.gl_account_id:
+                row.update(verdict=_('no GL — signature incomplete '
+                                     '(FP&A write-back)'))
+            elif not version:
+                row.update(verdict=_('no active budget version'))
+            else:
+                level_values = {}
+                for level in Line._get_key_levels():
+                    field = 'analytic_account_ids_level_%d' % level
+                    if field in line._fields and line[field]:
+                        level_values[level] = line[field]
+                exact, why = Line.resolve_exact(
+                    version, gl_account=line.gl_account_id,
+                    level_values=level_values or None)
+                if exact is None:
+                    row.update(verdict=_('no exact budget line — '
+                                         'correct dimensions or '
+                                         'same-GL transfer'))
+                else:
+                    available = (exact.available_amount
+                                 - planned.get(exact.id, 0.0))
+                    row.update(budget_line=exact, available=available)
+                    if available >= need:
+                        row.update(verdict=_('covers'), state='ready')
+                        planned[exact.id] = planned.get(exact.id,
+                                                        0.0) + need
+                    else:
+                        row.update(verdict=_('SHORT %.2f — transfer '
+                                             'into this line')
+                                   % (need - available))
+            rows.append(row)
+        return rows
 
     @api.model
     def _clear_internal_per_line(self, record, lines, company, currency):
