@@ -202,7 +202,7 @@ class BeastSourcingCase(models.Model):
             Tender = self.env['beast.tender.event'].sudo()
             existing = Tender.search(
                 [('sourcing_case_id', '=', case.id),
-                 ('state', '!=', 'cancelled')], limit=1)
+                 ('state', 'not in', ('cancelled', 'superseded'))], limit=1)
             if existing:
                 continue
             pr = case.pr_id

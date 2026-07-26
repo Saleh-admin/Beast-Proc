@@ -15,3 +15,4 @@ from . import test_addendum_seed
 from . import test_addendum_response
 from . import test_rfp_parent_lines
 from . import test_catalogue_response_gate
+from . import test_tender_idempotency

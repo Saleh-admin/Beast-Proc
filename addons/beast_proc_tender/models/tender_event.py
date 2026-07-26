@@ -48,8 +48,14 @@ TENDER_STATES = [
     ('submission_closed', 'Submission Closed'),
     ('evaluation', 'Evaluation'),
     ('awarded', 'Awarded'),
+    ('superseded', 'Superseded (re-tendered)'),
     ('cancelled', 'Cancelled'),
 ]
+
+#: Terminal states that do NOT hold the sourcing case's one-active-tender
+#: slot (corrective handoff §7.3: one execution package runs ONE active
+#: tender; a rebid supersedes explicitly, preserving lineage).
+INACTIVE_TENDER_STATES = ('cancelled', 'superseded')
 
 #: Frozen after release — changes only via a formal addendum (TND-001).
 FROZEN_FIELDS = {'template_id', 'submission_deadline', 'clarification_deadline'}
@@ -107,6 +113,20 @@ class BeastTenderEvent(models.Model):
         tracking=True, copy=False,
         help="Ticket §18.2 tender status set — managed by this model's "
              "explicit audited actions (sub-transaction; see class docstring).")
+    # ---- rebid lineage (handoff §7.3): a legitimate retender SUPERSEDES
+    #      the previous tender explicitly — reason + chain preserved
+    predecessor_tender_id = fields.Many2one(
+        'beast.tender.event', string='Supersedes', readonly=True,
+        copy=False, index=True,
+        help="The tender this event re-tenders (governed Retender action).")
+    superseded_by_id = fields.Many2one(
+        'beast.tender.event', string='Superseded By', readonly=True,
+        copy=False,
+        help="The successor tender spawned by the governed Retender action.")
+    supersede_reason = fields.Text(
+        copy=False,
+        help="Why this tender re-runs — mandatory before Retender "
+             "(audited, guardian-flagged).")
     criteria_ids = fields.One2many(
         'beast.tender.criterion', 'tender_id', string='Criteria')
     submission_deadline = fields.Datetime(
@@ -354,6 +374,95 @@ class BeastTenderEvent(models.Model):
                 vals['reference'] = self.env['ir.sequence'].next_by_code(
                     'beast.tender.event') or '/'
         return super().create(vals_list)
+
+    @api.constrains('sourcing_case_id', 'state')
+    def _check_single_active_tender(self):
+        """MODEL-LEVEL idempotency (corrective handoff §7.3, the
+        PR/26/00239 correction): one sourcing case / execution package
+        carries at most ONE active (non-cancelled, non-superseded)
+        tender. Enforced at the ORM layer, so direct RPC/shell/import
+        ``create`` can no longer mint duplicates — the workflow guard in
+        ``action_complete_strategy`` is a fast path, not the invariant.
+        A legitimate rebid uses the governed Retender action, which
+        supersedes the previous tender with reason and lineage. (Legacy
+        duplicate rows predating this constraint are untouched until
+        written — their disposition is a business decision.)"""
+        for rec in self:
+            if rec.state in INACTIVE_TENDER_STATES:
+                continue
+            duplicate = self.sudo().search([
+                ('sourcing_case_id', '=', rec.sourcing_case_id.id),
+                ('state', 'not in', INACTIVE_TENDER_STATES),
+                ('id', '!=', rec.id)], limit=1)
+            if duplicate:
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('sourcing case %s already carries the active '
+                             'tender %s (%s) — one execution package runs '
+                             'ONE active tender.')
+                    % (rec.sourcing_case_id.reference,
+                       duplicate.reference, duplicate.state),
+                    required_action=_('Use the existing tender, or run the '
+                                      'governed Retender action (it '
+                                      'supersedes the old tender with '
+                                      'reason and lineage) — never a '
+                                      'parallel create.'),
+                    owner=_('Tender Administrator / Head of Procurement'),
+                    reference=rec.sourcing_case_id.reference)
+
+    def action_retender(self, reason=None):
+        """The GOVERNED rebid (handoff §7.3): supersede THIS tender —
+        mandatory reason, guardian-flagged audit, lineage in both
+        directions — and spawn the successor draft on the same sourcing
+        case (criteria copied; template/addendum carried)."""
+        self._assert_group('beast_proc_core.group_role_head_procurement',
+                           _('Re-tendering'), _('Head of Procurement'),
+                           param_key='tender_retender')
+        Error = self.env['beast.error.code']
+        successors = self.browse()
+        for rec in self:
+            text = (reason or rec.supersede_reason or '').strip()
+            if not text:
+                Error.raise_error(
+                    'TND-001',
+                    reason=_('a documented reason is mandatory for every '
+                             'retender — the supersession is audited '
+                             'evidence.'),
+                    required_action=_('State why the tender re-runs.'),
+                    owner=_('Head of Procurement'),
+                    reference=rec.reference)
+            if rec.state in ('awarded',) + INACTIVE_TENDER_STATES:
+                Error.raise_error(
+                    'TND-001',
+                    reason=_('a %s tender cannot be superseded — an award '
+                             'is a standing record; cancelled/superseded '
+                             'tenders are already closed.') % rec.state,
+                    required_action=_('No action needed.'),
+                    reference=rec.reference)
+            # supersede FIRST so the successor create passes the
+            # one-active-tender invariant
+            rec.write({'state': 'superseded', 'supersede_reason': text})
+            rec.beast_audit('TND-RETENDER', reason=text, guardian_flag=True,
+                            old_value=rec.reference)
+            # sudo: the spawn is the SANCTIONED system step behind the
+            # explicit Head-of-Procurement gate above (the role holds
+            # write, not create — mirroring the workflow auto-spawn)
+            successor = self.browse(self.sudo().create({
+                'name': rec.name,
+                'sourcing_case_id': rec.sourcing_case_id.id,
+                'operational_addendum_id': rec.operational_addendum_id.id,
+                'template_id': rec.template_id.id,
+                'predecessor_tender_id': rec.id,
+            }).id)
+            for criterion in rec.criteria_ids:
+                criterion.sudo().copy({'tender_id': successor.id})
+            rec.write({'superseded_by_id': successor.id})
+            successor.beast_audit(
+                'TND-RETENDER', new_value=successor.reference,
+                reason=_('Successor of %s (governed retender): %s')
+                % (rec.reference, text))
+            successors |= successor
+        return successors
 
     def write(self, vals):
         """Freeze guard: after release the tender content is LOCKED — the

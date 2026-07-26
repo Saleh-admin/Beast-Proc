@@ -90,29 +90,97 @@ def ref(s, xmlid):
 
 
 # ------------------------------------------------------------------ seed
+# Fixture identity (corrective handoff §7.3): the harness only ever
+# touches records it minted itself — never an arbitrary business PR. The
+# spine records (PR / sourcing case / tender) are keyed by
+# ir.config_parameter markers, exactly like tools/e2e_full_cycle.py;
+# children are scoped to the fixture tender. Re-running the harness
+# REUSES everything (the tender model additionally enforces one active
+# tender per sourcing case — a rerun can no longer mint TND duplicates).
+MARK = 'UIFC-CYCLE-1'
+
+
+def _mark_get(s, key):
+    rows = rpc(s, 'ir.config_parameter', 'search_read',
+               [['key', '=', '%s.%s' % (MARK, key)]], ['value'])
+    return int(rows[0]['value']) if rows else None
+
+
+def _mark_set(s, key, value):
+    full = '%s.%s' % (MARK, key)
+    rows = rpc(s, 'ir.config_parameter', 'search', [['key', '=', full]])
+    if rows:
+        rpc(s, 'ir.config_parameter', 'write', rows, {'value': str(value)})
+    else:
+        create_one(s, 'ir.config_parameter',
+                   {'key': full, 'value': str(value)})
+
+
+def _fixture(s, key, model, vals):
+    """Marker-keyed get-or-create: reuse the record this harness minted on
+    an earlier run; mint + mark it otherwise."""
+    rid = _mark_get(s, key)
+    if rid and rpc(s, model, 'search_count', [['id', '=', rid]]):
+        return rid
+    rid = create_one(s, model, vals)
+    _mark_set(s, key, rid)
+    return rid
+
+
+def reset_fixture(s):
+    """Deterministic cleanup of FIXTURE-OWNED records only (children of
+    the marked spine, then the spine, then the markers)."""
+    tender_id = _mark_get(s, 'tender')
+    if tender_id:
+        for model, field in (('beast.evaluation.assignment',
+                              'evaluation_id.tender_id'),
+                             ('beast.evaluation', 'tender_id'),
+                             ('beast.vendor.invitation', 'tender_id'),
+                             ('beast.tender.criterion', 'tender_id')):
+            rows = rpc(s, model, 'search', [[field, '=', tender_id]])
+            if rows:
+                rpc(s, model, 'unlink', rows)
+        rpc(s, 'beast.tender.event', 'unlink', [tender_id])
+    for key, model in (('case', 'beast.sourcing.case'),
+                       ('pr', 'beast.proc.request')):
+        rid = _mark_get(s, key)
+        if rid and rpc(s, model, 'search_count', [['id', '=', rid]]):
+            rpc(s, model, 'unlink', [rid])
+    marks = rpc(s, 'ir.config_parameter', 'search',
+                [['key', 'like', MARK + '.%']])
+    if marks:
+        rpc(s, 'ir.config_parameter', 'unlink', marks)
+    print('fixture reset: %s.* cleared' % MARK)
+
+
 def seed_cycle(s):
-    """Cost-sheet-ready tender off the SoundStorm demo + an invited vendor
-    (portal login whose partner carries the vendor profile, so the invitation's
-    computed portal_user_id resolves) + an in-progress evaluation with a
-    scoring assignment for an external-reviewer login."""
+    """Cost-sheet-ready tender on the harness's OWN fixture PR + an
+    invited vendor (portal login whose partner carries the vendor profile,
+    so the invitation's computed portal_user_id resolves) + an in-progress
+    evaluation with a scoring assignment for an external-reviewer login.
+    Idempotent: every artifact is marker-keyed or tender-scoped."""
     ids = {}
     ev = rpc(s, 'beast.event', 'search_read',
              [['code', '=', 'SS25']], ['id', 'operational_addendum_id'])[0]
     ids['addendum_id'] = ev['operational_addendum_id'][0]
-    ids['pr_id'] = rpc(s, 'beast.proc.request', 'search',
-                       [['org_unit_ref', '=', 'OPS-CLEANING']], limit=1)[0]
 
-    case_id = get_or_create(s, 'beast.sourcing.case',
-                            [['pr_id', '=', ids['pr_id']]],
-                            {'pr_id': ids['pr_id']})
-    tender_id = create_one(s, 'beast.tender.event', {
-        'name': 'SoundStorm Cleaning Tender (cycle test)',
+    # the DEDICATED disposable test PR — never a business record
+    ids['pr_id'] = _fixture(s, 'pr', 'beast.proc.request', {
+        'context_type': 'corporate', 'org_unit_ref': 'UIFC-CYCLE',
+        'line_ids': [(0, 0, {'name': 'UIFC cycle fixture line',
+                             'quantity': 1.0, 'price_estimate': 1000.0})]})
+    case_id = _fixture(s, 'case', 'beast.sourcing.case',
+                       {'pr_id': ids['pr_id']})
+    tender_id = _fixture(s, 'tender', 'beast.tender.event', {
+        'name': 'UIFC Cycle Fixture Tender',
         'sourcing_case_id': case_id,
         'operational_addendum_id': ids['addendum_id']})
     ids['tender_id'] = tender_id
-    ids['criterion_id'] = create_one(s, 'beast.tender.criterion', {
-        'tender_id': tender_id, 'name': 'Method Statement',
-        'kind': 'technical', 'weight': 100.0})
+    # children are scoped to the fixture tender — reused, never duplicated
+    ids['criterion_id'] = get_or_create(
+        s, 'beast.tender.criterion', [['tender_id', '=', tender_id]],
+        {'tender_id': tender_id, 'name': 'Method Statement',
+         'kind': 'technical', 'weight': 100.0})
 
     # vendor portal user FIRST; its own partner carries the vendor profile
     portal_group = ref(s, 'base.group_portal')
@@ -127,14 +195,19 @@ def seed_cycle(s):
                                [['partner_id', '=', vpartner]],
                                {'partner_id': vpartner,
                                 'qualification_status': 'qualified'})
-    inv_id = create_one(s, 'beast.vendor.invitation', {
-        'tender_id': tender_id, 'vendor_profile_id': profile_id})
+    inv_id = get_or_create(
+        s, 'beast.vendor.invitation',
+        [['tender_id', '=', tender_id],
+         ['vendor_profile_id', '=', profile_id]],
+        {'tender_id': tender_id, 'vendor_profile_id': profile_id})
     rpc(s, 'beast.vendor.invitation', 'write', [inv_id],
         {'state': 'acknowledged'})
     ids['invitation_id'] = inv_id
 
-    # evaluation in-progress + reviewer assignment
-    eval_id = create_one(s, 'beast.evaluation', {'tender_id': tender_id})
+    # evaluation in-progress + reviewer assignment (unique per tender)
+    eval_id = get_or_create(s, 'beast.evaluation',
+                            [['tender_id', '=', tender_id]],
+                            {'tender_id': tender_id})
     rpc(s, 'beast.evaluation', 'write', [eval_id], {'state': 'in_progress'})
     ids['evaluation_id'] = eval_id
     reviewer_group = ref(s, 'beast_proc_core.group_role_external_reviewer')
@@ -145,9 +218,13 @@ def seed_cycle(s):
         'password': PORTAL_PW, 'email': 'cycle_reviewer@beast.test',
         'groups_id': [(6, 0, [base_user, reviewer_group])]})
     ids['reviewer_login'] = 'cycle_reviewer'
-    create_one(s, 'beast.evaluation.assignment', {
-        'evaluation_id': eval_id, 'criterion_id': ids['criterion_id'],
-        'evaluator_id': reviewer_user, 'invitation_id': inv_id})
+    get_or_create(
+        s, 'beast.evaluation.assignment',
+        [['evaluation_id', '=', eval_id],
+         ['criterion_id', '=', ids['criterion_id']],
+         ['evaluator_id', '=', reviewer_user]],
+        {'evaluation_id': eval_id, 'criterion_id': ids['criterion_id'],
+         'evaluator_id': reviewer_user, 'invitation_id': inv_id})
     return ids
 
 
@@ -325,7 +402,11 @@ def write_report():
 
 
 def main():
+    import sys
     s = rpc_session('admin', 'admin')
+    if '--reset' in sys.argv:
+        reset_fixture(s)
+        return
     print('seeding cycle ...')
     ids = seed_cycle(s)
     print('seeded:', ids)

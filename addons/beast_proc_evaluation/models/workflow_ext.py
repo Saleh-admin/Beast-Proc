@@ -38,7 +38,8 @@ class BeastSourcingCaseEval(models.Model):
             return
         tender = self.env['beast.tender.event'].sudo().search(
             [('sourcing_case_id', '=', self.id),
-             ('state', '!=', 'cancelled')], order='id desc', limit=1)
+             ('state', 'not in', ('cancelled', 'superseded'))],
+            order='id desc', limit=1)
         if not tender:
             return
         Evaluation = self.env['beast.evaluation'].sudo()

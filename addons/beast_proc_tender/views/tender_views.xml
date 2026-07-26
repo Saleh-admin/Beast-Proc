@@ -243,8 +243,14 @@
                     <button name="action_cancel" type="object"
                             string="Cancel"
                             groups="beast_proc_core.group_role_head_procurement"
-                            attrs="{'invisible': [('state', 'in', ('awarded', 'cancelled'))]}"
+                            attrs="{'invisible': [('state', 'in', ('awarded', 'superseded', 'cancelled'))]}"
                             help="Requires the documented cancellation reason below (Head of Procurement; guardian-flagged)."/>
+                    <button name="action_retender" type="object"
+                            string="Retender"
+                            groups="beast_proc_core.group_role_head_procurement"
+                            attrs="{'invisible': [('state', 'in', ('awarded', 'superseded', 'cancelled'))]}"
+                            confirm="Supersede this tender and spawn its successor draft (lineage + reason preserved)? One sourcing case runs ONE active tender."
+                            help="The governed rebid: this tender becomes Superseded (guardian-flagged, reason mandatory) and a successor draft is created on the same sourcing case with criteria copied."/>
                     <!-- Track E6: 'Distribute Engagement Surveys' removed — a
                          vendor's qualitative input is captured via the
                          operational-addendum questions on the cost sheet, not
@@ -314,6 +320,16 @@
                             <field name="cancel_reason"
                                    attrs="{'readonly': [('state', '=', 'cancelled')]}"
                                    placeholder="Documented reason — mandatory before Cancel (Head of Procurement)"/>
+                        </group>
+                        <group string="Rebid lineage"
+                               attrs="{'invisible': [('state', 'not in', ('draft', 'approved_release', 'released', 'clarification', 'submission_closed', 'evaluation', 'superseded')), ('predecessor_tender_id', '=', False)]}">
+                            <field name="supersede_reason"
+                                   attrs="{'readonly': [('state', '=', 'superseded')]}"
+                                   placeholder="Documented reason — mandatory before Retender (Head of Procurement)"/>
+                            <field name="predecessor_tender_id"
+                                   attrs="{'invisible': [('predecessor_tender_id', '=', False)]}"/>
+                            <field name="superseded_by_id"
+                                   attrs="{'invisible': [('superseded_by_id', '=', False)]}"/>
                         </group>
                     </group>
                     <notebook>
