@@ -173,11 +173,12 @@ class TestReclassify(TransactionCase):
         self.assertEqual(self.line.analytic_account_ids_level_1,
                          static_acc)
 
-    def test_transfer_autoclass_and_fix_destination(self):
-        """BTRF/2026/00012 flow: a programmatically created transfer
-        AUTO-classifies cross-GL; §5.2 blocks the out-of-domain
-        destination values and points at Fix Destination Dimensions,
-        which corrects them so the transfer executes."""
+    def test_transfer_autoclass_string_to_string_and_optional_fix(self):
+        """BTRF/2026/00012 flow under the 2026-07-27 ruling: a
+        programmatically created transfer AUTO-classifies cross-GL and
+        executes STRING TO STRING — the destination's out-of-domain
+        values never block funding. Fixing them stays available as
+        OPTIONAL hygiene (governed editor, BUD-DIM-CORRECT audit)."""
         env = self.env
         gtype, agroup, dim1 = self.gtype, self.agroup, self.dim1
         gl_b = env['account.account'].create({
@@ -199,12 +200,14 @@ class TestReclassify(TransactionCase):
             'evidence_ref': 'FPA-RCL-1'})
         # auto-classified from the facts — no silent standard-flow pass
         self.assertEqual(transfer.transfer_type, 'cross_gl')
-        with self.assertRaises(BeastProcError) as ctx, \
-                self.env.cr.savepoint():
-            transfer.action_execute()
-        self.assertIn('out_of_domain', str(ctx.exception))
-        self.assertIn('Fix Destination Dimensions', str(ctx.exception))
-        # the button opens the governed editor ON the destination line
+        # STRING TO STRING: the stray destination value does NOT block
+        transfer.action_execute()
+        self.assertEqual(transfer.state, 'done')
+        self.assertAlmostEqual(dest.available_amount, 100.0)
+        self.assertEqual(dest.analytic_account_ids_level_1,
+                         self.aa_stray)   # funded as-is
+        # OPTIONAL hygiene: the governed editor still corrects the
+        # destination's values, audited
         action = transfer.action_fix_destination_dims()
         wizard = env['beast.budget.reclassify.wizard'].browse(
             action['res_id'])
@@ -221,6 +224,3 @@ class TestReclassify(TransactionCase):
             ('model_name', '=', 'beast.budget.line'),
             ('res_id', '=', dest.id),
             ('action_code', '=', 'BUD-DIM-CORRECT')]))
-        transfer.action_execute()
-        self.assertEqual(transfer.state, 'done')
-        self.assertAlmostEqual(dest.available_amount, 100.0)

@@ -791,13 +791,14 @@
                         movement is a separately governed class (elevated
                         authority + evidence). Committed reservations never
                         move; the linked clearance re-checks and reserves
-                        automatically after posting. A missing destination is
-                        materialized IN-FORM at zero balance — the move
-                        happens between SELF-CONTAINED signatures: nothing
-                        transports from the source's dimensions; the
-                        destination's own schema status shows automatically
-                        below (config-static values prefill from
-                        configuration).
+                        automatically after posting. The move happens
+                        STRING TO STRING: the destination signature is
+                        funded AS-IS — execution never polices how many
+                        dimensions either side carries. A missing
+                        destination is materialized IN-FORM at zero
+                        balance (creation IS schema-validated); the
+                        destination status panel below is INFORMATIONAL
+                        hygiene only.
                     </div>
                     <group>
                         <group>
@@ -846,7 +847,7 @@
                             <field name="analytic_account_ids_level_10"/>
                         </group>
                     </group>
-                    <group string="Destination signature status (per the destination GL's configuration)"
+                    <group string="Destination signature status (informational — execution funds the string as-is)"
                            attrs="{'invisible': [('signature_map_html', '=', False)]}">
                         <field name="signature_map_html" nolabel="1"
                                colspan="2" readonly="1" widget="html"/>

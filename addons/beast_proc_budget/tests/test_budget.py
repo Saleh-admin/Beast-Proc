@@ -570,18 +570,21 @@ class TestInContextTransfer(TestBudgetBase):
             'analytic_account_ids_level_1': self.aa.id,
             'amount': 1000.0})
 
-    def test_cross_gl_reforms_under_destination_rules(self):
-        """S1g rewrite (user ruling 2026-07-26): budget MAY cross GLs,
-        but the destination re-forms under the DESTINATION GL's
-        mandated dimensions — missing ones block by name; a compliant
-        posting carries the guardian-flagged BUD-TRANSFER-XGL audit."""
+    def test_cross_gl_governed_string_to_string(self):
+        """User ruling 2026-07-27 (supersedes the S1g re-form): the
+        transfer happens STRING TO STRING — the destination signature is
+        funded AS-IS; execution never polices how many dimensions either
+        side carries or what they hold. What remains of the governed
+        class: explicit opt-in, elevated authority, evidence, the
+        guardian-flagged BUD-TRANSFER-XGL audit."""
         if 'beast.fd.gl.dimension' not in self.env:
             self.skipTest('MoF L2 layer not installed')
         other_gl = self.env['account.account'].create({
             'code': 'CTXGL2', 'name': 'CTX Other GL',
             'user_type_id': self.gl_account.user_type_id.id,
             'company_id': self.company.id})
-        # the destination GL's configuration mandates dims 1 AND 4
+        # the destination GL's configuration mandates dims 1 AND 4 —
+        # deliberately: execution must NOT care
         default = self.env['account.analytic.default'].create(
             {'account_id': other_gl.id})
         Dim = self.env['beast.fd.dimension']
@@ -631,35 +634,19 @@ class TestInContextTransfer(TestBudgetBase):
             transfer.action_execute()
         self.assertIn('EVIDENCE', str(ctx.exception))
         transfer.write({'evidence_ref': 'FPA-REVIEW-XGL-1'})
-        with self.assertRaises(BeastProcError) as ctx, \
-                self.env.cr.savepoint():
-            transfer.action_execute()
-        self.assertIn('CROSS-GL', str(ctx.exception))
-        self.assertIn('2 dimension(s)', str(ctx.exception))
-        # set the mandated dimensions per the destination GL's rules —
-        # with DOMAIN-VALID values (§5.2: a value is copied/kept only
-        # when the receiving GL's schema permits it)
-        def _valid_value(level, name):
-            dim = Dim.search([('level_index', '=', level)], limit=1)
-            group = dim.analytic_group_ids[:1]
-            if not group and dim.group_type_id:
-                group = self.env['account.analytic.group'].create({
-                    'name': 'XGL G%d' % level,
-                    'analytical_group_type_id': dim.group_type_id.id})
-            return self.env['account.analytic.account'].create(
-                {'name': name, 'group_id': group.id if group else False})
-        aa1 = _valid_value(1, 'XGL-A1')
-        aa4 = _valid_value(4, 'XGL-A4')
-        stranger.write({'analytic_account_ids_level_1': aa1.id,
-                        'analytic_account_ids_level_4': aa4.id})
+        # STRING TO STRING: the destination carries NONE of the
+        # "mandated" dimensions — execution funds it as-is anyway
         transfer.action_execute()
         self.assertEqual(transfer.state, 'done')
+        self.assertFalse(stranger.analytic_account_ids_level_1)
+        self.assertFalse(stranger.analytic_account_ids_level_4)
         audit = self.env['beast.audit.event'].sudo().search([
             ('model_name', '=', transfer._name),
             ('res_id', '=', transfer.id),
             ('action_code', '=', 'BUD-TRANSFER-XGL')])
         self.assertTrue(audit)
         self.assertTrue(audit.guardian_flag)
+        self.assertIn('string-to-string', audit.reason)
         self.assertAlmostEqual(stranger.available_amount, 100.0)
 
     def test_post_rechecks_and_reserves(self):

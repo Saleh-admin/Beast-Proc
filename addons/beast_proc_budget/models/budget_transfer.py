@@ -456,82 +456,14 @@ class BeastBudgetTransfer(models.Model):
                                           '(review/approval), then '
                                           'execute.'),
                         reference=rec.reference)
-                dest = rec.dest_line_id
-                if not dest.gl_account_id:
-                    Error.raise_error(
-                        'BUD-001',
-                        reason=_('A cross-GL transfer needs a GL-keyed '
-                                 'destination line — the destination '
-                                 'carries none.'),
-                        required_action=_('Pick/create the destination '
-                                          'under its GL.'),
-                        reference=rec.reference)
-                # S1g: the destination budget RE-FORMS under the
-                # destination GL's dimension rules — every dimension that
-                # GL's governed configuration mandates must be set
-                mandated = self.env[
-                    'beast.budget.line']._gl_mandatory_levels(
-                    dest.gl_account_id)
-                missing = [
-                    name for level, name in sorted(mandated.items())
-                    if not dest['analytic_account_ids_level_%d' % level]]
-                if missing:
-                    Error.raise_error(
-                        'BUD-001',
-                        reason=_('CROSS-GL transfer: the destination '
-                                 'budget re-forms under GL %s, whose '
-                                 'configuration mandates %d '
-                                 'dimension(s) the destination line '
-                                 'does not carry: %s.')
-                        % (dest.gl_account_id.display_name,
-                           len(missing), ', '.join(missing)),
-                        required_action=_('Set the mandated dimension '
-                                          'values on the destination '
-                                          'budget line per the GL\'s '
-                                          'configuration, then '
-                                          'execute.'),
-                        owner=_('FP&A Reviewer / Budget Approver'),
-                        reference=rec.reference)
-                # §5.2: destination values must be VALID under the
-                # destination GL — a stale/incompatible transported value
-                # blocks by name (both sides validated; the source side
-                # is immutable evidence and validates by construction)
-                if 'beast.fd.rule' in self.env:
-                    Rule = self.env['beast.fd.rule']
-                    dst_schema = Rule.resolve_schema(
-                        company=rec.version_id.company_id,
-                        gl_account=dest.gl_account_id)
-                    dest_values = {
-                        lvl: dest['analytic_account_ids_level_%d' % lvl]
-                        for lvl in range(1, 11)
-                        if dest['analytic_account_ids_level_%d' % lvl]}
-                    conflicts = Rule.schema_conflicts(
-                        dst_schema, dest_values)
-                    if conflicts:
-                        labels = []
-                        for conflict in conflicts:
-                            spec = conflict['spec'] or {}
-                            labels.append('%s (%s)' % (
-                                spec.get('label',
-                                         _('Level %d')
-                                         % conflict['level']),
-                                conflict['why']))
-                        Error.raise_error(
-                            'BUD-001',
-                            reason=_('CROSS-GL transfer: destination '
-                                     'value(s) conflict with GL %s\'s '
-                                     'schema: %s — a value is copied '
-                                     'only when valid under the '
-                                     'receiving GL.')
-                            % (dest.gl_account_id.display_name,
-                               ', '.join(labels)),
-                            required_action=_('Use "Fix Destination '
-                                              'Dimensions" on this '
-                                              'transfer to correct the '
-                                              'values to the GL\'s '
-                                              'configured domains, then '
-                                              'execute.'),
-                            reference=rec.reference)
+                # User ruling 2026-07-27 (supersedes the S1g re-form and
+                # the §5.2 execute-time destination validation): the
+                # transfer happens STRING TO STRING — the money funds an
+                # existing self-contained signature AS-IS; execution
+                # never polices how many dimensions either side carries
+                # or what they hold. Signature hygiene is enforced where
+                # strings are BORN (materialize_zero_destination) or
+                # CHANGED (governed reclassification) — never at funding.
             if rec.version_id.state != 'active':
                 Error.raise_error(
                     'BUD-001',
@@ -592,12 +524,11 @@ class BeastBudgetTransfer(models.Model):
                 rec.currency_id.name, rec.amount, rec.source_line_id.name,
                 rec.dest_line_id.name, self.env.user.name, rec.reason)
             if cross_gl:
-                note += _(' CROSS-GL (governed class): %s -> %s — the '
-                          'destination budget re-formed under the '
-                          'destination GL\'s mandated dimensions; review '
-                          'evidence: %s.') % (
-                    rec.source_line_id.gl_account_id.code,
-                    rec.dest_line_id.gl_account_id.code,
+                note += _(' CROSS-GL (governed class): %s -> %s — '
+                          'string-to-string funding of the destination '
+                          'signature as-is; review evidence: %s.') % (
+                    rec.source_line_id.gl_account_id.code or '-',
+                    rec.dest_line_id.gl_account_id.code or '-',
                     rec.evidence_ref)
             Audit.log(rec._name, rec.id,
                       'BUD-TRANSFER-XGL' if cross_gl else 'BUD-TRANSFER',

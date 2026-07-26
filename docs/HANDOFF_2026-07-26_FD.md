@@ -109,14 +109,16 @@ expense-type account to the test user).
    (GL Account Defaults static assignment / curated default_account_id)
    are prefilled from configuration, displayed as fixed, and can never
    be overridden by a correction — change the configuration instead.
-3. **No source→destination transport**: a transfer moves budget between
-   SELF-CONTAINED signatures (strings) — nothing about the source's
-   dimensions "re-forms" the destination. The transfer panel is now the
-   DESTINATION's own schema status (static/valid/missing/invalid/stale);
-   config statics prefill in materialize mode; the §5.2 execute-time
-   validation of destination values is unchanged. The transfer's "Fix
-   Destination Dimensions" button opens the governed one-screen editor
-   on a §5.2-blocked destination (BUD-DIM-CORRECT audited).
+3. **Transfers are STRING TO STRING — fully** (final form, supersedes
+   both the S1g re-form and the §5.2 execute-time destination
+   validation): a transfer funds an existing self-contained signature
+   AS-IS — execution never polices how many dimensions either side
+   carries or what they hold. Signature hygiene is enforced where
+   strings are BORN (materialize_zero_destination stays
+   schema-validated) or CHANGED (governed reclassification) — never at
+   funding. The destination status panel is INFORMATIONAL; "Fix
+   Destination Dimensions" stays as optional governed hygiene
+   (BUD-DIM-CORRECT audited).
 4. Transfers AUTO-classify cross-GL when the GLs factually differ;
    governance (elevated authority + evidence + validation) still gates
    execution; explicit 'standard' still refuses cross-GL movement.
