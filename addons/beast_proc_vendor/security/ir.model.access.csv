@@ -22,3 +22,11 @@ access_beast_vendor_kpi_template_line_user,beast.vendor.kpi.template.line user,m
 access_beast_vendor_kpi_template_line_owner,beast.vendor.kpi.template.line owner,model_beast_vendor_kpi_template_line,beast_proc_core.group_role_vendor_performance_owner,1,1,1,1
 access_beast_vendor_kpi_template_line_admin,beast.vendor.kpi.template.line admin,model_beast_vendor_kpi_template_line,beast_proc_core.group_beast_admin,1,1,1,1
 access_beast_vendor_recommendation_wizard_user,beast.vendor.recommendation.wizard user,model_beast_vendor_recommendation_wizard,beast_proc_core.group_beast_user,1,1,1,1
+access_beast_vendor_cat_item_user,beast.vendor.catalogue.item user,model_beast_vendor_catalogue_item,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_vendor_cat_item_cm,beast.vendor.catalogue.item category manager,model_beast_vendor_catalogue_item,beast_proc_core.group_role_category_manager,1,1,1,0
+access_beast_vendor_cat_item_admin,beast.vendor.catalogue.item admin,model_beast_vendor_catalogue_item,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_vendor_cat_item_portal,beast.vendor.catalogue.item portal,model_beast_vendor_catalogue_item,base.group_portal,1,1,1,0
+access_beast_vendor_item_price_user,beast.vendor.item.price user,model_beast_vendor_item_price,beast_proc_core.group_beast_user,1,0,0,0
+access_beast_vendor_item_price_cm,beast.vendor.item.price category manager,model_beast_vendor_item_price,beast_proc_core.group_role_category_manager,1,1,1,0
+access_beast_vendor_item_price_admin,beast.vendor.item.price admin,model_beast_vendor_item_price,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_vendor_item_price_portal,beast.vendor.item.price portal,model_beast_vendor_item_price,base.group_portal,1,1,1,0

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+        <!-- §9.1 / P3.1.2: vendor catalogue data is ISOLATED per vendor —
+             a portal vendor sees and edits ONLY its own items/prices
+             (identity chain profile → portal.vendor → user). Internal
+             BEAST users read across vendors (sourcing intelligence);
+             category managers govern the mapping. -->
+        <record id="rule_vendor_cat_item_portal_own" model="ir.rule">
+            <field name="name">BEAST vendor catalogue: vendors own their items</field>
+            <field name="model_id" ref="model_beast_vendor_catalogue_item"/>
+            <field name="domain_force">[('portal_user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        </record>
+        <record id="rule_vendor_item_price_portal_own" model="ir.rule">
+            <field name="name">BEAST vendor prices: vendors own their versions</field>
+            <field name="model_id" ref="model_beast_vendor_item_price"/>
+            <field name="domain_force">[('portal_user_id', '=', user.id)]</field>
+            <field name="groups" eval="[(4, ref('base.group_portal'))]"/>
+        </record>
+        <record id="rule_vendor_cat_item_internal" model="ir.rule">
+            <field name="name">BEAST vendor catalogue: internal read-across</field>
+            <field name="model_id" ref="model_beast_vendor_catalogue_item"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_user'))]"/>
+        </record>
+        <record id="rule_vendor_item_price_internal" model="ir.rule">
+            <field name="name">BEAST vendor prices: internal read-across</field>
+            <field name="model_id" ref="model_beast_vendor_item_price"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_beast_user'))]"/>
+        </record>
+    </data>
+</odoo>

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_beast_vendor_cat_item_tree" model="ir.ui.view">
+        <field name="name">beast.vendor.catalogue.item.tree</field>
+        <field name="model">beast.vendor.catalogue.item</field>
+        <field name="arch" type="xml">
+            <tree decoration-muted="status == 'discontinued'">
+                <field name="vendor_profile_id"/>
+                <field name="external_key"/>
+                <field name="name"/>
+                <field name="uom_name"/>
+                <field name="proposed_spend_pool_id" optional="show"/>
+                <field name="mapped_item_id" optional="show"/>
+                <field name="current_price_id" optional="show"/>
+                <field name="status" widget="badge"
+                       decoration-success="status == 'active'"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_vendor_cat_item_form" model="ir.ui.view">
+        <field name="name">beast.vendor.catalogue.item.form</field>
+        <field name="model">beast.vendor.catalogue.item</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <group>
+                        <group>
+                            <field name="vendor_profile_id"/>
+                            <field name="external_key"/>
+                            <field name="sku"/>
+                            <field name="uom_name"/>
+                            <field name="status"/>
+                        </group>
+                        <group>
+                            <field name="make_model"/>
+                            <field name="manufacturer"/>
+                            <field name="country_id"/>
+                            <field name="lead_time_days"/>
+                            <field name="min_order_qty"/>
+                            <field name="pack_size"/>
+                            <field name="tax_treatment"/>
+                        </group>
+                    </group>
+                    <group string="Mapping (vendor suggestion vs governed adoption)">
+                        <group>
+                            <field name="proposed_spend_pool_id"/>
+                            <field name="proposed_item_id"/>
+                        </group>
+                        <group>
+                            <field name="mapped_item_id"/>
+                            <field name="portal_user_id" invisible="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Specification" name="spec">
+                            <field name="description" nolabel="1"/>
+                        </page>
+                        <page string="Price Versions" name="prices">
+                            <field name="price_ids" nolabel="1">
+                                <tree decoration-muted="state == 'superseded'"
+                                      decoration-success="state == 'submitted'">
+                                    <field name="unit_price"/>
+                                    <field name="currency_id"/>
+                                    <field name="uom_name"/>
+                                    <field name="min_qty" optional="hide"/>
+                                    <field name="date_from"/>
+                                    <field name="date_to"/>
+                                    <field name="source"/>
+                                    <field name="source_ref" optional="hide"/>
+                                    <field name="state" widget="badge"/>
+                                    <button name="action_submit" type="object"
+                                            string="Submit" icon="fa-lock"
+                                            attrs="{'invisible': [('state', '!=', 'draft')]}"/>
+                                </tree>
+                            </field>
+                        </page>
+                        <page string="Notes" name="notes">
+                            <field name="notes" nolabel="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_vendor_catalogue" model="ir.actions.act_window">
+        <field name="name">Vendor Catalogues</field>
+        <field name="res_model">beast.vendor.catalogue.item</field>
+        <field name="view_mode">tree,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No vendor catalogue items yet</p>
+            <p>Vendors maintain their complete catalogues (portal / Excel
+            import); category governance maps items onto the internal
+            catalogue — vendor data never publishes master data by
+            itself.</p>
+        </field>
+    </record>
+
+    <menuitem id="menu_beast_vendor_catalogue"
+              name="Vendor Catalogues"
+              parent="menu_beast_vendor"
+              action="action_beast_vendor_catalogue"
+              sequence="35"
+              groups="beast_proc_core.group_role_category_manager,beast_proc_core.group_role_buyer,beast_proc_core.group_role_vendor_performance_owner,beast_proc_core.group_beast_admin"/>
+</odoo>

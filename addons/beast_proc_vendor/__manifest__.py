@@ -18,13 +18,16 @@ additively — never forks it (Phase 0 Reconciliation Register v1.1).
     'author': 'MDLBEAST',
     'website': 'https://mdlbeast.com',
     'license': 'Other proprietary',
-    'depends': ['beast_proc_core', 'purchase', 'custom_vendor_portal', 'survey'],
+    'depends': ['beast_proc_core', 'purchase', 'custom_vendor_portal', 'survey',
+                'beast_proc_catalogue'],  # P3.1 vendor→internal mapping
     'data': [
         'security/ir.model.access.csv',
         'security/b2_config_record_rules.xml',
+        'security/vendor_catalogue_security.xml',
         'data/vendor_data.xml',
         'views/vendor_views.xml',
         'views/portal_vendor_views.xml',
+        'views/vendor_catalogue_views.xml',
         'wizard/vendor_recommend_wizard_views.xml',
     ],
     'application': False,
