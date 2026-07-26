@@ -326,3 +326,39 @@ class TestResponsibilityAwareEstimation(TestArkazReconciliation):
             resolve(None, row={'Responsibility': ''}), 'unsure')
         self.assertEqual(
             resolve(None, row={'Other column': 'x'}), 'mdlbeast')
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestRequirementAnchors(TestArkazReconciliation):
+    """P2.1.4 / §10.2 — the requested PR lines auto-populate on the
+    estimate as zero-cost anchors with source lineage."""
+
+    def test_requested_lines_anchor_with_lineage(self):
+        tender = self.response.invitation_id.tender_id
+        tender._generate_rfp_parent_lines()
+        self.pricelist.action_approve()
+        estimate = self.env['beast.operational.estimate']\
+            .get_or_create_for(self.response)
+        estimate.action_derive()
+        anchors = estimate.line_ids.filtered(
+            lambda l: l.origin == 'requirement')
+        self.assertEqual(len(anchors),
+                         len(tender.rfp_parent_line_ids))
+        anchor = anchors[0]
+        self.assertEqual(anchor.amount, 0.0)
+        self.assertEqual(anchor.status, 'confirmed')
+        self.assertEqual(anchor.source_pr_line_id,
+                         tender.rfp_parent_line_ids[0].pr_line_id)
+        # the fixture line is free text → PROVISIONAL lineage
+        self.assertIn('PROVISIONAL', anchor.qty_trace)
+        # the §10.2 card exists and the anchors never affect the total
+        card = estimate.section_ids.filtered(
+            lambda s: s.section_code == 'requested_scope')
+        self.assertTrue(card)
+        self.assertEqual(card.status, 'no_cost')
+        # re-derivation refreshes, never duplicates
+        estimate.action_derive()
+        self.assertEqual(
+            len(estimate.line_ids.filtered(
+                lambda l: l.origin == 'requirement')),
+            len(tender.rfp_parent_line_ids))

@@ -126,8 +126,46 @@ class BeastOperationalEstimate(models.Model):
                      ('active', '=', True)])
                 for driver in drivers:
                     rec._apply_driver(driver, answer)
+            rec._populate_requirement_anchors()
             rec._refresh_sections()
         return True
+
+    def _populate_requirement_anchors(self):
+        """§10.2 auto-population: the REQUESTED lines appear on the
+        estimate as zero-cost anchors with full source lineage —
+        catalogue lines carry the governed specification tag, free-text
+        lines read PROVISIONAL. Derived from the tender's SEALED parents
+        (the frozen requested scope), so vendor-created RFP sub-items
+        never auto-become MDLBEAST operational costs."""
+        self.ensure_one()
+        self.line_ids.filtered(
+            lambda l: l.origin == 'requirement').unlink()
+        tender = self.response_id.invitation_id.tender_id
+        for parent in tender.rfp_parent_line_ids:
+            pr_line = parent.pr_line_id
+            if pr_line.catalogue_item_id:
+                lineage = _('catalogue item %s — governed '
+                            'specification') % (
+                    pr_line.catalogue_item_id.display_name)
+            else:
+                lineage = _('free text — PROVISIONAL requirement '
+                            '(catalogue governance may run in '
+                            'parallel)')
+            self.env['beast.estimate.line'].create({
+                'estimate_id': self.id,
+                'section_code': 'requested_scope',
+                'origin': 'requirement',
+                'source_pr_line_id': pr_line.id,
+                'requirement': parent.name,
+                'qty_trace': _('%s; pool %s; qty %g %s') % (
+                    lineage,
+                    parent.spend_pool_id.display_name or _('(none)'),
+                    parent.quantity or 0.0,
+                    parent.uom_id.name or ''),
+                'quantity': 0.0, 'rate': 0.0,
+                'responsibility': 'not_required',
+                'status': 'confirmed',
+            })
 
     def _apply_driver(self, driver, answer):
         self.ensure_one()
@@ -226,10 +264,21 @@ class BeastOperationalEstimate(models.Model):
         })
 
     def _refresh_sections(self):
-        """One card per vendor-visible section (spec §5)."""
+        """One card per vendor-visible section (spec §5), plus the
+        §10.2 'Requested Scope' card when requirement anchors exist."""
         self.ensure_one()
         Section = self.env['beast.estimate.section']
         self.section_ids.unlink()
+        anchors = self.line_ids.filtered(
+            lambda l: l.origin == 'requirement')
+        if anchors:
+            Section.create({
+                'estimate_id': self.id,
+                'section_code': 'requested_scope',
+                'name': _('Requested Scope (PR lines)'),
+                'owner_team': 'procurement',
+                'status': 'no_cost',
+            })
         response = self.response_id
         na_codes = response.section_status_ids.filtered(
             'not_applicable').mapped('section_id.code')
@@ -372,7 +421,12 @@ class BeastEstimateLine(models.Model):
     origin = fields.Selection([
         ('derived', 'Derived from vendor facts'),
         ('manual', 'Specialist decision'),
+        ('requirement', 'Requested line (PR)'),
     ], default='manual', required=True)
+    source_pr_line_id = fields.Many2one(
+        'beast.proc.request.line', ondelete='set null', copy=False,
+        string='Source PR Line',
+        help="§10.2 lineage: the requested line this anchor traces to.")
     source_answer_id = fields.Many2one(
         'beast.addendum.answer', ondelete='set null',
         help="The vendor requirement this line traces to.")
