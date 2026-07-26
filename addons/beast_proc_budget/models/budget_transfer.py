@@ -63,12 +63,13 @@ class BeastBudgetTransfer(models.Model):
         help="Cross-GL: the accounting/FP&A review evidence reference "
              "(mandatory for the governed cross-GL class).")
     signature_map_html = fields.Html(
-        readonly=True, sanitize=False, string='Signature Mapping',
-        help="§5.2: source vs destination signatures mapped by STABLE "
-             "dimension identity (code) — Reused / Not applicable / "
-             "Required-new / Incompatible per dimension. Derivation is "
-             "automatic on every input change; there is no derive "
-             "button.")
+        readonly=True, sanitize=False, string='Destination Signature',
+        help="The DESTINATION's own schema status (user ruling "
+             "2026-07-27: a transfer moves budget between self-contained "
+             "signatures — nothing transports from the source's "
+             "dimensions): what the destination GL's configuration "
+             "mandates/permits vs the values the destination carries. "
+             "Refreshes automatically on every input change.")
     company_id = fields.Many2one(
         related='version_id.company_id', store=True, readonly=True)
     currency_id = fields.Many2one(
@@ -89,8 +90,8 @@ class BeastBudgetTransfer(models.Model):
     dest_gl_account_id = fields.Many2one(
         'account.account', string='Destination GL',
         help="Materialize mode: the destination signature's GL — its "
-             "schema derives AUTOMATICALLY (§5.3, no derive button); "
-             "compatible source values map by stable identity.")
+             "schema status shows automatically (no derive button); "
+             "config-static values prefill from configuration.")
     # destination signature coordinates (materialize mode) — named like
     # the mixin levels so the canonical relabeler applies
     analytic_account_ids_level_1 = fields.Many2one(
@@ -217,59 +218,49 @@ class BeastBudgetTransfer(models.Model):
                 for lvl in range(1, 11)
                 if self['analytic_account_ids_level_%d' % lvl]}
 
-    def _signature_mapping(self, source_line, dest_gl, dest_values):
-        """§5.2/§5.3: map source → destination by STABLE dimension
-        identity (code), never by numeric level. Returns
-        (rows, mapped_values): rows are (label, source, destination,
-        status) with status Reused / Set / Not applicable / Required-new /
-        Incompatible / Open; mapped_values are the destination-valid
-        values (a source value is reused ONLY when the destination
-        domain permits it — incompatible values are flagged, kept in the
-        display, never transported)."""
+    def _destination_schema_rows(self, dest_gl, dest_values):
+        """User ruling 2026-07-27 (supersedes the source→destination
+        mapping transport): a transfer moves budget BETWEEN
+        self-contained signatures (strings) — nothing about the SOURCE's
+        dimensions transports to the destination. The panel therefore
+        shows only the DESTINATION's OWN schema status: what the
+        destination GL's configuration mandates/permits versus the
+        values the destination carries — exactly what execution
+        validates (§5.2). Config STATICS prefill from configuration,
+        never from the source. Returns (rows, static_values): rows are
+        (label, value, status ok/missing/invalid/not_applicable/open/
+        static)."""
         Rule = (self.env['beast.fd.rule']
                 if 'beast.fd.rule' in self.env else None)
         if Rule is None or not dest_gl:
             return [], {}
         company = self.version_id.company_id or self.env.company
-        src_schema = Rule.resolve_schema(
-            company=company,
-            gl_account=source_line.gl_account_id or None) \
-            if source_line else None
-        dst_schema = Rule.resolve_schema(company=company,
-                                         gl_account=dest_gl)
-        src_by_code = (Rule.schema_by_code(src_schema)
-                       if src_schema else {})
-        rows, mapped = [], {}
-        for lvl in sorted(dst_schema['dimensions']):
-            spec = dst_schema['dimensions'][lvl]
-            code = spec['code']
-            src_spec = src_by_code.get(code)
-            src_val = False
-            if source_line and src_spec and src_spec['applicable']:
-                src_val = source_line[
-                    'analytic_account_ids_level_%d' % src_spec['level']]
+        schema = Rule.resolve_schema(company=company, gl_account=dest_gl)
+        AA = self.env['account.analytic.account'].sudo()
+        rows, statics = [], {}
+        for lvl in sorted(schema['dimensions']):
+            spec = schema['dimensions'][lvl]
+            value = dest_values.get(lvl)
             if not spec['applicable']:
-                if src_val:
-                    # source-only value: retained in the audit display,
-                    # never a destination key (§5.2)
-                    rows.append((spec['label'], src_val, False,
-                                 'not_applicable'))
+                if value:
+                    rows.append((spec['label'], value, 'not_applicable'))
                 continue
-            candidate = dest_values.get(lvl) or src_val
-            if candidate:
-                if Rule.schema_conflicts(dst_schema, {lvl: candidate}):
-                    rows.append((spec['label'], src_val, candidate,
-                                 'incompatible'))
-                    continue
-                mapped[lvl] = candidate
-                rows.append((spec['label'], src_val, candidate,
-                             'reused' if src_val and candidate == src_val
-                             else 'set'))
+            if spec['default']:
+                # FIXED by configuration — the value is config's, not a
+                # user pick and never the source's
+                statics[lvl] = spec['default']
+                rows.append((spec['label'], AA.browse(spec['default']),
+                             'static'))
+                continue
+            if value:
+                rows.append((spec['label'], value,
+                             'invalid' if Rule.schema_conflicts(
+                                 schema, {lvl: value}) else 'ok'))
             elif spec['mandatory']:
-                rows.append((spec['label'], False, False, 'required'))
+                rows.append((spec['label'], False, 'missing'))
             else:
-                rows.append((spec['label'], False, False, 'open'))
-        return rows, mapped
+                rows.append((spec['label'], False, 'open'))
+        return rows, statics
 
     @api.onchange('source_line_id', 'dest_line_id', 'dest_mode',
                   'dest_gl_account_id',
@@ -284,18 +275,20 @@ class BeastBudgetTransfer(models.Model):
                   'analytic_account_ids_level_9',
                   'analytic_account_ids_level_10')
     def _onchange_signature_map(self):
-        """§5.3 AUTOMATIC destination derivation — on every relevant
-        input change (no derive button): resolve the destination schema,
-        map compatible source values by stable identity, prefill, flag
-        incompatibles, and reuse an existing exact destination when the
-        mapped signature already lives on the version."""
+        """AUTOMATIC destination status — on every relevant input change
+        (no derive button): resolve the DESTINATION's own schema, prefill
+        config STATICS (never source values — user ruling 2026-07-27:
+        the move happens between self-contained strings), flag
+        missing/invalid values, and reuse an existing exact destination
+        when the typed signature already lives on the version."""
         from odoo.tools import html_escape as esc
         status_style = {
-            'reused': ('Reused', '#d4edda', '#155724'),
-            'set': ('Set', '#d4edda', '#155724'),
-            'not_applicable': ('Not applicable', '#e2e3e5', '#41464b'),
-            'required': ('Required — new', '#fff3cd', '#856404'),
-            'incompatible': ('Incompatible', '#f8d7da', '#721c24'),
+            'ok': ('Valid', '#d4edda', '#155724'),
+            'static': ('Fixed by configuration', '#e2e3e5', '#41464b'),
+            'not_applicable': ('Not applicable — stale value',
+                               '#f8d7da', '#721c24'),
+            'missing': ('Required — missing', '#fff3cd', '#856404'),
+            'invalid': ('Outside the GL\'s domain', '#f8d7da', '#721c24'),
             'open': ('Optional — open', '#eef2f7', '#6b7280'),
         }
         for rec in self:
@@ -319,38 +312,38 @@ class BeastBudgetTransfer(models.Model):
                                      % lvl]}
                 if rec.dest_mode == 'existing' and rec.dest_line_id
                 else rec._dest_level_values())
-            rows, mapped = rec._signature_mapping(
-                rec.source_line_id, dest_gl, dest_values)
+            rows, statics = rec._destination_schema_rows(
+                dest_gl, dest_values)
             if rec.dest_mode == 'materialize':
-                for lvl, value in mapped.items():
+                # config statics prefill from CONFIGURATION only
+                for lvl, value_id in statics.items():
                     field = 'analytic_account_ids_level_%d' % lvl
                     if not rec[field]:
-                        rec[field] = value
-                # an exact destination already carrying the mapped
-                # signature is REUSED, never duplicated (§5.3 step 7)
-                if rec.version_id and dest_gl:
+                        rec[field] = value_id
+                # an exact destination already carrying the typed
+                # signature is REUSED, never duplicated
+                typed = rec._dest_level_values()
+                if rec.version_id and typed:
                     exact, _why = self.env[
                         'beast.budget.line'].resolve_exact(
                         rec.version_id, gl_account=dest_gl,
-                        level_values=mapped or None)
+                        level_values=typed)
                     if exact is not None:
                         rec.dest_line_id = exact
                         rec.dest_mode = 'existing'
             if not rows:
                 continue
             body = []
-            for label, src, dst, status in rows:
+            for label, value, status in rows:
                 text, bg, fg = status_style[status]
                 body.append(
                     '<tr><td style="padding:4px 8px;">%s</td>'
-                    '<td style="padding:4px 8px;">%s</td>'
                     '<td style="padding:4px 8px;">%s</td>'
                     '<td style="padding:4px 8px;"><span style="background:'
                     '%s;color:%s;padding:0 8px;border-radius:9px;">%s'
                     '</span></td></tr>'
                     % (esc(label),
-                       esc(src.display_name if src else '—'),
-                       esc(dst.display_name if dst else '—'),
+                       esc(value.display_name if value else '—'),
                        bg, fg, esc(text)))
             rec.signature_map_html = (
                 '<table style="width:100%%;border-collapse:collapse;'
@@ -360,11 +353,9 @@ class BeastBudgetTransfer(models.Model):
                 '<th style="padding:4px 8px;text-align:left;">%s</th>'
                 '<th style="padding:4px 8px;text-align:left;">%s</th>'
                 '<th style="padding:4px 8px;text-align:left;">%s</th>'
-                '<th style="padding:4px 8px;text-align:left;">%s</th>'
                 '</tr></thead><tbody>%s</tbody></table>'
-                % (esc(_('Dimension')), esc(_('Source')),
-                   esc(_('Destination')), esc(_('Status')),
-                   ''.join(body)))
+                % (esc(_('Dimension')), esc(_('Destination value')),
+                   esc(_('Status')), ''.join(body)))
 
     def _check_authority(self):
         if not self._beast_user_in_authority(

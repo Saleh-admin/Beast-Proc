@@ -27,8 +27,21 @@ class TestReclassify(TransactionCase):
         self.pool_a = env['beast.spend.pool'].create({
             'code': 'RCL-DOM-A', 'name': 'Reclassify Domain A',
             'level': 'domain', 'default_gl_account_id': self.gl_a.id})
+        # PIN dim1's value domain: candidates must be DOMAIN-VALID to be
+        # pickable (user ruling: mandated coverage or nothing)
+        self.gtype = env['account.analytic.group.type'].create(
+            {'name': 'RCL Type'})
+        self.agroup = env['account.analytic.group'].create(
+            {'name': 'RCL Group', 'analytical_group_type_id': self.gtype.id})
+        self.dim1 = env.ref('beast_proc_mof.fd_dimension_1')
+        self.dim1.write({'enabled': True, 'group_type_id': self.gtype.id,
+                         'analytic_group_ids': [(5, 0, 0)],
+                         'company_ids': [(5, 0, 0)],
+                         'effective_from': False, 'effective_to': False,
+                         'mandatory_default': False})
         self.aa_cc1 = env['account.analytic.account'].create(
-            {'name': 'RCL-CC1', 'code': 'RCL-CC1'})
+            {'name': 'RCL-CC1', 'code': 'RCL-CC1',
+             'group_id': self.agroup.id})
         self.aa_stray = env['account.analytic.account'].create(
             {'name': 'RCL-STRAY', 'code': 'RCL-STRAY'})
         self.version = env['beast.budget.version'].create({
@@ -101,22 +114,72 @@ class TestReclassify(TransactionCase):
         # empty-matches-empty: the plain line is now the exact identity
         self.assertEqual(row.budget_line_id, self.b_plain)
 
+    def test_non_compliant_candidates_never_listed(self):
+        """User ruling: a signature without the GL's mandated coverage
+        (out-of-domain / missing mandated values) is NEVER pickable —
+        without a compliant line the remedy is materialize + transfer."""
+        env = self.env
+        other_stray = env['account.analytic.account'].create(
+            {'name': 'RCL-STRAY-2', 'code': 'RCL-STRAY-2'})   # no group
+        env['beast.budget.line'].create({
+            'version_id': self.version.id, 'gl_account_id': self.gl_a.id,
+            'analytic_account_ids_level_1': other_stray.id,
+            'amount': 99999.0})
+        _workspace, wizard = self._reclassify()
+        # the rich-but-broken line is EXCLUDED; the two compliant ones stay
+        self.assertEqual(len(wizard.signature_row_ids), 2)
+        self.assertNotIn(
+            other_stray,
+            wizard.signature_row_ids.mapped(
+                'budget_line_id.analytic_account_ids_level_1'))
+        # a GL mandate no candidate carries → NOTHING is pickable
+        default = env['account.analytic.default'].create(
+            {'account_id': self.gl_a.id})
+        dim4 = env['beast.fd.dimension'].search(
+            [('level_index', '=', 4)], limit=1)
+        env['beast.fd.gl.dimension'].create({
+            'default_id': default.id, 'dimension_id': dim4.id,
+            'applicable': True, 'mandatory_override': 'mandatory'})
+        wizard._refresh_signatures()
+        self.assertFalse(wizard.signature_row_ids)
+
+    def test_config_static_dimension_is_locked(self):
+        """User ruling: reclassification changes VALUES only — a
+        dimension whose value is STATIC in the GL's configuration is
+        prefilled, displayed as fixed, and can never be overridden."""
+        env = self.env
+        static_acc = env['account.analytic.account'].create(
+            {'name': 'RCL-STATIC', 'code': 'RCL-ST',
+             'group_id': self.agroup.id})
+        default = env['account.analytic.default'].create(
+            {'account_id': self.gl_a.id})
+        row1 = env['beast.fd.gl.dimension'].search([
+            ('default_id', '=', default.id),
+            ('dimension_id', '=', self.dim1.id)])
+        row1.write({'default_account_id': static_acc.id})
+        _workspace, wizard = self._reclassify()
+        # prefilled from CONFIG (not from the line's stray value)
+        self.assertEqual(wizard.analytic_account_ids_level_1, static_acc)
+        self.assertIn('RCL-STATIC', wizard.locked_summary)
+        wizard.write({'reason': 'try to override the static',
+                      'analytic_account_ids_level_1': self.aa_cc1.id})
+        with self.assertRaises(BeastProcError) as ctx, \
+                self.env.cr.savepoint():
+            wizard.action_apply_manual()
+        self.assertIn('FIXED by the GL', str(ctx.exception))
+        # keeping the configured static applies fine
+        wizard.analytic_account_ids_level_1 = static_acc
+        wizard.action_apply_manual()
+        self.assertEqual(self.line.analytic_account_ids_level_1,
+                         static_acc)
+
     def test_transfer_autoclass_and_fix_destination(self):
         """BTRF/2026/00012 flow: a programmatically created transfer
         AUTO-classifies cross-GL; §5.2 blocks the out-of-domain
         destination values and points at Fix Destination Dimensions,
         which corrects them so the transfer executes."""
         env = self.env
-        gtype = env['account.analytic.group.type'].create(
-            {'name': 'RCL Type'})
-        agroup = env['account.analytic.group'].create(
-            {'name': 'RCL Group', 'analytical_group_type_id': gtype.id})
-        dim1 = env.ref('beast_proc_mof.fd_dimension_1')
-        dim1.write({'enabled': True, 'group_type_id': gtype.id,
-                    'analytic_group_ids': [(5, 0, 0)],
-                    'company_ids': [(5, 0, 0)],
-                    'effective_from': False, 'effective_to': False,
-                    'mandatory_default': False})
+        gtype, agroup, dim1 = self.gtype, self.agroup, self.dim1
         gl_b = env['account.account'].create({
             'code': 'RCL62B', 'name': 'Reclassify GL B',
             'user_type_id': env.ref(

@@ -758,9 +758,12 @@ class TestInContextTransfer(TestBudgetBase):
         self.assertEqual(again.dest_line_id, dest)
         self.assertAlmostEqual(dest.amount, 700.0)
 
-    def test_signature_mapping_by_stable_identity(self):
-        """§5.2: source→destination value transport matches by stable
-        CODE, and a destination-only mandate reads Required-new."""
+    def test_destination_schema_status(self):
+        """User ruling 2026-07-27: a transfer moves budget between
+        SELF-CONTAINED signatures — nothing transports from the source.
+        The panel reports only the DESTINATION's own schema status:
+        config STATICS as fixed, destination-mandated dims as missing,
+        source values NEVER appearing."""
         if 'beast.fd.rule' not in self.env:
             self.skipTest('resolver service not installed')
         Dim = self.env['beast.fd.dimension']
@@ -781,7 +784,10 @@ class TestInContextTransfer(TestBudgetBase):
             'code': 'XMAPGL', 'name': 'XMAP GL',
             'user_type_id': self.gl_account.user_type_id.id,
             'company_id': self.company.id})
-        # the destination GL mandates dim 4 (destination-only)
+        static_acc = self.env['account.analytic.account'].create(
+            {'name': 'XMAP-STATIC', 'code': 'XMAP-ST',
+             'group_id': agroup.id})
+        # the destination GL: dim1 STATIC (config-fixed), dim4 mandated
         default = self.env['account.analytic.default'].create(
             {'account_id': other_gl.id})
         dim4 = Dim.search([('level_index', '=', 4)], limit=1)
@@ -798,24 +804,26 @@ class TestInContextTransfer(TestBudgetBase):
             ('default_id', '=', default.id),
             ('dimension_id', '=', dim1.id)])
         if not row1:
-            self.env['beast.fd.gl.dimension'].create({
+            row1 = self.env['beast.fd.gl.dimension'].create({
                 'default_id': default.id, 'dimension_id': dim1.id,
                 'applicable': True})
+        row1.write({'default_account_id': static_acc.id})
         transfer = self.Transfer.new({
             'version_id': self.version.id,
             'source_line_id': self.source.id,
             'dest_mode': 'materialize',
             'dest_gl_account_id': other_gl.id})
-        rows, mapped = transfer._signature_mapping(
-            self.source, other_gl, {})
-        by_label = {label: (src, dst, status)
-                    for label, src, dst, status in rows}
-        src, dst, status = by_label[dim1.name]
-        self.assertEqual(status, 'reused')     # same stable identity
-        self.assertEqual(dst, aa1)
-        self.assertEqual(mapped[1], aa1)
-        _src4, _dst4, status4 = by_label[dim4.name]
-        self.assertEqual(status4, 'required')  # destination-only mandate
+        rows, statics = transfer._destination_schema_rows(other_gl, {})
+        by_label = {label: (value, status)
+                    for label, value, status in rows}
+        value1, status1 = by_label[dim1.name]
+        self.assertEqual(status1, 'static')     # config-fixed, NOT aa1
+        self.assertEqual(value1, static_acc)
+        self.assertEqual(statics[1], static_acc.id)
+        _value4, status4 = by_label[dim4.name]
+        self.assertEqual(status4, 'missing')    # destination mandate
+        # the SOURCE's value never transports into the destination panel
+        self.assertNotIn(aa1, [v for v, _s in by_label.values() if v])
 
     def test_wizard_materializes_zero_balance_destination(self):
         """No line carries the signature → the wizard materializes the

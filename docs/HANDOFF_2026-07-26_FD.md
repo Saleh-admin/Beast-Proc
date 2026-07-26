@@ -98,6 +98,29 @@ TestEvaluation Confirm-Qualified fixtures (10, gate shipped 2026-07-24
 commit 99182f1), capex classification (dump chart exposes NO
 expense-type account to the test user).
 
+## User rulings 2026-07-27 (FD-B3d/B3e — supersede parts of §5.2/§5.3)
+
+1. **Reclassify picker = mandated coverage or nothing**: "Correct
+   Dimensions" lists ONLY existing budget-line signatures that carry the
+   GL's mandated dimensional coverage (mandated values present, all
+   values domain-valid); without a compliant line the remedy is
+   materialize + governed transfer, never adopting a broken identity.
+2. **Reclassification changes VALUES only**: config-STATIC dimensions
+   (GL Account Defaults static assignment / curated default_account_id)
+   are prefilled from configuration, displayed as fixed, and can never
+   be overridden by a correction — change the configuration instead.
+3. **No source→destination transport**: a transfer moves budget between
+   SELF-CONTAINED signatures (strings) — nothing about the source's
+   dimensions "re-forms" the destination. The transfer panel is now the
+   DESTINATION's own schema status (static/valid/missing/invalid/stale);
+   config statics prefill in materialize mode; the §5.2 execute-time
+   validation of destination values is unchanged. The transfer's "Fix
+   Destination Dimensions" button opens the governed one-screen editor
+   on a §5.2-blocked destination (BUD-DIM-CORRECT audited).
+4. Transfers AUTO-classify cross-GL when the GLs factually differ;
+   governance (elevated authority + evidence + validation) still gates
+   execution; explicit 'standard' still refuses cross-GL movement.
+
 ## Open threads
 
 1. User live-testing continues — their findings stay top priority.

@@ -612,6 +612,8 @@
                     <group>
                         <field name="version_id"/>
                         <field name="need"/>
+                        <field name="locked_summary"
+                               attrs="{'invisible': [('locked_summary', '=', False)]}"/>
                         <field name="currency_id" invisible="1"/>
                         <field name="clear_wizard_id" invisible="1"/>
                         <field name="line_model" invisible="1"/>
@@ -622,6 +624,15 @@
                     <field name="reason" nolabel="1"
                            placeholder="Why this line reclassifies (audited on every changed value)..."/>
                 </group>
+                <div class="alert alert-warning" role="alert"
+                     attrs="{'invisible': ['|', ('signature_row_ids', '!=', []), ('line_model', '=', 'beast.budget.line')]}">
+                    No existing budget line carries this GL's MANDATED
+                    dimensional coverage — a signature without that
+                    coverage is never pickable. Complete the values below
+                    to a compliant signature, or create the destination
+                    (zero balance) on the clearance workspace and fund it
+                    through a governed transfer.
+                </div>
                 <group string="Pick an EXISTING signature under this GL"
                        attrs="{'invisible': [('signature_row_ids', '=', [])]}">
                     <field name="signature_row_ids" nolabel="1" colspan="2">
@@ -781,10 +792,12 @@
                         authority + evidence). Committed reservations never
                         move; the linked clearance re-checks and reserves
                         automatically after posting. A missing destination is
-                        materialized IN-FORM at zero balance — its schema
-                        derives automatically from the destination GL, and
-                        compatible source values map by stable identity (no
-                        derive button anywhere).
+                        materialized IN-FORM at zero balance — the move
+                        happens between SELF-CONTAINED signatures: nothing
+                        transports from the source's dimensions; the
+                        destination's own schema status shows automatically
+                        below (config-static values prefill from
+                        configuration).
                     </div>
                     <group>
                         <group>
@@ -833,7 +846,7 @@
                             <field name="analytic_account_ids_level_10"/>
                         </group>
                     </group>
-                    <group string="Source ↔ destination signature mapping (by stable identity)"
+                    <group string="Destination signature status (per the destination GL's configuration)"
                            attrs="{'invisible': [('signature_map_html', '=', False)]}">
                         <field name="signature_map_html" nolabel="1"
                                colspan="2" readonly="1" widget="html"/>
