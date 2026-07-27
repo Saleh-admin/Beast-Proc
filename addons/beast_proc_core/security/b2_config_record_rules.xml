@@ -16,11 +16,15 @@
          validation messages, spend pool / FD dimensions on the PR & catalogue)
          are deliberately held for per-model verification in later groups.
 
-         Caveat (accepted for this staged pass): a user holding BOTH the
-         requester role AND a staff role is also denied here; that is harmless
-         because these models are admin-gated in the UI and read via sudo in
-         the engine. The later full per-role pass will formalise a
-         config-reader group if precise multi-role reads are ever needed. -->
+         DUAL-ROLE FIX (user-caught 2026-07-27): the staged-pass caveat —
+         "a user holding BOTH the requester role AND a staff role is also
+         denied" — stopped being harmless the moment governance users had
+         to EDIT these models in the UI (the admin, who also carries the
+         requester role, saw an EMPTY approval matrix). Group rules OR
+         together, so each denied model now has a companion ALLOW rule
+         for the governance roles whose menus expose it: dual-role users
+         regain exactly the visibility their staff role grants; pure
+         requesters stay denied. -->
 
     <record id="b2_deny_requester_config_version" model="ir.rule">
         <field name="name">B2: hide config versions from requesters</field>
@@ -88,5 +92,87 @@
         <field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/>
         <field name="perm_unlink" eval="False"/>
+    </record>
+
+    <!-- Companion ALLOW rules: governance roles keep full visibility even
+         when the same user also carries the requester role (rules OR). -->
+
+    <record id="b2_allow_governance_config_version" model="ir.rule">
+        <field name="name">B2: governance roles see all config versions</field>
+        <field name="model_id" ref="model_beast_config_version"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_beast_admin')),
+            (4, ref('group_role_head_procurement')),
+            (4, ref('group_role_budget_approver'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="b2_allow_governance_config_rule" model="ir.rule">
+        <field name="name">B2: governance roles see all policy/threshold rules</field>
+        <field name="model_id" ref="model_beast_config_rule"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_beast_admin')),
+            (4, ref('group_role_head_procurement')),
+            (4, ref('group_role_budget_approver'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="b2_allow_governance_sod_rule" model="ir.rule">
+        <field name="name">B2: governance roles see all SoD rules</field>
+        <field name="model_id" ref="model_beast_sod_rule"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_beast_admin')),
+            (4, ref('group_role_head_procurement')),
+            (4, ref('group_role_budget_approver'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="b2_allow_governance_approval_matrix" model="ir.rule">
+        <field name="name">B2: governance roles see all approval matrix</field>
+        <field name="model_id" ref="model_beast_approval_matrix"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_beast_admin')),
+            (4, ref('group_role_head_procurement')),
+            (4, ref('group_role_budget_approver'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="b2_allow_governance_notification_rule" model="ir.rule">
+        <field name="name">B2: governance roles see all SLA/notification rules</field>
+        <field name="model_id" ref="model_beast_notification_rule"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_beast_admin')),
+            (4, ref('group_role_head_procurement')),
+            (4, ref('group_role_budget_approver'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
+    </record>
+
+    <record id="b2_allow_governance_procurement_playbook" model="ir.rule">
+        <field name="name">B2: governance roles see all procurement playbooks</field>
+        <field name="model_id" ref="model_beast_procurement_playbook"/>
+        <field name="domain_force">[(1, '=', 1)]</field>
+        <field name="groups" eval="[(4, ref('group_beast_admin')),
+            (4, ref('group_role_head_procurement')),
+            (4, ref('group_role_budget_approver')),
+            (4, ref('group_role_buyer'))]"/>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="True"/>
+        <field name="perm_create" eval="True"/>
+        <field name="perm_unlink" eval="True"/>
     </record>
 </odoo>
