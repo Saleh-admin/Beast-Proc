@@ -245,8 +245,21 @@ class BeastBudgetClearWizard(models.TransientModel):
             % (getattr(record, 'reference', False) or record.display_name))
 
     def action_refresh_rows(self):
-        """Header button: re-resolve every workspace row."""
+        """Header button: re-resolve every workspace row. First re-derive
+        the anchor lines' dimensions from the (possibly changed) GL
+        Account Defaults — a derived value still equal to the old default
+        follows the new one; user-set values are never touched (live
+        finding: 'change the default, click refresh, it should apply')."""
         self.ensure_one()
+        record = (self.env[self.model_name].browse(self.res_id).exists()
+                  if self.model_name in self.env else None)
+        if record and record._name == 'beast.proc.request':
+            for line in record.line_ids:
+                line.with_context(
+                    beast_budget_gl_writeback=True,
+                    beast_sig_revalidate=True)._resolve_and_apply_dimensions(
+                    record.context_type or 'corporate',
+                    record.department_id, refresh_defaults=True)
         return self._reopen()
 
     def _reopen(self, name=None):

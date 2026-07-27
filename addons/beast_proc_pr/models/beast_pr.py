@@ -2069,7 +2069,8 @@ class BeastProcRequestLine(models.Model):
         }
 
     def _resolve_and_apply_dimensions(self, context_type, department,
-                                      reference=None, block=False):
+                                      reference=None, block=False,
+                                      refresh_defaults=False):
         """Resolve the FD rule engine for this line (L2 = GL Account Defaults)
         and apply the result: fill EMPTY level fields from the resolved
         defaults (explicit values are kept — precedence line > header >
@@ -2077,6 +2078,12 @@ class BeastProcRequestLine(models.Model):
         ``cost_string``, and FLAG conflicts — a non-empty value now outside
         the GL-narrowed domain is recorded in ``dimension_conflict_note`` and
         NEVER silently changed (an Overrider resolves it).
+
+        ``refresh_defaults=True`` (live finding): a level whose CURRENT
+        value still equals the PREVIOUS snapshot's rule default is DERIVED
+        state, not a user choice — it follows the (changed) GL Account
+        Defaults on refresh. Values differing from the old default stay
+        untouched (the conflict flag covers domain misfits).
 
         Shared by PR submission (``block=True`` → enforce mandatory FD-001 and
         cost completeness COST-001, the historical behaviour) and by the
@@ -2100,13 +2107,33 @@ class BeastProcRequestLine(models.Model):
             category=self.catalogue_item_id.category,
             product=None, partner=None,
             department=department or None)
+        prior = {}
+        if refresh_defaults and self.dimension_rules_snapshot:
+            try:
+                prior = json.loads(self.dimension_rules_snapshot)
+            except ValueError:
+                prior = {}
         default_vals = {}
-        conflicts = []
+        conflicts, refreshed = [], []
         for level, spec in resolved.items():
             field = spec.get('field') or 'analytic_account_ids_level_%d' % level
             if field not in self._fields:
                 continue
             current = self[field]
+            if refresh_defaults and current:
+                old_spec = prior.get(str(level)) or prior.get(level) or {}
+                old_default = old_spec.get('default')
+                if old_default and current.id == old_default \
+                        and (spec.get('default') or False) != old_default:
+                    # derived (still equals the old default) → follow the
+                    # changed default; empty when none applies anymore
+                    default_vals[field] = spec.get('default') or False
+                    refreshed.append('%s: %s → %s' % (
+                        spec.get('label') or field, current.display_name,
+                        spec.get('default')
+                        and AA.browse(spec['default']).display_name
+                        or _('(none)')))
+                    continue
             if spec.get('default') and not current:
                 default_vals[field] = spec['default']
             elif spec.get('applicable') and current and spec.get('domain'):
@@ -2119,6 +2146,14 @@ class BeastProcRequestLine(models.Model):
                         % (spec.get('label') or field, current.display_name))
         if default_vals:
             self.write(default_vals)
+        if refreshed:
+            self.env['beast.audit.event'].sudo().log(
+                pr._name, pr.id, 'FD-DEFAULT-REFRESH',
+                new_value='; '.join(refreshed),
+                reason=_('Line "%s": derived dimension value(s) re-applied '
+                         'from the changed GL Account Defaults on refresh '
+                         '(user-set values never touched): %s')
+                % (self.display_name, '; '.join(refreshed)))
         self.write({'dimension_rules_snapshot': json.dumps(resolved,
                                                            default=str)})
         if block:

@@ -14,3 +14,4 @@ from . import test_line_classification
 from . import test_budget_allocation
 from . import test_buy_wizard
 from . import test_buy_cart
+from . import test_dimension_refresh
