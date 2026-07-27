@@ -129,6 +129,8 @@
                 <group attrs="{'invisible': [('beast_instance_id', '=', False)]}"
                        string="BEAST PROC">
                     <field name="beast_stage_code" readonly="1"/>
+                    <field name="beast_deadlock_escalated" readonly="1"
+                           attrs="{'invisible': [('beast_deadlock_escalated', '=', False)]}"/>
                     <field name="claimed_by_id" readonly="1"/>
                     <field name="beast_matrix_row_ids" widget="many2many_tags"
                            readonly="1"/>

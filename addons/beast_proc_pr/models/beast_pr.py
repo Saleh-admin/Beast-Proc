@@ -1044,9 +1044,8 @@ class BeastProcRequest(models.Model):
                 'sequential': _('sequential'),
                 'parallel': _('parallel'),
             }.get(effective_mode, _('single — any listed approver'))
-            who = ', '.join(users.mapped('name')) or _(
-                'no eligible approver — the only matrix-resolved approver '
-                'is you (SoD): configure an independent approver')
+            who = ', '.join(users.mapped('name')) \
+                or self._doa_preview_deadlock_label(Matrix)
             items.append('<li><b>%s</b> — %s: %s</li>'
                          % (stage.name, mode_label, who))
             items.extend(self._doa_band_preview_items(stage, Matrix, amount))
@@ -1055,6 +1054,20 @@ class BeastProcRequest(models.Model):
             '<ul class="list-unstyled mb-0">%s</ul></div>'
             % (_('This total (%.2f SAR) triggers:') % amount,
                ''.join(items)))
+
+    def _doa_preview_deadlock_label(self, Matrix):
+        """Preview text for a band whose resolved set is empty (SoD:
+        requester-only) — since the real request now ESCALATES (user
+        ruling 2026-07-27), the preview says so instead of pretending a
+        dead-end."""
+        pool = Matrix._deadlock_escalation_users(self)
+        if pool:
+            return _('no independent approver in the matrix (SoD) — the '
+                     'approval will ESCALATE to: %s') % ', '.join(
+                pool.mapped('name'))
+        return _('no eligible approver — the only matrix-resolved approver '
+                 'is you (SoD) and the escalation pools are empty: '
+                 'configure an independent approver')
 
     def _doa_band_preview_items(self, stage, Matrix, amount):
         """S3: DoA is a follow-on APPROVAL after the anchor stage, not a
@@ -1081,9 +1094,8 @@ class BeastProcRequest(models.Model):
             'sequential': _('sequential'),
             'parallel': _('parallel'),
         }.get(effective_mode, _('single — any listed approver'))
-        who = ', '.join(users.mapped('name')) or _(
-            'no eligible approver — the only matrix-resolved approver '
-            'is you (SoD): configure an independent approver')
+        who = ', '.join(users.mapped('name')) \
+            or self._doa_preview_deadlock_label(Matrix)
         items = ['<li><b>%s</b> — %s: %s</li>'
                  % (_('DoA Authority (follow-on approval)'),
                     mode_label, who)]

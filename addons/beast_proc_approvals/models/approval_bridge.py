@@ -47,6 +47,12 @@ class ApprovalRequest(models.Model):
         'beast.workflow.instance', string='BEAST Workflow Instance', index=True,
         ondelete='set null')
     beast_stage_code = fields.Char(string='BEAST Stage')
+    beast_deadlock_escalated = fields.Boolean(
+        string='Deadlock Escalated', readonly=True,
+        help="The matrix resolved no independent approver (SoD: "
+             "requester-only) and the ticket was routed to the configured "
+             "escalation pools (beast_approvals.deadlock_escalation_groups)"
+             " — guardian-flagged in the audit trail.")
     beast_matrix_row_ids = fields.Many2many(
         'beast.approval.matrix', string='Matrix Rows',
         help="The matrix rows that resolved this request's approvers (rule authority).")
@@ -437,6 +443,14 @@ class ApprovalRequest(models.Model):
         allowed = self.env['res.users']
         for row in self.beast_matrix_row_ids:
             allowed |= row.get_approver_users()
+        # a DEADLOCK-escalated request (user ruling 2026-07-27): the
+        # configured escalation pools ARE the authority — recomputed
+        # live from config, requester still excluded (SoD)
+        if self.beast_deadlock_escalated:
+            record = self.env[self.beast_instance_id.model_name].browse(
+                self.beast_instance_id.res_id)
+            allowed |= self.env[
+                'beast.approval.matrix']._deadlock_escalation_users(record)
         # documented per-decision delegations transfer the authority
         # (merge plan 4.6) — the delegation record is the evidence
         for delegation in self.beast_delegation_ids:
@@ -597,14 +611,38 @@ class BeastApprovalMatrixBridge(models.Model):
             (0, 0, {'user_id': user.id, 'sequence': (index + 1) * 10,
                     'required': required})
             for index, user in enumerate(users)]
+        escalated = False
+        if not approvers:
+            # DEADLOCK ESCALATION (user ruling 2026-07-27): the resolved
+            # set collapsed to nobody (SoD: the requester was the only
+            # authority) — instead of an impossible state, the ticket
+            # routes to the configured escalation pools (default: BEAST
+            # super admins + Head of Procurement). SoD still holds: the
+            # requester is excluded from the escalation pool too; the
+            # escalated decision is guardian-flagged.
+            users = self._deadlock_escalation_users(record)
+            if users:
+                escalated = True
+                effective_mode = 'single'
+                seen = users
+                approvers = [
+                    (0, 0, {'user_id': user.id,
+                            'sequence': (index + 1) * 10,
+                            'required': False})
+                    for index, user in enumerate(users)]
         if not approvers:
             self.env['beast.error.code'].raise_error(
                 'APR-001',
                 reason=_('No eligible approver for stage %s — the only '
                          'matrix-resolved approver is the requester, who '
-                         'cannot approve their own PR (SoD).') % stage_code,
+                         'cannot approve their own PR (SoD) — and the '
+                         'deadlock-escalation pools '
+                         '(beast_approvals.deadlock_escalation_groups) '
+                         'contain no other user either.') % stage_code,
                 required_action=_('Configure an independent approver / a '
-                                  'standing DoA delegate for this band.'),
+                                  'standing DoA delegate for this band, '
+                                  'or add a second member to the '
+                                  'escalation pools.'),
                 owner=_('System Administrator'))
         # P0.4.4/5: the approval SHOWS its authority + delegation basis —
         # who acts, for which principal, on what standing arrangement.
@@ -624,6 +662,7 @@ class BeastApprovalMatrixBridge(models.Model):
             'approver_sequence': effective_mode == 'sequential',
             'beast_instance_id': instance.id,
             'beast_stage_code': stage_code,
+            'beast_deadlock_escalated': escalated,
             'beast_matrix_row_ids': [(6, 0, rows.ids)],
             'reason': '\n'.join(delegation_notes) or False,
         })
@@ -644,4 +683,46 @@ class BeastApprovalMatrixBridge(models.Model):
             stage_code=stage_code,
             reason=_('Approval request %s opened; approvers: %s') % (
                 request.display_name, ', '.join(seen.mapped('login'))))
+        if escalated:
+            self.env['beast.audit.event'].log(
+                instance.model_name, instance.res_id,
+                'APR-DEADLOCK-ESCALATED', guardian_flag=True,
+                stage_code=stage_code,
+                reason=_('DEADLOCK escalation: no independent '
+                         'matrix-resolved approver existed for stage %s '
+                         '(SoD — the requester was the only authority). '
+                         'The ticket routed to the configured escalation '
+                         'pools: %s. Review the matrix/DoA configuration '
+                         'for this band.')
+                % (stage_code, ', '.join(seen.mapped('login'))))
+            record.message_post(body=_(
+                'Approval DEADLOCK escalated: the matrix resolved no '
+                'independent approver for stage %s — the request was '
+                'routed to %s (guardian-flagged). Fix the matrix or a '
+                'standing delegate for this band.')
+                % (stage_code, ', '.join(seen.mapped('name'))))
         return request
+
+    @api.model
+    def _deadlock_escalation_users(self, record):
+        """User ruling 2026-07-27: when an approval's resolved set
+        collapses to nobody (SoD requester-only), it ESCALATES to the
+        configured authorities — DEFAULT the BEAST super admins AND the
+        Head of Procurement — instead of dead-ending. Config-first:
+        ``beast_approvals.deadlock_escalation_groups`` (comma-separated
+        group xmlids). SoD holds even here: the requester never enters
+        the escalation set."""
+        raw = self.env['ir.config_parameter'].sudo().get_param(
+            'beast_approvals.deadlock_escalation_groups',
+            'beast_proc_core.group_beast_admin,'
+            'beast_proc_core.group_role_head_procurement')
+        requester = (record is not None
+                     and getattr(record, 'requester_id', False))
+        users = self.env['res.users']
+        for xmlid in [x.strip() for x in raw.split(',') if x.strip()]:
+            group = self.env.ref(xmlid, raise_if_not_found=False)
+            if group:
+                users |= group.users.filtered(
+                    lambda u: u.active and u.id != 1
+                    and (not requester or u != requester))
+        return users

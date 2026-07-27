@@ -977,7 +977,7 @@ class BeastSourcingCase(models.Model):
         pr = self.pr_id
         # §6: the PR advances out of sourcing only when EVERY execution
         # package completed — sibling packages still open hold the stage
-        open_siblings = self.search_count([
+        open_siblings = self.search([
             ('pr_id', '=', pr.id), ('id', '!=', self.id),
             ('state', 'not in', ('completed', 'cancelled'))])
         instance = pr.beast_instance_id
@@ -986,8 +986,26 @@ class BeastSourcingCase(models.Model):
                 'SRC-PACKAGE-DONE', new_value=self.selected_route,
                 reason=_('Execution package %s completed; %d package(s) '
                          'of %s still open — the PR advances when all '
-                         'complete.') % (self.reference, open_siblings,
+                         'complete.') % (self.reference, len(open_siblings),
                                          pr.reference))
+            # live-caught 2026-07-27 (PR/26/00305): approving one package
+            # while siblings stay open looked like "nothing happened" —
+            # the hold must be VISIBLE where the user watches (PR chatter
+            # + case chatter), not only in the audit trail.
+            holdup = ', '.join(
+                '%s (%s)' % (c.reference,
+                             dict(c._fields['state'].selection).get(
+                                 c.state, c.state))
+                for c in open_siblings)
+            pr.message_post(body=_(
+                'Sourcing strategy approved on execution package %s (%s). '
+                'The request STAYS in Sourcing: %s still open — it '
+                'advances when every package\'s strategy is approved.')
+                % (self.reference, route_label, holdup))
+            self.message_post(body=_(
+                'Package completed. The request %s stays in Sourcing '
+                'until its other package(s) complete: %s.')
+                % (pr.reference, holdup))
         elif (instance and instance.status == 'running'
                 and instance.current_stage_id.code == 'sourcing'):
             pr.beast_advance(

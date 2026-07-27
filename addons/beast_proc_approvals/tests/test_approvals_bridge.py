@@ -130,3 +130,68 @@ class TestApprovalsBridge(TransactionCase):
         with self.assertRaises(BeastProcError):
             self.env['beast.approval.matrix'].create_request_for(
                 instance, 'nonexistent_stage', amount_sar=5000)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestDeadlockEscalationPool(TransactionCase):
+    """User ruling 2026-07-27: an approval whose resolved approver set
+    collapses to NOBODY (SoD requester-only) escalates to the configured
+    pools (default: BEAST super admins + Head of Procurement) instead of
+    dead-ending. This class unit-tests the pool resolution; the full
+    request flow (SoD needs a record with requester_id) lives in
+    beast_proc_pr TestPrDeadlockEscalation."""
+
+    def setUp(self):
+        super().setUp()
+        self.esc_user = self.env['res.users'].create({
+            'name': 'DLK Escalation Authority', 'login': 'beast_dlk_esc',
+            'email': 'beast_dlk_esc@beast.test'})
+        # config-first pool: a test-owned group registered with an xmlid so
+        # the escalation param can name it
+        self.pool = self.env['res.groups'].create({
+            'name': 'DLK Escalation Pool',
+            'users': [(4, self.esc_user.id)]})
+        self.env['ir.model.data'].create({
+            'name': 'dlk_pool', 'module': 'beast_test_dlk',
+            'model': 'res.groups', 'res_id': self.pool.id})
+        self.Matrix = self.env['beast.approval.matrix']
+
+    def _set_param(self, value):
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_approvals.deadlock_escalation_groups', value)
+
+    def test_configured_pool_resolves(self):
+        self._set_param('beast_test_dlk.dlk_pool')
+        self.assertEqual(self.Matrix._deadlock_escalation_users(None),
+                         self.esc_user)
+
+    def test_root_and_unknown_xmlids_excluded(self):
+        # root (uid 1) never receives escalated tickets; unknown xmlids
+        # are skipped, not fatal
+        self.pool.write({'users': [(4, 1)]})
+        self._set_param('beast_test_dlk.dlk_pool,beast_test_dlk.missing')
+        self.assertEqual(self.Matrix._deadlock_escalation_users(None),
+                         self.esc_user)
+
+    def test_default_param_names_admin_and_head_procurement(self):
+        """With no param set, the pools are the BEAST super admins AND
+        the Head of Procurement (both groups' members, root excluded)."""
+        self.env['ir.config_parameter'].sudo().search([
+            ('key', '=', 'beast_approvals.deadlock_escalation_groups')
+        ]).unlink()
+        admin_g = self.env.ref('beast_proc_core.group_beast_admin')
+        head_g = self.env.ref('beast_proc_core.group_role_head_procurement')
+        head_user = self.env['res.users'].create({
+            'name': 'DLK Head Proc', 'login': 'beast_dlk_head',
+            'email': 'beast_dlk_head@beast.test',
+            'groups_id': [(4, head_g.id)]})
+        users = self.Matrix._deadlock_escalation_users(None)
+        self.assertIn(head_user, users)
+        expected = (admin_g.users | head_g.users).filtered(
+            lambda u: u.active and u.id != 1)
+        self.assertEqual(users, expected)
+
+    def test_empty_pool_resolves_nobody(self):
+        self.pool.write({'users': [(5, 0, 0)]})
+        self._set_param('beast_test_dlk.dlk_pool')
+        self.assertFalse(self.Matrix._deadlock_escalation_users(None))
