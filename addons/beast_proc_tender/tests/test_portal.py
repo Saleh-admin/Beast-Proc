@@ -116,6 +116,53 @@ class TestTenderPortal(HttpCase):
             '/vendor/beast/invitation/%s/addendum' % self.invitation.id,
             response.url)
 
+    def test_required_actions_dashboard(self):
+        """The invitations list opens with the vendor's outstanding
+        required actions; an invited (unacknowledged) invitation demands
+        acknowledgement."""
+        self.authenticate('beast_portal_bidder', self.password)
+        response = self.url_open('/vendor/beast/invitations')
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Required actions', response.text)
+        self.assertIn('Acknowledge (or decline) the invitation',
+                      response.text)
+        # acknowledged -> the remaining steps surface
+        self.invitation.sudo().action_acknowledge()
+        response = self.url_open('/vendor/beast/invitations')
+        self.assertIn('Submit your sealed bid', response.text)
+        self.assertIn('RFP line', response.text)
+
+    def test_pricing_page_roundtrip(self):
+        """The vendor prices a sealed RFP parent line from the portal;
+        the sub-item lands with its explicit pricing status."""
+        self.invitation.sudo().action_acknowledge()
+        self.authenticate('beast_portal_bidder', self.password)
+        url = '/vendor/beast/invitation/%s/pricing' % self.invitation.id
+        page = self.url_open(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Portal smoke line', page.text)
+        parent = self.tender.rfp_parent_line_ids[0]
+        import re
+        csrf = re.search(
+            r'name="csrf_token"\s+value="([^"]+)"', page.text).group(1)
+        response = self.url_open(url, data={
+            'csrf_token': csrf,
+            'p_%d_status' % parent.id: 'priced',
+            'p_%d_qty' % parent.id: '2',
+            'p_%d_dur' % parent.id: '3',
+            'p_%d_unit' % parent.id: '150.0',
+            'new_name_1': 'Anti-static floor treatment',
+            'new_qty_1': '1', 'new_unit_1': '500',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Your pricing was saved', response.text)
+        line = self.invitation.cost_line_ids.filtered(
+            lambda l: l.parent_line_id == parent)
+        self.assertEqual(line.pricing_status, 'priced')
+        self.assertAlmostEqual(line.overall_cost, 900.0, places=2)
+        own = self.invitation.cost_line_ids.filtered('vendor_defined')
+        self.assertEqual(own.name, 'Anti-static floor treatment')
+
     def test_submit_page_renders(self):
         """The sealed-submission form renders (live finding: a
         t-as=\"env\" loop variable shadowed the qweb Environment and

@@ -97,10 +97,18 @@ class BeastTenderPortal(CustomerPortal):
     @http.route(['/vendor/beast/invitations'], type='http', auth='user',
                 website=True, sitemap=False)
     def beast_invitations(self, **kw):
+        invitations = self._own_invitations().sudo()
+        # Required-actions dashboard: computed sudo AFTER the ownership
+        # assertion (the search above ran under the vendor's record rule).
+        required_actions = [
+            {'invitation': inv, 'tender': inv.tender_id, 'items': items}
+            for inv in invitations
+            for items in [inv.portal_required_actions()] if items]
         return request.render(
             'beast_proc_tender.portal_beast_invitations', {**PORTAL_LABELS,
                 'page_name': 'beast_invitations',
-                'invitations': self._own_invitations().sudo(),
+                'invitations': invitations,
+                'required_actions': required_actions,
             })
 
     @http.route(['/vendor/beast/invitations/<int:invitation_id>'],
@@ -305,6 +313,97 @@ class BeastTenderPortal(CustomerPortal):
     # (/vendor/beast/tender/<id>/costsheet). The committee-survey scoring
     # layer and beast.vendor.engagement were later retired too (Track C1).
     # ------------------------------------------------------------------
+
+    # ------------------------------------------------------------------
+    # RFP line pricing (sealed parents -> vendor sub-items) + the
+    # vendor's own proposed items (routed to catalogue governance)
+    # ------------------------------------------------------------------
+    @http.route(['/vendor/beast/invitation/<int:invitation_id>/pricing'],
+                type='http', auth='user', methods=['GET', 'POST'],
+                website=True, sitemap=False)
+    def beast_invitation_pricing(self, invitation_id, **post):
+        invitation = self._own_invitation(invitation_id)
+        if not invitation:
+            return request.not_found()
+        tender = invitation.tender_id
+        parents = tender.rfp_parent_line_ids.sorted('sequence')
+        error = saved = None
+        if request.httprequest.method == 'POST':
+            try:
+                # SAVEPOINT: a validation error must never commit a
+                # half-priced sheet (TOTAL_AGREED gap #4).
+                with request.env.cr.savepoint():
+                    invitation._assert_costsheet_open()
+                    # sudo + the sanctioned vendor context: audited bid
+                    # lifecycle already asserted on the own invitation.
+                    Line = request.env['beast.cost.line'].sudo() \
+                        .with_context(beast_costsheet_submit=True)
+                    for parent in parents:
+                        status = post.get('p_%d_status' % parent.id)
+                        if not status:
+                            continue
+                        priced = status == 'priced'
+                        vals = {
+                            'invitation_id': invitation.id,
+                            'line_kind': 'direct',
+                            'parent_line_id': parent.id,
+                            'name': parent.name,
+                            'pricing_status': status,
+                            'qty_needed': float(
+                                post.get('p_%d_qty' % parent.id)
+                                or parent.quantity or 0) if priced else 0.0,
+                            'duration_days': float(
+                                post.get('p_%d_dur' % parent.id) or 1)
+                            if priced else 1.0,
+                            'unit_cost': float(
+                                post.get('p_%d_unit' % parent.id) or 0)
+                            if priced else 0.0,
+                        }
+                        existing = invitation.cost_line_ids.filtered(
+                            lambda l, p=parent: l.parent_line_id == p)[:1]
+                        if existing:
+                            existing.sudo().with_context(
+                                beast_costsheet_submit=True).write(vals)
+                        else:
+                            Line.create(vals)
+                    # The vendor's OWN proposed items (beyond the sealed
+                    # lines) — routed to a governed catalogue request
+                    # after close; sealed wording never mutates.
+                    for idx in range(1, 6):
+                        name = (post.get('new_name_%d' % idx) or '').strip()
+                        if not name:
+                            continue
+                        Line.create({
+                            'invitation_id': invitation.id,
+                            'line_kind': 'direct',
+                            'name': name,
+                            'vendor_defined': True,
+                            'pricing_status': 'priced',
+                            'qty_needed': float(
+                                post.get('new_qty_%d' % idx) or 1),
+                            'duration_days': float(
+                                post.get('new_dur_%d' % idx) or 1),
+                            'unit_cost': float(
+                                post.get('new_unit_%d' % idx) or 0),
+                        })
+                    saved = True
+            except (BeastProcError, ValueError) as exc:
+                error = str(exc)
+        lines_by_parent = {
+            line.parent_line_id.id: line
+            for line in invitation.cost_line_ids
+            if line.parent_line_id}
+        return request.render(
+            'beast_proc_tender.portal_beast_pricing', {**PORTAL_LABELS,
+                'page_name': 'beast_invitations',
+                'invitation': invitation,
+                'tender': tender,
+                'parents': parents,
+                'lines_by_parent': lines_by_parent,
+                'own_items': invitation.cost_line_ids.filtered(
+                    'vendor_defined'),
+                'error': error, 'saved': saved,
+            })
 
     # ------------------------------------------------------------------
     # Sealed submission (multi-envelope)

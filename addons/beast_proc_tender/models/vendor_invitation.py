@@ -348,6 +348,71 @@ class BeastVendorInvitation(models.Model):
         return True
 
     # ------------------------------------------------------------------
+    # Portal dashboard: the vendor's outstanding required actions
+    # ------------------------------------------------------------------
+    def portal_required_actions(self):
+        """[{'label', 'url'}] of everything this vendor still has to do
+        for the invitation — rendered on the portal dashboard. Called by
+        the portal controller AFTER the ownership assertion (sudo)."""
+        self.ensure_one()
+        actions = []
+        tender = self.tender_id
+        if self.state == 'invited':
+            actions.append({
+                'label': _('Acknowledge (or decline) the invitation'),
+                'url': '/vendor/beast/invitations/%s' % self.id})
+            return actions
+        if self.state != 'acknowledged' \
+                or tender.state not in ('released', 'clarification'):
+            return actions
+        unacked = tender.addendum_ids.filtered(
+            lambda a: a.state == 'issued'
+            and not a.is_acknowledged_by(self))
+        if unacked:
+            actions.append({
+                'label': _('Acknowledge %d addendum(s) — mandatory '
+                           'before submitting') % len(unacked),
+                'url': '/vendor/beast/tender/%s/addenda' % tender.id})
+        addendum = tender.operational_addendum_id
+        if addendum and addendum.schema_version == 2:
+            response = self.env['beast.addendum.response'].sudo().search(
+                [('invitation_id', '=', self.id)], limit=1)
+            if not response or response.state == 'draft':
+                actions.append({
+                    'label': _('Complete and submit the operational '
+                               'addendum (%.0f%% complete)')
+                    % (response.completion_pct if response else 0.0),
+                    'url': '/vendor/beast/invitation/%s/addendum'
+                           % self.id})
+        elif addendum and not self.cost_line_ids.filtered(
+                lambda l: l.line_kind == 'direct'):
+            actions.append({
+                'label': _('Fill and submit the cost sheet'),
+                'url': '/vendor/beast/tender/%s/costsheet' % tender.id})
+        parents = tender.rfp_parent_line_ids
+        if parents:
+            answered = self.cost_line_ids.filtered(
+                lambda l: l.parent_line_id
+                and l.pricing_status != 'not_answered'
+            ).mapped('parent_line_id')
+            missing = parents - answered
+            if missing:
+                actions.append({
+                    'label': _('Price %d of %d RFP line(s) — blank is '
+                               'never zero') % (len(missing), len(parents)),
+                    'url': '/vendor/beast/invitation/%s/pricing'
+                           % self.id})
+        live = tender.submission_ids.filtered(
+            lambda s: s.invitation_id == self
+            and s.state == 'submitted' and not s.superseded)
+        if not live:
+            actions.append({
+                'label': _('Submit your sealed bid before %s (BEAST '
+                           'server clock)') % tender.submission_deadline,
+                'url': '/vendor/beast/tender/%s/submit' % tender.id})
+        return actions
+
+    # ------------------------------------------------------------------
     # Vendor actions (portal controller entry points)
     # ------------------------------------------------------------------
     def action_acknowledge(self):

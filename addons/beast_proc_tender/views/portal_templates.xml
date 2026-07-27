@@ -28,6 +28,33 @@
             <t t-set="breadcrumbs_searchbar" t-value="True"/>
             <div class="container">
                 <h3 class="mt16">Tender Invitations</h3>
+                <div t-if="required_actions" class="card border-warning mt8 mb16">
+                    <div class="card-header">
+                        <strong>Required actions</strong> — outstanding steps
+                        before your bids count
+                    </div>
+                    <div class="card-body pb0">
+                        <t t-foreach="required_actions" t-as="ra">
+                            <div class="mb8">
+                                <strong>
+                                    <t t-esc="ra['tender'].reference"/> —
+                                    <t t-esc="ra['tender'].name"/>
+                                </strong>
+                                <ul class="mb4">
+                                    <li t-foreach="ra['items']" t-as="item">
+                                        <a t-att-href="item['url']"
+                                           t-esc="item['label']"/>
+                                    </li>
+                                </ul>
+                            </div>
+                        </t>
+                    </div>
+                </div>
+                <div t-if="invitations and not required_actions"
+                     class="alert alert-success mt8" role="status">
+                    No outstanding actions — all your invitations are up to
+                    date.
+                </div>
                 <p t-if="not invitations">You have no tender invitations yet.</p>
                 <t t-if="invitations" t-call="portal.portal_table">
                     <thead>
@@ -125,6 +152,9 @@
                     <a t-if="tender.operational_addendum_id"
                        t-attf-href="/vendor/beast/tender/#{tender.id}/costsheet"
                        class="btn btn-primary">Fill Cost Sheet</a>
+                    <a t-if="tender.rfp_parent_line_ids"
+                       t-attf-href="/vendor/beast/invitation/#{invitation.id}/pricing"
+                       class="btn btn-primary">Price RFP Lines</a>
                     <a href="/vendor/beast/submissions"
                        class="btn btn-outline-secondary">My Submission Receipts</a>
                     <div class="card border-danger mt16">
@@ -381,6 +411,117 @@
                 <div class="mt16">
                     <a t-attf-href="/vendor/beast/invitations/#{invitation.id}">Back to invitation</a>
                 </div>
+            </div>
+        </t>
+    </template>
+
+    <!-- ============================================================
+         RFP line pricing: sealed parents -> vendor sub-items + the
+         vendor's own proposed items (catalogue governance after close)
+         ============================================================ -->
+    <template id="portal_beast_pricing" name="BEAST RFP Line Pricing">
+        <t t-call="portal.portal_layout">
+            <div class="container">
+                <h3 class="mt16">
+                    RFP Line Pricing — Tender <t t-esc="tender.reference"/>
+                </h3>
+                <div t-if="saved" class="alert alert-success mt8" role="status">
+                    Your pricing was saved.
+                </div>
+                <div t-if="error" class="alert alert-danger mt8" role="alert">
+                    <pre class="mb-0" style="white-space: pre-wrap;"><t t-esc="error"/></pre>
+                </div>
+                <p class="text-muted">
+                    Every requested line needs an explicit answer — blank is
+                    never zero. Wording and classification are sealed; raise
+                    scope questions through Clarifications.
+                </p>
+                <form method="post"
+                      t-attf-action="/vendor/beast/invitation/#{invitation.id}/pricing">
+                    <input type="hidden" name="csrf_token"
+                           t-att-value="request.csrf_token()"/>
+                    <table class="table table-sm">
+                        <thead>
+                            <tr class="active">
+                                <th>Requested Line (sealed)</th>
+                                <th>Requested Qty</th>
+                                <th>Answer</th>
+                                <th>Qty</th>
+                                <th>Days</th>
+                                <th>Unit Price (SAR)</th>
+                                <th>Line Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr t-foreach="parents" t-as="parent">
+                                <t t-set="line" t-value="lines_by_parent.get(parent.id)"/>
+                                <td>
+                                    <strong t-esc="parent.name"/>
+                                    <div t-if="parent.spend_pool_id" class="text-muted small"
+                                         t-esc="parent.spend_pool_id.display_name"/>
+                                </td>
+                                <td>
+                                    <t t-esc="parent.quantity"/>
+                                    <t t-if="parent.uom_id" t-esc="parent.uom_id.name"/>
+                                </td>
+                                <td>
+                                    <select class="form-control form-control-sm"
+                                            t-attf-name="p_#{parent.id}_status">
+                                        <option value=""> </option>
+                                        <option value="priced"
+                                                t-att-selected="line and line.pricing_status == 'priced' and 'selected' or None">Priced</option>
+                                        <option value="included_elsewhere"
+                                                t-att-selected="line and line.pricing_status == 'included_elsewhere' and 'selected' or None">Included in another line</option>
+                                        <option value="excluded"
+                                                t-att-selected="line and line.pricing_status == 'excluded' and 'selected' or None">Excluded from scope</option>
+                                    </select>
+                                </td>
+                                <td><input type="number" step="any" class="form-control form-control-sm"
+                                           t-attf-name="p_#{parent.id}_qty"
+                                           t-att-value="line and line.qty_needed or parent.quantity"/></td>
+                                <td><input type="number" step="any" class="form-control form-control-sm"
+                                           t-attf-name="p_#{parent.id}_dur"
+                                           t-att-value="line and line.duration_days or 1"/></td>
+                                <td><input type="number" step="any" class="form-control form-control-sm"
+                                           t-attf-name="p_#{parent.id}_unit"
+                                           t-att-value="line and line.unit_cost or None"/></td>
+                                <td><t t-if="line" t-esc="line.overall_cost"/></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <h5 class="mt16">Items you propose beyond the requested lines</h5>
+                    <p class="text-muted small">
+                        Anything you add here is reviewed by procurement and
+                        routed through catalogue governance after close — it
+                        never changes the sealed requested lines.
+                    </p>
+                    <table class="table table-sm" t-if="own_items">
+                        <tbody>
+                            <tr t-foreach="own_items" t-as="item">
+                                <td><t t-esc="item.name"/></td>
+                                <td><t t-esc="item.qty_needed"/> × <t t-esc="item.duration_days"/>d ×
+                                    <t t-esc="item.unit_cost"/> = <t t-esc="item.overall_cost"/></td>
+                                <td><span t-if="item.catalogue_request_id"
+                                          class="badge badge-info">in catalogue governance</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <t t-foreach="[1, 2, 3]" t-as="idx">
+                        <div class="form-row form-inline mb4">
+                            <input type="text" class="form-control mr8" style="min-width: 40%;"
+                                   t-attf-name="new_name_#{idx}" placeholder="Proposed item description"/>
+                            <input type="number" step="any" class="form-control mr8" style="width: 8em;"
+                                   t-attf-name="new_qty_#{idx}" placeholder="Qty"/>
+                            <input type="number" step="any" class="form-control mr8" style="width: 8em;"
+                                   t-attf-name="new_dur_#{idx}" placeholder="Days"/>
+                            <input type="number" step="any" class="form-control" style="width: 10em;"
+                                   t-attf-name="new_unit_#{idx}" placeholder="Unit SAR"/>
+                        </div>
+                    </t>
+                    <button type="submit" class="btn btn-primary mt8">Save Pricing</button>
+                    <a t-attf-href="/vendor/beast/invitations/#{invitation.id}"
+                       class="btn btn-outline-secondary mt8">Back to invitation</a>
+                </form>
             </div>
         </t>
     </template>
