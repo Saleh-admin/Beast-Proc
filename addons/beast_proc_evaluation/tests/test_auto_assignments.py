@@ -84,6 +84,35 @@ class TestAutoAssignments(AutoAssignFixture):
         self.assertFalse(created.mapped('invitation_id'),
                          'auto assignments cover every bidder')
 
+    def test_standing_committee_loads_composition(self):
+        """Picking a standing committee on a draft review loads its
+        members/head/type/quorum — no re-adding people every time."""
+        env = self.env
+        tpl = env['beast.committee.template'].sudo().create({
+            'name': 'Standing Technical Committee',
+            'committee_type': 'technical', 'quorum_count': 3,
+            'is_approving': True,
+            'member_ids': [
+                (0, 0, {'user_id': self.users['t_chair'].id,
+                        'role': 'chair'}),
+                (0, 0, {'user_id': self.users['t_vote'].id,
+                        'role': 'voting'}),
+                (0, 0, {'user_id': self.users['t_secr'].id,
+                        'role': 'secretary'}),
+            ]})
+        committee = env['beast.committee'].sudo().create({
+            'tender_id': self.tender.id, 'name': 'ad-hoc'})
+        committee.source_template_id = tpl
+        committee._onchange_source_template()
+        self.assertEqual(committee.name, 'Standing Technical Committee')
+        self.assertTrue(committee.is_approving)
+        self.assertEqual(committee.quorum_count, 3)
+        self.assertEqual(
+            {(m.user_id.login, m.role) for m in committee.member_ids},
+            {(self.users['t_chair'].login, 'chair'),
+             (self.users['t_vote'].login, 'voting'),
+             (self.users['t_secr'].login, 'secretary')})
+
     def test_manual_assignments_win(self):
         self.env['beast.evaluation.assignment'].sudo().create({
             'evaluation_id': self.evaluation.id,

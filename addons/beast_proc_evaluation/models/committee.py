@@ -74,6 +74,13 @@ class BeastCommittee(models.Model):
         compute='_compute_quorum_note', string='Quorum Recommendation',
         help="Non-blocking recommendation: committees decide better with "
              "an odd number of voting members.")
+    source_template_id = fields.Many2one(
+        'beast.committee.template', string='Standing Committee',
+        help="Pick a standing (reusable) committee to load its members, "
+             "head, type and quorum in one go — no re-adding people on "
+             "every review. Loading REPLACES the current member lines "
+             "(draft committees only). Members still declare COI per "
+             "review.")
     member_ids = fields.One2many(
         'beast.committee.member', 'committee_id', string='Members')
     vote_ids = fields.One2many(
@@ -185,6 +192,27 @@ class BeastCommittee(models.Model):
     # ------------------------------------------------------------------
     # Constitution (flow 9.8 step 1 — COI before access; quorum)
     # ------------------------------------------------------------------
+    @api.onchange('source_template_id')
+    def _onchange_source_template(self):
+        """Load the standing committee's composition (live finding: 'I
+        should not need to add the committee every time')."""
+        for rec in self:
+            tpl = rec.source_template_id
+            if not tpl:
+                continue
+            if rec.state != 'draft':
+                continue  # constituted membership is append-only
+            rec.name = tpl.name
+            rec.committee_type = tpl.committee_type or rec.committee_type
+            rec.is_approving = tpl.is_approving
+            rec.quorum_count = max(3, tpl.quorum_count or 0)
+            rec.member_ids = [(5, 0, 0)] + [
+                (0, 0, {'user_id': member.user_id.id,
+                        'role': member.role,
+                        'member_kind': member.member_kind})
+                for member in tpl.member_ids.sorted(
+                    lambda m: (m.sequence, m.id))]
+
     def action_constitute(self):
         for rec in self:
             if rec.state != 'draft':

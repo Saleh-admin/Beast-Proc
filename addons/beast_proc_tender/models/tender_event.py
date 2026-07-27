@@ -291,7 +291,12 @@ class BeastTenderEvent(models.Model):
             rows = []
             for inv in invs:
                 vp = inv.vendor_profile_id
-                onboarding = dict(vp._fields['portal_state'].selection).get(
+                # portal_state's selection may be a CALLABLE (dynamic
+                # selection) — dict() over the function crashes the form
+                selection = vp._fields['portal_state'].selection
+                if callable(selection):
+                    selection = selection(vp)
+                onboarding = dict(selection or []).get(
                     vp.portal_state, vp.portal_state or '-') \
                     if vp.portal_state else _('not on portal')
                 approved = vp.portal_state == 'approved'
