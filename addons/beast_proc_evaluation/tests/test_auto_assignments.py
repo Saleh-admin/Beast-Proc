@@ -143,6 +143,34 @@ class TestScoringSession(AutoAssignFixture):
         self.assertEqual(session2.line_ids.mapped('criterion_id.name'),
                          ['T2'])
 
+    def test_commercial_evaluator_sees_only_own_until_completion(self):
+        """Independent scoring is symmetric: a commercial evaluator
+        must not read other evaluators' (technical) scores before the
+        evaluation completes."""
+        env = self.env
+        self.users['c_vote'].sudo().write({'groups_id': [
+            (4, env.ref('beast_proc_core.group_beast_user').id),
+            (4, env.ref(
+                'beast_proc_core.group_role_commercial_evaluator').id)]})
+        session = env['beast.evaluation.scoring.session'] \
+            .with_user(self.users['t_vote']).create({})
+        line = session.line_ids[0]
+        line.write({'score': 70.0, 'reason': 'Meets the spec.'})
+        session.action_submit_scores()
+        Score = env['beast.evaluation.score']
+        self.assertTrue(Score.sudo().search_count(
+            [('evaluation_id', '=', self.evaluation.id)]))
+        visible = Score.with_user(self.users['c_vote']).search([])
+        self.assertFalse(visible.filtered(
+            lambda s: s.evaluator_id != self.users['c_vote']),
+            'a commercial evaluator must not see other evaluators\' '
+            'scores before completion')
+        # after completion the scores open up (same as technical rule)
+        self.evaluation.sudo().write({'state': 'completed'})
+        visible = Score.with_user(self.users['c_vote']).search(
+            [('evaluation_id', '=', self.evaluation.id)])
+        self.assertTrue(visible)
+
     def test_scoped_launch_from_evaluation(self):
         """The evaluation form's My Scoring button scopes the session
         to that evaluation."""

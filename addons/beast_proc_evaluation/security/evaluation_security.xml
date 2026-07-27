@@ -28,6 +28,17 @@
             <field name="groups" eval="[(4, ref('beast_proc_core.group_role_technical_evaluator'))]"/>
         </record>
 
+        <!-- Independent scoring is symmetric (live finding: a group
+             with NO rule reads everything its ACL allows — commercial
+             evaluators could read every technical score mid-scoring). -->
+        <record id="rule_evaluation_score_commercial_evaluator" model="ir.rule">
+            <field name="name">BEAST scores: commercial evaluators see only their own until completion</field>
+            <field name="model_id" ref="model_beast_evaluation_score"/>
+            <field name="domain_force">['|', ('evaluator_id', '=', user.id),
+                ('evaluation_id.state', 'in', ['completed', 'locked'])]</field>
+            <field name="groups" eval="[(4, ref('beast_proc_core.group_role_commercial_evaluator'))]"/>
+        </record>
+
         <!-- ============================================================
              Sealed-envelope blackout on the ranking: technical
              evaluators never see ranking lines (which carry prices)
