@@ -67,6 +67,17 @@ class BeastEvaluation(models.Model):
     pr_id = fields.Many2one(
         'beast.proc.request', string='Purchase Request',
         related='tender_id.pr_id', store=True, index=True, readonly=True)
+    # Reviewer context (live finding): the package the reviewer judges,
+    # visible ON the evaluation — the PR link, its scope statement and
+    # the sealed requested lines.
+    pr_description = fields.Text(
+        related='pr_id.description', string='Requested Scope (PR)',
+        readonly=True)
+    pr_event_id = fields.Many2one(
+        related='pr_id.event_id', string='Event', readonly=True)
+    rfp_line_ids = fields.One2many(
+        related='tender_id.rfp_parent_line_ids',
+        string='Requested Lines (sealed)', readonly=True)
     applied_template_id = fields.Many2one(
         'beast.evaluation.template', string='Tender Template',
         help="The tender configuration template (committees / weights / "
@@ -649,6 +660,18 @@ class BeastEvaluation(models.Model):
                      '(committees/criteria regenerated).')
             % (self.applied_template_id.display_name, self.env.user.name))
         return True
+
+    def action_open_my_scoring(self):
+        """The reviewer's scoring worklist, scoped to THIS evaluation."""
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('My Scoring — %s') % self.display_name,
+            'res_model': 'beast.evaluation.scoring.session',
+            'view_mode': 'form',
+            'target': 'new',
+            'context': {'beast_scoring_evaluation_id': self.id},
+        }
 
     def _auto_generate_assignments(self):
         """Default scoring composition (runs only when NO manual

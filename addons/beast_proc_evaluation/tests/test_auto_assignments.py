@@ -142,3 +142,16 @@ class TestScoringSession(AutoAssignFixture):
         session2 = Session.create({})
         self.assertEqual(session2.line_ids.mapped('criterion_id.name'),
                          ['T2'])
+
+    def test_scoped_launch_from_evaluation(self):
+        """The evaluation form's My Scoring button scopes the session
+        to that evaluation."""
+        action = self.evaluation.with_user(
+            self.users['t_vote']).action_open_my_scoring()
+        session = self.env['beast.evaluation.scoring.session'] \
+            .with_user(self.users['t_vote']) \
+            .with_context(**action['context']).create({})
+        self.assertEqual(len(session.line_ids), 2)
+        self.assertTrue(all(
+            line.assignment_id.evaluation_id == self.evaluation
+            for line in session.line_ids))

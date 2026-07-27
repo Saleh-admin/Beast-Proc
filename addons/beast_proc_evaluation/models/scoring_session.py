@@ -28,10 +28,15 @@ class BeastScoringSession(models.TransientModel):
         if 'line_ids' not in fields_list:
             return res
         Score = self.env['beast.evaluation.score'].sudo()
+        domain = [('evaluator_id', '=', self.env.uid),
+                  ('evaluation_id.state', 'in',
+                   ('in_progress', 'moderation'))]
+        # scoped launch from an evaluation form's My Scoring button
+        scoped = self.env.context.get('beast_scoring_evaluation_id')
+        if scoped:
+            domain.append(('evaluation_id', '=', scoped))
         assignments = self.env['beast.evaluation.assignment'].sudo() \
-            .search([('evaluator_id', '=', self.env.uid),
-                     ('evaluation_id.state', 'in',
-                      ('in_progress', 'moderation'))])
+            .search(domain)
         lines = []
         for assignment in assignments:
             evaluation = assignment.evaluation_id

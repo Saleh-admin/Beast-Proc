@@ -56,6 +56,11 @@
         <field name="arch" type="xml">
             <form string="Evaluation">
                 <header>
+                    <button name="action_open_my_scoring" type="object"
+                            string="My Scoring" class="btn-primary"
+                            groups="beast_proc_core.group_role_technical_evaluator,beast_proc_core.group_role_commercial_evaluator,beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': [('state', 'not in', ('in_progress', 'moderation'))]}"
+                            help="Your pending scoring slots on THIS evaluation — type score + reason and record."/>
                     <button name="action_confirm_template" type="object"
                             string="Confirm Template" class="btn-primary"
                             groups="beast_proc_core.group_role_buyer,beast_proc_core.group_role_tender_admin"
@@ -170,6 +175,34 @@
                         </group>
                     </group>
                     <notebook>
+                        <page string="Requested Scope (PR)" name="requested_scope">
+                            <group>
+                                <group>
+                                    <field name="pr_id" readonly="1"/>
+                                    <field name="pr_event_id" readonly="1"/>
+                                </group>
+                                <group>
+                                    <field name="pr_description" readonly="1"
+                                           placeholder="(no scope statement on the PR)"/>
+                                </group>
+                            </group>
+                            <separator string="Requested lines (sealed at release — what the bids answer)"/>
+                            <field name="rfp_line_ids" readonly="1">
+                                <tree>
+                                    <field name="name"/>
+                                    <field name="catalogue_item_id"/>
+                                    <field name="spend_pool_id"/>
+                                    <field name="quantity"/>
+                                    <field name="uom_id"/>
+                                </tree>
+                            </field>
+                            <div class="text-muted">
+                                Open the Purchase Request above for the full
+                                package (scope documents, justification,
+                                budget context). Documents attached to this
+                                evaluation are behind the Documents button.
+                            </div>
+                        </page>
                         <page string="Command Centre" name="command_centre">
                             <field name="dashboard_html" nolabel="1"
                                    widget="html" readonly="1"/>
