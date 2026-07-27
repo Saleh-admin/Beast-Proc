@@ -18,3 +18,4 @@ from . import test_commercial_scorer
 from . import test_external_reviewer
 from . import test_reviewer_portal_atomicity
 from . import test_policy_reseed
+from . import test_auto_assignments

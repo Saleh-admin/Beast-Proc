@@ -32,6 +32,7 @@ from odoo.exceptions import ValidationError
 from odoo.tools import html_escape
 
 from .common import assert_group
+from .committee import VOTING_ROLES
 
 EVALUATION_STATES = [
     ('not_started', 'Not Started'),
@@ -649,6 +650,38 @@ class BeastEvaluation(models.Model):
             % (self.applied_template_id.display_name, self.env.user.name))
         return True
 
+    def _auto_generate_assignments(self):
+        """Default scoring composition (runs only when NO manual
+        assignment exists — a manual composition always wins): every
+        VOTING member (chair + voting) of each committee scores every
+        criterion of that committee's kind for every bidder. Each
+        reviewer gets a say; the engine then averages the effective
+        scores per criterion, weights them per criterion, and combines
+        the committees through the configured technical/commercial
+        split. Auto-scored price criteria (is_price) take no
+        assignment."""
+        Assignment = self.env['beast.evaluation.assignment'].sudo()
+        created = self.env['beast.evaluation.assignment'].sudo().browse()
+        for rec in self:
+            if rec.assignment_ids:
+                continue
+            for committee in (rec.committee_ids or rec.committee_id):
+                kind = 'commercial' if 'commercial' in (
+                    committee.committee_type or committee.name or ''
+                ).strip().lower() else 'technical'
+                members = committee.member_ids.filtered(
+                    lambda m: m.active and m.role in VOTING_ROLES)
+                criteria = rec.tender_id.criteria_ids.filtered(
+                    lambda c: c.kind == kind and not c.is_price)
+                for criterion in criteria:
+                    for member in members:
+                        created |= Assignment.create({
+                            'evaluation_id': rec.id,
+                            'evaluator_id': member.user_id.id,
+                            'criterion_id': criterion.id,
+                        })
+        return created
+
     def action_start(self):
         """Start the evaluation: submissions closed, committee CONSTITUTED
         (quorum + COI before access — protected invariant). Advances the
@@ -683,6 +716,9 @@ class BeastEvaluation(models.Model):
                     _('Constitute the committee (single chair, single '
                       'secretary, quorum met, every COI declared).'),
                     _('Committee Chairperson'))
+            # default composition: every voting member of each committee
+            # scores their committee's criteria (manual assignments win)
+            rec._auto_generate_assignments()
             rec.tender_id.action_start_evaluation()
             rec.write({'state': 'in_progress'})
             rec.beast_audit(
