@@ -58,15 +58,35 @@ class BeastWorkflowRoute(models.Model):
     @api.model
     def resolve_for(self, context_type=None, department=None, company=None):
         """Closest-matching route: department+context beats context-only
-        beats the general default. Returns a single route or empty."""
+        beats the general default. Returns a single route or empty.
+
+        CONFIG-FIRST (user-caught 2026-07-27): a route whose workflow
+        code has NO ACTIVE definition is SKIPPED (logged) instead of
+        winning the match and hard-failing submission — retiring a
+        workflow definition then falls through to the next applicable
+        route (e.g. an any-context BEAST.PR route), exactly as the
+        configuration reads."""
+        import logging
+        logger = logging.getLogger(__name__)
         company = company or self.env.company
         domain = ['|', ('company_id', '=', False),
                   ('company_id', '=', company.id)]
+        active_codes = set(
+            self.env['beast.workflow.definition'].sudo().search(
+                [('active', '=', True)]).mapped('code'))
         best, best_score = self.browse(), -1
         for route in self.search(domain):
             if route.department_id and route.department_id != department:
                 continue
             if route.context_type and route.context_type != context_type:
+                continue
+            if route.workflow_code \
+                    and route.workflow_code not in active_codes:
+                logger.warning(
+                    'beast.workflow.route %r skipped: its workflow '
+                    'definition %r is not active (retired?) — the next '
+                    'applicable route/default applies.',
+                    route.name, route.workflow_code)
                 continue
             score = (2 if route.department_id else 0) \
                 + (1 if route.context_type else 0)

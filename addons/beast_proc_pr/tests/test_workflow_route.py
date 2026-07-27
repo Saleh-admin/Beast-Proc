@@ -31,6 +31,32 @@ class TestWorkflowRoute(TransactionCase):
         self.assertEqual(
             self.Route.resolve_for('corporate', self.other_dept), general)
 
+    def test_dead_definition_route_falls_through(self):
+        """User-caught 2026-07-27: retiring a workflow definition must
+        not brick submission through a route that still points at it —
+        the dead-target route is SKIPPED and the next applicable route
+        (the any-context live one) applies, exactly as configured."""
+        # dept+context scoping out-scores any persisted any/any routes
+        dead = self.Route.create({
+            'name': 'Dead target', 'sequence': 1,
+            'context_type': 'event', 'department_id': self.dept.id,
+            'workflow_code': 'BEAST.PR-RETIRED-X'})
+        live = self.Route.create({
+            'name': 'Same-scope live', 'sequence': 50,
+            'context_type': 'event', 'department_id': self.dept.id,
+            'workflow_code': 'BEAST.PR'})
+        resolved = self.Route.resolve_for('event', self.dept)
+        self.assertEqual(resolved, live)
+        route, code = self.env['beast.proc.request'].create(
+            {'context_type': 'event',
+             'department_id': self.dept.id})._resolved_workflow_code()
+        self.assertEqual(code, 'BEAST.PR')
+        # this scope entirely dead → resolution never returns a
+        # dead-target route (falls through to broader config/default)
+        live.write({'workflow_code': 'BEAST.PR-RETIRED-Y'})
+        resolved = self.Route.resolve_for('event', self.dept)
+        self.assertNotIn(resolved, dead + live)
+
     def test_no_route_returns_empty_and_pr_uses_default(self):
         # no routes configured for this exotic combo → empty → BEAST.PR
         empty = self.Route.resolve_for('corporate', self.other_dept)
