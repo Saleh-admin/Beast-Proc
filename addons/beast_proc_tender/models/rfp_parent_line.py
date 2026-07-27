@@ -44,6 +44,12 @@ class BeastRfpParentLine(models.Model):
              "never change it.")
     quantity = fields.Float(readonly=True)
     uom_id = fields.Many2one('uom.uom', readonly=True)
+    catalogue_item_id = fields.Many2one(
+        related='pr_line_id.catalogue_item_id', readonly=True,
+        string='Catalogue Item',
+        help="The requester's cart identity: the governed catalogue "
+             "item when one was picked; empty = a free-text line "
+             "classified by spend pool only (provisional).")
 
     _sql_constraints = [
         ('pr_line_per_tender_unique', 'unique (tender_id, pr_line_id)',

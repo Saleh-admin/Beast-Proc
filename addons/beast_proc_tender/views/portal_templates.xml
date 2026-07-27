@@ -490,7 +490,18 @@
                     <tbody>
                         <tr t-foreach="parents" t-as="parent">
                             <t t-set="line" t-value="lines_by_parent.get(parent.id)"/>
-                            <td><t t-esc="parent.name"/></td>
+                            <td>
+                                <t t-esc="parent.name"/>
+                                <div class="text-muted small">
+                                    <t t-if="parent.catalogue_item_id">
+                                        <t t-esc="parent.catalogue_item_id.code"/> —
+                                        <t t-esc="parent.catalogue_item_id.name"/>
+                                    </t>
+                                    <t t-if="not parent.catalogue_item_id">
+                                        free text — provisional
+                                    </t>
+                                </div>
+                            </td>
                             <td class="text-muted small">
                                 <t t-if="parent.spend_pool_id"
                                    t-esc="parent.spend_pool_id.display_name"/>

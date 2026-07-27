@@ -146,10 +146,14 @@ class TestTenderPortal(HttpCase):
         for row in sheet.iter_rows():
             key = row[0].value
             if key == 'P:%d' % parent.id:
-                row[4].value = answer
-                row[5].value = 2
-                row[6].value = 3
-                row[7].value = unit
+                # the cart identity: the requester's catalogue item is
+                # sealed onto the requested line
+                self.assertIn(parent.catalogue_item_id.name,
+                              str(row[2].value))
+                row[5].value = answer
+                row[6].value = 2
+                row[7].value = 3
+                row[8].value = unit
             elif key == 'NEW' and new_row is None:
                 new_row = row
         new_row[1].value = 'Anti-static floor treatment'

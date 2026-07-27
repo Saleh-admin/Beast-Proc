@@ -144,7 +144,8 @@ class BeastVendorInvitationWorkbook(models.Model):
                                            else _('Unclassified')), f_title)
             sheet.set_column(0, 0, 12, None, {'hidden': True})
             sheet.set_column(1, 1, 45)
-            sheet.set_column(2, 9, 16)
+            sheet.set_column(2, 2, 32)
+            sheet.set_column(3, 9, 16)
             row = 2
             sheet.write(row, 0, _('REQUESTED'), f_section)
             sheet.merge_range(row, 1, row, 9, _(
@@ -153,6 +154,7 @@ class BeastVendorInvitationWorkbook(models.Model):
             row += 1
             for col, header in enumerate((
                     'Key', _('Requested Item (sealed)'),
+                    _('Catalogue Item (sealed)'),
                     _('Requested Qty'), _('UoM'), _('Answer'),
                     _('Qty'), _('Days'), _('Unit Price (SAR)'),
                     _('Notes'))):
@@ -160,15 +162,21 @@ class BeastVendorInvitationWorkbook(models.Model):
             first = row + 1
             for parent in parents:
                 row += 1
+                item = parent.catalogue_item_id
                 sheet.write(row, 0, 'P:%d' % parent.id)
                 sheet.write(row, 1, parent.name, f_sealed)
-                sheet.write(row, 2, parent.quantity, f_sealed)
-                sheet.write(row, 3, parent.uom_id.name or '', f_sealed)
-                for col in range(4, 9):
+                sheet.write(row, 2,
+                            '%s — %s' % (item.code, item.name) if item
+                            else _('(free text — provisional)'), f_sealed)
+                sheet.write(row, 3, parent.quantity, f_sealed)
+                sheet.write(row, 4, parent.uom_id.name
+                            or (item.uom_id.name if item else '') or '',
+                            f_sealed)
+                for col in range(5, 10):
                     sheet.write_blank(row, col, None, f_input)
             if parents:
-                validate_list(sheet, first, row, 4, config['statuses'])
-                for col in (5, 6, 7):
+                validate_list(sheet, first, row, 5, config['statuses'])
+                for col in (6, 7, 8):
                     validate_number(sheet, first, row, col)
             row += 2
             sheet.write(row, 0, _('PROPOSED'), f_section)
@@ -265,7 +273,7 @@ class BeastVendorInvitationWorkbook(models.Model):
                         errors.append(_('%s: unknown requested line key '
                                         '%s.') % (where, key))
                         continue
-                    label = str(cell(row, 4) or '').strip()
+                    label = str(cell(row, 5) or '').strip()
                     if not label:
                         continue  # unanswered — surfaced as required action
                     status = rev_status.get(label.lower())
@@ -276,10 +284,10 @@ class BeastVendorInvitationWorkbook(models.Model):
                                                  ', '.join(
                                                      config['statuses'])))
                         continue
-                    qty, qty_ok = number(cell(row, 5),
+                    qty, qty_ok = number(cell(row, 6),
                                          parent.quantity or 0.0)
-                    days, days_ok = number(cell(row, 6), 1.0)
-                    unit, unit_ok = number(cell(row, 7))
+                    days, days_ok = number(cell(row, 7), 1.0)
+                    unit, unit_ok = number(cell(row, 8))
                     if not (qty_ok and days_ok and unit_ok):
                         errors.append(_('%s: Qty, Days and Unit Price '
                                         'must be non-negative numbers.')
