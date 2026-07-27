@@ -5,6 +5,7 @@ from . import committee
 from . import committee_template
 from . import evaluation
 from . import evaluation_score
+from . import scoring_session
 from . import ranking
 from . import committee_vote
 from . import closure_pack

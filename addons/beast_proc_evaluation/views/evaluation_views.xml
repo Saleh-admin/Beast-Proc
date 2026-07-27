@@ -713,10 +713,59 @@
     </record>
 
     <!-- ============================================================
+         My Scoring — the evaluator's pre-built worklist
+         ============================================================ -->
+    <record id="view_beast_scoring_session_form" model="ir.ui.view">
+        <field name="name">beast.evaluation.scoring.session.form</field>
+        <field name="model">beast.evaluation.scoring.session</field>
+        <field name="arch" type="xml">
+            <form string="My Scoring">
+                <div class="alert alert-info" role="alert">
+                    One line per pending assignment × bidder. Type the score
+                    (0–100) and the mandatory reason — lines without a reason
+                    stay pending. Recorded scores are immutable; changes come
+                    only through moderation.
+                </div>
+                <field name="line_ids" nolabel="1">
+                    <tree editable="bottom" create="false" delete="false">
+                        <field name="tender_ref"/>
+                        <field name="bidder_name"/>
+                        <field name="criterion_id" options="{'no_open': True}"/>
+                        <field name="criterion_kind"/>
+                        <field name="criterion_weight"/>
+                        <field name="score"/>
+                        <field name="reason"/>
+                        <field name="evidence_ref" optional="show"/>
+                        <field name="is_disqualifying" optional="show"/>
+                        <field name="assignment_id" invisible="1"/>
+                        <field name="invitation_id" invisible="1"/>
+                    </tree>
+                </field>
+                <footer>
+                    <button name="action_submit_scores" type="object"
+                            string="Record Scores" class="btn-primary"/>
+                    <button special="cancel" string="Close"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_beast_my_scoring" model="ir.actions.act_window">
+        <field name="name">My Scoring</field>
+        <field name="res_model">beast.evaluation.scoring.session</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- ============================================================
          Menus
          ============================================================ -->
     <menuitem id="menu_beast_evaluation" name="Evaluation"
               parent="beast_proc_core.menu_beast_root" sequence="50"/>
+    <menuitem id="menu_beast_my_scoring" name="My Scoring"
+              parent="menu_beast_evaluation" action="action_beast_my_scoring"
+              sequence="5"
+              groups="beast_proc_core.group_role_technical_evaluator,beast_proc_core.group_role_commercial_evaluator,beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"/>
     <menuitem id="menu_beast_evaluation_center" name="Evaluation Center"
               parent="menu_beast_evaluation" action="action_zeval01"
               sequence="10"/>

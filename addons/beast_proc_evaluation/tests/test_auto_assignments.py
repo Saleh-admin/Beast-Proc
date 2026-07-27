@@ -6,8 +6,7 @@ excluded). Manual assignments always win — auto never adds on top."""
 from odoo.tests.common import TransactionCase, tagged
 
 
-@tagged('post_install', '-at_install', 'beast_proc')
-class TestAutoAssignments(TransactionCase):
+class AutoAssignFixture(TransactionCase):
 
     def setUp(self):
         super().setUp()
@@ -63,6 +62,9 @@ class TestAutoAssignments(TransactionCase):
              'user_id': self.users['c_vote'].id, 'role': 'voting'},
         ])
 
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestAutoAssignments(AutoAssignFixture):
+
     def test_every_voting_member_scores_their_committee_kind(self):
         created = self.evaluation._auto_generate_assignments()
         # technical: 2 voting members x 2 criteria; commercial: 2 voting
@@ -90,3 +92,53 @@ class TestAutoAssignments(TransactionCase):
         created = self.evaluation._auto_generate_assignments()
         self.assertFalse(created, 'a manual composition suppresses auto')
         self.assertEqual(len(self.evaluation.assignment_ids), 1)
+
+
+@tagged('post_install', '-at_install', 'beast_proc')
+class TestScoringSession(AutoAssignFixture):
+    """My Scoring: the evaluator's pre-built worklist — type score +
+    reason, submit; the immutable score rows are created as the acting
+    user so every model guard applies."""
+
+    def setUp(self):
+        super().setUp()
+        env = self.env
+        self.users['t_vote'].sudo().write({'groups_id': [
+            (4, env.ref('beast_proc_core.group_beast_user').id),
+            (4, env.ref(
+                'beast_proc_core.group_role_technical_evaluator').id)]})
+        partner = env['res.partner'].sudo().create({'name': 'MS Vendor'})
+        profile = env['beast.vendor.profile'].sudo().create(
+            {'partner_id': partner.id})
+        profile.sudo().write({'qualification_status': 'qualified'})
+        self.invitation = env['beast.vendor.invitation'].sudo().create({
+            'tender_id': self.tender.id,
+            'vendor_profile_id': profile.id})
+        submission = env['beast.bid.submission'].sudo().create({
+            'invitation_id': self.invitation.id,
+            'envelope': 'technical'})
+        submission.sudo().write({'state': 'sealed'})
+        self.evaluation._auto_generate_assignments()
+        self.evaluation.sudo().write({'state': 'in_progress'})
+
+    def test_session_prebuilds_and_records(self):
+        Session = self.env['beast.evaluation.scoring.session'] \
+            .with_user(self.users['t_vote'])
+        session = Session.create({})
+        # t_vote holds 2 technical assignments x 1 eligible bidder
+        self.assertEqual(len(session.line_ids), 2)
+        self.assertEqual(set(session.line_ids.mapped(
+            'criterion_id.name')), {'T1', 'T2'})
+        line = session.line_ids.filtered(
+            lambda l: l.criterion_id.name == 'T1')
+        line.write({'score': 85.0, 'reason': 'Solid track record.'})
+        session.action_submit_scores()
+        score = self.env['beast.evaluation.score'].sudo().search([
+            ('evaluation_id', '=', self.evaluation.id)])
+        self.assertEqual(len(score), 1, 'only the filled line records')
+        self.assertEqual(score.evaluator_id, self.users['t_vote'])
+        self.assertEqual(score.score, 85.0)
+        # the recorded slot drops out of the next session
+        session2 = Session.create({})
+        self.assertEqual(session2.line_ids.mapped('criterion_id.name'),
+                         ['T2'])
