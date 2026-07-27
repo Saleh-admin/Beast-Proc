@@ -992,7 +992,14 @@ class TestPrSubmission(TransactionCase):
         self.assertIn(approver.name, html)
         # uncovered stages surface as configuration warnings, not errors
         self.assertIn('no matrix row', html)
+        # the chain panel STAYS on the submitted request — the requester
+        # follows their approvers to the decision (live finding)
         pr.action_submit()
+        self.assertTrue(pr.doa_preview_html)
+        self.assertIn('Approval chain', pr.doa_preview_html)
+        # ... and disappears once the approval flow is over
+        pr.sudo().write({'state': 'sourcing'})
+        pr.invalidate_cache()
         self.assertFalse(pr.doa_preview_html)
 
     # ------------------------------------------------------------------

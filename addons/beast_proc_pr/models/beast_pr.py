@@ -1000,15 +1000,44 @@ class BeastProcRequest(models.Model):
         compute='_compute_doa_preview', sanitize=False,
         string='Approval Chain Preview')
 
+    #: states in which the chain panel stays live ON the PR — the
+    #: requester follows their approvers from draft to decision
+    DOA_PREVIEW_STATES = ('draft', 'returned', 'submitted',
+                          'business_review', 'budget_check',
+                          'doa_approval')
+
     @api.depends('amount_total', 'context_type', 'org_unit_ref',
                  'department_id', 'state', 'line_ids.price_estimate',
                  'line_ids.quantity')
     def _compute_doa_preview(self):
         for rec in self:
-            if rec.state not in ('draft', 'returned'):
+            if rec.state not in rec.DOA_PREVIEW_STATES:
                 rec.doa_preview_html = False
                 continue
             rec.doa_preview_html = rec._render_doa_preview()
+
+    def _doa_live_items(self, code, label, by_stage):
+        """The SPAWNED stage rendered from its real approval request(s):
+        per-approver progress marks instead of the matrix preview."""
+        from odoo.tools import html_escape as esc
+        requests = by_stage.get(code)
+        if not requests:
+            return []
+        marks = {'approved': '✓', 'refused': '✗', 'pending': '⏳',
+                 'new': '⏳'}
+        items = []
+        for req in requests:
+            req = req.sudo()
+            parts = ', '.join(
+                '%s %s' % (marks.get(a.status, '·'),
+                           esc(a.user_id.name or ''))
+                for a in req.approver_ids)
+            status = dict(req._fields['request_status'].selection).get(
+                req.request_status, req.request_status)
+            items.append('<li><b>%s</b> — %s: %s</li>'
+                         % (esc(label), esc(status),
+                            parts or esc(_('(no approver line)'))))
+        return items
 
     def _render_doa_preview(self):
         self.ensure_one()
@@ -1018,9 +1047,22 @@ class BeastProcRequest(models.Model):
             return False
         Matrix = self.env['beast.approval.matrix'].sudo()
         amount = self.amount_total or 0.0
+        # live progress once the flow runs: spawned requests per stage
+        instance = self._instance()
+        by_stage = {}
+        if instance:
+            for req in instance.sudo().approval_request_ids:
+                by_stage.setdefault(req.beast_stage_code, []).append(req)
+        upcoming = _('upcoming — ') if by_stage else ''
         items = []
         for stage in workflow.stage_ids.filtered('is_approval').sorted(
                 'sequence'):
+            live = self._doa_live_items(stage.code, stage.name, by_stage)
+            if live:
+                items.extend(live)
+                items.extend(self._doa_band_preview_items(
+                    stage, Matrix, amount, by_stage=by_stage))
+                continue
             # THE same resolution the real request uses (Track C6):
             # record-sourced dimensions, record-bound approvers, requester
             # SoD — the preview can no longer drift from request time.
@@ -1046,14 +1088,18 @@ class BeastProcRequest(models.Model):
             }.get(effective_mode, _('single — any listed approver'))
             who = ', '.join(users.mapped('name')) \
                 or self._doa_preview_deadlock_label(Matrix)
-            items.append('<li><b>%s</b> — %s: %s</li>'
-                         % (stage.name, mode_label, who))
-            items.extend(self._doa_band_preview_items(stage, Matrix, amount))
+            items.append('<li><b>%s</b> — %s%s: %s</li>'
+                         % (stage.name, upcoming, mode_label, who))
+            items.extend(self._doa_band_preview_items(
+                stage, Matrix, amount, by_stage=by_stage))
+        header = (_('This total (%.2f SAR) triggers:')
+                  if self.state in ('draft', 'returned')
+                  else _('Approval chain (%.2f SAR) — ✓ approved, '
+                         '⏳ pending, · waiting:')) % amount
         return (
             '<div class="o_beast_doa_preview"><b>%s</b>'
             '<ul class="list-unstyled mb-0">%s</ul></div>'
-            % (_('This total (%.2f SAR) triggers:') % amount,
-               ''.join(items)))
+            % (header, ''.join(items)))
 
     def _doa_preview_deadlock_label(self, Matrix):
         """Preview text for a band whose resolved set is empty (SoD:
@@ -1069,7 +1115,8 @@ class BeastProcRequest(models.Model):
                  'is you (SoD) and the escalation pools are empty: '
                  'configure an independent approver')
 
-    def _doa_band_preview_items(self, stage, Matrix, amount):
+    def _doa_band_preview_items(self, stage, Matrix, amount,
+                                by_stage=None):
         """S3: DoA is a follow-on APPROVAL after the anchor stage, not a
         stage — the preview still shows its resolved authority (and any
         standing delegation basis) right after the anchor entry."""
@@ -1080,6 +1127,11 @@ class BeastProcRequest(models.Model):
             'beast_approvals.doa_band_code', 'doa_approval')
         if not band_code or stage.code != anchor:
             return []
+        live = self._doa_live_items(
+            band_code, _('DoA Authority (follow-on approval)'),
+            by_stage or {})
+        if live:
+            return live
         try:
             rows, effective_mode, users = Matrix.resolve_effective_chain(
                 band_code, amount, record=self)
