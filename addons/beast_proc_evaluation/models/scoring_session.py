@@ -96,11 +96,15 @@ class BeastScoringSessionLine(models.TransientModel):
     session_id = fields.Many2one(
         'beast.evaluation.scoring.session', required=True,
         ondelete='cascade')
+    # NB: NOT model-readonly — the web client strips readonly fields
+    # from the save payload, which would drop the prefilled assignment
+    # (live finding). Tampering is harmless: the score model's APR-001
+    # guard rejects any assignment not belonging to the acting user.
     assignment_id = fields.Many2one(
-        'beast.evaluation.assignment', required=True, readonly=True,
+        'beast.evaluation.assignment', required=True,
         ondelete='cascade')
     invitation_id = fields.Many2one(
-        'beast.vendor.invitation', required=True, readonly=True,
+        'beast.vendor.invitation', required=True,
         ondelete='cascade')
     tender_ref = fields.Char(
         related='assignment_id.evaluation_id.tender_id.reference',
