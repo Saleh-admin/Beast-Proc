@@ -95,6 +95,7 @@
     <record id="beast_proc_evaluation.menu_beast_evaluation" model="ir.ui.menu">
         <field name="groups_id" eval="[(6, 0, [
             ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_bid_opener'),
             ref('beast_proc_core.group_role_technical_evaluator'),
             ref('beast_proc_core.group_role_commercial_evaluator'),
             ref('beast_proc_core.group_role_committee_chair'),
@@ -106,6 +107,7 @@
     <record id="beast_proc_evaluation.menu_beast_evaluation_center" model="ir.ui.menu">
         <field name="groups_id" eval="[(6, 0, [
             ref('beast_proc_core.group_role_tender_admin'),
+            ref('beast_proc_core.group_role_bid_opener'),
             ref('beast_proc_core.group_role_technical_evaluator'),
             ref('beast_proc_core.group_role_commercial_evaluator'),
             ref('beast_proc_core.group_role_committee_chair'),
