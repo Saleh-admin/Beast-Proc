@@ -76,6 +76,10 @@ class BeastBuyWizard(models.TransientModel):
     preview_playbook = fields.Text(readonly=True)
     preview_coverage = fields.Char(readonly=True)
     preview_notes = fields.Text(readonly=True)
+    preview_html = fields.Html(
+        readonly=True, sanitize=False,
+        help="The rendered review page — one structured summary instead "
+             "of raw text blobs (live finding).")
 
     @api.model
     def default_get(self, fields_list):
@@ -216,6 +220,146 @@ class BeastBuyWizard(models.TransientModel):
                 'business approval.')
         self.preview_coverage = self._coverage_hint()
         self.preview_notes = self._notes_hint()
+        self.preview_html = self._render_review_html()
+
+    def _render_review_html(self):
+        """The review step as ONE structured page: context recap, a real
+        lines table with badges and totals, what-happens-next and the
+        supplier recap — instead of pipe-separated text blobs."""
+        self.ensure_one()
+        from odoo.tools import html_escape as esc
+
+        def badge(label, bg, fg):
+            return ('<span style="display:inline-block;padding:1px 8px;'
+                    'border-radius:10px;font-size:11px;font-weight:600;'
+                    'background:%s;color:%s;white-space:nowrap;">%s</span>'
+                    % (bg, fg, esc(label)))
+
+        def ok(label):
+            return badge(label, '#d4edda', '#155724')
+
+        def warn(label):
+            return badge(label, '#fff3cd', '#856404')
+
+        def card(title, body):
+            return ('<div style="flex:1;min-width:280px;border:1px solid '
+                    '#e4e7ec;border-radius:8px;padding:12px 14px;">'
+                    '<div style="font-weight:700;margin-bottom:6px;">%s'
+                    '</div>%s</div>' % (esc(title), body))
+
+        choice_labels = dict(ENTRY_CHOICES)
+        context_rows = [
+            (_('Kind of need'),
+             esc(choice_labels.get(self.entry_choice, self.entry_choice))),
+            (_('Needed by'), esc(str(self.need_date or '—'))),
+        ]
+        if self.event_id:
+            context_rows.append((_('Event'),
+                                 esc(self.event_id.display_name)))
+        if self.delivery_location:
+            context_rows.append((_('Delivery location'),
+                                 esc(self.delivery_location)))
+        context_html = ''.join(
+            '<div style="display:flex;justify-content:space-between;'
+            'gap:12px;padding:2px 0;"><span class="text-muted">%s</span>'
+            '<span style="text-align:right;">%s</span></div>'
+            % (esc(k), v) for k, v in context_rows)
+        context_html += (
+            '<div style="margin-top:8px;border-left:3px solid #adb5bd;'
+            'padding-left:10px;font-style:italic;">%s</div>'
+            % esc(self.justification or ''))
+
+        flags = []
+        if self.supplier_helped_define:
+            flags.append(warn(_('supplier helped define')))
+        if self.single_capable:
+            flags.append(warn(_('single-source claim')))
+        if self.recurring_need:
+            flags.append(badge(_('recurring need'), '#e2e3e5', '#41464b'))
+        if self.subcontracting_expected:
+            flags.append(warn(_('subcontracting expected')))
+        supplier_bits = ''
+        if self.supplier_rec_ids:
+            supplier_bits += '<ul style="margin:0 0 6px 18px;">%s</ul>' % ''.join(
+                '<li>%s%s</li>' % (
+                    esc(rec.display_label()),
+                    '' if rec.vendor_profile_id
+                    else ' %s' % warn(_('new — add-vendor routed')))
+                for rec in self.supplier_rec_ids)
+        if flags:
+            supplier_bits += ('<div style="display:flex;gap:6px;'
+                              'flex-wrap:wrap;">%s</div>'
+                              % ''.join(flags))
+        if not supplier_bits:
+            supplier_bits = ('<span class="text-muted">%s</span>'
+                             % esc(_('None stated — Procurement selects '
+                                     'through the standard route.')))
+
+        line_rows, total = '', 0.0
+        for index, line in enumerate(self.line_ids, start=1):
+            pool = line.effective_pool()
+            gl = pool and pool.top_domain().effective_gl_account()
+            source = (ok(_('catalogue %s') % line.catalogue_item_id.code)
+                      if line.catalogue_item_id
+                      else warn(_('to catalogue')))
+            total += line.price_estimate or 0.0
+            line_rows += (
+                '<tr><td class="text-right">%d</td>'
+                '<td><b>%s</b></td><td>%s</td><td>%s</td><td>%s</td>'
+                '<td class="text-right">%g%s</td>'
+                '<td class="text-right">%s</td></tr>'
+                % (index,
+                   esc(line.description
+                       or line.catalogue_item_id.name or ''),
+                   source,
+                   esc(pool and pool.complete_name
+                       or _('Unclassified — Procurement classifies it '
+                            'with you')),
+                   esc(gl and '%s %s' % (gl.code, gl.name)
+                       or _('Financial coding completed by Finance')),
+                   line.quantity or 0.0,
+                   esc(' %s' % line.uom_id.name if line.uom_id else ''),
+                   ('%.2f' % line.price_estimate)
+                   if line.price_estimate else
+                   '<span class="text-muted">—</span>'))
+        currency = self.currency_id.symbol or self.currency_id.name or ''
+        lines_html = (
+            '<table class="table table-sm" style="margin-bottom:6px;">'
+            '<thead><tr><th class="text-right">#</th><th>%s</th><th>%s'
+            '</th><th>%s</th><th>%s</th><th class="text-right">%s</th>'
+            '<th class="text-right">%s</th></tr></thead><tbody>%s'
+            '</tbody><tfoot><tr><td colspan="6" class="text-right">'
+            '<b>%s</b></td><td class="text-right"><b>%.2f %s</b></td>'
+            '</tr></tfoot></table>'
+            % (esc(_('What is needed')), esc(_('Source')),
+               esc(_('Spend classification')),
+               esc(_('Financial coding')), esc(_('Qty')),
+               esc(_('Estimate')), line_rows,
+               esc(_('Total estimate')), total, esc(currency)))
+
+        next_items = []
+        if self.preview_playbook:
+            next_items += [p.strip()
+                           for p in self.preview_playbook.split(';')
+                           if p.strip()]
+        if self.preview_coverage:
+            next_items.append(self.preview_coverage)
+        if self.preview_notes:
+            next_items += [n.strip()
+                           for n in self.preview_notes.split('\n')
+                           if n.strip()]
+        next_html = '<ul style="margin:0 0 0 18px;">%s</ul>' % ''.join(
+            '<li>%s</li>' % esc(item) for item in next_items)
+
+        return (
+            '<div style="display:flex;gap:14px;flex-wrap:wrap;'
+            'margin-bottom:14px;">%s%s</div>'
+            '<h4>%s</h4>%s'
+            '<h4 style="margin-top:10px;">%s</h4>%s'
+            % (card(_('Request summary'), context_html),
+               card(_('Suppliers you recommended'), supplier_bits),
+               esc(_('Your lines')), lines_html,
+               esc(_('What happens next')), next_html))
 
     def _coverage_hint(self):
         self.ensure_one()

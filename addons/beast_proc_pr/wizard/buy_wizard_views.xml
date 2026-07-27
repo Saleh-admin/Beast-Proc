@@ -221,18 +221,15 @@
                             never bypass the recommended method.</div>
                     </group>
                 </group>
-                <group attrs="{'invisible': [('step', '!=', 'review')]}">
-                    <group string="Your lines" colspan="2">
-                        <field name="preview_lines" nolabel="1" readonly="1"/>
-                    </group>
-                    <group string="What happens next" colspan="2">
-                        <field name="preview_playbook" nolabel="1" readonly="1"/>
-                        <field name="preview_coverage" string="Frameworks"
-                               attrs="{'invisible': [('preview_coverage', '=', False)]}"/>
-                        <field name="preview_notes" nolabel="1" readonly="1"
-                               attrs="{'invisible': [('preview_notes', '=', False)]}"/>
-                    </group>
-                </group>
+                <div attrs="{'invisible': [('step', '!=', 'review')]}">
+                    <div class="alert alert-info" role="status"
+                         style="margin-bottom:10px;">
+                        Review what will be created. Nothing is submitted
+                        yet — "Create Request" makes your DRAFT request;
+                        you submit it for approval from there.
+                    </div>
+                    <field name="preview_html" nolabel="1" readonly="1"/>
+                </div>
             </form>
         </field>
     </record>
