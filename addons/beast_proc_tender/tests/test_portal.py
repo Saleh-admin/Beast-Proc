@@ -132,36 +132,95 @@ class TestTenderPortal(HttpCase):
         self.assertIn('Submit your sealed bid', response.text)
         self.assertIn('RFP line', response.text)
 
-    def test_pricing_page_roundtrip(self):
-        """The vendor prices a sealed RFP parent line from the portal;
-        the sub-item lands with its explicit pricing status."""
-        self.invitation.sudo().action_acknowledge()
-        self.authenticate('beast_portal_bidder', self.password)
-        url = '/vendor/beast/invitation/%s/pricing' % self.invitation.id
-        page = self.url_open(url)
-        self.assertEqual(page.status_code, 200)
-        self.assertIn('Portal smoke line', page.text)
+    def _filled_workbook(self, answer='Priced', unit=150.0):
+        """Export the workbook, fill one requested line + one proposal
+        with openpyxl, return the bytes."""
+        import io
+        import openpyxl
         parent = self.tender.rfp_parent_line_ids[0]
-        import re
-        csrf = re.search(
-            r'name="csrf_token"\s+value="([^"]+)"', page.text).group(1)
-        response = self.url_open(url, data={
-            'csrf_token': csrf,
-            'p_%d_status' % parent.id: 'priced',
-            'p_%d_qty' % parent.id: '2',
-            'p_%d_dur' % parent.id: '3',
-            'p_%d_unit' % parent.id: '150.0',
-            'new_name_1': 'Anti-static floor treatment',
-            'new_qty_1': '1', 'new_unit_1': '500',
-        })
-        self.assertEqual(response.status_code, 200)
-        self.assertIn('Your pricing was saved', response.text)
+        book = openpyxl.load_workbook(io.BytesIO(
+            self.invitation.build_catalogue_workbook()))
+        sheet = next(s for s in book.worksheets
+                     if s.title not in ('Instructions', 'Config'))
+        new_row = None
+        for row in sheet.iter_rows():
+            key = row[0].value
+            if key == 'P:%d' % parent.id:
+                row[4].value = answer
+                row[5].value = 2
+                row[6].value = 3
+                row[7].value = unit
+            elif key == 'NEW' and new_row is None:
+                new_row = row
+        new_row[1].value = 'Anti-static floor treatment'
+        new_row[2].value = 'ESD-safe resin coat'
+        new_row[3].value = 'Service'
+        new_row[4].value = 'Units'
+        new_row[5].value = 'Both'
+        new_row[6].value = 1
+        new_row[8].value = 500
+        out = io.BytesIO()
+        book.save(out)
+        return out.getvalue()
+
+    def test_catalogue_workbook_roundtrip(self):
+        """Export -> fill -> import: the requested-line answer lands as
+        a sub-item and the proposal becomes a structured catalogue
+        request (item type / UoM / context / pool / reference price)."""
+        self.invitation.sudo().action_acknowledge()
+        result = self.invitation.sudo().import_catalogue_workbook(
+            self._filled_workbook())
+        self.assertFalse(result['errors'])
+        self.assertEqual(result['answers'], 1)
+        self.assertEqual(result['proposals'], 1)
+        parent = self.tender.rfp_parent_line_ids[0]
         line = self.invitation.cost_line_ids.filtered(
             lambda l: l.parent_line_id == parent)
         self.assertEqual(line.pricing_status, 'priced')
         self.assertAlmostEqual(line.overall_cost, 900.0, places=2)
         own = self.invitation.cost_line_ids.filtered('vendor_defined')
         self.assertEqual(own.name, 'Anti-static floor treatment')
+        request = own.catalogue_request_id
+        self.assertTrue(request, 'the proposal must land in catalogue '
+                                 'governance immediately')
+        self.assertEqual(request.proposed_item_type, 'service')
+        self.assertEqual(request.proposed_uom_id.name, 'Units')
+        self.assertEqual(request.context_applicability, 'both')
+        self.assertAlmostEqual(request.reference_unit_price, 500.0)
+        # re-import is an upsert — no duplicate lines or requests
+        self.invitation.sudo().import_catalogue_workbook(
+            self._filled_workbook(unit=175.0))
+        line = self.invitation.cost_line_ids.filtered(
+            lambda l: l.parent_line_id == parent)
+        self.assertEqual(len(line), 1)
+        self.assertAlmostEqual(line.unit_cost, 175.0, places=2)
+        self.assertEqual(len(self.invitation.cost_line_ids.filtered(
+            'vendor_defined')), 1)
+
+    def test_catalogue_workbook_rejects_invalid_rows(self):
+        """All-or-nothing: an Answer outside the configured list aborts
+        the whole import with a row-addressed error."""
+        self.invitation.sudo().action_acknowledge()
+        result = self.invitation.sudo().import_catalogue_workbook(
+            self._filled_workbook(answer='Maybe later'))
+        self.assertTrue(result['errors'])
+        self.assertIn('Maybe later', result['errors'][0])
+        self.assertFalse(self.invitation.cost_line_ids)
+
+    def test_catalogue_workbook_pages(self):
+        """The tool page and the xlsx download both serve."""
+        self.invitation.sudo().action_acknowledge()
+        self.authenticate('beast_portal_bidder', self.password)
+        page = self.url_open(
+            '/vendor/beast/invitation/%s/pricing' % self.invitation.id)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn('Download Workbook', page.text)
+        download = self.url_open(
+            '/vendor/beast/invitation/%s/catalogue.xlsx'
+            % self.invitation.id)
+        self.assertEqual(download.status_code, 200)
+        self.assertIn('spreadsheetml', download.headers['Content-Type'])
+        self.assertTrue(download.content.startswith(b'PK'))
 
     def test_submit_page_renders(self):
         """The sealed-submission form renders (live finding: a

@@ -16,6 +16,7 @@ from . import calloff_addendum_ext
 from . import addendum_typed
 from . import addendum_response
 from . import rfp_parent_line
+from . import catalogue_workbook
 from . import catalogue_response_gate
 from . import pending_invite
 from . import vendor_profile_ext

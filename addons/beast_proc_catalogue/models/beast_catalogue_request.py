@@ -13,6 +13,8 @@ with a 16-working-hour SLA plus the CAT-REQUEST audit event.
 from odoo import api, fields, models, _
 from odoo.addons.beast_proc_core.models.beast_role import FPA_GROUP_XMLID
 
+from .beast_catalogue_item import ITEM_TYPES
+
 REQUEST_SLA_HOURS = 16
 
 
@@ -39,6 +41,22 @@ class BeastCatalogueRequest(models.Model):
         'beast.spend.pool', string='Suggested Spend Pool',
         help="The requester's suggested spend pool — carried onto the "
              "created/merged catalogue item so routing resolves from it.")
+    # Structured proposal data (vendor catalogue workbook import) — the
+    # request arrives ALMOST READY: the Category Manager reviews instead
+    # of re-keying. Copied onto the created item at validation.
+    proposed_item_type = fields.Selection(
+        ITEM_TYPES, string='Proposed Item Type',
+        help="Goods/service/rental... as proposed by the submitter — "
+             "copied onto the created catalogue item.")
+    proposed_uom_id = fields.Many2one(
+        'uom.uom', string='Proposed UoM',
+        help="Unit of measure as proposed — copied onto the created "
+             "catalogue item.")
+    reference_unit_price = fields.Float(
+        string='Reference Unit Price (SAR)',
+        help="Indicative price stated at proposal time (e.g. the "
+             "vendor's workbook price) — reference only, never a "
+             "committed rate.")
     # merge: fold the proposal into an existing item instead of duplicating
     merge_target_item_id = fields.Many2one(
         'beast.catalogue.item', string='Merge Into',
@@ -158,6 +176,8 @@ class BeastCatalogueRequest(models.Model):
                 'context_applicability': rec.context_applicability or 'both',
                 'suggested_spend_pool_id': rec.suggested_spend_pool_id.id
                 or False,
+                'item_type': rec.proposed_item_type or 'goods',
+                'uom_id': rec.proposed_uom_id.id or False,
                 'company_ids': [(6, 0, rec.company_id.ids)] if rec.company_id else False,
             })
             rec.write({'state': 'financial_mapping',

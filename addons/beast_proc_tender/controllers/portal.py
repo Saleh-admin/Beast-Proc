@@ -315,9 +315,28 @@ class BeastTenderPortal(CustomerPortal):
     # ------------------------------------------------------------------
 
     # ------------------------------------------------------------------
-    # RFP line pricing (sealed parents -> vendor sub-items) + the
-    # vendor's own proposed items (routed to catalogue governance)
+    # Catalogue workbook (Excel round-trip): sealed RFP lines grouped by
+    # spend pool + the vendor's own proposed items -> governed catalogue
+    # requests. Replaces the retired web pricing grid.
     # ------------------------------------------------------------------
+    @http.route(['/vendor/beast/invitation/<int:invitation_id>'
+                 '/catalogue.xlsx'],
+                type='http', auth='user', website=True, sitemap=False)
+    def beast_invitation_catalogue_export(self, invitation_id, **kw):
+        invitation = self._own_invitation(invitation_id)
+        if not invitation:
+            return request.not_found()
+        content = invitation.build_catalogue_workbook()
+        filename = 'catalogue_%s.xlsx' % (
+            invitation.tender_id.reference or invitation.id)
+        return request.make_response(content, headers=[
+            ('Content-Type', 'application/vnd.openxmlformats-'
+             'officedocument.spreadsheetml.sheet'),
+            ('Content-Disposition',
+             http.content_disposition(filename.replace('/', '_'))),
+            ('Content-Length', len(content)),
+        ])
+
     @http.route(['/vendor/beast/invitation/<int:invitation_id>/pricing'],
                 type='http', auth='user', methods=['GET', 'POST'],
                 website=True, sitemap=False)
@@ -326,69 +345,22 @@ class BeastTenderPortal(CustomerPortal):
         if not invitation:
             return request.not_found()
         tender = invitation.tender_id
-        parents = tender.rfp_parent_line_ids.sorted('sequence')
-        error = saved = None
+        errors, result = [], None
         if request.httprequest.method == 'POST':
-            try:
-                # SAVEPOINT: a validation error must never commit a
-                # half-priced sheet (TOTAL_AGREED gap #4).
-                with request.env.cr.savepoint():
-                    invitation._assert_costsheet_open()
-                    # sudo + the sanctioned vendor context: audited bid
-                    # lifecycle already asserted on the own invitation.
-                    Line = request.env['beast.cost.line'].sudo() \
-                        .with_context(beast_costsheet_submit=True)
-                    for parent in parents:
-                        status = post.get('p_%d_status' % parent.id)
-                        if not status:
-                            continue
-                        priced = status == 'priced'
-                        vals = {
-                            'invitation_id': invitation.id,
-                            'line_kind': 'direct',
-                            'parent_line_id': parent.id,
-                            'name': parent.name,
-                            'pricing_status': status,
-                            'qty_needed': float(
-                                post.get('p_%d_qty' % parent.id)
-                                or parent.quantity or 0) if priced else 0.0,
-                            'duration_days': float(
-                                post.get('p_%d_dur' % parent.id) or 1)
-                            if priced else 1.0,
-                            'unit_cost': float(
-                                post.get('p_%d_unit' % parent.id) or 0)
-                            if priced else 0.0,
-                        }
-                        existing = invitation.cost_line_ids.filtered(
-                            lambda l, p=parent: l.parent_line_id == p)[:1]
-                        if existing:
-                            existing.sudo().with_context(
-                                beast_costsheet_submit=True).write(vals)
-                        else:
-                            Line.create(vals)
-                    # The vendor's OWN proposed items (beyond the sealed
-                    # lines) — routed to a governed catalogue request
-                    # after close; sealed wording never mutates.
-                    for idx in range(1, 6):
-                        name = (post.get('new_name_%d' % idx) or '').strip()
-                        if not name:
-                            continue
-                        Line.create({
-                            'invitation_id': invitation.id,
-                            'line_kind': 'direct',
-                            'name': name,
-                            'vendor_defined': True,
-                            'pricing_status': 'priced',
-                            'qty_needed': float(
-                                post.get('new_qty_%d' % idx) or 1),
-                            'duration_days': float(
-                                post.get('new_dur_%d' % idx) or 1),
-                            'unit_cost': float(
-                                post.get('new_unit_%d' % idx) or 0),
-                        })
-                    saved = True
-            except (BeastProcError, ValueError) as exc:
-                error = str(exc)
+            upload = request.httprequest.files.get('workbook')
+            if upload is None or not upload.filename:
+                errors = [_('Choose the filled workbook file first.')]
+            else:
+                try:
+                    # SAVEPOINT: the import is all-or-nothing — a caught
+                    # error must never commit a half-applied sheet.
+                    with request.env.cr.savepoint():
+                        result = invitation.import_catalogue_workbook(
+                            upload.read(),
+                            portal_identity=request.env.user.login)
+                        errors = result['errors']
+                except BeastProcError as exc:
+                    errors, result = [str(exc)], None
         lines_by_parent = {
             line.parent_line_id.id: line
             for line in invitation.cost_line_ids
@@ -398,11 +370,12 @@ class BeastTenderPortal(CustomerPortal):
                 'page_name': 'beast_invitations',
                 'invitation': invitation,
                 'tender': tender,
-                'parents': parents,
+                'parents': tender.rfp_parent_line_ids.sorted('sequence'),
                 'lines_by_parent': lines_by_parent,
                 'own_items': invitation.cost_line_ids.filtered(
                     'vendor_defined'),
-                'error': error, 'saved': saved,
+                'errors': errors,
+                'result': result if result and not errors else None,
             })
 
     # ------------------------------------------------------------------

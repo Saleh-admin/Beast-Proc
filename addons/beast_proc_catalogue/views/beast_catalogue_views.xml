@@ -275,9 +275,12 @@
                         <group>
                             <field name="proposed_category"/>
                             <field name="context_applicability"/>
+                            <field name="proposed_item_type"/>
                         </group>
                         <group>
                             <field name="suggested_spend_pool_id"/>
+                            <field name="proposed_uom_id"/>
+                            <field name="reference_unit_price"/>
                             <field name="merge_target_item_id"
                                    attrs="{'readonly': [('state', 'not in', ('new', 'in_review'))]}"/>
                         </group>
