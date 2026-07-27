@@ -131,6 +131,12 @@ class BeastTenderPortal(CustomerPortal):
             return request.not_found()
         tender = invitation.tender_id
         addendum = tender.operational_addendum_id
+        if addendum and addendum.schema_version == 2:
+            # Typed templates are served by the section navigator — this
+            # legacy page reads question_ids, which a typed addendum
+            # doesn't have, and would render an empty form.
+            return request.redirect(
+                '/vendor/beast/invitation/%s/addendum' % invitation.id)
         error = saved = None
         if request.httprequest.method == 'POST' and addendum:
             try:

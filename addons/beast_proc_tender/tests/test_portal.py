@@ -98,6 +98,24 @@ class TestTenderPortal(HttpCase):
         self.tender.with_user(tender_admin).action_release()
         self.assertEqual(self.invitation.state, 'invited')
 
+    def test_costsheet_redirects_typed_addendum_to_navigator(self):
+        """A typed (schema v2) operational addendum has no flat
+        question_ids — the legacy cost-sheet page would render an empty
+        form. /costsheet must land the vendor on the typed section
+        navigator instead (live finding, TND/2026/00024)."""
+        typed = self.env.ref('beast_proc_tender.oa_std_v2')
+        self.assertEqual(typed.schema_version, 2)
+        # operational_addendum_id is not part of the frozen released
+        # content (FROZEN_FIELDS) — settable on the released tender.
+        self.tender.operational_addendum_id = typed
+        self.authenticate('beast_portal_bidder', self.password)
+        response = self.url_open(
+            '/vendor/beast/tender/%s/costsheet' % self.tender.id)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(
+            '/vendor/beast/invitation/%s/addendum' % self.invitation.id,
+            response.url)
+
     def test_portal_invitations_page(self):
         """The vendor logs in and sees their invitation list with the BEAST
         tender reference; the detail page renders too."""
