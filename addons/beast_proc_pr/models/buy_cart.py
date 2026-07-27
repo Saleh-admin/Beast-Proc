@@ -86,12 +86,14 @@ class BeastCatalogueItemCart(models.Model):
             if existing:
                 existing.quantity += 1.0
             else:
+                # an unclassified item still goes in the cart — the
+                # checkout/PR layer derives or demands the pool later
+                pool = Line._item_supplied_pool(item)
                 Cart.create({
                     'catalogue_item_id': item.id,
                     'description': item.name,
                     'uom_id': item.uom_id.id or False,
-                    'spend_pool_id':
-                        Line._item_supplied_pool(item).id or False,
+                    'spend_pool_id': pool.id if pool else False,
                     'quantity': 1.0,
                 })
         return {

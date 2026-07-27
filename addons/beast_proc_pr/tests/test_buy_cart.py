@@ -58,6 +58,18 @@ class TestBuySomethingCatalogueFirst(TransactionCase):
             view_type='search')['arch']
         self.assertIn('searchpanel', search_arch)
 
+    def test_add_unclassified_item_to_cart(self):
+        """An item WITHOUT a suggested spend pool still enters the cart
+        (live finding: `.id` on the False pool crashed Add to Cart) —
+        the classification is derived or demanded at checkout/PR level."""
+        loose = self.env['beast.catalogue.item'].create({
+            'name': 'Unclassified Item', 'state': 'published'})
+        loose.action_add_to_buy_cart()
+        line = self.Cart.my_cart().filtered(
+            lambda l: l.catalogue_item_id == loose)
+        self.assertEqual(line.quantity, 1.0)
+        self.assertFalse(line.spend_pool_id)
+
     def test_multi_item_cart_and_mixed_checkout(self):
         """§9.4 items 2-8: multiple items enter the cart; free-text lines
         join them; the PR preserves everything."""
