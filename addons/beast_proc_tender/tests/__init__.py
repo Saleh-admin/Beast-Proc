@@ -16,3 +16,4 @@ from . import test_addendum_response
 from . import test_rfp_parent_lines
 from . import test_catalogue_response_gate
 from . import test_tender_idempotency
+from . import test_pending_invite

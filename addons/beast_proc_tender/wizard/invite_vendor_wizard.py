@@ -114,7 +114,23 @@ class BeastInviteVendorWizard(models.TransientModel):
         self._ensure_portal_onboarding(partner, profile)
         if profile.qualification_status != 'qualified':
             # honest outcome: onboarded, but the QUO-001 gate stands —
-            # the invitation happens the moment qualification completes
+            # the invitation happens the moment qualification completes.
+            # Live-caught 2026-07-27: that promise needs a RECORD — the
+            # pending row is visible on the tender's Invitations page and
+            # converts automatically when the vendor becomes invitable.
+            Pending = self.env['beast.tender.pending.invite']
+            if not Pending.search([
+                    ('tender_id', '=', self.tender_id.id),
+                    ('vendor_profile_id', '=', profile.id)], limit=1):
+                Pending.create({
+                    'tender_id': self.tender_id.id,
+                    'vendor_profile_id': profile.id,
+                })
+                self.tender_id.message_post(body=_(
+                    'Vendor %s invited by e-mail — onboarding/qualification '
+                    'in progress. Parked under "Awaiting Onboarding"; the '
+                    'invitation is added automatically once the vendor '
+                    'qualifies.') % partner.display_name)
             return {
                 'type': 'ir.actions.client',
                 'tag': 'display_notification',
@@ -124,8 +140,10 @@ class BeastInviteVendorWizard(models.TransientModel):
                         '%s has been sent through the vendor-portal '
                         'onboarding process (portal invitation issued); '
                         'qualification is IN PROGRESS and the worklist task '
-                        'is open. The QUO-001 gate stands: the tender '
-                        'invitation is released once the vendor is approved.')
+                        'is open. The vendor now shows under "Awaiting '
+                        'Onboarding" on the Invitations page and the tender '
+                        'invitation is added automatically once the vendor '
+                        'is approved (QUO-001).')
                     % partner.display_name,
                     'type': 'warning', 'sticky': True,
                 },

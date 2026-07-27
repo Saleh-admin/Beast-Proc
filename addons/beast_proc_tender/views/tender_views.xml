@@ -422,6 +422,19 @@
                                     </group>
                                 </form>
                             </field>
+                            <field name="pending_invite_count" invisible="1"/>
+                            <group string="Awaiting Onboarding (invited automatically once qualified)"
+                                   attrs="{'invisible': [('pending_invite_count', '=', 0)]}">
+                                <field name="pending_invite_ids" nolabel="1" readonly="1">
+                                    <tree create="false" edit="false">
+                                        <field name="vendor_profile_id"/>
+                                        <field name="vendor_qualification" widget="badge"/>
+                                        <field name="vendor_restriction"/>
+                                        <field name="requested_by_id"/>
+                                        <field name="requested_at"/>
+                                    </tree>
+                                </field>
+                            </group>
                         </page>
                         <page string="Clarifications" name="clarifications">
                             <field name="clarification_ids">

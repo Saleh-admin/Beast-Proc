@@ -120,3 +120,7 @@ access_beast_rfp_parent_line_user,beast.rfp.parent.line user,model_beast_rfp_par
 access_beast_rfp_parent_line_portal,beast.rfp.parent.line portal,model_beast_rfp_parent_line,base.group_portal,1,0,0,0
 access_beast_rfp_parent_line_ta,beast.rfp.parent.line tender admin,model_beast_rfp_parent_line,beast_proc_core.group_role_tender_admin,1,1,1,0
 access_beast_rfp_parent_line_admin,beast.rfp.parent.line admin,model_beast_rfp_parent_line,beast_proc_core.group_beast_admin,1,1,1,1
+access_beast_tender_pending_invite_tender_admin,beast.tender.pending.invite tender admin,model_beast_tender_pending_invite,beast_proc_core.group_role_tender_admin,1,1,1,1
+access_beast_tender_pending_invite_buyer,beast.tender.pending.invite buyer,model_beast_tender_pending_invite,beast_proc_core.group_role_buyer,1,1,1,1
+access_beast_tender_pending_invite_head,beast.tender.pending.invite head procurement,model_beast_tender_pending_invite,beast_proc_core.group_role_head_procurement,1,0,0,0
+access_beast_tender_pending_invite_admin,beast.tender.pending.invite admin,model_beast_tender_pending_invite,beast_proc_core.group_beast_admin,1,1,1,1
