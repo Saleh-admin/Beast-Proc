@@ -554,15 +554,28 @@
                                       decoration-danger="coi_conflict">
                                     <field name="user_id"/>
                                     <field name="role"/>
-                                    <field name="coi_declared"/>
-                                    <field name="coi_conflict"/>
+                                    <!-- Declarations go through the AUDITED
+                                         personal action (COM-COI), never a
+                                         raw checkbox write. -->
+                                    <field name="coi_declared" readonly="1"/>
+                                    <field name="coi_conflict" readonly="1"/>
                                     <field name="coi_note" optional="show"/>
+                                    <button name="action_declare_coi"
+                                            type="object" icon="fa-check"
+                                            string="Declare — No Conflict"
+                                            attrs="{'invisible': [('coi_declared', '=', True)]}"/>
+                                    <button name="action_declare_coi_conflict"
+                                            type="object"
+                                            icon="fa-exclamation-triangle"
+                                            string="Declare Conflict"
+                                            confirm="Declare an ACTUAL conflict of interest? You must then be replaced by a declared alternate before the committee constitutes."
+                                            attrs="{'invisible': [('coi_declared', '=', True)]}"/>
                                     <field name="replaced_by_id"/>
                                     <field name="active"/>
                                 </tree>
                             </field>
                             <div class="text-muted">
-                                Every member must declare COI before constitution; conflicted members are replaced by declared alternates and deactivated (rows retained).
+                                Every member must declare COI before constitution (the declare buttons act as the logged-in user — a declaration is personal; admins may declare on a member's behalf). Conflicted members are replaced by declared alternates and deactivated (rows retained).
                             </div>
                         </page>
                         <page string="Votes" name="votes">

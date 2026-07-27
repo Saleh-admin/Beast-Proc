@@ -602,3 +602,8 @@ class BeastCommitteeMember(models.Model):
                        % (rec.user_id.name, dict(MEMBER_ROLES)[rec.role],
                           _(' Note: %s') % note if note else ''))
         return True
+
+    def action_declare_coi_conflict(self):
+        """Row-button variant of ``action_declare_coi``: declare WITH a
+        conflict (the row's COI Note carries the detail)."""
+        return self.action_declare_coi(conflict=True)
