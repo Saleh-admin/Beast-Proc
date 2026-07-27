@@ -127,6 +127,32 @@
                        class="btn btn-primary">Fill Cost Sheet</a>
                     <a href="/vendor/beast/submissions"
                        class="btn btn-outline-secondary">My Submission Receipts</a>
+                    <div class="card border-danger mt16">
+                        <div class="card-header">
+                            Withdraw from this tender
+                        </div>
+                        <div class="card-body">
+                            <p class="text-muted mb8">
+                                Withdrawing declines your participation and
+                                withdraws any bid envelopes you have
+                                submitted — they will never be sealed or
+                                opened. Possible only while the submission
+                                window is open.
+                            </p>
+                            <form method="post"
+                                  t-attf-action="/vendor/beast/invitation/#{invitation.id}/decline">
+                                <input type="hidden" name="csrf_token"
+                                       t-att-value="request.csrf_token()"/>
+                                <div class="form-group">
+                                    <label for="reason">Withdrawal reason (mandatory)</label>
+                                    <textarea name="reason" class="form-control" rows="2"/>
+                                </div>
+                                <button type="submit" class="btn btn-outline-danger">
+                                    Withdraw / Decline Participation
+                                </button>
+                            </form>
+                        </div>
+                    </div>
                 </div>
             </div>
         </t>

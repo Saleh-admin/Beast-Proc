@@ -391,6 +391,25 @@ class BeastVendorInvitation(models.Model):
                     required_action=_('Only released invitations can be '
                                       'declined.'),
                     reference=rec.tender_id.reference)
+            if rec.tender_id.state in ('submission_closed', 'evaluation',
+                                       'awarded'):
+                self.env['beast.error.code'].raise_error(
+                    'TND-001',
+                    reason=_('the submission window of tender %s has '
+                             'closed — participation can no longer be '
+                             'withdrawn (bids are sealed).')
+                           % rec.tender_id.reference,
+                    required_action=_('Contact procurement through the '
+                                      'clarification channel.'),
+                    reference=rec.tender_id.reference)
+            # Withdrawing participation withdraws every live bid envelope
+            # too (SUB-WITHDRAW audited per envelope) — a declined
+            # vendor's bid must never seal or open at close.
+            live = rec.tender_id.submission_ids.filtered(
+                lambda s: s.invitation_id == rec
+                and s.state in ('submitted', 'late'))
+            if live:
+                live.action_withdraw()
             rec.write({'state': 'declined', 'declined_reason': text})
             rec.beast_audit(
                 'VND-DECLINE', new_value='declined', reason=text,
