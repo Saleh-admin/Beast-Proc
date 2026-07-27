@@ -661,6 +661,13 @@ class BeastEvaluation(models.Model):
             % (self.applied_template_id.display_name, self.env.user.name))
         return True
 
+    def action_refresh_dashboard(self):
+        """No-op whose button click makes the web client reload the
+        record — the non-stored dashboard compute re-runs on read
+        (scores recorded in the My Scoring dialog don't refresh the
+        already-rendered form otherwise)."""
+        return True
+
     def action_open_my_scoring(self):
         """The reviewer's scoring worklist, scoped to THIS evaluation."""
         self.ensure_one()
@@ -1067,52 +1074,114 @@ class BeastEvaluation(models.Model):
                     '<div class="small text-muted">%d / %d (%d%%)</div>'
                     % (pct, tone, done, total, pct))
 
+        def donut(pct):
+            """Inline SVG completion donut (r=15.915 -> circumference
+            ~100, so the dash length IS the percentage)."""
+            tone = ('#28a745' if pct >= 100
+                    else '#17a2b8' if pct else '#adb5bd')
+            return ('<svg width="40" height="40" viewBox="0 0 36 36">'
+                    '<circle cx="18" cy="18" r="15.915" fill="none" '
+                    'stroke="#eef2f7" stroke-width="5"/>'
+                    '<circle cx="18" cy="18" r="15.915" fill="none" '
+                    'stroke="%s" stroke-width="5" '
+                    'stroke-dasharray="%d,100" stroke-linecap="round" '
+                    'transform="rotate(-90 18 18)"/>'
+                    '<text x="18" y="21.5" text-anchor="middle" '
+                    'font-size="9" font-weight="700" fill="#41464b">'
+                    '%d%%</text></svg>'
+                    % (tone, min(pct, 100), pct))
+
+        def committee_kind(committee):
+            return 'commercial' if 'commercial' in (
+                committee.committee_type or committee.name or ''
+            ).strip().lower() else 'technical'
+
         for rec in self:
             eligible = rec._eligible_invitations()
-            # scoring progress + per-reviewer completion
+            # scoring progress per (reviewer, criterion kind) — the kind
+            # maps each reviewer's share onto their committee
             expected = 0
-            exp_by_rev, done_by_rev = {}, {}
+            exp_by, done_by = {}, {}
             for a in rec.assignment_ids:
                 targets = a.invitation_id or eligible
                 n = len(targets) or 0
                 expected += n
-                exp_by_rev[a.evaluator_id] = \
-                    exp_by_rev.get(a.evaluator_id, 0) + n
+                key = (a.evaluator_id, a.criterion_kind)
+                exp_by[key] = exp_by.get(key, 0) + n
             originals = rec.score_ids.filtered(lambda s: not s.is_revision)
             done = len(originals)
             for s in originals:
-                ev = s.evaluator_id
-                done_by_rev[ev] = done_by_rev.get(ev, 0) + 1
+                key = (s.evaluator_id, s.criterion_kind)
+                done_by[key] = done_by.get(key, 0) + 1
 
-            # committees
+            def slot(user, kind):
+                exp = exp_by.get((user, kind), 0)
+                return min(done_by.get((user, kind), 0), exp), exp
+
+            # committees (+ overall scoring % per committee)
             comm_rows = ''
             for c in rec.committee_ids:
+                kind = committee_kind(c)
                 voting = c.voting_members()
                 voted = c.vote_ids.mapped('member_id')
                 cast = len(voting.filtered(lambda m: m in voted))
+                c_done = c_exp = 0
+                for m in voting:
+                    d, exp = slot(m.user_id, kind)
+                    c_done, c_exp = c_done + d, c_exp + exp
+                c_pct = int(round(100.0 * c_done / c_exp)) if c_exp else 0
                 state_tone = {'draft': 'muted', 'constituted': 'warn',
                               'closed': 'ok'}.get(c.state, 'muted')
                 comm_rows += (
                     '<tr><td>%s</td><td>%s</td>'
                     '<td class="text-right">%g%%</td><td>%s</td>'
-                    '<td class="text-right">%d / %d</td></tr>'
+                    '<td class="text-right">%d / %d</td>'
+                    '<td class="text-right">%d%%</td></tr>'
                     % (esc(c.name or c.committee_type or ''),
                        esc(c.committee_type or ''), c.weight or 0.0,
                        chip(dict(c._fields['state'].selection).get(
                            c.state, c.state), state_tone),
-                       cast, len(voting)))
+                       cast, len(voting), c_pct))
 
-            # reviewers
-            rev_rows = ''
-            for ev in sorted(exp_by_rev, key=lambda u: u.name or ''):
-                exp = exp_by_rev[ev]
-                d = min(done_by_rev.get(ev, 0), exp)
+            # reviewers, grouped per committee, donut per reviewer
+            def member_row(name, d, exp):
+                pct = int(round(100.0 * d / exp)) if exp else 0
+                return ('<tr><td style="width:48px;">%s</td><td>%s</td>'
+                        '<td class="text-right">%d / %d</td><td>%s</td>'
+                        '</tr>'
+                        % (donut(pct), esc(name), d, exp,
+                           chip(_('complete'), 'ok') if d >= exp and exp
+                           else chip(_('outstanding'), 'warn')))
+
+            rev_rows, seen = '', set()
+            for c in rec.committee_ids:
+                kind = committee_kind(c)
+                member_rows = ''
+                for m in c.voting_members():
+                    d, exp = slot(m.user_id, kind)
+                    if not exp:
+                        continue
+                    seen.add((m.user_id, kind))
+                    member_rows += member_row(m.user_id.name or '', d, exp)
+                if member_rows:
+                    rev_rows += (
+                        '<tr><td colspan="4" style="background:#f6f8fa;">'
+                        '<b>%s</b></td></tr>%s'
+                        % (esc(c.name or ''), member_rows))
+            extra = ''
+            for (user, kind) in sorted(
+                    exp_by, key=lambda k: (k[0].name or '', k[1] or '')):
+                if (user, kind) in seen:
+                    continue
+                d, exp = slot(user, kind)
+                if exp:
+                    extra += member_row(
+                        '%s (%s)' % (user.name or '', kind or ''), d, exp)
+            if extra:
                 rev_rows += (
-                    '<tr><td>%s</td><td class="text-right">%d / %d</td>'
-                    '<td>%s</td></tr>'
-                    % (esc(ev.name or ''), d, exp,
-                       chip(_('complete'), 'ok') if d >= exp and exp
-                       else chip(_('outstanding'), 'warn')))
+                    '<tr><td colspan="4" style="background:#f6f8fa;">'
+                    '<b>%s</b></td></tr>%s'
+                    % (esc(_('Assigned outside a committee')), extra))
 
             # ranking + recommendation
             ranked = rec.ranking_line_ids.filtered('qualified').sorted(
@@ -1174,7 +1243,8 @@ class BeastEvaluation(models.Model):
                 '<div style="flex:1;min-width:280px;">'
                 '<h4>%(prog_t)s</h4>%(prog)s'
                 '<h4 style="margin-top:14px;">%(rev_t)s</h4>'
-                '<table class="table table-sm"><thead><tr><th>%(c_rev)s</th>'
+                '<table class="table table-sm"><thead><tr><th></th>'
+                '<th>%(c_rev)s</th>'
                 '<th class="text-right">%(c_done)s</th><th></th></tr></thead>'
                 '<tbody>%(rev_rows)s</tbody></table></div>'
                 '<div style="flex:1;min-width:280px;">'
@@ -1182,6 +1252,7 @@ class BeastEvaluation(models.Model):
                 '<table class="table table-sm"><thead><tr><th>%(c_comm)s</th>'
                 '<th>%(c_type)s</th><th class="text-right">%(c_w)s</th>'
                 '<th>%(c_state)s</th><th class="text-right">%(c_votes)s</th>'
+                '<th class="text-right">%(c_scored)s</th>'
                 '</tr></thead><tbody>%(comm_rows)s</tbody></table></div>'
                 '</div>'
                 '<h4 style="margin-top:14px;">%(rank_t)s</h4>'
@@ -1211,14 +1282,14 @@ class BeastEvaluation(models.Model):
                 'rev_t': _('Reviewer completion'),
                 'c_rev': _('Reviewer'), 'c_done': _('Scored'),
                 'rev_rows': rev_rows or (
-                    '<tr><td colspan="3" class="text-muted">%s</td></tr>'
+                    '<tr><td colspan="4" class="text-muted">%s</td></tr>'
                     % esc(_('No assignments yet.'))),
                 'comm_t': _('Committees'),
                 'c_comm': _('Committee'), 'c_type': _('Type'),
                 'c_w': _('Weight'), 'c_state': _('State'),
-                'c_votes': _('Votes'),
+                'c_votes': _('Votes'), 'c_scored': _('Scored'),
                 'comm_rows': comm_rows or (
-                    '<tr><td colspan="5" class="text-muted">%s</td></tr>'
+                    '<tr><td colspan="6" class="text-muted">%s</td></tr>'
                     % esc(_('No committees.'))),
                 'rank_t': _('Vendor ranking'),
                 'c_vendor': _('Vendor'), 'c_tech': _('Technical'),

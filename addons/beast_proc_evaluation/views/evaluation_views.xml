@@ -204,6 +204,11 @@
                             </div>
                         </page>
                         <page string="Command Centre" name="command_centre">
+                            <button name="action_refresh_dashboard"
+                                    type="object" icon="fa-refresh"
+                                    string="Refresh"
+                                    class="btn btn-secondary mb8"
+                                    help="Reload the live dashboard (scores recorded in the My Scoring dialog appear after a refresh)."/>
                             <field name="dashboard_html" nolabel="1"
                                    widget="html" readonly="1"/>
                         </page>
