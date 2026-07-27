@@ -268,13 +268,17 @@
                       t-attf-action="/vendor/beast/tender/#{tender.id}/submit">
                     <input type="hidden" name="csrf_token"
                            t-att-value="request.csrf_token()"/>
-                    <t t-foreach="envelopes" t-as="env">
+                    <!-- t-as must NOT be "env": the loop variable leaks
+                         into the qweb values passed up to portal_layout /
+                         web.frontend_layout, whose expressions need the
+                         real Environment (KeyError: 'ir.ui.view'). -->
+                    <t t-foreach="envelopes" t-as="envlp">
                         <div class="card mb16">
                             <div class="card-header">
-                                <strong t-esc="env['label']"/>
+                                <strong t-esc="envlp['label']"/>
                             </div>
                             <div class="card-body">
-                                <t t-foreach="env['fields']" t-as="f">
+                                <t t-foreach="envlp['fields']" t-as="f">
                                     <div class="form-group" t-if="f.field_type != 'file'">
                                         <label t-attf-for="field_#{f.id}">
                                             <t t-esc="f.name"/>
@@ -335,11 +339,11 @@
                                     </div>
                                 </t>
                                 <div class="form-group">
-                                    <label t-attf-for="file_#{env['code']}">
+                                    <label t-attf-for="file_#{envlp['code']}">
                                         Envelope file upload
                                     </label>
                                     <input type="file" class="form-control-file"
-                                           t-attf-name="file_#{env['code']}"/>
+                                           t-attf-name="file_#{envlp['code']}"/>
                                 </div>
                             </div>
                         </div>

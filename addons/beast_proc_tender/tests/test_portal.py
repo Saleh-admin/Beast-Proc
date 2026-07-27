@@ -116,6 +116,17 @@ class TestTenderPortal(HttpCase):
             '/vendor/beast/invitation/%s/addendum' % self.invitation.id,
             response.url)
 
+    def test_submit_page_renders(self):
+        """The sealed-submission form renders (live finding: a
+        t-as=\"env\" loop variable shadowed the qweb Environment and
+        crashed web.frontend_layout with KeyError: 'ir.ui.view')."""
+        self.authenticate('beast_portal_bidder', self.password)
+        response = self.url_open(
+            '/vendor/beast/tender/%s/submit' % self.tender.id)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Submit Bid', response.text)
+        self.assertIn('Delivery Approach', response.text)
+
     def test_portal_invitations_page(self):
         """The vendor logs in and sees their invitation list with the BEAST
         tender reference; the detail page renders too."""
