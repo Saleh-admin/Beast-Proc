@@ -425,6 +425,27 @@
                 <h3 class="mt16">
                     Catalogue &amp; Pricing Workbook — Tender <t t-esc="tender.reference"/>
                 </h3>
+                <div t-if="tender.require_catalogue_response" class="mt8">
+                    <span t-if="invitation.catalogue_response_state == 'confirmed'"
+                          class="badge badge-success">Catalogue response confirmed</span>
+                    <span t-if="invitation.catalogue_response_state == 'waived'"
+                          class="badge badge-secondary">Catalogue response waived</span>
+                    <div t-if="invitation.catalogue_response_state == 'pending'"
+                         class="alert alert-warning" role="alert">
+                        This tender requires your catalogue response before bid
+                        close. Importing a complete workbook confirms it
+                        automatically — or confirm explicitly if you have
+                        nothing to add:
+                        <form method="post" class="mt8"
+                              t-attf-action="/vendor/beast/invitation/#{invitation.id}/catalogue/confirm">
+                            <input type="hidden" name="csrf_token"
+                                   t-att-value="request.csrf_token()"/>
+                            <button type="submit" class="btn btn-outline-primary btn-sm">
+                                Confirm Catalogue Response
+                            </button>
+                        </form>
+                    </div>
+                </div>
                 <div t-if="result" class="alert alert-success mt8" role="status">
                     Workbook imported: <t t-esc="result['answers']"/> requested-line
                     answer(s) saved, <t t-esc="result['proposals']"/> proposed

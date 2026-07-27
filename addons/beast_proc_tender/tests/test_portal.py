@@ -170,8 +170,10 @@ class TestTenderPortal(HttpCase):
     def test_catalogue_workbook_roundtrip(self):
         """Export -> fill -> import: the requested-line answer lands as
         a sub-item and the proposal becomes a structured catalogue
-        request (item type / UoM / context / pool / reference price)."""
+        request (item type / UoM / context / pool / reference price).
+        A COMPLETE import auto-confirms the §9.9 catalogue response."""
         self.invitation.sudo().action_acknowledge()
+        self.tender.sudo().write({'require_catalogue_response': True})
         result = self.invitation.sudo().import_catalogue_workbook(
             self._filled_workbook())
         self.assertFalse(result['errors'])
@@ -184,6 +186,9 @@ class TestTenderPortal(HttpCase):
         self.assertAlmostEqual(line.overall_cost, 900.0, places=2)
         own = self.invitation.cost_line_ids.filtered('vendor_defined')
         self.assertEqual(own.name, 'Anti-static floor treatment')
+        # every sealed line answered -> the catalogue response confirms
+        self.assertEqual(self.invitation.catalogue_response_state,
+                         'confirmed')
         request = own.catalogue_request_id
         self.assertTrue(request, 'the proposal must land in catalogue '
                                  'governance immediately')
@@ -210,6 +215,31 @@ class TestTenderPortal(HttpCase):
         self.assertTrue(result['errors'])
         self.assertIn('Maybe later', result['errors'][0])
         self.assertFalse(self.invitation.cost_line_ids)
+
+    def test_catalogue_workbook_wrong_tender_names_the_source(self):
+        """A workbook downloaded for another tender is refused with a
+        message naming BOTH tenders (live finding: 'unknown requested
+        line key P:1' told the vendor nothing)."""
+        self.invitation.sudo().action_acknowledge()
+        env = self.env
+        pr2 = env['beast.proc.request'].sudo().create(
+            {'context_type': 'corporate'})
+        case2 = env['beast.sourcing.case'].sudo().create({'pr_id': pr2.id})
+        tender2 = env['beast.tender.event'].sudo().create({
+            'name': 'Other Tender', 'sourcing_case_id': case2.id,
+            'submission_deadline':
+                fields.Datetime.now() + timedelta(days=3)})
+        tender2.sudo().write({'state': 'released'})
+        invitation2 = env['beast.vendor.invitation'].sudo().create({
+            'tender_id': tender2.id,
+            'vendor_profile_id': self.profile.id})
+        invitation2.sudo().write({'state': 'acknowledged'})
+        result = invitation2.import_catalogue_workbook(
+            self._filled_workbook())
+        self.assertTrue(result['errors'])
+        self.assertIn(self.tender.reference, result['errors'][0])
+        self.assertIn(tender2.reference, result['errors'][0])
+        self.assertFalse(invitation2.cost_line_ids)
 
     def test_catalogue_workbook_pages(self):
         """The tool page and the xlsx download both serve."""

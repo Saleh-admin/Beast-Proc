@@ -402,6 +402,12 @@ class BeastVendorInvitation(models.Model):
                                'never zero') % (len(missing), len(parents)),
                     'url': '/vendor/beast/invitation/%s/pricing'
                            % self.id})
+        if tender.require_catalogue_response \
+                and self.catalogue_response_state == 'pending':
+            actions.append({
+                'label': _('Confirm your catalogue response — required '
+                           'before bid close'),
+                'url': '/vendor/beast/invitation/%s/pricing' % self.id})
         live = tender.submission_ids.filtered(
             lambda s: s.invitation_id == self
             and s.state == 'submitted' and not s.superseded)

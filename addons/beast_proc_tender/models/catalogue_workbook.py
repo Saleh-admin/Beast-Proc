@@ -270,8 +270,23 @@ class BeastVendorInvitationWorkbook(models.Model):
                     parent = parents_by_id.get(
                         int(key[2:]) if key[2:].isdigit() else 0)
                     if not parent:
-                        errors.append(_('%s: unknown requested line key '
-                                        '%s.') % (where, key))
+                        stray = self.env['beast.rfp.parent.line'].sudo() \
+                            .browse(int(key[2:])
+                                    if key[2:].isdigit() else 0).exists()
+                        if stray:
+                            errors.append(_(
+                                '%s: this workbook was downloaded for '
+                                'tender %s — this page imports for '
+                                'tender %s. Download THIS tender\'s '
+                                'workbook and fill that one.')
+                                % (where, stray.tender_id.reference,
+                                   self.tender_id.reference))
+                        else:
+                            errors.append(_(
+                                '%s: unknown requested line key %s — '
+                                'download a fresh workbook (the tender '
+                                'may have been re-released).')
+                                % (where, key))
                         continue
                     label = str(cell(row, 5) or '').strip()
                     if not label:
@@ -430,3 +445,16 @@ class BeastVendorInvitationWorkbook(models.Model):
             reason=_('Catalogue workbook imported: %d requested-line '
                      'answer(s), %d proposed item(s) routed to catalogue '
                      'governance.') % (len(answers), len(proposals)))
+        # §9.9: a COMPLETE workbook (every sealed line explicitly
+        # answered) IS the vendor's catalogue response — auto-confirm so
+        # the close gate doesn't demand a second, invisible step.
+        tender = self.tender_id
+        if tender.require_catalogue_response \
+                and self.catalogue_response_state == 'pending':
+            parents = tender.rfp_parent_line_ids
+            answered = self.cost_line_ids.filtered(
+                lambda l: l.parent_line_id
+                and l.pricing_status != 'not_answered'
+            ).mapped('parent_line_id')
+            if not (parents - answered):
+                self.action_confirm_catalogue_response()

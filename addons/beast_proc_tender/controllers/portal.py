@@ -337,6 +337,20 @@ class BeastTenderPortal(CustomerPortal):
             ('Content-Length', len(content)),
         ])
 
+    @http.route(['/vendor/beast/invitation/<int:invitation_id>'
+                 '/catalogue/confirm'],
+                type='http', auth='user', methods=['POST'], website=True,
+                sitemap=False)
+    def beast_catalogue_confirm(self, invitation_id, **post):
+        invitation = self._own_invitation(invitation_id)
+        if not invitation:
+            return request.not_found()
+        # sudo: audited model action (TND-CATRESP-CONFIRM) on the
+        # asserted own invitation.
+        invitation.action_confirm_catalogue_response()
+        return request.redirect(
+            '/vendor/beast/invitation/%s/pricing' % invitation.id)
+
     @http.route(['/vendor/beast/invitation/<int:invitation_id>/pricing'],
                 type='http', auth='user', methods=['GET', 'POST'],
                 website=True, sitemap=False)
