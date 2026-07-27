@@ -5,6 +5,16 @@
         <field name="name">Approval Matrix (ZAPR01)</field>
         <field name="res_model">beast.approval.matrix</field>
         <field name="view_mode">tree,form</field>
+        <field name="search_view_id"
+               ref="beast_proc_core.view_beast_approval_matrix_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Approval authority rows</p>
+            <p>Rows are keyed by STAGE CODE — a row whose workflow stage
+               record was retired (e.g. the DoA authority bands on
+               <b>doa_approval</b>) still fires: DoA is approval-time
+               authority anchored on Budget Check, not a stage. Archive a
+               row or band it to change who must approve.</p>
+        </field>
     </record>
 
     <menuitem id="menu_beast_approval_matrix" name="Approval Matrix"

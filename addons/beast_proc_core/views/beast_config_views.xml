@@ -245,9 +245,10 @@
         <field name="name">beast.approval.matrix.tree</field>
         <field name="model">beast.approval.matrix</field>
         <field name="arch" type="xml">
-            <tree>
-                <field name="stage_id"/>
-                <field name="stage_code" optional="hide"/>
+            <tree decoration-info="not stage_id">
+                <field name="stage_code"/>
+                <field name="stage_id" optional="show"
+                       string="Stage Record (may be retired)"/>
                 <field name="org_unit_ref"/>
                 <field name="sequence"/>
                 <field name="value_from"/>
@@ -259,6 +260,33 @@
                 <field name="company_id" groups="base.group_multi_company"/>
                 <field name="active"/>
             </tree>
+        </field>
+    </record>
+
+    <record id="view_beast_approval_matrix_search" model="ir.ui.view">
+        <field name="name">beast.approval.matrix.search</field>
+        <field name="model">beast.approval.matrix</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="stage_code"/>
+                <field name="approver_user_id"/>
+                <field name="approver_group_id"/>
+                <field name="org_unit_ref"/>
+                <filter name="filter_doa" string="DoA Authority Bands (doa_approval)"
+                        domain="[('stage_code', '=', 'doa_approval')]"/>
+                <filter name="filter_code_only"
+                        string="Code-keyed rows (stage record retired)"
+                        domain="[('stage_id', '=', False)]"/>
+                <separator/>
+                <filter name="filter_inactive" string="Archived"
+                        domain="[('active', '=', False)]"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_stage_code" string="Stage Code"
+                            context="{'group_by': 'stage_code'}"/>
+                    <filter name="group_mode" string="Mode"
+                            context="{'group_by': 'mode'}"/>
+                </group>
+            </search>
         </field>
     </record>
 
