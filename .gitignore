@@ -29,3 +29,7 @@ enterprise.zip
 # UI sweep chromium profile (evidence screenshots ARE committed)
 docs/uiux/.chrome_profile/
 docs/uiux/.flow_profiles/
+
+# Claude Code local runtime
+.claude/
+.tmp/
