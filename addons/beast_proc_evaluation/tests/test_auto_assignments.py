@@ -84,6 +84,19 @@ class TestAutoAssignments(AutoAssignFixture):
         self.assertFalse(created.mapped('invitation_id'),
                          'auto assignments cover every bidder')
 
+    def test_start_accepts_already_advanced_tender(self):
+        """The tender-side hook may have moved the tender to
+        'evaluation' already — the evaluation's own Start must accept
+        the hand-off instead of demanding submission_closed (live
+        finding, TND/2026/00027)."""
+        self.evaluation.sudo().write({'committee_id': self.tech.id})
+        self.tech.sudo().write({'state': 'constituted'})
+        self.tender.sudo().write({'state': 'evaluation'})
+        self.evaluation.action_start()
+        self.assertEqual(self.evaluation.state, 'in_progress')
+        self.assertTrue(self.evaluation.assignment_ids,
+                        'auto-assignments still compose on start')
+
     def test_standing_committee_loads_composition(self):
         """Picking a standing committee on a draft review loads its
         members/head/type/quorum — no re-adding people every time."""

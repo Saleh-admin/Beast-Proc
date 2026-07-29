@@ -727,7 +727,12 @@ class BeastEvaluation(models.Model):
                     _('the evaluation already started (state: %s).')
                     % rec.state,
                     _('No action needed.'), _('Bid Opener'))
-            if rec.tender_id.state != 'submission_closed':
+            # 'evaluation' is fine too: the TENDER-side hook may already
+            # have advanced the tender (live finding — the evaluation's
+            # own Start then refused with a misleading 'close the
+            # window' message even though envelopes were sealed)
+            if rec.tender_id.state not in ('submission_closed',
+                                           'evaluation'):
                 rec._raise(
                     'TND-001',
                     _('evaluation starts after the submission window '
@@ -749,7 +754,14 @@ class BeastEvaluation(models.Model):
             # default composition: every voting member of each committee
             # scores their committee's criteria (manual assignments win)
             rec._auto_generate_assignments()
-            rec.tender_id.action_start_evaluation()
+            if rec.tender_id.state == 'submission_closed':
+                rec.tender_id.action_start_evaluation()
+            else:
+                # the tender already advanced — the Bid Opener role
+                # gate still applies to starting the evaluation itself
+                rec.tender_id._assert_group(
+                    'beast_proc_core.group_role_bid_opener',
+                    _('Starting evaluation'), _('Bid Opener'))
             rec.write({'state': 'in_progress'})
             rec.beast_audit(
                 'EVA-START',
