@@ -44,11 +44,15 @@ class BeastFdRule(models.Model):
         config). account_get filters on that flag, so we try BOTH and keep
         the match that actually carries dimension config."""
         if not gl_account:
-            return self.env['account.analytic.default']
+            return self.env['account.analytic.default'].sudo()
         company = company or self.env.company
         Default = self.env['account.analytic.default'].sudo()
         date = date or fields.Date.context_today(self)
-        candidates = self.env['account.analytic.default']
+        # keep the accumulator SUDO too: recordset union keeps the LEFT
+        # operand's env, so a plain-env accumulator silently strips the
+        # sudo and the requester hits the accounting ACL on the reads
+        # below (live finding: submit blew up on account.analytic.default)
+        candidates = Default.browse()
         for as_domain in (False, True):
             rec = Default.account_get(
                 product.id if product else None,
