@@ -97,6 +97,17 @@ class TestAutoAssignments(AutoAssignFixture):
         self.assertTrue(self.evaluation.assignment_ids,
                         'auto-assignments still compose on start')
 
+    def test_confirm_qualified_has_a_ui_caller(self):
+        """P-2's recorded confirmation gates the opening ceremony, so
+        the action must be reachable from the evaluation form (live
+        finding: action_confirm_qualified had NO caller anywhere)."""
+        arch = self.env['beast.evaluation'].fields_view_get(
+            view_id=self.env.ref(
+                'beast_proc_evaluation.view_beast_evaluation_form').id,
+            view_type='form')['arch']
+        self.assertIn('action_confirm_qualified', arch)
+        self.assertIn('action_authorize_opening', arch)
+
     def test_standing_committee_loads_composition(self):
         """Picking a standing committee on a draft review loads its
         members/head/type/quorum — no re-adding people every time."""

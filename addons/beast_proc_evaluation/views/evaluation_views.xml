@@ -82,6 +82,13 @@
                             attrs="{'invisible': ['|', ('technical_locked', '=', False), ('commercial_opened', '=', True)]}"
                             confirm="Reopen the LOCKED technical stage? The correction reason is mandatory and the reopen is guardian-flagged."
                             help="Approved correction (merge plan 4.4): chair-only, impossible once the opening ceremony started."/>
+                    <button name="action_confirm_qualified" type="object"
+                            string="Confirm Qualified" class="btn-primary"
+                            groups="beast_proc_core.group_role_tender_admin,beast_proc_core.group_beast_admin"
+                            attrs="{'invisible': ['|', '|', ('technical_locked', '=', False), ('commercial_opened', '=', True), ('qualification_confirmed_at', '!=', False)]}"
+                            confirm="Record the qualifying vendor set? Policy sequence: technical conclusion → recorded confirmation → commercial opening. Only confirmed vendors' commercial envelopes ever open."
+                            help="Procurement records the vendors that cleared the technical threshold (P-2). Required before the opening ceremony."/>
+                    <field name="qualification_confirmed_at" invisible="1"/>
                     <button name="action_authorize_opening" type="object"
                             string="Authorize Opening"
                             groups="beast_proc_core.group_role_bid_opener"
@@ -170,6 +177,13 @@
                             <field name="commercial_opened"/>
                             <field name="commercial_opened_at"/>
                             <field name="commercial_opened_by_id"/>
+                            <field name="confirmed_qualified_ids"
+                                   widget="many2many_tags" readonly="1"
+                                   attrs="{'invisible': [('qualification_confirmed_at', '=', False)]}"/>
+                            <field name="qualification_confirmed_by_id" readonly="1"
+                                   attrs="{'invisible': [('qualification_confirmed_at', '=', False)]}"/>
+                            <field name="qualification_confirmed_at" readonly="1"
+                                   attrs="{'invisible': [('qualification_confirmed_at', '=', False)]}"/>
                             <field name="qualified_invitation_ids" widget="many2many_tags"
                                    attrs="{'invisible': [('technical_locked', '=', False)]}"/>
                         </group>
