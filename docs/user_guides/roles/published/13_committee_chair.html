@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Committee Chair — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Committee Chair</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role:</strong> Committee Chairperson — the person who leads an evaluation committee for a tender or RFP, safeguards the independence of scoring, closes the committee's decision, and endorses (or returns) the award recommendation.</li>
+<li><strong>System group:</strong> <code>beast_proc_core.group_role_committee_chair</code> (implies <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong></li>
+<li><strong>Second mechanism:</strong> the group alone does not make you chair of anything. Chairing a specific evaluation comes from a <strong>committee member row</strong> (<code>beast.committee.member</code>) with role <em>Chair</em> on that committee. The group gives you the screens and permissions; the member row gives you the seat. <strong>[Current]</strong></li>
+<li><strong>Audience:</strong> internal staff appointed to chair evaluation committees (typically senior technical or business leads).</li>
+<li><strong>Current-state as of 2026-08-02.</strong> Describes the <code>additional-changes</code> branch state; not yet merged to main/staging. <strong>[Current]</strong></li>
+<li><strong>Related roles:</strong> <a href="12_committee_member.html">Committee Member (Voting)</a>, <a href="14_committee_secretary.html">Committee Secretary</a>, <a href="10_technical_evaluator.html">Technical Evaluator</a>, <a href="11_commercial_evaluator.html">Commercial Evaluator</a>, <a href="07_tender_administrator.html">Tender Administrator</a>, <a href="08_bid_opener.html">Bid Opener</a>, <a href="15_external_reviewer.html">External Reviewer</a>.</li>
+</ul>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform. It runs the entire purchasing lifecycle as <strong>one controlled record</strong>: a business need enters as a Purchase Request (PR), and that same record is routed, approved, funded, sourced, tendered, evaluated, awarded, contracted, ordered, delivered and closed — with every step audited and every decision attributable to a named person acting in a defined role.</p>
+<p>Nothing in the flow is hard-coded to individuals. <strong>Configuration decides the path</strong>: a workflow engine moves the PR through stages; an Approval Matrix decides who must approve at each value band; Delegation of Authority (DoA) is resolved at approval time (it is <em>not</em> a workflow stage); Segregation-of-Duties (SoD) rules block conflicting combinations (for example, a requester approving their own request, or a chair rewriting an evaluator's score); tasks with SLAs land in role worklists; documents and audit events accumulate on the record; and notifications tell each role when the ball is in their court.</p>
+<p>The key record types you will meet: the <strong>PR</strong> (the requester's need), the <strong>sourcing case</strong> (the buyer's decision on how to buy), the <strong>tender</strong> (<code>TND/…</code>, the sealed competitive exercise, when the route is RFQ/RFP/Tender), the <strong>evaluation</strong> and its <strong>committees</strong> (your territory), the <strong>award</strong>, the <strong>contract</strong>, the <strong>purchase order (PO)</strong>, <strong>receipts</strong>, and the <strong>closeout</strong>. Requests are either <strong>corporate</strong> (Business Unit (BU) spend) or <strong>event</strong> context (tied to a festival such as SoundStorm, with event-specific financial dimensions and an Operational Addendum).</p>
+<p>The typical corporate PR journey:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> loops as governed exits. Event-context PRs can run a different configured stage set. <strong>[Configuration-dependent]</strong></p>
+<p>As Committee Chair you own the heart of the <code>evaluation</code> stage. The system seeds that stage with your role group as owner, so evaluation-stage tasks arrive in your worklist. <strong>[Current]</strong> Your remit is to make competition credible: quorum met, conflicts of interest declared before anyone touches bid content, scores entered independently and never overwritten, the technical/commercial envelope wall respected, and the committee's verdict recorded with reasons. Acting in-system matters because the audit trail — not e-mail — is what the SoD engine, the Guardian oversight layer, and any later audit rely on. Approving or deciding outside the system is not a decision at all.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<p><strong>Mission.</strong> Lead the evaluation committee from constitution to closure so that the tender outcome is defensible: independent scores, moderated variances, a quorate vote, a reasoned verdict, and an endorsed (or returned) award recommendation.</p>
+<p><strong>Authority / decision rights</strong> (all server-enforced, not just menu visibility):</p>
+<ul>
+<li>Constitute the committee (shared with the Tender Administrator). <strong>[Current]</strong></li>
+<li>Lock the technical phase; reopen it as an approved correction (impossible once commercial opening is authorized/opened — guardian-audited). <strong>[Current]</strong></li>
+<li>Request <strong>moderation</strong> of a score — the only lawful path to change a score. <strong>[Current]</strong></li>
+<li>Compute ranking; <strong>Complete</strong> and <strong>Lock (Final)</strong> the evaluation. <strong>[Current]</strong></li>
+<li>Close committee voting; <strong>Approve Outcome</strong> / <strong>Reject Outcome</strong> (reason mandatory when deciding against the computed result). <strong>[Current]</strong></li>
+<li><strong>Endorse &amp; Close</strong> the committee; endorse or return the buyer's award recommendation; submit the award for DoA approval. <strong>[Current]</strong></li>
+<li>Delegate chair authority to another active committee member (see delegation below). <strong>[Current]</strong></li>
+</ul>
+<p><strong>Required inputs:</strong> a constituted committee (quorum, COI declared), the sealed bid submissions, the evaluation template criteria and weights frozen at tender release, evaluator scores with reasons, and the ranking basis.</p>
+<p><strong>Outputs / evidence:</strong> committee decision with reason, immutable votes, moderation records and their resolutions, endorsement, the frozen closure pack (with the Secretary), and the audit events the system writes for each of these (e.g. <code>EVA-LOCK</code>, <code>COM-DELEGATE</code>).</p>
+<p><strong>Visibility.</strong> Your role group is included in the bid-submission <strong>full-access record rule</strong>, so you can see both technical and commercial envelope rows — unlike technical evaluators, who are server-side restricted to non-commercial envelopes. Dual-role users are flagged by SoD separately rather than blinded. <strong>[Current]</strong></p>
+<p><strong>Restricted info you must still respect:</strong> commercial content of <strong>non-qualified</strong> bidders stays sealed forever; internal Event Operational Pricelists are hidden from vendors and technical evaluators — do not relay either to evaluators who may not see them.</p>
+<blockquote class="bp-callout"><p><strong>SoD:</strong> <strong>The chair NEVER writes scores (SOD-04).</strong> This is not etiquette — it is enforced twice: the SoD rule blocks evaluator/chair overwriting another member's score, and the access-control layer gives the chair <strong>no write permission on score rows at all</strong>. Scores are create-only by the assigned evaluator; the only change path is a chair-requested moderation that <strong>the original evaluator</strong> resolves by appending a revision. <strong>[Current]</strong></p>
+</blockquote>
+<p><strong>Never-do:</strong> score on behalf of a member; edit, delete or "fix" a score; open commercial envelopes (that is the Bid Opener's dual-control ceremony); constitute a committee that includes the PR requester; seat an external reviewer on a commercial committee; decide by e-mail or verbally and back-fill the record.</p>
+<p><strong>Upstream handoff to you:</strong> the Tender Administrator (tender content, Confirm Qualified) and the Bid Opener (Start Evaluation, envelope opening). <strong>Downstream from you:</strong> the Buyer (award recommendation you endorse or return) and the Award Approver via the DoA approval at the <code>awarded</code> stage.</p>
+<p><strong>Delegation.</strong> A committee carries a <strong>Chair Delegate</strong> field (<code>delegate_member_id</code>): only the <em>actual</em> chair may delegate, the delegate must be an active member of that committee, and the delegate then acts with the chair's level of access for outcome approval/rejection and endorsement. Every delegation is audited (<code>COM-DELEGATE</code>). <strong>[Current]</strong> A dedicated button label for this on the committee form is <strong>[Not evidenced]</strong> — if you do not see one, ask the System Administrator rather than sharing credentials.</p>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<p>How work reaches you:</p>
+<ol>
+<li><strong>Tasks</strong> — the <code>evaluation</code> workflow stage is seeded with your role group as owner, so entering that stage creates a task for the chair pool with an SLA. Open <strong>BEAST PROC → My Role Workspace</strong> and use <strong>Claim</strong> / <strong>Complete</strong>. <strong>[Current]</strong></li>
+<li><strong>Menus</strong> — <strong>BEAST PROC → Evaluation</strong> gives you <strong>My Scoring</strong>, <strong>Evaluation Center</strong>, and <strong>Committee Reviews</strong> (your group is in the effective menu gating for all three). <strong>[Current]</strong></li>
+<li><strong>Notifications</strong> — <strong>BEAST PROC → My Notifications</strong> (in-app notification rules; e-mail delivery is configuration). <strong>[Configuration-dependent]</strong></li>
+<li><strong>Award endorsement</strong> — <strong>BEAST PROC → Award → Award Center (ZAWD01)</strong>; menu gating includes chair-adjacent roles, and the award form's <strong>Endorse</strong> / <strong>Return to Buyer</strong> buttons are gated to your group. If the Award menu is not visible to you, open the award from the evaluation/PR record — menu visibility is presentation only; the buttons and server checks are the real control. <strong>[Current]</strong></li>
+<li><strong>Command Center (ZHOME)</strong> — the landing dashboard with <strong>My Open Tasks</strong> and <strong>Waiting for My Approval</strong> counters. <strong>[Current]</strong></li>
+</ol>
+<p>Finding a record: evaluations and committees are reachable from the tender (<strong>Open Evaluation Workspace</strong> on a tender in submission-closed/evaluation/awarded states) or from the PR's evaluation link (a server-gated field visible to evaluation roles). Filter Committee Reviews by committee state (<code>draft / constituted / closed</code>).</p>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tendering / bidding</td>
+<td>Observation only — committee can be prepared</td>
+<td>None mandatory; review draft committee composition with the Tender Administrator</td>
+<td>Template criteria/weights sane before release (frozen at release)</td>
+<td>—</td>
+<td>Tender Administrator</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>evaluation</td>
+<td>Stage owner; committee work happens here</td>
+<td>Constitute, oversee scoring, moderate, lock technical, (after opening) compute ranking, complete, lock; close voting; decide outcome; <strong>Endorse &amp; Close</strong></td>
+<td>Quorum ≥3; COI declared by all before access; requester not a member; no externals on commercial committees; all scores in with reasons; variance moderation clean</td>
+<td>Committee decision + votes + moderation records + <code>EVA-LOCK</code>; closure pack (with Secretary)</td>
+<td>Buyer (award recommendation) then me again (endorse)</td>
+<td><strong>Reject Outcome</strong> (reason) — a rejected verdict blocks award recommendation and blocks the PR leaving evaluation</td>
+<td>Stage task SLA per workflow seed <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>evaluation (award chain)</td>
+<td>Buyer recommends the award</td>
+<td><strong>Endorse</strong> or <strong>Return to Buyer</strong> (note mandatory); optionally <strong>Submit for DoA Approval</strong></td>
+<td>Evaluation locked; committee closed; verdict not rejected; non-lowest recommendation carries documented justification; no open evidence-required committee tasks</td>
+<td>Endorsed award</td>
+<td>Award Approver via DoA approval (PR → <code>awarded</code>)</td>
+<td><strong>Return to Buyer</strong> → award back to draft</td>
+<td>—</td>
+</tr>
+<tr>
+<td>awarded</td>
+<td>Observation — DoA approval of the award</td>
+<td>None (approvers act)</td>
+<td>—</td>
+<td>—</td>
+<td>Award Approver / Legal</td>
+<td>Approval refusal returns per matrix</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not applicable to this role:</strong> draft, submitted, business_review, budget_check, approved, sourcing, contracted, po_issued, delivered, closed — you have no required action in these stages. Direct and framework routes skip tendering/bidding/evaluation entirely, so no committee work exists there.</p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f1-constitute-the-committee">F1. Constitute the committee</h3>
+<ol>
+<li><strong>Trigger:</strong> a competitive tender needs its evaluation committee; the evaluation record was auto-created when the sourcing strategy completed. <strong>[Current]</strong></li>
+<li><strong>Where:</strong> BEAST PROC → Evaluation → <strong>Committee Reviews</strong> → open the committee (or from the Evaluation Center).</li>
+<li><strong>Review:</strong> membership loaded from the governed committee template <strong>[Configuration-dependent]</strong>; exactly one chair and one secretary; member kinds (internal/external) correct.</li>
+<li><strong>Control checks — all server-enforced at constitution:</strong>
+   - Quorum <strong>≥ 3</strong> voting members (hard block, THR-001). <strong>[Current]</strong>
+   - <strong>COI declared by every member before access</strong> — a protected invariant. Each member declares their <em>own</em> COI (identity-guarded; you cannot declare for them). Conflicted members must be replaced by declared conflict-free alternates; membership changes are append-only (the old row is deactivated, never deleted). <strong>[Current]</strong>
+   - <strong>The PR requester cannot sit on the committee</strong> (blocked at constitution; keyed to the same requester-SoD switch as approvals). <strong>[Configuration-dependent]</strong> — on by default.
+   - <strong>External reviewers are blocked from any COMMERCIAL committee</strong> (policy §3.3.3; the check matches "commercial" in the committee type). <strong>[Current]</strong></li>
+<li><strong>Action:</strong> click <strong>Constitute</strong> (available to Tender Administrator and Committee Chair).</li>
+<li><strong>System result:</strong> committee state <code>constituted</code>; audit trail updated.</li>
+<li><strong>Next owner:</strong> Bid Opener clicks <strong>Start Evaluation</strong> on the tender; assignments auto-generate (every voting member × each non-price criterion of their committee's kind × each bidder). <strong>[Current]</strong></li>
+<li><strong>Correction path:</strong> a failed check names the reason and owner (BEAST error format). Fix membership and retry — never bypass by editing records directly.</li>
+<li><strong>Done when:</strong> committee shows <code>constituted</code> and every member's COI is on record.</li>
+</ol>
+<h3 id="f2-oversee-independent-scoring-and-score-your-own-assignments">F2. Oversee independent scoring (and score your own assignments)</h3>
+<ol>
+<li><strong>Trigger:</strong> evaluation <code>in_progress</code>; assignments exist.</li>
+<li><strong>Where:</strong> <strong>My Scoring</strong> (Evaluation menu or the evaluation form button) for your own assigned criteria — the chair is a voting role and scores like any voting member. <strong>[Current]</strong></li>
+<li><strong>Control checks:</strong> scores are 0–100, a reason is mandatory, and disqualifying/extreme scores (default bounds 20/95 <strong>[Configuration-dependent]</strong>) require evidence. Only the assigned evaluator can create a score; scores are immutable once created. Evaluators see <strong>only their own scores</strong> until the evaluation is completed/locked (sealed independent scoring — applies to technical and commercial evaluators alike). <strong>[Current]</strong></li>
+<li><strong>Your oversight:</strong> watch completeness (technical lock requires every technical assignment × bidder scored) — chase via tasks/notifications, never by entering scores yourself.</li>
+<li><strong>Done when:</strong> all technical assignments are scored with reasons.</li>
+</ol>
+<h3 id="f3-moderate-a-score-sod-04-path">F3. Moderate a score (SOD-04 path)</h3>
+<ol>
+<li><strong>Trigger:</strong> you believe a score is anomalous, or the automatic variance moderation flags a spread.</li>
+<li><strong>Where:</strong> the evaluation's moderation records (chair can create a moderation record; the Evaluation Center surfaces them).</li>
+<li><strong>Action:</strong> raise the moderation request describing the concern. <strong>You never write the corrected score.</strong></li>
+<li><strong>Resolution:</strong> <strong>only the original evaluator</strong> resolves it — <strong>Resolve (append revision)</strong> appends a revision row; the original score row is never edited. <strong>[Current]</strong></li>
+<li><strong>System result:</strong> evaluation flips <code>in_progress ↔ moderation</code> automatically on open/resolve. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> the moderation record is resolved by its evaluator and variance is clean.</li>
+</ol>
+<h3 id="f4-lock-technical-reopen-only-as-approved-correction">F4. Lock technical; reopen only as approved correction</h3>
+<ol>
+<li><strong>Trigger:</strong> all technical scoring complete, moderation clean.</li>
+<li><strong>Where:</strong> evaluation form → <strong>Lock Technical</strong> (chair or Tender Administrator).</li>
+<li><strong>System result:</strong> <code>technical_locked</code> set; assignments freeze; ranking lines (which carry prices) remain hidden from technical evaluators until this lock. <strong>[Current]</strong></li>
+<li><strong>Reopen:</strong> <strong>Reopen Technical (Approved Correction)</strong> — chair only, <strong>impossible</strong> once commercial opening is authorized or opened; guardian-audited. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> technical lock is set and the Tender Administrator can record <strong>Confirm Qualified</strong> (the ≥ 70/100 technical floor decides qualification — the frozen default; below the floor a bidder is eliminated and their commercial envelope is never opened). <strong>[Current]</strong></li>
+</ol>
+<h3 id="f5-after-the-opening-ceremony-ranking-complete-lock">F5. After the opening ceremony: ranking, complete, lock</h3>
+<ol>
+<li><strong>Trigger:</strong> the Bid Opener has run the dual-control opening (<strong>Authorize Opening</strong> then <strong>Open Commercial Envelopes</strong>, two different Bid Openers; the tender releaser is barred — SOD-02). You take no part in opening. <strong>[Current]</strong></li>
+<li><strong>Where:</strong> evaluation form → <strong>Compute Ranking</strong> (chair, Tender Administrator or Commercial Evaluator).</li>
+<li><strong>Control checks:</strong> ranking requires technical locked + commercial opened; combined ranking uses the tender's frozen weights (policy default 60% technical / 40% commercial). Note: the shipped parameter seeds 70,30, so a governance deviation alert fires on release until an administrator reseeds/configures 60,40. <strong>[Configuration-dependent]</strong></li>
+<li><strong>Action:</strong> <strong>Complete</strong>, then <strong>Lock (Final)</strong> (chair or Tender Administrator) — writes <code>EVA-LOCK</code> and feeds the award. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> evaluation state is <code>locked</code>.</li>
+</ol>
+<h3 id="f6-close-voting-and-decide-the-committee-outcome">F6. Close voting and decide the committee outcome</h3>
+<ol>
+<li><strong>Trigger:</strong> members have recorded votes — one immutable vote per member with a mandatory reason; decisions are <code>approve / approve_conditions / return / reject / abstain_conflict</code>. Conditions/returns spawn <strong>evidence-required tasks</strong> that later block the award recommendation until done. <strong>[Current]</strong></li>
+<li><strong>Where:</strong> committee form → <strong>Close Voting</strong> (requires: everyone voted, and non-abstaining votes still meet quorum). <strong>[Current]</strong></li>
+<li><strong>Decide:</strong> <strong>Approve Outcome</strong> / <strong>Reject Outcome</strong> (chair or delegate) — a reason is <strong>mandatory when your decision goes against the computed pass/fail outcome</strong>. <strong>[Current]</strong></li>
+<li><strong>Ruling-vote awareness:</strong> when several weighted committees exist, the <strong>highest-weight approving committee</strong> rules — its decision becomes the evaluation's engagement verdict; lower-weight decisions are advisory; score-only committees never rule. A <code>rejected</code> verdict blocks the award and blocks the PR leaving the evaluation stage. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> <strong>Endorse &amp; Close</strong> — after voting closed; committee state → <code>closed</code>.</li>
+<li><strong>Done when:</strong> committee is <code>closed</code> with a recorded decision and reason.</li>
+</ol>
+<h3 id="f7-endorse-or-return-the-award-recommendation">F7. Endorse (or return) the award recommendation</h3>
+<ol>
+<li><strong>Trigger:</strong> the Buyer used <strong>Recommend</strong> on the award (<code>draft → recommended</code>); you are notified/tasked.</li>
+<li><strong>Where:</strong> the award record (Award Center or from the evaluation).</li>
+<li><strong>Review:</strong> lines within the qualified set; non-lowest recommendation carries a documented justification (an exception notification also alerts oversight); allocations complete; budget and dimension signatures valid; no open evidence-required committee tasks. These are server gates — your review is the human counterpart. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> <strong>Endorse</strong> (<code>recommended → endorsed</code>) or <strong>Return to Buyer</strong> (mandatory note; award returns to draft). The system additionally verifies you are in the chair set for this tender's committee. <strong>[Current]</strong></li>
+<li><strong>Then:</strong> <strong>Submit for DoA Approval</strong> (buyer or chair) moves the PR into the <code>awarded</code> approval stage; the matrix resolves the Award Approver. The requester is barred from endorsing/submitting (SoD). <strong>[Current]</strong> Note: award-stage approval matrix rows ship inactive — a deployment must activate them or the approval stage blocks with APR-001. <strong>[Configuration-dependent]</strong></li>
+<li><strong>Done when:</strong> award is <code>endorsed</code> (or returned with your note) and, if you submitted, the PR sits in <code>awarded</code> awaiting the approver.</li>
+</ol>
+<h3 id="f8-closure-pack-with-the-secretary">F8. Closure pack (with the Secretary)</h3>
+<ol>
+<li><strong>Trigger:</strong> committee work concluded; a distributable record is needed.</li>
+<li><strong>Where:</strong> the committee's closure pack — <strong>Generate</strong>, <strong>Freeze</strong>, <strong>Open Pack Document</strong>, <strong>Distribute</strong> (Committee Secretary or Chair). Only a <strong>frozen</strong> pack can be distributed; recipients get a logged notification and acknowledge receipt. Audits: <code>COM-PACK-FREEZE</code>, <code>COM-PACK-DISTRIBUTE</code>. <strong>[Current]</strong></li>
+<li><strong>Caveat:</strong> the pack compiles committee-model audit history; per-submission envelope-opening events live in the tender/evaluation audit trail, not in the pack. Auditors should be pointed at the Audit Center for the opening chain. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> pack frozen and distributed to the named recipients.</li>
+</ol>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<p><strong>Committee outcome decision:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Computed result passes, committee agrees</td>
+<td><strong>Approve Outcome</strong></td>
+<td>Reason optional but good practice</td>
+</tr>
+<tr>
+<td>Computed result passes, committee disagrees</td>
+<td><strong>Reject Outcome</strong> + mandatory reason</td>
+<td>Reason is server-enforced when deciding against the computation <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Material concerns fixable by the vendor/process</td>
+<td>Members vote <code>return</code> / <code>approve_conditions</code></td>
+<td>Spawns evidence-required tasks that block award recommendation until closed <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Member has a conflict</td>
+<td>Member votes <code>abstain_conflict</code></td>
+<td>Voting still needs non-abstain ≥ quorum to close <strong>[Current]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Moderation vs acceptance:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Score spread within tolerance, reasons sound</td>
+<td>Accept — independence is the point</td>
+</tr>
+<tr>
+<td>Outlier score, weak/absent rationale</td>
+<td>Request moderation; original evaluator resolves by revision</td>
+</tr>
+<tr>
+<td>Evaluator refuses to engage with moderation</td>
+<td>Escalate to Head of Procurement / Guardian via task — never edit the score</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Endorse vs return (award):</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Recommendation matches ranking, gates green</td>
+<td><strong>Endorse</strong></td>
+</tr>
+<tr>
+<td>Non-lowest recommended with solid documented justification</td>
+<td><strong>Endorse</strong> (exception alert notifies oversight) <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Justification thin, allocations wrong, open committee tasks</td>
+<td><strong>Return to Buyer</strong> with a specific note</td>
+</tr>
+<tr>
+<td>Engagement verdict rejected</td>
+<td>Neither — the system blocks recommendation/submission; resolve the verdict question first <strong>[Current]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Technical vs commercial boundary:</strong> anything priced belongs to the commercial envelope and the post-lock world. Before technical lock + recorded qualification confirmation, no price reaches technical evaluators — the record rules enforce it; your job is not to leak it in committee discussion.</p>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p>All examples are fictional.</p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> the IT BU requests 40 laptop docking stations, corporate context, value inside the RFQ band. The configured playbook for this band mandates a committee. <strong>[Configuration-dependent]</strong> — low-value playbooks ship without a committee; this example assumes the medium band.
+<strong>Starting state:</strong> PR in <code>evaluation</code>; tender (RFQ) submissions closed; evaluation auto-created; you are named chair on the committee template load.</p>
+<p><strong>Chair actions:</strong>
+1. Open <strong>Committee Reviews</strong>, verify 3 voting members + 1 secretary, chase two outstanding COI declarations, click <strong>Constitute</strong>.
+2. Score your own two assigned criteria in <strong>My Scoring</strong> with reasons.
+3. RFQ route floor is pass/fail evaluation strength <strong>[Current]</strong> — the committee records compliant/non-compliant conclusions per the template; click <strong>Lock Technical</strong> when complete.
+4. After the Bid Opener's ceremony, <strong>Compute Ranking</strong>, <strong>Complete</strong>, <strong>Lock (Final)</strong>.
+5. <strong>Close Voting</strong>, <strong>Approve Outcome</strong>, <strong>Endorse &amp; Close</strong>.
+6. Buyer recommends lowest compliant; you <strong>Endorse</strong>.</p>
+<p><strong>Route + why:</strong> value band → <code>rfq</code> per published SOURCING.ROUTES config. <strong>[Configuration-dependent]</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tender Admin</td>
+<td>Tender released, bids sealed</td>
+<td>Bid Opener</td>
+<td>tender <code>submission_closed</code></td>
+</tr>
+<tr>
+<td>Chair</td>
+<td>Constitute (quorum, COI)</td>
+<td>Bid Opener</td>
+<td>committee <code>constituted</code></td>
+</tr>
+<tr>
+<td>Bid Opener</td>
+<td>Start Evaluation → ceremony</td>
+<td>Chair</td>
+<td>commercial opened</td>
+</tr>
+<tr>
+<td>Chair</td>
+<td>Lock/rank/complete/lock; outcome approved; Endorse &amp; Close</td>
+<td>Buyer</td>
+<td>evaluation <code>locked</code>, committee <code>closed</code></td>
+</tr>
+<tr>
+<td>Buyer</td>
+<td>Recommend</td>
+<td>Chair</td>
+<td>award <code>recommended</code></td>
+</tr>
+<tr>
+<td>Chair</td>
+<td>Endorse</td>
+<td>Award Approver (DoA)</td>
+<td>award <code>endorsed</code>, PR → <code>awarded</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> one member scored a bidder 15/100 without evidence — the score was blocked at entry (evidence required below the bound); the member re-entered with the inspection report attached.
+<strong>Confidentiality &amp; SoD:</strong> you saw both envelopes (full-access rule) but discussed prices only after opening; you wrote no scores but your own.
+<strong>Final result:</strong> award endorsed, PR advanced to <code>awarded</code>.
+<strong>Common mistake + recovery:</strong> chair "fixes" a typo in someone's score — impossible (no write ACL); correct path is a moderation request the evaluator resolves.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> SoundStorm site cleaning is largely covered by an active MSA; one PR line (specialist waste handling) falls outside coverage and spawns an RFQ execution package with a committee.
+<strong>Starting state:</strong> the call-off package completes with <strong>no committee involvement</strong> — a framework call-off skips competition, invitations, evaluation and award recommendation only (never budget, DoA, PO authority or audit). <strong>[Current]</strong> Your work exists solely on the out-of-coverage RFQ package.</p>
+<p><strong>Chair actions:</strong>
+1. Constitute the RFQ package's committee (quorum 3; the PR requester from Event Ops asked to sit in — blocked at constitution; you seat their declared alternate).
+2. Verify the event's Operational Addendum answers are in the scope documents; internal event pricelist rates are confidential — never shown to technical evaluators or vendors. <strong>[Current]</strong>
+3. Run F2–F6 as usual; <strong>Endorse &amp; Close</strong>; endorse the buyer's recommendation.</p>
+<p><strong>BU/event context:</strong> event context makes the Event financial dimension and the Operational Addendum mandatory on the PR; the committee sees operational facts, not internal rates.
+<strong>Route + why:</strong> MSA coverage → <code>framework_calloff</code> for covered lines (precedence rule a); uncovered line → value-band route. <strong>[Current]</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buyer</td>
+<td>Call-off confirmed under coverage</td>
+<td>PO Issuer</td>
+<td>call-off <code>confirmed</code></td>
+</tr>
+<tr>
+<td>Buyer</td>
+<td>RFQ package strategy complete</td>
+<td>Tender Admin</td>
+<td>tender <code>draft</code></td>
+</tr>
+<tr>
+<td>Chair</td>
+<td>Constitute; alternate seated for conflicted member</td>
+<td>Bid Opener</td>
+<td>committee <code>constituted</code></td>
+</tr>
+<tr>
+<td>Chair</td>
+<td>Outcome approved; Endorse &amp; Close; award endorsed</td>
+<td>Award Approver</td>
+<td>PR → <code>awarded</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> requester-membership block at constitution (SoD) — resolved by seating the alternate, audited append-only.
+<strong>Confidentiality &amp; SoD:</strong> requester exclusion enforced; event pricelist stayed internal.
+<strong>Final result:</strong> call-off PO for covered lines; endorsed RFQ award for the rest — one PR, per-package lineage.
+<strong>Common mistake + recovery:</strong> assuming the call-off also needs a committee verdict — it does not; do not constitute committees for non-competitive packages.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> stage rigging services, initially scoped as an RFQ, re-assessed above the RFP band and confirmed as an RFP with route deviation documented; multi-package PR; sealed technical + commercial envelopes; three committees configured: Technical (weight 2, approving), Safety (weight 1, approving), Commercial (score-only).
+<strong>Starting state:</strong> tender released with frozen criteria (T1–T9 technical, C1–C5 commercial, Σ100 each), frozen technical floor and combined weights snapshot; bids sealed at close.</p>
+<p><strong>Chair actions:</strong>
+1. Constitute all committees. One proposed technical member is an <strong>external reviewer</strong> — acceptable on the Technical committee, but the same person proposed for the Commercial committee is <strong>blocked at constitution</strong> (externals never sit on commercial committees). <strong>[Current]</strong>
+2. Oversee technical scoring (27 score rows land with reasons); two outlier scores → moderation requests; both resolved by their original evaluators via appended revisions.
+3. <strong>Lock Technical.</strong> Tender Administrator records <strong>Confirm Qualified</strong> — one bidder below the 70 floor is eliminated; their commercial envelope is sealed forever. <strong>[Current]</strong>
+4. Bid Openers run the dual-control ceremony (authorizer ≠ executor ≠ tender releaser). You observe only.
+5. <strong>Compute Ranking</strong> (60/40 per the tender's frozen weights), <strong>Complete</strong>, <strong>Lock (Final)</strong>.
+6. Voting: Safety committee votes <code>approve_conditions</code> (certification evidence) → an evidence-required task; Technical approves. The <strong>ruling vote</strong> is the Technical committee (highest-weight approving); its <code>approved</code> decision is the engagement verdict. <strong>[Current]</strong>
+7. Buyer recommends bidder #2 (non-lowest) with a documented lifecycle-cost justification — the system requires the justification and raises the non-lowest exception notification. You verify the safety evidence task is closed (it blocks recommendation until done), then <strong>Endorse</strong> and <strong>Submit for DoA Approval</strong>.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buyer</td>
+<td>Route deviation documented + approved</td>
+<td>Tender Admin</td>
+<td>case <code>strategy_approval</code> → RFP tender</td>
+</tr>
+<tr>
+<td>Chair</td>
+<td>Committees constituted; external blocked from Commercial</td>
+<td>Bid Opener</td>
+<td><code>constituted</code> ×3</td>
+</tr>
+<tr>
+<td>Chair</td>
+<td>Technical locked; moderation resolved</td>
+<td>Tender Admin</td>
+<td><code>technical_locked</code></td>
+</tr>
+<tr>
+<td>Tender Admin</td>
+<td>Confirm Qualified (70 floor)</td>
+<td>Bid Opener</td>
+<td>qualified set recorded</td>
+</tr>
+<tr>
+<td>Bid Opener ×2</td>
+<td>Authorize + Open (dual control)</td>
+<td>Chair</td>
+<td>commercial opened</td>
+</tr>
+<tr>
+<td>Chair</td>
+<td>Rank/complete/lock; ruling verdict approved; Endorse</td>
+<td>Award Approver</td>
+<td>award <code>endorsed</code>, PR → <code>awarded</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> conditions vote → blocking evidence task → closed before recommendation.
+<strong>Confidentiality &amp; SoD:</strong> eliminated bidder's prices never opened; chair wrote no scores; opening dual-control observed, not performed.
+<strong>Final result:</strong> DoA approves; PR → <code>contracted</code>; Legal takes over.
+<strong>Common mistake + recovery:</strong> trying to reopen technical after opening was authorized to "adjust" a score — blocked; the lawful path was the earlier moderation, and after lock the finding belongs in the committee's reasoned decision.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Constitute</strong> blocked, quorum error (THR-001)</td>
+<td>Fewer than 3 active voting members</td>
+<td>Add members / activate alternates, retry</td>
+<td>Chair + Tender Admin</td>
+<td>Do not proceed with a sub-quorum committee</td>
+</tr>
+<tr>
+<td>Constitute blocked: member COI missing</td>
+<td>A member has not declared</td>
+<td>Each member declares their own COI (identity-guarded)</td>
+<td>Each member</td>
+<td>Never declare on someone's behalf</td>
+</tr>
+<tr>
+<td>Constitute blocked: requester on committee</td>
+<td>PR requester listed as member</td>
+<td>Replace with alternate</td>
+<td>Chair</td>
+<td>The SoD switch — do not ask admin to disable it</td>
+</tr>
+<tr>
+<td>Constitute blocked: external on commercial committee</td>
+<td>member_kind external + committee type commercial</td>
+<td>Move the external to the technical committee only</td>
+<td>Chair</td>
+<td>Policy §3.3.3</td>
+</tr>
+<tr>
+<td>Cannot edit a score / no button</td>
+<td>By design — chair has no score write ACL (SOD-04)</td>
+<td>Moderation request; original evaluator resolves</td>
+<td>Chair → evaluator</td>
+<td>Never edit via admin access</td>
+</tr>
+<tr>
+<td><strong>Lock Technical</strong> refuses</td>
+<td>Unscored assignments or open moderation</td>
+<td>Chase completeness; resolve moderation</td>
+<td>Chair</td>
+<td>—</td>
+</tr>
+<tr>
+<td><strong>Reopen Technical</strong> refuses</td>
+<td>Opening already authorized/opened</td>
+<td>No reopen exists past that point; record concerns in the committee decision</td>
+<td>Chair</td>
+<td>Do not attempt state edits</td>
+</tr>
+<tr>
+<td>Opening blocked: qualified-set divergence (guardian <code>EVA-QUAL-DIVERGENCE</code>)</td>
+<td>Confirmed qualified set drifted from ceremony expectation</td>
+<td>Tender Admin re-verifies Confirm Qualified; ceremony reruns cleanly</td>
+<td>Tender Admin + Bid Opener</td>
+<td>Never open outside the ceremony</td>
+</tr>
+<tr>
+<td>PR stuck in <code>evaluation</code></td>
+<td>Evaluation not completed/locked, committee not closed, or verdict <code>rejected</code></td>
+<td>Finish F5/F6; a rejected ruling verdict is a real outcome — the path forward is no-award/retender decisions by the Head of Procurement, not forcing the stage <strong>[Current]</strong></td>
+<td>Chair / HoP</td>
+<td>Stage gate</td>
+</tr>
+<tr>
+<td>Award <strong>Recommend/Endorse</strong> blocked by open tasks</td>
+<td><code>approve_conditions</code>/<code>return</code> votes spawned evidence-required tasks</td>
+<td>Complete the tasks with evidence</td>
+<td>Task owner</td>
+<td>Evidence-required tasks never auto-close <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Approval stage raises APR-001 after submit</td>
+<td>Award-band matrix rows not activated</td>
+<td>System Administrator / HoP activates the matrix rows</td>
+<td>Admin</td>
+<td>Never approve outside the matrix</td>
+</tr>
+<tr>
+<td>Guardian weights-deviation alert on release</td>
+<td>Configured combined weights differ from 60,40 (shipped param is 70,30)</td>
+<td>Administrator aligns configuration to the frozen policy 60/40</td>
+<td>Admin</td>
+<td>Weights are policy, not preference <strong>[Configuration-dependent]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<p><strong>Start of task (constitution):</strong>
+- Committee loaded from the governed template; exactly one chair, one secretary
+- ≥ 3 voting members; alternates identified
+- Every member's COI declared; conflicted members replaced (append-only)
+- PR requester not on the committee
+- No external reviewer on any commercial committee</p>
+<p><strong>Before Lock (Final):</strong>
+- All assignments scored, reasons present
+- Moderations resolved by their original evaluators
+- Technical locked before any commercial visibility; Confirm Qualified recorded
+- Ranking computed with stated calculation basis</p>
+<p><strong>Before Endorse (award):</strong>
+- Evaluation <code>locked</code>; committee <code>closed</code>; ruling verdict not rejected
+- Non-lowest recommendation justified in writing
+- No open evidence-required committee tasks
+- Budget/dimension gates green (system-enforced; verify no red flags)</p>
+<p><strong>Handoff:</strong>
+- Endorsement or return note recorded in-system (never by e-mail)
+- Closure pack generated, frozen, distributed (with Secretary)
+- Next owner named: Buyer (return) or Award Approver (submit)</p>
+<p><strong>Confidentiality / SoD:</strong>
+- I wrote no scores except my own assignments
+- No commercial data reached technical evaluators pre-lock
+- Non-qualified bidders' commercial envelopes untouched
+- Any delegation done via the Chair Delegate mechanism, audited</p>
+<p><strong>Status glossary (role-relevant):</strong> committee <code>draft / constituted / closed</code> · evaluation <code>not_started / in_progress / moderation / completed / locked</code> · tender <code>released / submission_closed / evaluation / awarded</code> · award <code>draft / recommended / endorsed / approved / no_award / cancelled</code> · PR <code>evaluation → awarded → contracted</code>.</p>
+<p><strong>Escalation (by role):</strong> scoring impasse → Head of Procurement; suspected envelope breach → Guardian (guardian-flagged audits fire automatically); configuration faults (weights, matrix rows) → System Administrator; award questions → Procurement Buyer / Award Approver.</p>
+<p><strong>Links:</strong> <a href="12_committee_member.html">Committee Member</a> · <a href="14_committee_secretary.html">Committee Secretary</a> · <a href="10_technical_evaluator.html">Technical Evaluator</a> · <a href="11_commercial_evaluator.html">Commercial Evaluator</a> · <a href="08_bid_opener.html">Bid Opener</a> · <a href="07_tender_administrator.html">Tender Administrator</a> · <a href="15_external_reviewer.html">External Reviewer</a> · <a href="16_award_approver_committees.html">Award Approver</a></p>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Committee Chair · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

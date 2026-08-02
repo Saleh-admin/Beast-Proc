@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Legal / Contract Manager — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Legal / Contract Manager</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role name:</strong> Legal / Contract Manager.</li>
+<li><strong>System group mapping:</strong> <code>beast_proc_core.group_role_legal_contract_manager</code> — "Legal / Contract Manager". Implies <code>group_beast_user</code> (baseline BEAST access). <strong>[Current]</strong></li>
+<li><strong>Audience:</strong> legal counsel and contract managers who assess whether an engagement needs a formal contract, run drafting/negotiation/signature, and hold the gate that no purchase order (PO) is confirmed before the required contract is signed.</li>
+<li><strong>Purpose:</strong> explain the contract register, the contract lifecycle states, the policy triggers (SAR 5,000,000 / 12 months), the review work items, the Juro and non-Juro signature paths, the PO gate, and how contract work interacts with PO change control.</li>
+<li><strong>Current-state as-of 2026-08-02.</strong> Behavior marked <strong>[Configuration-dependent]</strong> is driven by seeded configuration an administrator can change.</li>
+<li><strong>Related roles/aliases:</strong> "Legal", "Contract Manager". Neighbouring guides: <a href="16_award_approver_committees.html">Award Approver &amp; Procurement Committees</a> (upstream), <a href="18_po_issuer.html">PO Issuer</a> (downstream), <a href="04_procurement_buyer.html">Procurement Buyer</a>, <a href="06_head_of_procurement.html">Head of Procurement</a>.</li>
+</ul>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform. It carries every purchase from the first business need to final closure as <strong>one controlled record</strong> — a Purchase Request (PR) — so that nothing is approved by email, nothing is bought outside the system, and every decision leaves an audit trail. A requester states a need once; the system then routes the request through configured approvals, budget clearance, sourcing, tendering, evaluation, award, contract, PO, delivery and closeout.</p>
+<p>The routing is <strong>configuration-driven, not hard-coded</strong>: a workflow definition decides the stages; an approval matrix decides who approves at each approval stage by value band, department and context; Delegation of Authority (DoA) is resolved at approval time; Segregation of Duties (SoD) rules block dangerous combinations; stage owners receive tasks with SLAs; and documents, comments, notifications and an append-only audit trail hang off the same record.</p>
+<p>The chain of documents matters: the <strong>PR</strong> captures the need; a <strong>sourcing case</strong> decides the route (framework call-off, direct, RFQ, RFP or tender); a <strong>tender</strong> collects sealed bids; an <strong>evaluation</strong> scores them; an <strong>award</strong> records the winner; a <strong>contract</strong> — when policy requires one — is signed before the <strong>PO</strong> is issued; <strong>receipts</strong> evidence delivery; a <strong>closeout</strong> ends the file. Requests carry a business context — corporate (Business Unit (BU)) or event (a festival such as SoundStorm) — and the context changes which controls apply.</p>
+<p>The canonical corporate lifecycle is:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>(There is no separate DoA stage: <code>doa_approval</code> survives only as an approval band code — DoA authority resolves at approval time. <strong>[Current]</strong>) Routes can skip stages, and <code>returned</code> / <code>rejected</code> / <code>cancelled</code> loops exist. Event PRs may run a different configured workflow. <strong>[Configuration-dependent]</strong></p>
+<p>For you specifically: the <code>contracted</code> stage is <strong>protected</strong> — Fast Track can never skip it — and it is owned by your role. BEAST-originated purchases are contracted <strong>at award level</strong> through the contract index, not per-PO: the platform's hard rule is <em>contract signed before PO confirm</em>, and the system re-checks your gate at the moment of PO confirmation, not just once. Acting in-system — recording the assessment, the review work items and the signature evidence on the contract index — is what makes that gate real rather than a checklist on paper.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<ul>
+<li><strong>Mission:</strong> decide whether each engagement requires a formal contract, drive required contracts to signature with all mandated reviews complete, and keep the contract register (coverage, renewals, amendments, terminations) truthful — because the PO gate reads it.</li>
+<li><strong>Authority / decision rights:</strong></li>
+<li>Create and progress <strong>contract index</strong> records (<code>beast.contract.index</code>) through their lifecycle, and manage <strong>contract work items</strong> (review tasks). Server-side you hold read/write/create on both. <strong>[Current]</strong></li>
+<li>Confirm an externally signed contract (<strong>"Confirm External Signature"</strong>) — deliberately restricted to the Legal group by a strict group check, <em>not</em> reconfigurable through the authority-parameter layer. <strong>[Current]</strong></li>
+<li><strong>"Terminate"</strong> a contract — Legal-only, guardian-flagged. <strong>[Current]</strong></li>
+<li><strong>Required inputs:</strong> the approved award (amount, vendor, duration), policy triggers, review outcomes (legal/insurance/finance/tax/HSE/infosec), the signed document, entity and vendor identity.</li>
+<li><strong>Outputs / evidence:</strong> the contract index state, review work items, the signed copy, coverage validation, <code>CTR-*</code> errors resolved, audit events on every action.</li>
+<li><strong>Visibility:</strong> menu <strong>Contracts → "Contract Register (ZCTR01)"</strong> (also visible to buyer, category manager, Head of Procurement, guardian, admin); "Subcontracting"; Documents / Scope Packages. The <strong>"Juro Status Map"</strong> menu is administrator-only, but the mapping data itself is readable to staff — you consult it, an administrator edits it. <strong>[Current]</strong></li>
+<li><strong>Restricted info:</strong> none special; you do not gain sealed-bid visibility.</li>
+<li><strong>Never-do actions:</strong> mark a contract signed without the signed copy and completed reviews (the system blocks — CTR-001); confirm an external signature for a different legal entity; use the Juro <strong>simulation</strong> button outside development; bypass the PO gate "just this once".</li>
+<li><strong>SoD boundaries:</strong> terminate and external-signature confirmation are strict Legal-group checks (admin excepted); the generic requester-SoD applies if you are ever an approver on your own PR. No dedicated Legal SoD seed rule exists. <strong>[Current]</strong></li>
+<li><strong>Upstream handoff:</strong> the award approval lands the PR in <code>contracted</code> — the stage your role owns; the <a href="16_award_approver_committees.html">Award Approver</a> hands you an immutable approved award.</li>
+<li><strong>Downstream handoff:</strong> the <a href="18_po_issuer.html">PO Issuer</a> — your gate (<code>check_po_gate</code>) is one of their readiness rows and is re-checked at PO confirm.</li>
+<li><strong>Delegation/backup:</strong> no Legal-specific delegation mechanism exists; group membership via role assignments is the backup path (delegated assignments require a reason and end date, audited). <strong>[Current]</strong></li>
+</ul>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<ol>
+<li><strong>The Contract Register.</strong> <strong>BEAST PROC → Contracts → "Contract Register (ZCTR01)"</strong> — your working list. Filter by state (<code>assessment … signed/active/expired/terminated</code>) or by PR/award reference.</li>
+<li><strong>Tasks and notifications.</strong> Stage tasks and review work items surface in <strong>"My Role Workspace"</strong>; notifications under <strong>"My Notifications"</strong>. The daily lifecycle cron expires lapsed contracts and opens <strong>renewal tasks</strong> for your role. PO change control can create a task for you ("Contract consequences of PO cancellation — …", 24-working-hour SLA). <strong>[Current]</strong></li>
+<li><strong>Subcontracting.</strong> <strong>Contracts → "Subcontracting"</strong> — you can see requests; approval belongs to the resolved authority (HoP / committees; see <a href="16_award_approver_committees.html">Award Approver &amp; Procurement Committees</a>).</li>
+<li><strong>From the PR.</strong> Open the PR in <code>contracted</code> to see the whole file (award, documents, timeline). The contract index links to its PR.</li>
+<li><strong>Documents.</strong> <strong>Documents → "Document Log" / "Scope Packages"</strong> for controlled documents; the signed copy is attached to the contract index.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> menu visibility is presentation only; your authority is the server-side ACL on the contract models plus the strict group checks on signature confirmation and termination. <strong>[Current]</strong></p>
+</blockquote>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>awarded</code></td>
+<td>Observation — an award heading to approval may carry the 5M/12-month triggers</td>
+<td>Optionally pre-assess</td>
+<td>Amount, duration, framework/recurring flags</td>
+<td>Draft contract index</td>
+<td>Award Approver decides</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>contracted</code> (protected; stage owner: Legal)</td>
+<td>Approved award needs a contract decision</td>
+<td><strong>"Assess Requirement"</strong>; if required: drive <code>drafting -&gt; negotiation -&gt; internal_approval -&gt; signature -&gt; signed</code>; <strong>"Validate Coverage"</strong></td>
+<td>Triggers (SAR 5,000,000 / 12 months / booleans); review work items complete; signed copy; entity match; coverage window &amp; ceiling</td>
+<td>Contract index state + audits; PO gate turns green</td>
+<td><a href="18_po_issuer.html">PO Issuer</a></td>
+<td>Negotiation loops within the index; a failed requirement decision is corrected by re-assessment</td>
+<td>Stage has no seeded SLA; renewal tasks via daily cron <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td><code>po_issued</code></td>
+<td>PO change control interplay</td>
+<td>Handle contract amendments opened by material PO changes; handle cancellation-consequence tasks</td>
+<td>Amendment = new index row; obligations</td>
+<td>Amendment row; task closure</td>
+<td>Buyer / PO Issuer</td>
+<td>—</td>
+<td>Cancellation task ships a 24h SLA <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td><code>delivered</code>/<code>closed</code></td>
+<td>Closeout checks contract obligations</td>
+<td>Confirm obligations complete</td>
+<td>Contract obligation checklist row</td>
+<td>Closure unblocked</td>
+<td><a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a></td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not applicable to this role:</strong> <code>draft</code> through <code>evaluation</code> — intake, budget, sourcing, tendering and evaluation involve no Legal action (framework agreements you sign do, however, feed sourcing later — see F.6).</p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f1-assess-whether-a-formal-contract-is-required">F.1 Assess whether a formal contract is required</h3>
+<ol>
+<li><strong>Trigger:</strong> the PR reaches <code>contracted</code> (award approved), or you pre-assess during award review.</li>
+<li><strong>Where:</strong> open/create the contract index from <strong>"Contract Register (ZCTR01)"</strong> (linked to the PR).</li>
+<li><strong>Action:</strong> click <strong>"Assess Requirement"</strong>. The assessment reads the policy triggers: JSON parameter <code>beast_contract.formal_triggers</code>, default <code>{"amount_sar": 5000000, "duration_months": 12}</code>, plus boolean triggers (multi-event / recurring / framework). <strong>[Current]</strong> The 5M / 12-month values are <strong>frozen policy constants</strong> — changing them is a policy change, not a configuration tweak, even though the parameter is technically editable. <strong>[Configuration-dependent]</strong> (enforcement location)</li>
+<li><strong>Result:</strong>
+   - <strong>Formal contract required</strong> → the index proceeds through the lifecycle below; the PO gate will demand a signed, mode-appropriate contract with valid coverage.
+   - <strong>Not required</strong> → the PO gate <strong>passes</strong> on the strength of the recorded assessment. An engagement with <em>no index/assessment at all</em> fails the gate — so record the assessment either way. <strong>[Current]</strong></li>
+<li><strong>Done when</strong> the index shows the assessment outcome and the PR file references it.</li>
+</ol>
+<h3 id="f2-drive-a-required-contract-to-signature">F.2 Drive a required contract to signature</h3>
+<p>Contract index states and what they mean <strong>[Current]</strong>:</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>assessment</code></td>
+<td>Requirement decision being made (F.1)</td>
+</tr>
+<tr>
+<td><code>drafting</code></td>
+<td>Contract text being produced</td>
+</tr>
+<tr>
+<td><code>negotiation</code></td>
+<td>Terms under negotiation with the counterparty</td>
+</tr>
+<tr>
+<td><code>internal_approval</code></td>
+<td>Internal sign-offs in progress</td>
+</tr>
+<tr>
+<td><code>signature</code></td>
+<td>Out for signature — reachable only with all review work items done</td>
+</tr>
+<tr>
+<td><code>signed</code></td>
+<td>Executed; the PO gate can pass</td>
+</tr>
+<tr>
+<td><code>active</code></td>
+<td>In force</td>
+</tr>
+<tr>
+<td><code>expired</code></td>
+<td>Lapsed (moved by the daily lifecycle cron)</td>
+</tr>
+<tr>
+<td><code>terminated</code></td>
+<td>Ended early by the Legal-only, guardian-flagged <strong>"Terminate"</strong> action</td>
+</tr>
+</tbody>
+</table></div>
+<p>Operating modes <strong>[Current]</strong> (default mode ships as <code>juro</code> via parameter — <strong>[Configuration-dependent]</strong>):</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Signature evidence the gate accepts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>juro</code></td>
+<td>Juro e-signature status, mapped to index states via the Juro status map</td>
+</tr>
+<tr>
+<td><code>internal</code></td>
+<td>Internally executed document recorded on the index</td>
+</tr>
+<tr>
+<td><code>external</code></td>
+<td><strong>"Confirm External Signature"</strong> — signed copy attached + entity match, Legal-group only</td>
+</tr>
+<tr>
+<td><code>po_only</code></td>
+<td>The engagement rides on PO terms (used with a "not required" assessment)</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><strong>"Start Drafting"</strong> → <code>drafting</code>. Choose/confirm the <strong>operating mode</strong>: <code>juro</code> (e-signature platform), <code>internal</code>, <code>external</code>, or <code>po_only</code>. The default ships as <code>juro</code> via parameter. <strong>[Configuration-dependent]</strong></li>
+<li>Create the <strong>review work items</strong> for the mandated review kinds — legal, insurance, finance, tax, HSE, infosec — and route them to the reviewing functions. Track them on the index.</li>
+<li><strong>"Start Negotiation"</strong> → <code>negotiation</code>; <strong>"Internal Approval"</strong> → <code>internal_approval</code> as the deal firms up.</li>
+<li><strong>"Send for Signature"</strong> → <code>signature</code>. <strong>Control:</strong> marking signature requires all review work items done — otherwise the system blocks with <strong>CTR-001</strong>. <strong>[Current]</strong></li>
+<li>Signature capture, by mode:
+   - <strong>Juro mode:</strong> the contract's external status syncs through the admin-maintained <strong>Juro status map</strong> (<code>beast.juro.status.map</code>) to the index state. <strong>Warning:</strong> the simulation switch <code>beast_contract.juro_simulation</code> ships <strong>True</strong> and the form exposes <strong>"Simulate Juro Signature (SIMULATED)"</strong> — simulation must be OFF in production; never treat a simulated signature as evidence. <strong>[Configuration-dependent]</strong>
+   - <strong>Non-Juro modes:</strong> click <strong>"Confirm External Signature"</strong> — strict Legal-group action requiring the signed copy attached and the contracting entity to match. <strong>[Current]</strong></li>
+<li><strong>"Validate Coverage"</strong>: coverage checks the vendor name (a fuzzy substring match — a known code-flagged weakness, so verify the vendor yourself), the validity window, and ceiling ≥ award amount. Coverage is a <strong>stored</strong> result, not live-recomputed — re-validate after any change. <strong>[Current]</strong></li>
+<li><strong>System result + audit:</strong> state <code>signed</code> (then <code>active</code>); the PO gate for this PR now passes.</li>
+<li><strong>Next owner:</strong> <a href="18_po_issuer.html">PO Issuer</a>.</li>
+<li><strong>Correction/escalation:</strong> negotiation loops freely before signature; after signature, changes are <strong>amendments</strong> (new index rows via <strong>"Create Amendment"</strong>) — never edits to the signed record.</li>
+<li><strong>Done when</strong> the index is <code>signed</code>/<code>active</code> with valid coverage and the PO readiness GATE row passes.</li>
+</ol>
+<h3 id="f3-the-po-gate-what-you-are-guaranteeing">F.3 The PO gate — what you are guaranteeing</h3>
+<p>The gate (<code>check_po_gate</code>) evaluates, in order: <strong>[Current]</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Gate outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No contract index / no assessment recorded</td>
+<td><strong>FAIL</strong> — "assess first"</td>
+</tr>
+<tr>
+<td>Assessment says no formal contract required</td>
+<td><strong>PASS</strong></td>
+</tr>
+<tr>
+<td>Formal contract required</td>
+<td>PASS only if signed (mode-appropriate) <strong>and</strong> coverage valid</td>
+</tr>
+</tbody>
+</table></div>
+<p>It is checked twice: in the PO readiness checklist (GATE row) and <strong>again at the moment of PO confirmation</strong> (<code>button_confirm</code>) — because the contract state may have changed in between. A failed confirm raises <strong>CTR-001</strong> telling the issuer to complete the contract requirements. For framework call-offs, the signed <strong>framework agreement acts as the contract</strong> (coverage anchor). <strong>[Current]</strong></p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> never advise the buyer or PO issuer to work around a red GATE row. The correct paths are: complete signature, fix coverage, or re-assess if the requirement decision was wrong (re-assessment is itself audited).</p>
+</blockquote>
+<h3 id="f4-review-work-items-running-the-six-reviews">F.4 Review work items — running the six reviews</h3>
+<ol>
+<li><strong>Create</strong> a contract work item per mandated review kind — the recognized kinds are <strong>legal, insurance, finance, tax, HSE, infosec</strong>. <strong>[Current]</strong></li>
+<li><strong>Assign and chase:</strong> work items are your tracking instrument; the reviewing function does the substantive review, you record completion on the item. Items appear on the contract index and in the reviewers' worklists.</li>
+<li><strong>The teeth:</strong> <strong>"Send for Signature"</strong> is blocked (CTR-001) while any review work item is open — this is the mechanism that makes "all reviews before signature" real rather than aspirational. <strong>[Current]</strong></li>
+<li><strong>Scope discipline:</strong> reviews reflect the actual deal — for example, an approved subcontracting arrangement must be visible to the insurance and HSE reviewers.</li>
+<li><strong>Done when</strong> every item is closed with its outcome and the signature mark no longer blocks.</li>
+</ol>
+<h3 id="f5-po-change-control-interplay">F.5 PO change control interplay</h3>
+<p><code>beast.po.change</code> classifies changes; states <code>draft, assessed, executed, rejected</code>. <strong>[Current]</strong></p>
+<ul>
+<li><strong>Material change executed</strong> → the PR is returned to <code>business_review</code> for re-approval <strong>and</strong>, when a formal contract exists, the system automatically opens a <strong>contract amendment</strong> on your index (audit <code>PO-CHANGE-CTR-AMEND</code>). You own completing that amendment. <strong>[Current]</strong></li>
+<li><strong>Fundamental change</strong> → a new PR is spawned; expect a fresh assessment on the new file. <strong>[Current]</strong></li>
+<li><strong>Coordinated cancellation</strong> → if a formal contract exists, a task is created for the Legal role — "Contract consequences of PO cancellation — <contract>", 24-working-hour SLA. You decide termination, amendment or continuation of the contract. <strong>[Current]</strong></li>
+<li>Amendments beyond the PO amendment tolerance are guardian-flagged but never blocked at the PO layer — the control is the change record plus your amendment. <strong>[Current]</strong></li>
+</ul>
+<h3 id="f6-register-upkeep-renewal-expiry-termination-frameworks">F.6 Register upkeep: renewal, expiry, termination, frameworks</h3>
+<ol>
+<li>A daily cron expires lapsed contracts (<code>active -&gt; expired</code>) and opens renewal tasks. Run <strong>"Start Renewal"</strong> to open a renewal (a new index row). <strong>[Current]</strong></li>
+<li><strong>"Record Notice"</strong> captures contractual notices on the file.</li>
+<li><strong>"Terminate"</strong> (<code>-&gt; terminated</code>) — Legal-only, guardian-flagged, reason required. Termination of a framework kills downstream coverage: check open call-offs first.</li>
+<li><strong>Framework bridge:</strong> a signed/active framework-type index automatically upserts a <strong>framework coverage</strong> record that sourcing consumes for call-offs (coverage states <code>draft, active, expired, exhausted</code>). Keeping ceiling, window and applicability correct on the index is what keeps call-offs legitimate. <strong>[Current]</strong></li>
+<li><strong>Done when</strong> the register shows only truthful states — the PO gate and closeout obligations read it directly.</li>
+</ol>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<h3 id="g1-contract-vs-direct-to-po">G.1 Contract vs direct-to-PO</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Engagement &gt; SAR 5,000,000</td>
+<td>Formal contract before PO</td>
+<td>Frozen policy trigger V3 <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Duration &gt; 12 months</td>
+<td>Formal contract before PO</td>
+<td>Frozen policy trigger V4 <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Multi-event / recurring / framework engagement</td>
+<td>Formal contract (boolean triggers)</td>
+<td>Policy V4 family <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Below all triggers</td>
+<td>Record "not required" assessment; PO proceeds on PO terms</td>
+<td>The recorded assessment is what makes the gate pass — absence of an assessment FAILS</td>
+</tr>
+<tr>
+<td>Framework call-off under valid coverage</td>
+<td>No new contract — the signed framework is the contract</td>
+<td>Coverage anchor <strong>[Current]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="g2-signature-path">G.2 Signature path</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Standard e-signature</td>
+<td>Juro mode; status flows via the Juro status map</td>
+</tr>
+<tr>
+<td>Counterparty signs on paper / their own platform</td>
+<td><code>external</code> mode → <strong>"Confirm External Signature"</strong> with signed copy + entity match</td>
+</tr>
+<tr>
+<td>Internally executed document</td>
+<td><code>internal</code> mode; same evidence discipline</td>
+</tr>
+<tr>
+<td>Simulation flag still on</td>
+<td>Stop — have the administrator set <code>beast_contract.juro_simulation</code> to False before relying on any Juro state <strong>[Configuration-dependent]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="g3-amendment-vs-new-contract-vs-termination">G.3 Amendment vs new contract vs termination</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scope/price change within the same engagement (e.g. material PO change)</td>
+<td><strong>"Create Amendment"</strong> — new index row; original stays intact</td>
+</tr>
+<tr>
+<td>Genuinely new requirement (fundamental PO change spawned a new PR)</td>
+<td>New assessment on the new PR</td>
+</tr>
+<tr>
+<td>Vendor default / engagement ends early</td>
+<td><strong>"Terminate"</strong> (guardian-flagged) + coordinate PO cancellation consequences</td>
+</tr>
+<tr>
+<td>Contract lapsing but work continues</td>
+<td><strong>"Start Renewal"</strong> before expiry; never back-date</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p>All examples are fictional.</p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> corporate (BU) purchase of office AV equipment, RFQ route, awarded to "Vendor Alfa" at SAR 380,000, one-off delivery within 3 months. <strong>Starting state:</strong> PR <code>contracted</code>, award approved.</p>
+<p><strong>Your actions:</strong>
+1. Open the contract index from <strong>"Contract Register (ZCTR01)"</strong> (create if none) and click <strong>"Assess Requirement"</strong>.
+2. Triggers: 380,000 &lt; 5,000,000; 3 months &lt; 12; no framework/recurring/multi-event flags → <strong>no formal contract required</strong>. The assessment is recorded on the index.
+3. Nothing further — the PO gate passes on the recorded assessment; the <a href="18_po_issuer.html">PO Issuer</a> proceeds on PO terms.</p>
+<p><strong>BU/event context:</strong> corporate; no event controls. <strong>Route + why:</strong> RFQ per the published value bands. <strong>[Configuration-dependent]</strong></p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Award Approver</td>
+<td>Award approved</td>
+<td><strong>Legal</strong></td>
+<td>PR <code>contracted</code></td>
+</tr>
+<tr>
+<td><strong>Legal</strong></td>
+<td>Assess Requirement → "not required" recorded</td>
+<td>PO Issuer</td>
+<td>PO gate PASS</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> the buyer later reports the vendor wants a 14-month staggered delivery. Duration now exceeds 12 months → re-run <strong>"Assess Requirement"</strong>: formal contract now required; the PO gate flips to FAIL until signature. This is correct behavior — do not "leave the old assessment".</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> none triggered; you touched only the contract file.</p>
+</blockquote>
+<p><strong>Final result:</strong> a clean gate decision either way. <strong>Common mistake + recovery:</strong> skipping the assessment because "it's obviously small" — an engagement with no assessment FAILS the gate and blocks the PO; record the assessment.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> SoundStorm (event context). MDLBEAST holds a signed 2-year MSA with "CleanCo 966" (framework contract, ceiling SAR 8,000,000). An event PR calls off SAR 600,000 of cleaning services under it.</p>
+<p><strong>Starting state:</strong> the MSA exists as a <code>signed</code>/<code>active</code> framework-type contract index you executed last year; its <strong>framework coverage</strong> record is <code>active</code>.</p>
+<p><strong>Your actions:</strong>
+1. Nothing per call-off — the signed framework <strong>is</strong> the contract; coverage acts as the signature for the PO gate. <strong>[Current]</strong>
+2. Your real work was upstream and continues around it:
+   - At MSA signing: full lifecycle (<code>assessment -&gt; … -&gt; signed</code>), all six review kinds done, coverage validated — that created the framework coverage sourcing consumes.
+   - Ongoing: watch ceiling headroom and validity window; the coverage record moves to <code>exhausted</code>/<code>expired</code> when spent or lapsed.
+3. When CleanCo's 35% subcontracting request is approved by the Procurement Committee (see <a href="16_award_approver_committees.html">Award Approver &amp; Procurement Committees</a>), check whether the MSA requires a consent letter — record it via <strong>"Record Notice"</strong>.</p>
+<p><strong>BU/event context:</strong> the event mandates an operational addendum on the PR; that is a tender-side document, not a contract-register item.</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Legal</strong> (past)</td>
+<td>MSA signed + coverage validated</td>
+<td>Sourcing</td>
+<td>framework coverage <code>active</code></td>
+</tr>
+<tr>
+<td>Buyer</td>
+<td>Call-off confirmed under coverage</td>
+<td>PO Issuer</td>
+<td>PO control <code>draft</code> created</td>
+</tr>
+<tr>
+<td>PO Issuer</td>
+<td>Confirm — gate reads the framework as signed contract</td>
+<td>Vendor</td>
+<td>PO <code>issued</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> a call-off attempt after the ceiling is nearly consumed fails coverage ("exhausted") — the request routes to the normal competitive path ("MSA coverage exception — Procurement review required"); if the business case justifies it, you negotiate a ceiling amendment (<strong>"Create Amendment"</strong>) rather than anyone forcing the call-off.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> internal event rate cards are confidential to Finance/estimation — a contract manager does not need and does not get the Event Operational Pricelist.</p>
+</blockquote>
+<p><strong>Final result:</strong> call-offs flow under a truthful register entry. <strong>Common mistake + recovery:</strong> editing the ceiling on the coverage record directly — coverage derives from the signed contract; amend the contract, let the bridge update coverage.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> staging structures, corporate, escalated to a formal tender; award approved to "SteelStage Co" at <strong>SAR 6,200,000</strong> over 9 months, with a Procurement-Committee-approved 35% subcontract to "NightWorks Ltd". <strong>Starting state:</strong> PR <code>contracted</code>.</p>
+<p><strong>Your actions:</strong>
+1. <strong>"Assess Requirement"</strong> → 6,200,000 &gt; 5,000,000 → <strong>formal contract required</strong>. (This mirrors the platform's own tested scenario at SAR 6.2m. <strong>[Current]</strong>)
+2. <strong>"Start Drafting"</strong> in <code>juro</code> mode; open the six review work items (legal, insurance, finance, tax, HSE, infosec). HSE review must reflect the approved subcontracting condition (NightWorks HSE induction).
+3. <strong>"Start Negotiation"</strong> → agree LDs and delivery milestones; <strong>"Internal Approval"</strong> once terms are final.
+4. <strong>"Send for Signature"</strong> — blocked (CTR-001) because the insurance review item is still open; chase the reviewer, complete the item, resend. The block is the control working.
+5. Juro returns "signed"; the status map moves the index to <code>signed</code>. Click <strong>"Validate Coverage"</strong> — window covers the 9 months, ceiling ≥ 6,200,000, vendor name matches (verify manually — the automated name match is fuzzy).
+6. The PO readiness GATE row passes; the <a href="18_po_issuer.html">PO Issuer</a> confirms — the gate is re-checked at that moment and passes again.
+7. Months later a <strong>material PO change</strong> (scope addition ~8%) executes: the PR returns to <code>business_review</code> and the system opens a <strong>contract amendment</strong> on your index (<code>PO-CHANGE-CTR-AMEND</code>). You paper the amendment as a new index row.</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Award Approver</td>
+<td>Award approved (SAR 6.2m)</td>
+<td><strong>Legal</strong></td>
+<td>PR <code>contracted</code></td>
+</tr>
+<tr>
+<td><strong>Legal</strong></td>
+<td>Contract signed + coverage valid</td>
+<td>PO Issuer</td>
+<td>GATE row PASS; PO <code>issued</code></td>
+</tr>
+<tr>
+<td>Buyer (change control)</td>
+<td>Material change executed</td>
+<td><strong>Legal</strong> + Business Approver</td>
+<td>amendment opened; PR back to <code>business_review</code></td>
+</tr>
+<tr>
+<td><strong>Legal</strong></td>
+<td>Amendment signed</td>
+<td>PO Issuer</td>
+<td>file consistent again</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> the signature-mark block on the open insurance review (step 4) is the built-in correction loop — resolve the work item, never delete it.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> external-signature confirmation and termination are strictly Legal-group actions; do not lend them to the buyer under time pressure. You never see sealed bid content — you contract the approved outcome.</p>
+</blockquote>
+<p><strong>Final result:</strong> a 6.2m engagement papered before commitment, amendments tracked, gate honest throughout. <strong>Common mistake + recovery:</strong> using <strong>"Simulate Juro Signature (SIMULATED)"</strong> to unblock a PO in production — that is fabricating signature evidence; if it happened, escalate to the Guardian and Head of Procurement immediately and re-run the real signature.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PO confirm fails with <strong>CTR-001</strong></td>
+<td>Formal contract required but not signed, or coverage invalid/stale</td>
+<td>Complete signature; re-run <strong>"Validate Coverage"</strong></td>
+<td><strong>Legal</strong></td>
+<td>Never mark signed without the signed copy</td>
+</tr>
+<tr>
+<td><strong>"Send for Signature"</strong> blocked (CTR-001)</td>
+<td>Open review work items (legal/insurance/finance/tax/HSE/infosec)</td>
+<td>Complete or formally close each review item</td>
+<td>Legal + reviewing functions</td>
+<td>Don't delete review items</td>
+</tr>
+<tr>
+<td>GATE row fails with "no assessment"</td>
+<td>No contract index / assessment recorded for the PR</td>
+<td>Run <strong>"Assess Requirement"</strong> — even when the answer is "not required"</td>
+<td>Legal</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Juro state never updates</td>
+<td>Simulation on, or status-map entry missing</td>
+<td>Administrator checks <code>beast_contract.juro_simulation</code> and the <strong>Juro Status Map</strong></td>
+<td><a href="25_system_administrator.html">System Administrator</a></td>
+<td>Never hand-set the index to <code>signed</code></td>
+</tr>
+<tr>
+<td>Coverage shows valid but the vendor is wrong</td>
+<td>Fuzzy vendor-name substring match (known weakness)</td>
+<td>Manually verify counterparty identity; correct the index; re-validate</td>
+<td>Legal</td>
+<td>Don't rely on the auto-match alone</td>
+</tr>
+<tr>
+<td>Call-off blocked: coverage <code>exhausted</code>/<code>expired</code></td>
+<td>Ceiling consumed or window lapsed</td>
+<td>Amend/renew the framework contract, or let the need go competitive</td>
+<td>Legal + Buyer</td>
+<td>Never inflate coverage directly</td>
+</tr>
+<tr>
+<td>Contract lapsed mid-delivery</td>
+<td>Renewal task missed</td>
+<td><strong>"Start Renewal"</strong> immediately; assess exposure; inform buyer/HoP</td>
+<td>Legal</td>
+<td>No back-dating</td>
+</tr>
+<tr>
+<td>PO cancelled on a contracted engagement</td>
+<td>Coordinated cancellation</td>
+<td>Work the "Contract consequences…" task (24h SLA): amend, terminate or hold</td>
+<td>Legal</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Contract terms must change after signature</td>
+<td>—</td>
+<td><strong>"Create Amendment"</strong> (new row); material PO changes open one automatically</td>
+<td>Legal</td>
+<td>Never edit a signed record</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<h3 id="start-of-task-checklist">Start-of-task checklist</h3>
+<ul>
+<li>Open the PR and the approved award — amount, duration, vendor, subcontracting conditions.</li>
+<li>Check for an existing contract index (avoid duplicates; amendments/renewals are new rows on purpose).</li>
+<li>Confirm the operating mode (Juro / internal / external / po_only) fits the counterparty.</li>
+</ul>
+<h3 id="before-signature-checklist">Before-signature checklist</h3>
+<ul>
+<li>All six review kinds complete (system enforces — CTR-001).</li>
+<li>Contracting entity matches; vendor identity manually verified.</li>
+<li>Signed copy attached (non-Juro) / real Juro status (simulation OFF).</li>
+<li>Coverage validated: window, ceiling ≥ award.</li>
+<li>Subcontracting approvals/conditions reflected in the terms.</li>
+</ul>
+<h3 id="handoff-checklist">Handoff checklist</h3>
+<ul>
+<li>Index <code>signed</code>/<code>active</code>; PO readiness GATE row green.</li>
+<li>PO Issuer informed; framework coverage created for framework-type contracts.</li>
+<li>Renewal date understood; obligations listed for closeout.</li>
+</ul>
+<h3 id="confidentiality-sod-checklist">Confidentiality / SoD checklist</h3>
+<ul>
+<li>External-signature confirm and Terminate performed only by Legal group members, in-system.</li>
+<li>No simulated signatures outside development.</li>
+<li>I did not approve any request I raised.</li>
+</ul>
+<h3 id="status-glossary-role-relevant-subset">Status glossary (role-relevant subset)</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>States</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Contract index</td>
+<td><code>assessment, drafting, negotiation, internal_approval, signature, signed, active, expired, terminated</code></td>
+</tr>
+<tr>
+<td>Framework coverage</td>
+<td><code>draft, active, expired, exhausted</code></td>
+</tr>
+<tr>
+<td>PO change</td>
+<td><code>draft, assessed, executed, rejected</code></td>
+</tr>
+<tr>
+<td>PR (relevant span)</td>
+<td><code>awarded -&gt; contracted -&gt; po_issued</code></td>
+</tr>
+<tr>
+<td>Subcontracting request</td>
+<td><code>draft, pending_approval, approved, rejected</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="escalation-contacts-by-role">Escalation contacts (by role)</h3>
+<ul>
+<li>Gate disputes / commercial pressure to skip the contract → <a href="06_head_of_procurement.html">Head of Procurement</a></li>
+<li>Simulation flag, Juro map, parameters → <a href="25_system_administrator.html">System Administrator</a></li>
+<li>Suspected fabricated signature evidence → <a href="23_guardian_compliance.html">Guardian</a></li>
+<li>Subcontracting authority questions → <a href="16_award_approver_committees.html">Award Approver &amp; Procurement Committees</a></li>
+<li>PO readiness and confirmation mechanics → <a href="18_po_issuer.html">PO Issuer</a></li>
+</ul>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Legal / Contract Manager · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

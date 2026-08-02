@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PO Issuer — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>PO Issuer</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role name:</strong> PO Issuer (Procurement).</li>
+<li><strong>System group mapping:</strong> <code>beast_proc_core.group_role_po_issuer</code> — "PO Issuer (Procurement)". <strong>Implies <code>group_role_buyer</code></strong> (and therefore <code>group_beast_user</code>): every PO Issuer is also a <a href="04_procurement_buyer.html">Procurement Buyer</a> with the buyer's full working surface. <strong>[Current]</strong></li>
+<li><strong>Audience:</strong> procurement staff authorized to issue purchase orders (POs) to vendors.</li>
+<li><strong>Purpose:</strong> explain the PO control record, the readiness checklist, the confirmation invariant (only PO Issuers/administrators confirm BEAST POs), the signed-contract gate re-check, vendor acknowledgement, and what is — and is not — automated around PO issuance.</li>
+<li><strong>Current-state as-of 2026-08-02.</strong> Behavior marked <strong>[Configuration-dependent]</strong> is driven by seeded configuration an administrator can change.</li>
+<li><strong>Related roles/aliases:</strong> "PO Officer". Design note carried in the role definition itself: "Only members issue POs; the PO has no approval cycle (design decision D9)" — control is exercised through readiness gates and role authority, not another approval chain. <strong>[Current]</strong> Neighbouring guides: <a href="17_legal_contract_manager.html">Legal / Contract Manager</a> (upstream gate), <a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a> (downstream), <a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a>.</li>
+</ul>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform. It carries every purchase from the first business need to final closure as <strong>one controlled record</strong> — a Purchase Request (PR) — so that nothing is approved by email, nothing is bought outside the system, and every decision leaves an audit trail. A requester states a need once; the system routes the request through configured approvals, budget clearance, sourcing, tendering, evaluation, award, contract, PO, delivery and closeout.</p>
+<p>The routing is <strong>configuration-driven, not hard-coded</strong>: a workflow definition decides the stages; an approval matrix decides who approves at each approval stage by value band, department and context; Delegation of Authority (DoA) is resolved at approval time; Segregation of Duties (SoD) rules block dangerous combinations; stage owners get tasks with SLAs; documents, comments, notifications and an append-only audit trail hang off the same record.</p>
+<p>The chain of documents matters: the <strong>PR</strong> captures the need; a <strong>sourcing case</strong> decides the route (framework call-off, direct, RFQ, RFP or tender); a <strong>tender</strong> collects sealed bids; an <strong>evaluation</strong> scores them; an <strong>award</strong> records the winner; a <strong>contract</strong> (when policy requires one) is signed before the <strong>PO</strong> is issued; <strong>receipts</strong> evidence delivery; a <strong>closeout</strong> ends the file. Requests carry a business context — corporate (Business Unit (BU)) or event (a festival such as SoundStorm).</p>
+<p>The canonical corporate lifecycle is:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>(There is no separate DoA stage: <code>doa_approval</code> survives only as an approval band code — DoA resolves at approval time. <strong>[Current]</strong>) Routes can skip stages; <code>returned</code> / <code>rejected</code> / <code>cancelled</code> loops exist; event PRs may run a different configured workflow. <strong>[Configuration-dependent]</strong></p>
+<p>For you specifically: the PO is where the organization becomes <strong>externally committed</strong> — money is committed against budget, and a vendor gains an enforceable expectation. That is why the platform's protected invariant says only the PO Issuer role (or an administrator) can confirm a BEAST PO, and why the confirm button re-runs the contract, budget and financial-dimension gates at the moment of commitment rather than trusting an earlier snapshot. The PO content itself comes from the frozen awarded package — never from re-scaled requester estimates. Acting in-system is what keeps the committed order identical to what was approved.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<ul>
+<li><strong>Mission:</strong> convert an approved, contract-cleared award (or framework call-off) into an issued PO — and refuse to issue until every readiness control passes.</li>
+<li><strong>Authority / decision rights:</strong></li>
+<li><strong>Issue POs.</strong> The <strong>"Issue PO"</strong> button on the PO control is gated to your role (authority parameter <code>po.issue</code>, shipped default the PO Issuer group). <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong></li>
+<li><strong>The confirmation invariant:</strong> confirming any BEAST-originated <code>purchase.order</code> (the standard confirm action) requires the PO Issuer group or an administrator — this is a protected server-side check, not a menu setting. It applies no matter which screen or path attempts the confirm. <strong>[Current]</strong></li>
+<li>Server-side data rights: <strong>write</strong> on the PO control (not create — controls are born from the award/call-off flow), full rights on readiness checklist items, read on the contract index. Plus everything a buyer has, via implication. <strong>[Current]</strong></li>
+<li><strong>Required inputs:</strong> an approved award or confirmed framework call-off; a passing readiness checklist; a signed contract (or a recorded "not required" assessment / valid framework coverage); a cleared budget reservation; valid financial-dimension signatures.</li>
+<li><strong>Outputs / evidence:</strong> the issued PO; <code>PO-ISSUED</code> audit; notification NTF-111 "PO issued — vendor transmission complete"; vendor acknowledgement records; readiness results stored per run.</li>
+<li><strong>Visibility:</strong> menu <strong>Purchase Orders (BEAST) → "PO Readiness &amp; Issuance (ZPO01)"</strong> and "PO Change Control" (visible to po_issuer, buyer, head_procurement, guardian, admin); plus the buyer surface (Sourcing, Award, Vendors, Delivery…). <strong>[Current]</strong></li>
+<li><strong>Restricted info:</strong> none special; sealed tender content follows the tender rules, not your role.</li>
+<li><strong>Never-do actions:</strong> confirm a PO with a failing gate; ask an administrator to confirm "as an exception"; edit PO lines to match an invoice (change control exists for that); create commitments outside the system.</li>
+<li><strong>SoD boundaries:</strong> no seeded SoD rule pairs PO issuance with another action. The structural separations are: award approval happened under DoA (SOD-05 kept the buyer from being sole award approver); completion confirmation belongs to the requester/business approver, not you; receipt certification enforces receiver ≠ certifier. Because your group implies buyer, you may be both the case buyer and the issuer — the system permits this; the award-side approval is the compensating control. <strong>[Current]</strong></li>
+<li><strong>Upstream handoffs:</strong> <a href="17_legal_contract_manager.html">Legal / Contract Manager</a> (signed contract / assessment), <a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a> (cleared reservation), <a href="16_award_approver_committees.html">Award Approver</a> (approved award).</li>
+<li><strong>Downstream handoffs:</strong> the vendor (acknowledgement via portal), then <a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a>.</li>
+<li><strong>Delegation/backup:</strong> no issuer-specific delegation mechanism; backup = another group member, granted via audited role assignment. <strong>[Current]</strong></li>
+</ul>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<ol>
+<li><strong>PO worklist.</strong> <strong>BEAST PROC → Purchase Orders (BEAST) → "PO Readiness &amp; Issuance (ZPO01)"</strong> — PO controls by state (<code>draft, ready, po_created, issued, acknowledged, closed</code>). Filter for <code>po_created</code> (awaiting issue) and <code>issued</code> (awaiting acknowledgement).</li>
+<li><strong>Buttons on the PO control:</strong> <strong>"Run Readiness Checklist"</strong> (buyer, po_issuer, admin) · <strong>"Create PO"</strong> (buyer, admin) · <strong>"Issue PO"</strong> (<strong>PO Issuer only</strong>) · <strong>"Confirm Completion"</strong> (business approver) · <strong>"Close"</strong> / <strong>"Cancel"</strong> (buyer, po_issuer, admin). <strong>[Current]</strong></li>
+<li><strong>Tasks &amp; notifications.</strong> Stage tasks in <strong>"My Role Workspace"</strong>; <strong>"My Notifications"</strong> carries NTF-111/NTF-112 (issue / vendor acknowledgement); vendor exception responses open a 16-working-hour buyer task. The Command Center shows finance-gated KPIs "Open POs" / "Oldest PO (days)". <strong>[Current]</strong></li>
+<li><strong>Change control.</strong> <strong>"PO Change Control"</strong> menu for amendment/change records.</li>
+<li><strong>Finding a record:</strong> from the PR form (PO control links to its PR/award), or by PO reference in ZPO01.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> menu visibility is presentational; the real control is the server-side confirm invariant plus the gates inside it. <strong>[Current]</strong></p>
+</blockquote>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>contracted</code></td>
+<td>Contract cleared; PO control awaiting readiness/creation</td>
+<td><strong>"Run Readiness Checklist"</strong>; buyer (often you, via implied role) clicks <strong>"Create PO"</strong></td>
+<td>All readiness rows pass (see F.1)</td>
+<td>Control <code>ready</code> then <code>po_created</code>; cleared reservation consumed</td>
+<td>You (issue)</td>
+<td>Fix the failing row's owner (Legal/FP&amp;A/Buyer/vendor) — never skip</td>
+<td>No seeded SLA <strong>[Not evidenced]</strong></td>
+</tr>
+<tr>
+<td><code>contracted</code>/<code>po_issued</code> boundary</td>
+<td>PO awaiting issue</td>
+<td><strong>"Issue PO"</strong> — runs the protected confirm with all gates</td>
+<td>Issuer role; contract gate re-check; budget valid; FD signature valid; control state</td>
+<td>PO confirmed; <code>PO-ISSUED</code> audit; NTF-111; state <code>issued</code></td>
+<td>Vendor (acknowledge)</td>
+<td>Confirm failure names the gate (CTR-001 / BUD-001 / FD-001 / APR-001)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>po_issued</code></td>
+<td>Vendor acknowledgement / exceptions</td>
+<td>Monitor acknowledgement; handle accept/clarify/reject responses</td>
+<td>Exception keeps state <code>issued</code> + 16h buyer task</td>
+<td>State <code>acknowledged</code> on acceptance; NTF-112</td>
+<td><a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a></td>
+<td>Clarify/negotiate; change control for real changes</td>
+<td>16h task on vendor exceptions <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td><code>po_issued</code> (changes)</td>
+<td>Amendment beyond tolerance → change record</td>
+<td>Assess/execute PO changes with the buyer</td>
+<td>Classification (administrative/material/fundamental/cancellation)</td>
+<td>Change record states; guardian flags beyond tolerance</td>
+<td>Business Approver (material re-approval) / Legal</td>
+<td>Material change returns the PR to <code>business_review</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>delivered</code>/<code>closed</code></td>
+<td>Completion + closure</td>
+<td><strong>"Close"</strong> after completion confirmation (requester/business approver confirm, not you)</td>
+<td>Completion confirmed; balances</td>
+<td>Control <code>closed</code></td>
+<td>Closeout Approver</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not applicable to this role:</strong> <code>draft</code> through <code>awarded</code> — intake, approvals, budget, sourcing, tendering, evaluation and award reach you only through the buyer role you also hold, not as PO Issuer.</p>
+<p><strong>Stage-advance caveat:</strong> the PR's own stage movement <code>contracted -&gt; po_issued -&gt; delivered</code> has <strong>no programmatic driver in code</strong> — no automatic advance fires when a PO is issued or goods are delivered. Movement appears to rely on a manual workflow advance. <strong>[Not evidenced]</strong> — treat the PR stage strip as potentially lagging behind the PO control state, and treat the PO control (not the PR stage) as the operational truth for order status.</p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f1-run-readiness-and-create-the-po">F.1 Run readiness and create the PO</h3>
+<ol>
+<li><strong>Trigger:</strong> award approved and PR in <code>contracted</code> — a draft PO control exists from the award flow (or from a confirmed framework call-off, which auto-creates it).</li>
+<li><strong>Where:</strong> open the control in <strong>ZPO01</strong>.</li>
+<li><strong>Action:</strong> click <strong>"Run Readiness Checklist"</strong>. Rows evaluated: <strong>[Current]</strong></li>
+</ol>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Row</th>
+<th>Passes when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AWARD</td>
+<td>The award is approved</td>
+</tr>
+<tr>
+<td>GATE</td>
+<td>The signed-contract gate passes (see <a href="17_legal_contract_manager.html">Legal / Contract Manager</a>)</td>
+</tr>
+<tr>
+<td>BUDGET</td>
+<td>A cleared/consumed budget reservation exists</td>
+</tr>
+<tr>
+<td>VENDOR</td>
+<td>The vendor passes qualification/restriction (invitable)</td>
+</tr>
+<tr>
+<td>DIMENSIONS</td>
+<td>Live financial-dimension re-resolution finds no missing/out-of-domain values</td>
+</tr>
+<tr>
+<td>PRICE</td>
+<td>PO price within tolerance of the awarded baseline — tolerance parameter ships <strong>'0'</strong> (strict identity) <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>DATES / TAX / CAPEX</td>
+<td>Dates coherent; tax set; CAPEX lines carry what Finance needs</td>
+</tr>
+<tr>
+<td>NO_BLOCKERS</td>
+<td>No open blocking items</td>
+</tr>
+<tr>
+<td>SUBCONTRACT</td>
+<td>Declared subcontracting has its required approval (see <a href="16_award_approver_committees.html">Award Approver &amp; Committees</a>)</td>
+</tr>
+</tbody>
+</table></div>
+<ol start="4">
+<li>All rows pass → state <code>ready</code>. Click <strong>"Create PO"</strong> (buyer-level action): the <code>purchase.order</code> is created from the <strong>frozen awarded package</strong> (detailed awarded items or consolidated spend-domain lines — both reconcile to the identical award amount; consolidation never crosses GL/dimension signatures; a blank price blocks, never becomes zero). State <code>po_created</code>; the cleared budget reservation is consumed into a commitment (audit BUD-COMMIT). <strong>[Current]</strong></li>
+<li><strong>Done when</strong> the control shows <code>po_created</code> and the draft PO exists.</li>
+</ol>
+<h3 id="f2-issue-the-po-the-invariant-in-action">F.2 Issue the PO (the invariant in action)</h3>
+<ol>
+<li><strong>Trigger:</strong> control <code>po_created</code>.</li>
+<li><strong>Action:</strong> click <strong>"Issue PO"</strong>. This calls the protected confirm, which enforces, in order: <strong>[Current]</strong>
+   - <strong>(1) Issuer invariant</strong> — acting user holds the PO Issuer group (or admin). Anyone else gets a role error (APR-001 family).
+   - <strong>(2) Signed-contract gate re-checked at confirm</strong> — the contract state may have changed since readiness; failure raises <strong>CTR-001</strong> with the required action. For call-offs the framework coverage is the signed agreement.
+   - <strong>(3) Budget validity</strong> (<code>BUD-001</code> on failure) and <strong>(4) financial-dimension signature</strong> (<code>FD-001</code> on failure) re-validated at the PO checkpoint.
+   - <strong>(5) Control-state check</strong>, then the commitment is recorded.
+   - A legacy approval shim may also run unless disabled by parameter <code>beast_po.disable_legacy_approval</code> (default off — the shim runs). <strong>[Configuration-dependent]</strong></li>
+<li><strong>Required reason/comment:</strong> none for a clean issue — the gates are the evidence.</li>
+<li><strong>System result + audit:</strong> state <code>issued</code>; <code>PO-ISSUED</code> audit; NTF-111 fires; the PO becomes visible to the vendor on the portal (vendors see PO controls only in <code>issued</code>/<code>acknowledged</code>/<code>closed</code>). <strong>[Current]</strong></li>
+<li><strong>Next owner:</strong> the vendor.</li>
+<li><strong>Correction/refusal:</strong> if any gate fails, stop and route to the owning role — Legal (CTR-001), FP&amp;A (BUD-001), requester/buyer for dimensions (FD-001). Never ask an admin to confirm past a red gate: admin <em>can</em> technically confirm, which is precisely why doing so is an audit finding, not a workaround.</li>
+<li><strong>Done when</strong> the control shows <code>issued</code> and the vendor notification is out.</li>
+</ol>
+<h3 id="f3-vendor-acknowledgement">F.3 Vendor acknowledgement</h3>
+<ol>
+<li>The vendor opens the portal — <strong><code>/vendor/beast/pos</code></strong>, acknowledging at <strong><code>/vendor/beast/po/&lt;id&gt;/acknowledge</code></strong>. Responses: acknowledge/accept, request clarification, or reject. <strong>[Current]</strong></li>
+<li>Acceptance → control <code>acknowledged</code>; NTF-112 "Vendor acknowledged the PO" fires.</li>
+<li>Clarification/rejection → the control <strong>stays <code>issued</code></strong> and a 16-working-hour task opens for the buyer pool. Resolve by clarification, or by real change through change control — never by editing the issued PO silently. <strong>[Current]</strong></li>
+<li><strong>Done when</strong> the control is <code>acknowledged</code> (or the exception task is resolved with a documented outcome).</li>
+</ol>
+<h3 id="f4-changes-after-issue">F.4 Changes after issue</h3>
+<ol>
+<li>Amendments are snapshotted; drift beyond the amendment tolerance (parameter, ships 10%) triggers a guardian-flagged audit and drafts a <strong>material</strong> change record — it warns and records, it does not block. <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong></li>
+<li>Change records (<code>draft -&gt; assessed -&gt; executed/rejected</code>): run <strong>"Assess Impact"</strong>, then <strong>"Execute"</strong>. Classification decides the consequence: administrative = recorded; <strong>material = the PR returns to <code>business_review</code> for re-approval</strong> (and opens a contract amendment when a formal contract exists); fundamental = a new PR is spawned; cancellation = coordinated teardown (budget released, Legal tasked, control cancelled). <strong>[Current]</strong></li>
+<li><strong>Done when</strong> the change record is <code>executed</code> and its consequences (re-approval, amendment, new PR) are visibly under way.</li>
+</ol>
+<h3 id="f5-confirm-completion-and-close-the-control">F.5 Confirm completion and close the control</h3>
+<ol>
+<li><strong>Trigger:</strong> deliveries/receipts complete against the PO (the <a href="19_goods_receiver_closeout.html">Goods Receiver</a> owns receipts and certification).</li>
+<li><strong>Completion confirmation is not yours:</strong> the <strong>"Confirm Completion"</strong> button belongs to the requester (business owner) or a Business Approver — the person who needed the goods confirms the need was met. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> once completion is confirmed, <strong>"Close"</strong> the control (buyer/po_issuer/admin). Closing without a completion confirmation is refused except through the closure flow itself. <strong>[Current]</strong></li>
+<li><strong>Beyond the control:</strong> the procurement <strong>file</strong> closes separately — the Closeout Approver runs the closure record (deliveries complete, no open non-conformances, scorecard, invoice rule, contract obligations, no open tasks or PO changes), which also releases any remaining budget reservation. Your <code>closed</code> control is one of its inputs. <strong>[Current]</strong></li>
+<li><strong>Done when</strong> the control shows <code>closed</code> and the closure record (owned by <a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a>) can proceed.</li>
+</ol>
+<h3 id="f6-what-is-not-automated-read-before-relying-on-it">F.6 What is NOT automated — read before relying on it</h3>
+<ul>
+<li><strong>There is no 3-way-match engine.</strong> The system does not automatically match PO ↔ receipt ↔ invoice. The nearest controls are: the strict PRICE readiness row (PO vs award), the amendment tolerance (PO drift), receipt open-balance tracking (which keys receipt lines to PO lines by a <strong>free-text line reference, not a database link</strong> — keep those references disciplined), and a <strong>read-only invoice mirror</strong> (invoices are visible, not reconciled by engine). Closure applies an invoice rule (default: fully invoiced or none) as a checklist item. <strong>[Current]</strong> Any match discipline beyond that is your manual practice.</li>
+<li><strong>PR stage advance after issue is manual.</strong> No code advances the PR <code>contracted -&gt; po_issued -&gt; delivered</code>; whether this is intended is unresolved. <strong>[Not evidenced]</strong> Use the PO control state as the truth; expect the PR strip to be moved manually (and don't panic when it lags).</li>
+<li><strong>Completion and closure are not yours alone:</strong> completion confirmation belongs to the requester or business approver (<strong>"Confirm Completion"</strong>); final file closure belongs to the <a href="19_goods_receiver_closeout.html">Closeout Approver</a>. <strong>[Current]</strong></li>
+</ul>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<h3 id="g1-issue-hold-escalate">G.1 Issue / hold / escalate</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All readiness rows pass; contract gate green</td>
+<td>Issue</td>
+<td>—</td>
+</tr>
+<tr>
+<td>GATE row red</td>
+<td>Hold → <a href="17_legal_contract_manager.html">Legal / Contract Manager</a></td>
+<td>Contract signed-before-PO is the platform rule; the confirm will re-check it anyway</td>
+</tr>
+<tr>
+<td>BUDGET row red / reservation missing</td>
+<td>Hold → <a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a></td>
+<td>Commitment must consume a cleared reservation</td>
+</tr>
+<tr>
+<td>PRICE row red (any drift, tolerance ships 0)</td>
+<td>Hold → buyer reconciles PO to the frozen award</td>
+<td>The PO must equal what was approved <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>VENDOR row red (restriction/qualification)</td>
+<td>Hold → vendor governance (<a href="06_head_of_procurement.html">Head of Procurement</a> lifts restrictions)</td>
+<td>Never issue to an ineligible vendor</td>
+</tr>
+<tr>
+<td>SUBCONTRACT row red</td>
+<td>Hold → required subcontract authority</td>
+<td>See committee bands</td>
+</tr>
+<tr>
+<td>Vendor requests clarification post-issue</td>
+<td>Keep <code>issued</code>, work the 16h task</td>
+<td>State machine handles exceptions without unwinding</td>
+</tr>
+<tr>
+<td>Vendor demands changed terms</td>
+<td>Change control (assess → execute)</td>
+<td>Material changes re-enter approval; silent edits are prohibited</td>
+</tr>
+<tr>
+<td>Business cancels after issue</td>
+<td>Cancellation via change control</td>
+<td>Coordinated teardown: budget release, Legal task, audited</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="g2-contract-vs-direct-to-po-issuers-view">G.2 Contract vs direct-to-PO (issuer's view)</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Signal on the file</th>
+<th>Meaning for you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Assessment recorded: "formal contract required", index <code>signed</code>/<code>active</code></td>
+<td>GATE passes; issue normally</td>
+</tr>
+<tr>
+<td>Assessment recorded: "not required"</td>
+<td>GATE passes on the assessment; PO terms govern</td>
+</tr>
+<tr>
+<td>Framework call-off under valid coverage</td>
+<td>Coverage <strong>is</strong> the signed agreement; call-off confirm created your draft control <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>No assessment at all</td>
+<td>GATE fails — send to Legal; do not improvise</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p>All examples are fictional.</p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> corporate (BU) AV-equipment purchase, RFQ route, award approved to "Vendor Alfa" at SAR 380,000; Legal recorded "no formal contract required". <strong>Starting state:</strong> PR <code>contracted</code>; PO control <code>draft</code>.</p>
+<p><strong>Your actions:</strong>
+1. Open the control in <strong>ZPO01</strong>; click <strong>"Run Readiness Checklist"</strong> — AWARD, GATE (passes on the recorded assessment), BUDGET, VENDOR, DIMENSIONS, PRICE (0-drift), DATES/TAX/CAPEX, NO_BLOCKERS, SUBCONTRACT all green → <code>ready</code>.
+2. Click <strong>"Create PO"</strong> — PO built from the frozen awarded package (detailed items); reservation consumed → <code>po_created</code>.
+3. Click <strong>"Issue PO"</strong> — invariant check (you hold the role), contract gate re-check, budget and FD re-validation all pass → <code>issued</code>; NTF-111 fires.
+4. Vendor Alfa acknowledges at <code>/vendor/beast/po/&lt;id&gt;/acknowledge</code> → <code>acknowledged</code>; NTF-112.</p>
+<p><strong>BU/event context:</strong> corporate; no event dimensions. <strong>Route + why:</strong> RFQ per published value bands. <strong>[Configuration-dependent]</strong></p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Legal</td>
+<td>"Not required" assessment</td>
+<td><strong>PO Issuer</strong></td>
+<td>GATE row PASS</td>
+</tr>
+<tr>
+<td><strong>PO Issuer</strong></td>
+<td>Readiness → Create PO → Issue PO (<code>PO-ISSUED</code>)</td>
+<td>Vendor</td>
+<td>control <code>issued</code></td>
+</tr>
+<tr>
+<td>Vendor</td>
+<td>Portal acknowledgement</td>
+<td>Goods Receiver</td>
+<td>control <code>acknowledged</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> first readiness run fails PRICE — the draft PO carried a rounded unit price. The buyer corrects the PO to the awarded figure; readiness re-run passes. You never widen the tolerance to pass one order.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> you issued but did not confirm completion — that stays with the requester/business approver.</p>
+</blockquote>
+<p><strong>Final result:</strong> committed order identical to the approved award. <strong>Common mistake + recovery:</strong> editing PO lines after issue to satisfy the vendor's invoice — undo nothing silently; raise a change record and let classification drive re-approval.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> SoundStorm (event context). Cleaning services called off under the active "CleanCo 966" MSA for SAR 600,000; the call-off confirm auto-created a draft PO control; the coverage record acts as the signed contract. CleanCo has an approved 35% subcontract with an HSE-induction condition.</p>
+<p><strong>Your actions:</strong>
+1. Open the auto-created control. Note the anchor: this control hangs off the <strong>call-off</strong>, not an award — exactly one of the two anchors is ever set. <strong>[Current]</strong>
+2. <strong>"Run Readiness Checklist"</strong>: GATE passes via framework coverage; SUBCONTRACT passes because the Procurement Committee approval exists; DIMENSIONS resolves the event dimensions (Event/Sub-Event) live.
+3. <strong>"Create PO"</strong> then <strong>"Issue PO"</strong> — the confirm re-checks the coverage as the signed agreement and re-validates the event FD signature.
+4. CleanCo acknowledges on the portal.</p>
+<p><strong>BU/event context:</strong> event dimensions are mandatory in the financial signature; a missing event value would have failed DIMENSIONS with FD-001.</p>
+<p><strong>Route + why:</strong> framework call-off — valid coverage takes precedence over all other route logic; competition is skipped, control gates are not. <strong>[Current]</strong></p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buyer</td>
+<td>Call-off confirmed (ceiling headroom row-locked)</td>
+<td><strong>PO Issuer</strong></td>
+<td>draft control auto-created</td>
+</tr>
+<tr>
+<td><strong>PO Issuer</strong></td>
+<td>Readiness → Issue (coverage = signed agreement)</td>
+<td>Vendor</td>
+<td>control <code>issued</code></td>
+</tr>
+<tr>
+<td>Vendor</td>
+<td>Acknowledge</td>
+<td>Goods Receiver</td>
+<td><code>acknowledged</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> had the MSA ceiling been nearly exhausted, the call-off confirm itself would have refused (headroom check) — nothing for you to force at the PO layer; the need re-routes competitively or Legal amends the ceiling.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> the unsatisfied HSE condition would have surfaced as a blocking item (NO_BLOCKERS/SUBCONTRACT) — conditions attached by committees are yours to respect, not to waive.</p>
+</blockquote>
+<p><strong>Final result:</strong> a fast, fully-gated call-off PO. <strong>Common mistake + recovery:</strong> treating "the MSA exists" as the gate — the gate reads <strong>coverage validity</strong> (window, ceiling, applicability), not the mere existence of a contract; if coverage is <code>expired</code>/<code>exhausted</code>, route to Legal.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> staging structures, escalated to a formal tender; award approved to "SteelStage Co" at SAR 6,200,000; formal contract signed (see <a href="17_legal_contract_manager.html">Legal / Contract Manager</a> Example 3); Executive-Committee-approved subcontract exception on one line. Buyer chose <strong>consolidated</strong> PO presentation (spend-domain lines reconciling exactly to the award; detailed schedule attached immutable).</p>
+<p><strong>Your actions:</strong>
+1. <strong>"Run Readiness Checklist"</strong> — first run fails GATE: the insurance review item on the contract was reopened after an amendment. Route to Legal; wait for <code>signed</code> + re-validated coverage; re-run → all green, <code>ready</code>.
+2. <strong>"Create PO"</strong> — consolidated lines; consolidation could not cross GL/dimension signatures; blank prices would block (never zero). Reservation (adjusted to the award amount at approval) is consumed. → <code>po_created</code>.
+3. <strong>"Issue PO"</strong> — invariant + contract gate re-check <strong>at confirm</strong> (this is where a between-times contract change would be caught) + budget + FD signature → <code>issued</code>; NTF-111.
+4. SteelStage requests clarification on delivery windows via the portal → control stays <code>issued</code>; a 16-hour buyer task opens; buyer clarifies; vendor accepts → <code>acknowledged</code>.
+5. Two months in, site changes add ~8% scope: amendment beyond the 10% tolerance? No — 8% is within tolerance, so it is snapshotted and recorded; a later cumulative drift beyond tolerance drafts a <strong>material</strong> change: <strong>"Assess Impact"</strong> → <strong>"Execute"</strong> → the PR returns to <code>business_review</code> and a contract amendment opens for Legal. You re-issue nothing until re-approval completes.</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Legal</td>
+<td>Contract <code>signed</code>, coverage valid</td>
+<td><strong>PO Issuer</strong></td>
+<td>GATE PASS</td>
+</tr>
+<tr>
+<td><strong>PO Issuer</strong></td>
+<td>Issue PO (gates re-checked at confirm)</td>
+<td>Vendor</td>
+<td><code>issued</code></td>
+</tr>
+<tr>
+<td>Vendor</td>
+<td>Clarification → buyer task → accept</td>
+<td>Goods Receiver</td>
+<td><code>acknowledged</code></td>
+</tr>
+<tr>
+<td>Buyer + <strong>PO Issuer</strong></td>
+<td>Material change executed</td>
+<td>Business Approver / Legal</td>
+<td>PR → <code>business_review</code>; contract amendment opened</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> the reopened-review GATE failure at step 1 is the designed loop — the re-check at confirm exists precisely because contracts change between readiness and issue.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> the award was approved under DoA with SOD-05 keeping the buyer from being sole approver — your issuance rests on that chain; you add the commitment control, not another approval.</p>
+</blockquote>
+<p><strong>Final result:</strong> a 6.2m commitment that stayed equal to its approved award through issue and change. <strong>Common mistake + recovery:</strong> assuming the PR moved to <code>po_issued</code> automatically — it did not (no programmatic driver <strong>[Not evidenced]</strong>); report status from the PO control, and have the stage advanced through the normal workflow action rather than editing state.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Confirm blocked: role error</td>
+<td>Acting user lacks the PO Issuer group — the invariant working</td>
+<td>A PO Issuer performs the issue; grant membership only via audited role assignment</td>
+<td><a href="25_system_administrator.html">System Administrator</a></td>
+<td>Never confirm via admin "to save time"</td>
+</tr>
+<tr>
+<td>Confirm blocked: <strong>CTR-001</strong></td>
+<td>Contract gate failed at confirm (state changed since readiness)</td>
+<td>Route to Legal; re-issue after <code>signed</code> + valid coverage</td>
+<td><a href="17_legal_contract_manager.html">Legal / Contract Manager</a></td>
+<td>Don't loosen the gate</td>
+</tr>
+<tr>
+<td>Confirm blocked: <strong>BUD-001</strong></td>
+<td>Reservation missing/invalid at the PO checkpoint</td>
+<td>FP&amp;A re-clears; re-run readiness</td>
+<td><a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a></td>
+<td>No commitment without cleared budget</td>
+</tr>
+<tr>
+<td>Confirm blocked: <strong>FD-001</strong></td>
+<td>Missing/out-of-domain dimension value on a line</td>
+<td>Correct dimensions through the governed paths; re-resolve</td>
+<td>Buyer / FP&amp;A</td>
+<td>Never hand-edit financial coding downstream</td>
+</tr>
+<tr>
+<td>PRICE row fails on trivial rounding</td>
+<td>Tolerance parameter ships '0' — strict</td>
+<td>Reconcile the PO to the award exactly; tolerance changes are an administrator/policy decision</td>
+<td>Buyer / Admin</td>
+<td>Don't change the parameter per order</td>
+</tr>
+<tr>
+<td>Vendor never acknowledges</td>
+<td>Portal access or dispute</td>
+<td>Check the vendor's portal user link; work the buyer task; escalate to vendor governance</td>
+<td>Buyer / <a href="20_vendor_performance_owner.html">Vendor Performance Owner</a></td>
+<td>Don't mark acknowledged on the vendor's behalf</td>
+</tr>
+<tr>
+<td>Vendor rejects the PO</td>
+<td>Terms dispute</td>
+<td>Keep <code>issued</code>; resolve via clarification or change control</td>
+<td>Buyer + <strong>PO Issuer</strong></td>
+<td>No silent line edits</td>
+</tr>
+<tr>
+<td>Invoice ≠ PO ≠ receipt</td>
+<td>No 3-way-match engine exists</td>
+<td>Manual reconciliation using the invoice mirror + receipt open balances; keep the free-text PO-line references disciplined</td>
+<td>Buyer / Finance</td>
+<td>Don't "fix" the PO to match the invoice</td>
+</tr>
+<tr>
+<td>PR stage stuck at <code>contracted</code> though the PO is issued</td>
+<td>No programmatic stage driver <strong>[Not evidenced]</strong></td>
+<td>Advance through the normal workflow action; treat the PO control as truth meanwhile</td>
+<td>Buyer / Admin</td>
+<td>Never write PR state directly</td>
+</tr>
+<tr>
+<td>PO must be cancelled</td>
+<td>—</td>
+<td>Cancellation change record: budget released, Legal tasked, control cancelled — coordinated, audited</td>
+<td>Buyer + <strong>PO Issuer</strong></td>
+<td>No out-of-system cancellation</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<h3 id="start-of-task-checklist">Start-of-task checklist</h3>
+<ul>
+<li>Anchor identified: award or framework call-off (never both).</li>
+<li>Award approved / call-off confirmed; PR in <code>contracted</code>.</li>
+<li>Contract position known: signed index, "not required" assessment, or valid coverage.</li>
+</ul>
+<h3 id="before-issue-checklist">Before-issue checklist</h3>
+<ul>
+<li>Readiness run is <strong>fresh</strong> (re-run after any upstream change).</li>
+<li>All rows pass — especially GATE, BUDGET, PRICE (strict), DIMENSIONS, SUBCONTRACT.</li>
+<li>PO content equals the frozen awarded package; no blank prices.</li>
+<li>I hold the issuing authority myself (no borrowed sessions).</li>
+</ul>
+<h3 id="handoff-checklist">Handoff checklist</h3>
+<ul>
+<li>Vendor notified (NTF-111) and portal access confirmed.</li>
+<li>Acknowledgement tracked; exception tasks worked within SLA.</li>
+<li>Goods Receiver aware of delivery plan/milestones.</li>
+<li>Completion confirmation left to the requester/business approver.</li>
+</ul>
+<h3 id="confidentiality-sod-checklist">Confidentiality / SoD checklist</h3>
+<ul>
+<li>No confirm past a red gate, by anyone, ever.</li>
+<li>Changes go through change control; material changes re-enter approval.</li>
+<li>Admin assistance requested only to fix causes, never to force outcomes.</li>
+</ul>
+<h3 id="status-glossary-role-relevant-subset">Status glossary (role-relevant subset)</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PO control</td>
+<td><code>draft</code></td>
+<td>Born from the award/call-off flow; readiness not yet passed</td>
+</tr>
+<tr>
+<td>PO control</td>
+<td><code>ready</code></td>
+<td>Every readiness row passed</td>
+</tr>
+<tr>
+<td>PO control</td>
+<td><code>po_created</code></td>
+<td>The purchase order exists (from the frozen awarded package); reservation consumed</td>
+</tr>
+<tr>
+<td>PO control</td>
+<td><code>issued</code></td>
+<td>Confirmed and transmitted — the organization is committed</td>
+</tr>
+<tr>
+<td>PO control</td>
+<td><code>acknowledged</code></td>
+<td>Vendor accepted on the portal</td>
+</tr>
+<tr>
+<td>PO control</td>
+<td><code>closed</code> / <code>cancelled</code></td>
+<td>Completed and closed / coordinated teardown</td>
+</tr>
+<tr>
+<td>PO change</td>
+<td><code>draft, assessed, executed, rejected</code></td>
+<td>Classification decides the consequence (F.4)</td>
+</tr>
+<tr>
+<td>Budget reservation</td>
+<td><code>draft, cleared, released, consumed</code></td>
+<td><code>cleared</code> holds budget; <code>consumed</code> = PO commitment</td>
+</tr>
+<tr>
+<td>Contract index</td>
+<td><code>assessment … signed, active, expired, terminated</code></td>
+<td>Gate needs <code>signed</code>/<code>active</code> (or a "not required" assessment)</td>
+</tr>
+<tr>
+<td>Framework call-off</td>
+<td><code>draft, confirmed, po_created, cancelled</code></td>
+<td>Confirm is refused once <code>po_created</code></td>
+</tr>
+<tr>
+<td>PR (your span)</td>
+<td><code>contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></td>
+<td>Stage advance after <code>contracted</code> is manual <strong>[Not evidenced]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="escalation-contacts-by-role">Escalation contacts (by role)</h3>
+<ul>
+<li>Contract gate failures → <a href="17_legal_contract_manager.html">Legal / Contract Manager</a></li>
+<li>Budget/reservation issues → <a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a></li>
+<li>Vendor eligibility/restrictions → <a href="06_head_of_procurement.html">Head of Procurement</a></li>
+<li>Subcontract approvals → <a href="16_award_approver_committees.html">Award Approver &amp; Procurement Committees</a></li>
+<li>Tolerance/parameter questions → <a href="25_system_administrator.html">System Administrator</a></li>
+<li>Anything that smells like gate-dodging → <a href="23_guardian_compliance.html">Guardian</a></li>
+</ul>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · PO Issuer · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditor (Read-Only Assurance) — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Auditor (Read-Only Assurance)</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role name:</strong> Auditor (Read-Only Assurance). System display name: <strong>Auditor</strong>.</li>
+<li><strong>System group:</strong> <code>beast_proc_core.group_role_auditor</code> (implies <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong></li>
+<li><strong>Audience:</strong> internal audit and assurance staff who trace what happened, verify controls operated, and report — without ever acting in the procurement flow.</li>
+<li><strong>Purpose of this guide:</strong> where the evidence lives, what the append-only audit trail records at each lifecycle stage, how to trace a procurement end to end, and the honest shape of the auditor's access.</li>
+<li><strong>Current-state as-of 2026-08-02.</strong> Examples are fictional.</li>
+<li><strong>Related roles/aliases:</strong> the <a href="23_guardian_compliance.html">Guardian</a> is alerted in real time and owes reviews; the Auditor examines the record after the fact and owes independence. There is no separate "read-only user" role — the Auditor is that persona.</li>
+</ul>
+<p><strong>An honest note on how auditor access works.</strong> The Auditor group carries only <strong>two access rows of its own</strong>: read-only access to the <strong>Override Log</strong> and the <strong>Report Execution Log</strong>. Everything else the auditor reads — requests, tenders, evaluations, awards, POs, and the full audit trail — rides on the <strong>shared baseline access of every internal BEAST user</strong> (<code>group_beast_user</code>, which the Auditor group implies), plus auditor-specific <em>menu</em> visibility (Audit Center, registers, platform logs). <strong>[Current]</strong> Two consequences follow: (1) your read reach is broad because the baseline is broad — not because of a bespoke auditor permission set; (2) the baseline technically includes write access on several models. Read-only assurance is therefore a matter of <strong>role discipline plus attribution</strong>: every write anywhere is attributed and audited, so an auditor who acts on a transaction destroys their own independence visibly. Do not act; trace.</p>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform. It runs every purchase as <strong>one controlled record from need to closure</strong>: a Business Unit (BU) employee raises a Purchase Request (PR); the request is approved on business merit, funded against an exact budget line, sourced by the configured route, competed where policy demands competition, evaluated by committees under sealed-envelope discipline, awarded, contracted where value or duration requires it, turned into a Purchase Order (PO), delivered, receipted and closed. Nothing decision-relevant is supposed to happen outside the system — and for the auditor that is the point: what happened <em>is</em> what the record says happened.</p>
+<p>The typical corporate PR journey is:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> as correction/exit loops. Non-competitive routes (direct purchase, framework call-off) pass through the tender stages without stopping; event-context PRs may run a differently configured workflow <strong>[Configuration-dependent]</strong>.</p>
+<p>The control architecture you audit against: a <strong>workflow engine</strong> is the sole mutator of record states (a direct state write raises an error); the <strong>Approval Matrix</strong> resolves who approves at each stage and value band, with Delegation of Authority (DoA) applied at approval time rather than as a stage; a <strong>Segregation of Duties (SoD) engine</strong> consults the audit trail itself before allowing conflicted actions, and writes a <code>SEC-SOD-HIT</code> event when it blocks one; <strong>tasks with SLAs</strong> route the work; <strong>documents</strong> attach as controlled evidence; <strong>notifications</strong> inform. Configuration itself is versioned, checksummed and maker-checker controlled — policy changes are as traceable as transactions.</p>
+<p>Above all: the <strong>audit trail (<code>beast.audit.event</code>) is append-only for everyone, including administrators</strong> — the access model grants create-only, never write or delete; the workflow timeline and the Override Log are equally append-only. <strong>[Current]</strong> Sealed bids carry SHA-256 hashes taken at release and at submission, re-verified at the opening ceremony; each opening writes an immutable <code>OPEN-BID</code> event carrying the sealed payload hash. Your assurance work rests on evidence that no role can retroactively edit.</p>
+<p>Vocabulary: <strong>PR</strong> (requester hub) → <strong>sourcing case</strong> (buyer execution) → <strong>tender/RFQ/RFP</strong> (competition) → <strong>award</strong> → <strong>contract</strong> → <strong>PO</strong> → <strong>receipt</strong> → <strong>closeout</strong>; each request is <strong>corporate</strong> or <strong>event</strong> context, exactly one.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<ul>
+<li><strong>Mission:</strong> provide independent assurance that BEAST PROC's controls operated: right people, right sequence, right evidence, exceptions governed — by tracing the append-only record.</li>
+<li><strong>Authority / decision rights:</strong> read and trace; report findings. You take <strong>no</strong> procurement decisions, approve nothing, and change no data.</li>
+<li><strong>Required inputs:</strong> an audit scope (record set, period, control family), and access to the assurance surfaces (§D).</li>
+<li><strong>Outputs / evidence:</strong> audit findings and working papers referencing record IDs, audit event codes and timestamps — produced outside the transaction records (your platform footprint should be reads, which for sensitive configuration are themselves audited as <code>CFG-ACCESS</code> <strong>[Current]</strong>).</li>
+<li><strong>Visibility:</strong> via menus gated to the Auditor: <strong>"Audit Center"</strong>; <strong>Configuration ▸ Platform &amp; Integrations</strong> ("T-Code Registry", "SLA &amp; Notifications", "Error Codes", <strong>"Override Log"</strong>, <strong>"Report Execution Log"</strong>, "Integration Monitor"); <strong>"Comments"</strong>; the <strong>Budget</strong> tree; <strong>"Fast Track &amp; Oversight"</strong> (fast tracks, ERRs, Exception/Breach registers); <strong>"Documents"</strong> ("Document Log", "Scope Packages"); <strong>"Reporting Center"</strong> and <strong>"Dimension Reconciliation (Finance)"</strong>. <strong>[Current]</strong> Records reachable from those and from baseline surfaces (PR lists, etc.) are readable per the shared baseline access described in §A.</li>
+<li><strong>Restricted information:</strong> record rules still bind you. Sealed commercial envelope rows are visible to the full-access group set (tender admin, bid opener, buyer, chair, admin) — the Auditor group is <strong>not</strong> in that set, so pre-opening commercial content is not yours to read; you audit its <em>hashes and events</em> instead. <strong>[Current]</strong> Event Operational Pricelists (confidential internal rates) likewise have no auditor access row. <strong>[Current]</strong></li>
+<li><strong>Never-do actions:</strong> never edit, approve, or advance anything; never ask for sealed content "for testing"; never use another role you may hold to complete an audit step (separation of your own duties); never audit-by-email — findings reference in-system evidence.</li>
+<li><strong>SoD boundaries:</strong> you are outside every operational SoD pair by staying read-only. If you hold a second operational role, do not audit transactions you acted on.</li>
+<li><strong>Upstream handoffs:</strong> audit plans, guardian escalations, management requests.</li>
+<li><strong>Downstream handoffs:</strong> findings to management; control-defect items to the <a href="25_system_administrator.html">System Administrator</a> (configuration) or the <a href="06_head_of_procurement.html">Head of Procurement</a> (authority/behaviour); real-time concerns to the <a href="23_guardian_compliance.html">Guardian</a>.</li>
+<li><strong>Delegation/backup:</strong> none specific; grant the role to another user via the role assignment register (audited <code>SEC-ROLE-GRANT</code>). <strong>[Current]</strong></li>
+</ul>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> menu visibility is not authorization, in both directions — some data you may read has no menu, and a visible menu never proves a write right. Your assurance statements should cite the server-side controls (access rows, record rules, Python gates), which is what this guide describes.</p>
+</blockquote>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<ol>
+<li><strong>"Audit Center"</strong> (root menu, seq 90; auditor/admin) — the audit event register. Filter by model, record, action code, user, date, guardian flag. <strong>[Current]</strong></li>
+<li><strong>Per-record Audit/Timeline</strong> — every transaction form carries Documents/Audit stat buttons and a Timeline page; the fastest way to trace one record end to end. <strong>[Current]</strong></li>
+<li><strong>"Override Log"</strong> (Configuration ▸ Platform &amp; Integrations) — every governed override: model, record, action code, old/new value, reason, user, timestamp. Append-only. <strong>[Current]</strong></li>
+<li><strong>"Report Execution Log"</strong> (same section) — who ran which report definitions, when; no write/delete for anyone. <strong>[Current]</strong></li>
+<li><strong>"Fast Track &amp; Oversight"</strong> — fast tracks, Emergency Recovery Reviews, <strong>"Exception Register"</strong>, <strong>"Breach Register"</strong>. <strong>[Current]</strong></li>
+<li><strong>"Comments"</strong> and <strong>"Documents ▸ Document Log"</strong> — the narrative and evidence layers. <strong>[Current]</strong></li>
+<li><strong>"Reporting Center"</strong> and <strong>"Dimension Reconciliation (Finance)"</strong> — cross-record analytics; the reconciliation compares PO line dimensions with posted vendor-bill journal lines (clean run = zero rows). <strong>[Current]</strong></li>
+<li><strong>Finding a record:</strong> "Purchase Requests (ZPR04)", "PR Monitoring (ZPR05)" is buyer/HoP/guardian-gated — use ZPR04 and the Audit Center's model/record filters; Command Center global search also works.</li>
+</ol>
+<h3 id="the-audit-event-vocabulary-you-will-trace-current">The audit-event vocabulary you will trace <strong>[Current]</strong></h3>
+<ul>
+<li><strong>Intake/approval:</strong> <code>PR-SUBMIT</code>, <code>PR-APPROVE</code>, <code>WF-ENTER</code> / <code>WF-RETURN</code> / <code>WF-RESUME</code> (workflow movements, each with reason where mandatory), <code>APR-DEADLOCK-ESCALATED</code>.</li>
+<li><strong>Budget:</strong> clearance events and <code>BUD-CLEAR</code> SoD checks (SOD-08), <code>BUD-COMMIT</code> at PO confirmation, <code>BUD-TRANSFER-XGL</code> (guardian-flagged cross-GL transfers), <code>BUD-DUP-SIGNATURE</code>.</li>
+<li><strong>Sourcing:</strong> <code>SRC-ROUTE-CONFIRM</code> / <code>SRC-ROUTE-SET</code>, <code>SRC-ROUTE-DEVIATION</code>, <code>SRC-ANTISPLIT</code>, <code>SRC-EVAL-AUTOGEN</code>.</li>
+<li><strong>Tender:</strong> <code>TND-RELEASE</code> (SoD anchor for SOD-02; release content is SHA-256 hashed with frozen goalposts — min invitations, technical threshold, combined weights), <code>TND-RFP-LINES-SEAL</code>, <code>SUB-RECEIVED</code> (every bid, with validation report), addendum/clarification events.</li>
+<li><strong>Evaluation/opening:</strong> <code>EVA-TECH-ASSIGN</code>, <code>EVA-SCORE</code> (every score, attributed — including external reviewers), <code>EVA-QUAL-CONFIRM</code>, <code>EVA-OPEN-AUTH</code>, <strong><code>OPEN-BID</code> per submission with the sealed payload hash</strong>, <code>EVA-COMM-OPEN</code>, <code>OPEN-COSTSHEET</code>, <code>EVA-FX-CONVERT</code>, <code>EVA-LOCK</code>, <code>EVA-WEIGHTS-DEVIATION</code>, <code>EVA-QUAL-DIVERGENCE</code>, <code>SUB-SEAL-MISMATCH</code>, <code>SEC-ENVELOPE-ATTEMPT</code>, <code>SEC-COSTSHEET-TAMPER</code>.</li>
+<li><strong>Award → PO → delivery:</strong> award chain events, <code>PO-ISSUED</code>, <code>PO-AMEND-BEYOND-TOLERANCE</code>, <code>REC-CERTIFIED</code>.</li>
+<li><strong>Security/roles/config:</strong> <code>SEC-SOD-HIT</code> (blocked SoD attempts), <code>SEC-ROLE-GRANT</code> / <code>SEC-ROLE-CHANGE</code> (role assignment changes), <code>CFG-VALIDATE/-APPROVE/-PUBLISH/-SUPERSEDE/-ACCESS/-COMPARE/-EXPORT</code> (configuration lifecycle), <code>OVERRIDE</code> (guardian-flagged), <code>FD-L2-DEVIATION</code> and the other FD-* audit codes.</li>
+<li><strong>Emergency:</strong> <code>PR-EMERGENCY-INIT</code>, <code>FT-SKIP</code> per skipped stage, <code>FT-APPROVE-LATE</code>, <code>GDN-ALERT/-ACK/-ESCALATE</code>, <code>ERR-OPEN</code> / <code>ERR-CLOSE</code>.</li>
+</ul>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<p>Every row is <strong>observation-only</strong> — the auditor acts at no stage.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>draft → submitted</td>
+<td>Intake assurance</td>
+<td>Trace <code>PR-SUBMIT</code>; justification stated once on header</td>
+<td>Mandatory dimensions enforced at submit; config snapshot stamped</td>
+<td>Working-paper reference</td>
+<td>— (record owner)</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>business_review / budget_check</td>
+<td>Approval &amp; funding assurance</td>
+<td>Trace approval decisions vs matrix; <code>SEC-SOD-HIT</code> absence/presence; reservation exists and matches</td>
+<td>Requester ≠ approver (SOD-01); requester ≠ budget clearer (SOD-08); DoA basis shown</td>
+<td>Finding notes</td>
+<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>sourcing</td>
+<td>Route assurance</td>
+<td>Trace <code>SRC-ROUTE-CONFIRM</code>; deviation reason + approver on <code>SRC-ROUTE-DEVIATION</code>; <code>SRC-ANTISPLIT</code> patterns</td>
+<td>Route policy version referenced; deviation authority appropriate</td>
+<td>Finding notes</td>
+<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>tendering / bidding</td>
+<td>Competition assurance</td>
+<td>Verify <code>TND-RELEASE</code> hash + frozen goalposts; addenda acknowledged; <code>SUB-RECEIVED</code>/seal chain per bid</td>
+<td>Min invitations met or documented exception; clarifications published equally</td>
+<td>Finding notes</td>
+<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>evaluation</td>
+<td>Ceremony assurance</td>
+<td>Reconcile lock → <code>EVA-QUAL-CONFIRM</code> → <code>EVA-OPEN-AUTH</code> → <code>OPEN-BID</code> hashes → <code>EVA-COMM-OPEN</code>; scores immutable, moderation as only change path</td>
+<td>Dual control (authorizer ≠ executor ≠ preparer, SOD-02); non-qualified envelopes never opened</td>
+<td>Finding notes</td>
+<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>awarded</td>
+<td>Award assurance</td>
+<td>Non-lowest justification; committee verdict; SOD-05 (buyer not sole approver)</td>
+<td>Evidence-required tasks closed before recommendation</td>
+<td>Finding notes</td>
+<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>contracted / po_issued</td>
+<td>Commitment assurance</td>
+<td>Contract gate before PO; <code>PO-ISSUED</code> by PO Issuer; <code>BUD-COMMIT</code> consumed reservation</td>
+<td>PO amount vs award; amendments within tolerance or flagged</td>
+<td>Finding notes</td>
+<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>delivered / closed</td>
+<td>Completion assurance</td>
+<td><code>REC-CERTIFIED</code> with receiver ≠ certifier; closure checklist; remaining reservations released</td>
+<td>NCRs closed with evidence</td>
+<td>Finding notes</td>
+<td>—</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>exceptions (any stage)</td>
+<td>Exception assurance</td>
+<td>Override Log ↔ <code>OVERRIDE</code> audits; EPA chain; ERR closure quality</td>
+<td>Reasons substantive; authorities correct</td>
+<td>Finding notes</td>
+<td>Guardian / HoP for live concerns</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<p>Although you never act on records, each assurance routine has a defined procedure.</p>
+<h3 id="f1-trace-one-procurement-end-to-end">F.1 Trace one procurement end to end</h3>
+<ol>
+<li><strong>Trigger:</strong> a record is sampled or flagged.</li>
+<li><strong>Where:</strong> open the PR from "Purchase Requests (ZPR04)"; use its <strong>Timeline</strong> page and <strong>Audit</strong> stat button; widen in <strong>"Audit Center"</strong> filtered by the PR, then follow references to the sourcing case, tender, evaluation, award, contract, PO control, receipts and closure.</li>
+<li><strong>What to verify:</strong> the state sequence matches the workflow timeline (<code>WF-ENTER</code> per stage, reasons on <code>WF-RETURN</code>); each approval was decided by a matrix-resolved user (never the requester); the budget reservation lifecycle (<code>cleared</code> → <code>consumed</code> at PO, or <code>released</code> on reject); the route basis; competition evidence; the ceremony chain; award justification; the contract gate before PO confirmation; receipt SoD; closure checklist.</li>
+<li><strong>Output:</strong> working-paper trail of event IDs and timestamps.</li>
+<li><strong>Done when</strong> every state transition has an attributed driver and every mandatory reason exists.</li>
+</ol>
+<h3 id="f2-verify-a-sealed-bid-opening-integrity-chain">F.2 Verify a sealed-bid opening (integrity chain)</h3>
+<ol>
+<li><strong>Where:</strong> the tender and its evaluation record; Audit Center filtered to the tender.</li>
+<li><strong>Steps:</strong> (a) find <code>TND-RELEASE</code> — note the release content hash and the frozen snapshot values (minimum invitations, technical pass threshold, combined weights); (b) per bid, find <code>SUB-RECEIVED</code> and the sealed version chain — late bids flagged, never sealed; (c) confirm the sequence technical lock → <code>EVA-QUAL-CONFIRM</code> → <code>EVA-OPEN-AUTH</code> (one Bid Opener) → <code>OPEN-BID</code> per submission (a <strong>different</strong> Bid Opener, neither being the releaser) each carrying the sealed payload hash → <code>EVA-COMM-OPEN</code>; (d) confirm no <code>OPEN-BID</code> exists for any non-qualified bidder — their envelopes stay sealed forever; (e) treat any <code>SUB-SEAL-MISMATCH</code>, <code>EVA-QUAL-DIVERGENCE</code> or <code>SEC-ENVELOPE-ATTEMPT</code> as a control event with its own disposition trail.</li>
+<li><strong>Done when</strong> submit-time hashes reconcile with opening-time hashes and the three-identity dual control holds.</li>
+</ol>
+<h3 id="f3-audit-the-exception-population">F.3 Audit the exception population</h3>
+<ol>
+<li><strong>Where:</strong> <strong>"Override Log"</strong>, <strong>"Exception Register"</strong>, <strong>"Breach Register"</strong>, fast tracks, ERRs.</li>
+<li><strong>Steps:</strong> reconcile every Override Log row to its guardian-flagged <code>OVERRIDE</code> audit event; test reason quality; for each fast track, verify the chain <code>PR-EMERGENCY-INIT</code> → HoP decision inside 24h (or <code>FT-APPROVE-LATE</code> + breach entry) → guardian <code>GDN-ALERT</code>/<code>GDN-ACK</code> → <code>FT-SKIP</code> only over skippable stages → post-use review closed → ERR closed with per-EPA explanations.</li>
+<li><strong>Done when</strong> the exception population is complete, attributed, reasoned and reviewed — findings raised for hollow reasons or unreviewed entries.</li>
+</ol>
+<h3 id="f4-audit-roles-and-configuration-change">F.4 Audit roles and configuration change</h3>
+<ol>
+<li><strong>Where:</strong> Audit Center (<code>SEC-ROLE-GRANT</code>, <code>SEC-ROLE-CHANGE</code>, <code>CFG-*</code> events); "Configuration Versions" is HoP/admin-gated — request extracts or use the audit events if the menu is not visible to you <strong>[Current]</strong>.</li>
+<li><strong>Steps:</strong> verify role grants trace to role assignments (not silent group edits); delegated assignments carry reasons; configuration versions moved Draft → Validated → Simulated → Under Review → Approved → Published with <strong>maker ≠ checker</strong> (SOD-07); published versions carry checksums; sensitive-config reads logged as <code>CFG-ACCESS</code>.</li>
+<li><strong>Done when</strong> every authority in force traces to an audited grant and every policy value in force traces to a published, checker-approved version.</li>
+</ol>
+<h3 id="f5-financial-reconciliation-review">F.5 Financial reconciliation review</h3>
+<ol>
+<li><strong>Where:</strong> <strong>"Reporting Center"</strong> → <strong>"Dimension Reconciliation (Finance)"</strong>; <strong>"Report Execution Log"</strong>.</li>
+<li><strong>Steps:</strong> a clean reconciliation run returns zero rows; divergences name the dimension level, documents and values, and are guardian-flagged where drift exists. Check the Report Execution Log for who ran what — the log itself is tamper-resistant (no write/delete). <strong>[Current]</strong></li>
+<li><strong>Done when</strong> divergences are dispositioned or raised as findings.</li>
+</ol>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<h3 id="g1-classifying-what-you-find">G.1 Classifying what you find</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>Classification</th>
+<th>Route to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Exception with authority + reason + flag + review</td>
+<td>Governed exception — system working</td>
+<td>Note; assess pattern only</td>
+</tr>
+<tr>
+<td>Exception missing reason quality or review</td>
+<td>Finding — oversight lapse</td>
+<td>Guardian / Head of Procurement</td>
+</tr>
+<tr>
+<td>Blocked attempt (<code>SEC-SOD-HIT</code>, <code>SEC-ENVELOPE-ATTEMPT</code>)</td>
+<td>Control effective; assess intent</td>
+<td>Guardian; HoP if deliberate</td>
+</tr>
+<tr>
+<td>Wrong seeded value driving noise (e.g. weights parameter 70,30 vs policy 60/40)</td>
+<td>Configuration defect</td>
+<td>System Administrator <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Authority resolved to unexpected group</td>
+<td>Check authority parameters — action gates are configuration-resolvable, defaulting to shipped groups</td>
+<td>System Administrator <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Data changed without an audit event</td>
+<td>Should not be possible for governed paths — treat as priority finding, verify method</td>
+<td>System Administrator + management</td>
+</tr>
+<tr>
+<td>Business decision you disagree with, controls intact</td>
+<td>Not an audit finding</td>
+<td>Management commentary at most</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="g2-what-approved-must-mean-before-you-accept-it">G.2 What "approved" must mean before you accept it</h3>
+<p>An approval is sound only when all of: the decider was matrix-resolved (or a documented delegate with the basis shown), the decider ≠ requester, the decision re-validated against the matrix at decision time, and the stage advanced by the engine — the notification or e-mail thread proves nothing on its own.</p>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p>All examples are fictional.</p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> quarterly sample includes fictional PR/26/00650 — a corporate IT-peripherals RFQ, three quotes, awarded to the lowest bidder, delivered and closed.</p>
+<p><strong>Starting state:</strong> PR <code>closed</code>; you have the reference only.</p>
+<p><strong>Your actions:</strong>
+1. Open the PR → Timeline: <code>draft → submitted → business_review → budget_check → approved → sourcing → tendering → bidding → evaluation → awarded → contracted (pass-through) → po_issued → delivered → closed</code>, each <code>WF-ENTER</code> attributed.
+2. Approvals: business review decided by the department's matrix-resolved approver; requester nowhere in the decision set (SOD-01 clean — no <code>SEC-SOD-HIT</code> needed because the engine excluded the requester up front).
+3. Budget: reservation <code>cleared</code> in <code>budget_check</code>, <code>consumed</code> at PO confirmation (<code>BUD-COMMIT</code>); amounts consistent.
+4. Competition: route <code>rfq</code> from the published route policy; three invitations; <code>SUB-RECEIVED</code> for each quote.
+5. Award: lowest compliant selected — no non-lowest justification required; PO issued by a PO Issuer (<code>PO-ISSUED</code>); receipt certified by a different user than the receiver; closure checklist complete, residual reservation released.</p>
+<p><strong>BU/event context:</strong> corporate — no event dimension, no operational addendum obligations.
+<strong>Route + why:</strong> <code>rfq</code> by value band under the published SOURCING.ROUTES configuration <strong>[Configuration-dependent]</strong>.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Auditor</td>
+<td>Timeline + Audit Center trace assembled</td>
+<td>Working papers</td>
+<td>No exceptions</td>
+</tr>
+<tr>
+<td>Auditor</td>
+<td>Budget lifecycle reconciled (<code>cleared</code>→<code>consumed</code>)</td>
+<td>Working papers</td>
+<td>Clean</td>
+</tr>
+<tr>
+<td>Auditor</td>
+<td>Sample conclusion "controls operated"</td>
+<td>Audit management</td>
+<td>Sample closed</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception/correction loop:</strong> one <code>WF-RETURN</code> early in the file — business review returned the PR for a corrected quantity, reason recorded, resubmitted via resume. A correction loop with a reason is evidence of control, not a finding.
+<strong>Confidentiality &amp; SoD:</strong> you read decision evidence only; you touched nothing.
+<strong>Final result:</strong> clean file; ten-minute trace because every event was attributed.
+<strong>Common mistake + recovery:</strong> flagging the return loop as an exception. Recovery: classify reasoned returns as normal control operation; findings need a <em>missing</em> control, not a used one.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> management asks whether framework call-offs during a fictional festival "skipped controls". You sample an event PR that called off cleaning services under an MSA.</p>
+<p><strong>Starting state:</strong> PR <code>closed</code>; call-off, PO and receipts complete.</p>
+<p><strong>Your actions:</strong>
+1. Confirm what a call-off may skip: <strong>competition only</strong> — never business approval, budget, DoA, vendor eligibility, PO authority or audit. That is the assurance question. <strong>[Current]</strong>
+2. Trace: event context set with the mandatory Event dimension; business and budget approvals present and attributed; coverage was a <em>computed</em> status from an active framework coverage line (contracted supplier, item, validity, ceiling headroom) — not a checkbox.
+3. Verify the call-off consumed ceiling headroom and the confirm action was buyer-authorised; the PO control's readiness checklist passed (award/coverage gate, budget, vendor, dimensions).
+4. Verify the tender stages were passed through, not silently skipped: the timeline shows the route as <code>framework_calloff</code> with the ungated pass-through of tendering/bidding/evaluation — the route decision itself is the audited control (<code>SRC-ROUTE-CONFIRM</code>).
+5. Event-specific check: the PR carried its event controls; note that event-workflow variants are configuration — verify against the workflow definition in force rather than assuming the corporate stage bar <strong>[Configuration-dependent]</strong>.</p>
+<p><strong>BU/event context:</strong> event — Event dimension mandatory; confidential internal rates (Event Operational Pricelists) were correctly invisible to you and to evaluators; you audited their <em>controls</em>, not their contents.
+<strong>Route + why:</strong> <code>framework_calloff</code> — active MSA coverage takes precedence in route assessment.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Auditor</td>
+<td>Coverage computation + ceiling evidence traced</td>
+<td>Working papers</td>
+<td>Skip-scope confirmed lawful</td>
+</tr>
+<tr>
+<td>Auditor</td>
+<td>Approval + budget chain verified intact</td>
+<td>Working papers</td>
+<td>"Skipped controls" claim refuted</td>
+</tr>
+<tr>
+<td>Auditor</td>
+<td>Report: call-off skipped competition only</td>
+<td>Management</td>
+<td>Assurance delivered</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception/correction loop:</strong> one line initially failed coverage (exhausted ceiling) and was correctly diverted to the normal competitive route as an "MSA coverage exception — Procurement review required" — you cite it as the control demonstrating the gate works.
+<strong>Confidentiality &amp; SoD:</strong> internal rate data never accessed; no vendor-facing data disclosed.
+<strong>Final result:</strong> finding of <em>no</em> finding, precisely evidenced.
+<strong>Common mistake + recovery:</strong> asserting "call-offs bypass approval" from the shortened stage bar. Recovery: read the route semantics — the pass-through applies to competition stages; approvals and funding evidence sit in the trail.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> a whistle-blower alleges the fictional stage-infrastructure tender was "opened early for a favoured bidder". The RFQ had escalated to a formal tender with committees and sealed envelopes.</p>
+<p><strong>Starting state:</strong> tender <code>awarded</code>; allegation on your desk.</p>
+<p><strong>Your actions:</strong>
+1. <strong>Release integrity:</strong> find <code>TND-RELEASE</code>; record the release hash and frozen goalposts (min invitations; technical pass threshold; combined weights snapshot).
+2. <strong>Submission integrity:</strong> per bidder, <code>SUB-RECEIVED</code> + sealed version chain; the alleged favourite submitted twice — the superseded version is flagged, the sealed final version carries its hash.
+3. <strong>Sequence:</strong> technical scores (<code>EVA-SCORE</code>, each attributed, immutable — one moderation record present, resolved by the original evaluator) → technical lock → <code>EVA-QUAL-CONFIRM</code> (recorded qualified set) → <code>EVA-OPEN-AUTH</code> by Bid Opener A → <code>OPEN-BID</code> events by Bid Opener B, each with a payload hash matching the seal → <code>EVA-COMM-OPEN</code>. Timestamps show the openings happened <em>after</em> lock and confirmation — the "early opening" claim fails on the clock and the hashes.
+4. <strong>Dual control &amp; SoD:</strong> releaser ≠ authorizer ≠ executor; a <code>SEC-SOD-HIT</code> shows the releaser once <em>attempted</em> to start the opening and was blocked (SOD-02) — the control fired.
+5. <strong>Non-qualified check:</strong> one bidder scored below the technical pass threshold; no <code>OPEN-BID</code> event exists for them — envelope sealed forever, as required.
+6. <strong>Award:</strong> non-lowest recommendation carried a documented justification (THR-001-enforced) and the guardian notification (NTF-132) with a recorded review; committee verdict approved; award approval by matrix-resolved authority, not the buyer alone (SOD-05).
+7. Conclude: allegation unsupported; one coaching observation (the blocked SOD-02 attempt) already dispositioned by the Guardian.</p>
+<p><strong>BU/event context:</strong> corporate multi-package; committee COI declarations verified on the membership rows.
+<strong>Route + why:</strong> escalated <code>tender</code> — the rigour that produced exactly the evidence needed to test the allegation.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Auditor</td>
+<td>Hash reconciliation submit-time vs opening-time</td>
+<td>Working papers</td>
+<td>Integrity confirmed</td>
+</tr>
+<tr>
+<td>Auditor</td>
+<td>Sequence + dual-control identities verified</td>
+<td>Working papers</td>
+<td>"Early opening" refuted</td>
+</tr>
+<tr>
+<td>Auditor</td>
+<td><code>SEC-SOD-HIT</code> disposition cross-checked with Guardian review</td>
+<td>Guardian</td>
+<td>Concurrence noted</td>
+</tr>
+<tr>
+<td>Auditor</td>
+<td>Report with event-ID citations</td>
+<td>Management</td>
+<td>Allegation closed</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception/correction loop:</strong> the moderation record is the file's correction loop — a chair-requested score revision resolved by the original evaluator, leaving both the original and revision rows visible.
+<strong>Confidentiality &amp; SoD:</strong> you verified envelope <em>hashes and events</em>; you never viewed sealed commercial content — the record-rule set does not include the Auditor in the full-envelope group, and your conclusion did not need the contents. <strong>[Current]</strong>
+<strong>Final result:</strong> evidence-complete refutation, delivered without touching a single record.
+<strong>Common mistake + recovery:</strong> requesting sealed content to "double-check". Recovery: the integrity question is answered by hash reconciliation and the event chain; if contents ever genuinely matter, that is a management/legal decision through governed channels — not an auditor read.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Must NOT be bypassed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A menu you expect is missing (e.g. "Configuration Versions", "PR Monitoring")</td>
+<td>Those menus are gated to other roles; auditor visibility is a specific list</td>
+<td>Use Audit Center events, ZPR04, or request an extract; ask the administrator if the gating looks wrong</td>
+<td>System Administrator</td>
+<td>Menu gating is presentational — don't request group grants just to see a screen</td>
+</tr>
+<tr>
+<td>Cannot read sealed commercial rows</td>
+<td>Envelope record rules exclude the Auditor group by design</td>
+<td>Audit hashes and <code>OPEN-BID</code>/<code>EVA-COMM-OPEN</code> events instead</td>
+<td>—</td>
+<td>Envelope discipline</td>
+</tr>
+<tr>
+<td>Need to correct a wrong audit event</td>
+<td>Impossible — the trail is append-only for everyone</td>
+<td>The correction is a <em>new</em> event by the acting role; note both in findings</td>
+<td>Acting role</td>
+<td>Append-only trail</td>
+</tr>
+<tr>
+<td>An action seems to lack an audit event</td>
+<td>Wrong filter (model vs related model), or the action is UI-only presentation</td>
+<td>Search the related models (tender vs evaluation vs submission); if genuinely ungoverned, raise a priority finding</td>
+<td>Auditor → System Administrator</td>
+<td>Never conclude from one filter</td>
+</tr>
+<tr>
+<td>Notification absent for an event you expected mailed</td>
+<td>Rules ship in-app channel; e-mail requires a rule switched to email/both with a template <strong>[Configuration-dependent]</strong></td>
+<td>Check "SLA &amp; Notifications"; absence of e-mail is not absence of control</td>
+<td>System Administrator</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Tempted to fix bad data found mid-audit</td>
+<td>Baseline access technically allows some writes (§A)</td>
+<td>Never — report it; the owning role corrects through governed paths; any write by you is attributed and compromises independence</td>
+<td>Owning role</td>
+<td>Auditor independence</td>
+</tr>
+<tr>
+<td><code>EVA-WEIGHTS-DEVIATION</code> noise across many tenders</td>
+<td>Seeded weights parameter (70,30) vs policy 60/40</td>
+<td>Classify as configuration defect, not tender misconduct; each tender's own frozen snapshot governs it</td>
+<td>System Administrator</td>
+<td>Frozen snapshots</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<h3 id="start-of-task-checklist">Start-of-task checklist</h3>
+<ul>
+<li>Scope defined: records, period, control families</li>
+<li>Independence check: did I act (under any role) on any in-scope record?</li>
+<li>Audit Center filters saved for the scope</li>
+</ul>
+<h3 id="per-record-trace-checklist">Per-record trace checklist</h3>
+<ul>
+<li>Every state transition attributed (<code>WF-ENTER</code>/<code>WF-RETURN</code> + reasons)</li>
+<li>Approvals: matrix-resolved decider, requester excluded, delegation basis shown where used</li>
+<li>Budget: reservation lifecycle reconciled (cleared → consumed/released)</li>
+<li>Competition: route basis, invitations, seal chain, ceremony order, hashes reconciled</li>
+<li>Exceptions: reason + authority + guardian flag + review, for every one</li>
+<li>Closure: receipt SoD, NCRs closed, reservations released</li>
+</ul>
+<h3 id="handoff-checklist">Handoff checklist</h3>
+<ul>
+<li>Configuration defects → System Administrator, with event citations</li>
+<li>Authority/behaviour findings → Head of Procurement</li>
+<li>Live risks → Guardian (real-time oversight)</li>
+<li>Findings reference record IDs + event codes + timestamps, never screenshots alone</li>
+</ul>
+<h3 id="confidentiality-sod-checklist">Confidentiality / SoD checklist</h3>
+<ul>
+<li>No sealed or confidential-rate content viewed or requested</li>
+<li>Zero writes to transaction data</li>
+<li>Working papers stored outside transaction records</li>
+<li>Dual-role conflicts declared before the engagement</li>
+</ul>
+<h3 id="status-glossary-role-relevant">Status glossary (role-relevant)</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Audit event</td>
+<td>Append-only <code>beast.audit.event</code> row — create-only for all roles including admin</td>
+</tr>
+<tr>
+<td>Guardian flag</td>
+<td>Marks an event for Guardian review (exceptions, security hits)</td>
+</tr>
+<tr>
+<td><code>SEC-SOD-HIT</code></td>
+<td>The SoD engine blocked a conflicted action — the attempt itself is the record</td>
+</tr>
+<tr>
+<td>Release/seal hash</td>
+<td>SHA-256 fingerprints at release and submission, re-verified at opening</td>
+</tr>
+<tr>
+<td>Override Log</td>
+<td>Append-only register of governed overrides (one of your two auditor-specific access rows)</td>
+</tr>
+<tr>
+<td>Report Execution Log</td>
+<td>Who ran which report, when (your other auditor-specific access row)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="escalation-contacts-by-role">Escalation contacts (by role)</h3>
+<ul>
+<li>Configuration and access defects → <strong>System Administrator</strong></li>
+<li>Procurement authority/behaviour findings → <strong>Head of Procurement</strong></li>
+<li>Real-time oversight and exception review → <strong>Guardian</strong></li>
+<li>Budget/reconciliation questions → <strong>Budget Approver (FP&amp;A)</strong></li>
+</ul>
+<h3 id="links">Links</h3>
+<p><a href="23_guardian_compliance.html">Guardian (Compliance Oversight)</a> · <a href="25_system_administrator.html">System Administrator</a> · <a href="22_exception_authority_overrider.html">Overrider</a> · <a href="06_head_of_procurement.html">Head of Procurement</a> · <a href="08_bid_opener.html">Bid Opener</a> · <a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a></p>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Auditor (Read-Only Assurance) · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

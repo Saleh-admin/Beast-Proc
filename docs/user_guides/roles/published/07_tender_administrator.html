@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tender Administrator — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Tender Administrator</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role:</strong> Tender Administrator — the author and custodian of the formal sourcing exercise (RFQ / RFP / Tender).</li>
+<li><strong>System group:</strong> <code>beast_proc_core.group_role_tender_admin</code> (implies <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong></li>
+<li><strong>Audience:</strong> procurement staff who prepare, release and administer tenders; their backups; and anyone auditing a tender file.</li>
+<li><strong>Purpose:</strong> everything a Tender Administrator does from "a competitive package arrived from Sourcing" to "the tender is closed and handed to the Bid Opener", including the controls that bind the role.</li>
+<li><strong>Current-state as of 2026-08-02.</strong> Behavior described reflects the <code>additional-changes</code> branch of the BEAST PROC system.</li>
+<li><strong>Related roles:</strong> <a href="04_procurement_buyer.html">Procurement Buyer</a> (runs the sourcing case that spawns the tender), <a href="08_bid_opener.html">Bid Opener</a> (opens sealed bids — deliberately not you), <a href="06_head_of_procurement.html">Head of Procurement</a> (cancels/retenders), <a href="13_committee_chair.html">Committee Chair</a> and evaluators (score after hand-off), <a href="21_vendor_portal_user.html">Vendor / Supplier Portal User</a> (bids). Alias sometimes seen in documents: "tender admin", "tender preparer".</li>
+</ul>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's end-to-end procurement platform. It carries one controlled record — the Purchase Request (PR) — from the moment somebody needs something to the moment the file is closed, and it refuses to let any step happen outside the record. Routing, approvals and stage ownership are configuration (workflow definitions, the Approval Matrix, Delegation of Authority rules), not hard-coded behavior, so what you see on a given site reflects what its administrators have configured. <strong>[Configuration-dependent]</strong></p>
+<p>The journey is a single spine. A Requester raises a PR with one shared business justification and one or more requirement lines. Business and budget approvals run as configured approval stages; DoA (Delegation of Authority) is resolved at approval time by the matrix — it is not a separate stage. <strong>[Current]</strong> Once approved, the Buyer's sourcing case decides the route for each execution package: Framework Call-off, Direct Low-Value, Direct Urgent, RFQ, RFP or Tender. Only the competitive routes (RFQ / RFP / Tender) create a tender record — and that is where you come in. The tender collects sealed vendor bids in separate envelopes, an evaluation scores them under committee governance, an award is recommended and approved, a contract is gated where policy requires one, a purchase order is issued by the PO Issuer, goods or services are received and certified, and the file is closed.</p>
+<p>The canonical corporate PR journey is:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> as the loop/exit states. <strong>[Current]</strong> DoA approval opens inside <code>budget_check</code> as a follow-on approval band rather than a <code>doa_approval</code> stage. <strong>[Current]</strong> Which stages a specific PR actually visits depends on route (direct and call-off packages pass through tendering/bidding/evaluation ungated) and on the workflow configured for its context — event-context PRs can run a different workflow with fewer stages. <strong>[Configuration-dependent]</strong></p>
+<p>Two contexts matter everywhere: <strong>corporate / Business Unit (BU)</strong> procurement and <strong>event</strong> procurement (a PR tied to a <code>beast.event</code> such as a festival). Event PRs carry event financial dimensions and always require an Operational Addendum — the typed vendor form describing operational facts — whose content is shaped by the Event Profile × Spend Pool matrix. <strong>[Current]</strong></p>
+<p>For a Tender Administrator specifically, BEAST PROC is the guarantee that a tender is a sealed, hash-frozen, equally-communicated exercise: content freezes at release, every change is a formal addendum notified to all bidders, questions are answered publicly with the asker anonymous, and the person who released the tender can never open its sealed bids (SoD rule SOD-02). Acting in-system is not optional: the audit trail, the seals and the release hash are what make an award defensible.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<ul>
+<li><strong>Mission:</strong> turn a completed competitive sourcing package into a released, controlled tender; administer the bid window; and deliver a clean, closed set of sealed submissions to the evaluation.</li>
+<li><strong>Authority / decision rights (server-side, not just menus):</strong></li>
+<li>Create and edit tender content: <code>beast.tender.event</code>, criteria, vendor invitations, response templates and their fields, formal addenda, RFP parent lines, vendor recommendations. <strong>[Current]</strong></li>
+<li>Move the tender: <strong>Approve Release</strong>, <strong>Release</strong>, <strong>Open Clarification Window</strong> / <strong>Resume Bidding</strong>, <strong>Close Submissions</strong> (early close). <strong>[Current]</strong></li>
+<li>Publish clarification answers; issue formal addenda (the only path that can move the submission deadline — and only to a later date). <strong>[Current]</strong></li>
+<li>Evaluation-side supporting acts: <strong>Confirm Template</strong> (with the Buyer), <strong>Confirm Qualified</strong> (recording the qualified set after technical lock), <strong>Lock Technical</strong> (with the Chair), <strong>Constitute</strong> the committee (with the Chair). <strong>[Current]</strong></li>
+<li>Write (never create) bid submissions — bids are created by vendors only. <strong>[Current]</strong></li>
+<li><strong>Required inputs:</strong> completed sourcing case on a competitive route; playbook/category document requirements; evaluation template; qualified vendor pool; for event tenders, a published Operational Addendum definition.</li>
+<li><strong>Outputs / evidence:</strong> released tender with SHA-256 content hash and frozen goalposts (minimum invitations, technical pass threshold, combined weights); invitation log; published clarifications; issued addenda with acknowledgements; sealed submissions; <code>TND-RELEASE</code> and related audit events.</li>
+<li><strong>Visibility:</strong> full-envelope visibility on bid submissions (technical, commercial and administrative) — the record rule that hides commercial rows applies to technical evaluators, not to you. <strong>[Current]</strong></li>
+<li><strong>Restricted info you must protect:</strong> bidder identities vs. each other where relevant, question askers' identities (never exposed), commercial content vs. technical evaluators, internal Event Operational Pricelist rates (never shared with vendors).</li>
+<li><strong>Never do:</strong></li>
+<li>Never open, or attempt to view as "opened", a sealed bid of a tender you released — SOD-02 blocks the <code>TND-RELEASE</code> author from <code>OPEN-BID</code>, and envelope-access attempts are guardian-audited (<code>SEC-ENVELOPE-ATTEMPT</code>). <strong>[Current]</strong></li>
+<li>Never change released content outside a formal addendum; the deadline fields are frozen and only an addendum can extend the deadline. <strong>[Current]</strong></li>
+<li>Never invite an unqualified vendor "to be fixed later" — the QUO-001 qualification gate is server-side. <strong>[Current]</strong></li>
+<li>Never accept a bid by e-mail or upload one on a vendor's behalf.</li>
+<li><strong>SoD boundaries:</strong> SOD-02 (preparer cannot open bids) is a blocking seed rule; the opening ceremony additionally requires two different Bid Openers (see <a href="08_bid_opener.html">Bid Opener</a>). Cancellation and retender belong to the <a href="06_head_of_procurement.html">Head of Procurement</a>, not to you. <strong>[Current]</strong></li>
+<li><strong>Handoffs:</strong> upstream from the Buyer (sourcing strategy completion auto-creates a draft tender and a Tender Administrator task <strong>[Current]</strong>); downstream to the <strong>Bid Opener</strong>, who presses <strong>Start Evaluation</strong> on the closed tender — that hand-off button is theirs, not yours. <strong>[Current]</strong></li>
+<li><strong>Delegation/backup:</strong> role membership is managed through effective-dated <code>beast.role.assignment</code> records (delegated assignments require a reason); there is no tender-specific delegation wizard. <strong>[Current]</strong></li>
+</ul>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<p>How work reaches you:</p>
+<ol>
+<li><strong>Task:</strong> when a Buyer completes a competitive sourcing strategy, the system creates the draft tender and a task for the Tender Administrator group. Tasks appear in <strong>My Role Workspace</strong> (with <strong>Claim</strong> / <strong>Complete</strong> buttons) and as notifications under <strong>My Notifications</strong>. <strong>[Current]</strong></li>
+<li><strong>Menus</strong> (labels exactly as shown; effective visibility is set by navigation gating — menu visibility is presentation only, authorization is server-side):
+   - <strong>Tendering</strong> ▸ <strong>Tender Monitor</strong>, <strong>Bid Management</strong>, <strong>Addendum Applicability</strong>, <strong>Event Profiles</strong>. (<strong>Template Builder</strong> and <strong>Field &amp; Template Simulator</strong> are frozen legacy surfaces, now admin-only — do not use them.) <strong>[Current]</strong>
+   - <strong>Operational Addenda (ZTND)</strong> — the versioned Operational Addendum definitions (Publish / New Version / Archive).
+   - <strong>Evaluation</strong> ▸ <strong>Evaluation Center</strong> (you appear here for Confirm Template / Confirm Qualified / committee constitution).
+   - <strong>Events</strong>, <strong>Documents</strong> ▸ <strong>Scope Packages</strong> / <strong>Document Log</strong>, and <strong>Category Packages (Required Docs)</strong> for the document sets that resolve onto your tender.</li>
+<li><strong>From the PR:</strong> the PR form shows the tender via its evaluation/tender links once created; the PR's <strong>Open Bidding</strong> / <strong>Close Bidding</strong> next-action buttons are Buyer/Head-of-Procurement surfaces on the PR spine — your controls live on the tender form itself. <strong>[Current]</strong></li>
+<li><strong>Finding a record:</strong> Tender Monitor lists <code>beast.tender.event</code> records (reference pattern <code>TND/&lt;year&gt;/…</code>); filter by state (<code>draft</code>, <code>approved_release</code>, <code>released</code>, …) or by sourcing case / PR.</li>
+</ol>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sourcing</code> (observe)</td>
+<td>Buyer is deciding routes; competitive routes will spawn my tender</td>
+<td>None yet; optionally advise on documents/templates</td>
+<td>—</td>
+<td>—</td>
+<td>Buyer</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>tendering</code> (act)</td>
+<td>Draft tender + task auto-created at strategy completion</td>
+<td>Author content, invite vendors, <strong>Approve Release</strong>, <strong>Release</strong></td>
+<td>Release-readiness gates (see F); policy floor; one active tender per case</td>
+<td>Released tender, content hash, <code>TND-RELEASE</code> audit</td>
+<td>Vendors (bidding) — PR auto-advances to <code>bidding</code></td>
+<td>HoP <strong>Cancel</strong> / <strong>Retender</strong> (reason mandatory)</td>
+<td>Stage SLA per workflow config <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td><code>bidding</code> (act)</td>
+<td>Bid window is open on my tender</td>
+<td>Run Q&amp;A, issue addenda, monitor submissions, close (early or by deadline cron)</td>
+<td>Clarification window rules; addendum acknowledgement; catalogue-response gate if enabled</td>
+<td>Published clarifications, issued addenda + acks, sealed submissions</td>
+<td>Bid Opener (<strong>Start Evaluation</strong>)</td>
+<td>Addendum deadline extension (pre-close only)</td>
+<td>Cron closes expired tenders every ~15 min <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td><code>evaluation</code> (act, supporting)</td>
+<td>Qualified set must be recorded; template/committee support</td>
+<td><strong>Confirm Qualified</strong> after technical lock; <strong>Confirm Template</strong>, <strong>Constitute</strong> as needed</td>
+<td>Technical lock done; committee COI/quorum rules</td>
+<td><code>EVA-QUAL-CONFIRM</code> audit; constituted committee</td>
+<td>Bid Opener (ceremony), Chair (scoring/closure)</td>
+<td>Chair may <strong>Reopen Technical (Approved Correction)</strong> before opening is authorized</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>awarded</code> → <code>closed</code> (observe)</td>
+<td>Outcome of my tender</td>
+<td>None (read-only interest)</td>
+<td>—</td>
+<td>—</td>
+<td>Buyer / Award Approver / Legal / PO Issuer</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not applicable to this role: <code>draft</code>, <code>submitted</code>, <code>business_review</code>, <code>budget_check</code>, <code>approved</code> (intake and approvals happen before any tender exists), and <code>contracted</code> / <code>po_issued</code> / <code>delivered</code> / <code>closed</code> beyond observation.</p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f1-take-over-the-draft-tender-stage-tendering">F1. Take over the draft tender (stage: tendering)</h3>
+<ol>
+<li><strong>Trigger:</strong> task "tender preparation" in <strong>My Role Workspace</strong> after the Buyer approves a competitive sourcing strategy; the draft <code>beast.tender.event</code> already exists. <strong>[Current]</strong></li>
+<li><strong>Open:</strong> <strong>Tendering ▸ Tender Monitor</strong> → the draft tender.</li>
+<li><strong>Review:</strong> source PR and sourcing case, route (<code>rfq</code> / <code>rfp</code> / <code>tender</code> — the tender's method mirrors the case's selected route), context (corporate vs event), estimated value, need date.</li>
+<li><strong>Control check:</strong> confirm there is exactly one active tender for the case — the system enforces one non-cancelled/non-superseded tender per sourcing case and will refuse a duplicate. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> you have claimed the task and the tender's scope is understood.</li>
+</ol>
+<h3 id="f2-author-the-tender-content-stage-tendering">F2. Author the tender content (stage: tendering)</h3>
+<ol>
+<li>On the tender form, complete: evaluation criteria (technical and commercial kinds), the response template, controlled documents, and — for event tenders — verify the Operational Addendum resolution.</li>
+<li><strong>Criteria:</strong> weights must total 100 per kind; for <code>rfp</code>/<code>tender</code> routes both a technical AND a commercial kind are mandatory. <strong>[Current]</strong> The governed policy defaults are the Standard Tender Scorecard (T1–T9 technical, C1–C5 commercial), technical pass floor <strong>70/100</strong> and combined weighting <strong>60% technical / 40% commercial</strong>; deviating weights trigger a guardian-flagged <code>EVA-WEIGHTS-DEVIATION</code> audit at release approval. <strong>[Current]</strong> Exact values live in the evaluation template configuration. <strong>[Configuration-dependent]</strong></li>
+<li><strong>Response template / envelopes:</strong> the template defines fields in three envelopes — <strong>technical</strong>, <strong>commercial</strong> and <strong>administrative</strong>. A published template is immutable (change = <strong>New Version</strong>), and publishing enforces that no price token appears in technical fields — the price-blindness of the technical envelope is structural. <strong>[Current]</strong> Buttons: <strong>Publish</strong>, <strong>New Version</strong>, <strong>Preview Form</strong>, <strong>Archive</strong>. Note the response-template layer is no longer the primary bid vehicle — vendors bid through the structured cost sheet, RFP line pricing and the typed Operational Addendum — but a published template remains a release precondition. <strong>[Current]</strong></li>
+<li><strong>Documents:</strong> attach at least one controlled document; the <strong>Category Packages (Required Docs)</strong> configuration resolves the required document set by context/department onto the tender/addendum. <strong>[Configuration-dependent]</strong></li>
+<li><strong>RFP parent lines</strong> (rfp/tender): sealed requester lines (source PR/line, pool, classification, scope, envelope identity) that vendors price but cannot change; they are snapshot-sealed at release (<code>TND-RFP-LINES-SEAL</code>). <strong>[Current]</strong></li>
+<li><strong>Event tenders:</strong> the event mandates an Operational Addendum; the Event Profile × Spend Pool applicability matrix only shapes its CONTENT, and if nothing specific is configured the governed default (<code>OA-STD</code>) applies. Release blocks if no published Operational Addendum resolves. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> criteria sum to 100 per kind, template published, documents attached, addendum resolution confirmed.</li>
+</ol>
+<h3 id="f3-invite-vendors-stage-tendering">F3. Invite vendors (stage: tendering)</h3>
+<ol>
+<li>Add <code>beast.vendor.invitation</code> rows for each bidder, or use <strong>Invite Vendor by E-mail</strong> (<strong>Invite / Onboard</strong>) for a vendor not yet onboarded.</li>
+<li><strong>Control check — qualified only:</strong> the qualification gate (error QUO-001) blocks inviting vendors who are not qualified in the vendor master. This is enforced in the model, not the view. <strong>[Current]</strong></li>
+<li>Pre-bid vetting decisions (pending / approved / rejected) can be recorded per invitation. <strong>[Current]</strong></li>
+<li><strong>Competition floor:</strong> the governed minimum is <strong>3 qualified invitees</strong>; releasing below the snapshot minimum requires a documented minimum-invitation exception and is guardian-flagged. <strong>[Current]</strong> The exact minimum is configuration (<code>min_qualified_vendors</code>). <strong>[Configuration-dependent]</strong></li>
+<li><strong>Done when:</strong> every intended bidder has a releasable invitation and the count meets (or a documented exception covers) the minimum.</li>
+</ol>
+<h3 id="f4-approve-release-and-release-stage-tendering-pr-advances-to-bidding">F4. Approve release and release (stage: tendering → PR advances to bidding)</h3>
+<ol>
+<li><strong>Approve Release</strong> (<code>draft → approved_release</code>): snapshots the frozen goalposts — minimum invitations, technical pass threshold, combined weights — which become part of the SHA-256 release content hash. If the weights deviate from 60/40 a guardian audit fires. <strong>[Current]</strong></li>
+<li><strong>Release</strong> (<code>approved_release → released</code>). Server-side release gates, all raising named errors if unmet:
+   - published response template; submission deadline in the future; at least one releasable invitation; criteria weights complete; minimum invitations met or documented exception; at least one controlled document (TND-001). <strong>[Current]</strong>
+   - <strong>Policy-floor gate:</strong> the resolved evaluation mode for the lines must satisfy the route's policy floor (<code>rfp</code>/<code>tender</code> → full evaluation, <code>rfq</code> → pass/fail). A weaker configured mode blocks release with APR-001 — the remedies are split, route change, or an authorized deviation; you never lower the floor. <strong>[Current]</strong>
+   - Event tenders: a published Operational Addendum must resolve. <strong>[Current]</strong></li>
+<li><strong>System result:</strong> content hash frozen; frozen fields (<code>template</code>, submission deadline, clarification deadline) locked; RFP lines sealed; vendors notified (rule NTF-114 "Vendors invited — tender released"); the PR auto-advances <code>tendering → bidding</code>; the <code>TND-RELEASE</code> audit records YOU as the releaser — this is the SoD anchor that will bar you from the bid opening. <strong>[Current]</strong></li>
+<li><strong>Next owner:</strong> vendors (bid window); you administer.</li>
+<li><strong>Correction path:</strong> before release, edit freely in <code>draft</code>/<code>approved_release</code>. After release, content changes only via formal addendum; structural failure → ask the Head of Procurement to <strong>Cancel</strong> or <strong>Retender</strong> (reason mandatory, guardian-flagged). <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> tender state is <code>released</code> and the release audit exists.</li>
+</ol>
+<h3 id="f5-administer-the-bid-window-stage-bidding">F5. Administer the bid window (stage: bidding)</h3>
+<ol>
+<li><strong>Bidder Q&amp;A (clarifications):</strong> vendors submit questions from the portal; you publish answers (<strong>Tendering</strong> surfaces; publish authority is the Tender Administrator by default <strong>[Configuration-dependent]</strong>). Published answers are visible to all invited vendors of the tender; the asker's identity is never exposed. Publishing is blocked after close. <strong>[Current]</strong> Use <strong>Open Clarification Window</strong> / <strong>Resume Bidding</strong> to pause and resume bidding — vendors cannot submit while the tender is in <code>clarification</code>. <strong>[Current]</strong></li>
+<li><strong>Formal addenda:</strong> for any change to released content, create a <code>beast.tender.addendum</code> and <strong>issue</strong> it (tender must be <code>released</code> or <code>clarification</code>). An addendum may carry a new submission deadline — this is the ONLY way to move the deadline, and it can only be extended to a future date. All invited vendors are messaged; each must acknowledge, and unacknowledged addenda block that vendor's bid submission. <strong>[Current]</strong></li>
+<li><strong>Monitor submissions:</strong> vendors submit sealed multi-envelope bids (SHA-256 hashed, versioned, late-flagged by server clock). Late bids are stored and flagged but never sealed; vendors may withdraw with a mandatory reason before close. You can see submission rows across envelopes but content of sealed bids is not yours to act on. <strong>[Current]</strong></li>
+<li><strong>Close:</strong> the cron closes the tender automatically when the deadline passes; an early close (<strong>Close Submissions</strong>) is a Tender Administrator action. Closing seals all <code>submitted</code> bids. If the per-tender toggle "require vendor catalogue response before bid close" is enabled, close is gated until vendors confirm or you record an audited waiver. <strong>[Configuration-dependent]</strong></li>
+<li><strong>Done when:</strong> tender state is <code>submission_closed</code> and every timely bid is sealed.</li>
+</ol>
+<h3 id="f6-confirm-the-qualified-set-stage-evaluation-after-technical-lock">F6. Confirm the qualified set (stage: evaluation, after technical lock)</h3>
+<ol>
+<li><strong>Trigger:</strong> the Committee Chair (or you) has pressed <strong>Lock Technical</strong> — all technical scores are in and moderation is clean. <strong>[Current]</strong></li>
+<li><strong>Open:</strong> the evaluation record (<strong>Evaluation ▸ Evaluation Center</strong> or <strong>Open Evaluation Workspace</strong> from the tender).</li>
+<li><strong>Action:</strong> <strong>Confirm Qualified</strong> — record the set of invitations whose technical score meets the pass threshold. This recorded confirmation is a mandated step of the envelope order (administrative → technical → recorded Procurement confirmation → commercial), and the opening ceremony consumes exactly this set: any divergence at opening blocks with a guardian audit. <strong>[Current]</strong></li>
+<li><strong>System result:</strong> <code>EVA-QUAL-CONFIRM</code> audit. Bidders below the technical floor are eliminated; their commercial envelopes will remain sealed forever. <strong>[Current]</strong></li>
+<li><strong>Next owner:</strong> the <strong>Bid Opener</strong> — two different Bid Openers run <strong>Authorize Opening</strong> and <strong>Open Commercial Envelopes</strong>. The tender-side <strong>Start Evaluation</strong> hand-off button is also the Bid Opener's, not yours. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> the confirmed set is recorded and matches the technical results.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>SoD:</strong> you prepared and released this tender. SOD-02 blocks you from every opening act, and the system checks it against the recorded <code>TND-RELEASE</code> author — not against your job title.</p>
+</blockquote>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<p><strong>Clarification vs formal addendum</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vendor asks what a requirement means; no released content changes</td>
+<td>Publish a clarification (answer visible to all, asker anonymous)</td>
+</tr>
+<tr>
+<td>Released content must change (scope, documents, template version, deadline)</td>
+<td>Issue a formal addendum; acknowledgement mandatory</td>
+</tr>
+<tr>
+<td>Deadline pressure from vendors</td>
+<td>Addendum with extended (future) deadline — the only legal deadline change <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Question arrives after close</td>
+<td>Do not answer through the tender — window closed; escalate to the Buyer/HoP if material</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Enough vendors vs exception</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Invitations ≥ configured minimum (default 3)</td>
+<td>Release normally</td>
+</tr>
+<tr>
+<td>Fewer qualified vendors exist in the market</td>
+<td>Document a minimum-invitation exception (guardian-flagged) before release; expect notification NTF-131 to the Head of Procurement <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Vendor is not qualified</td>
+<td>Do NOT invite; route them to qualification (Buyer/Vendor team) — QUO-001 blocks you anyway</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Compliant bid vs clarification vs exclusion</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bid submitted on time, addenda acknowledged, payload valid</td>
+<td>Sealed at close — proceeds to evaluation</td>
+</tr>
+<tr>
+<td>Bid payload fails validation</td>
+<td>The system records the violation report; the vendor corrects and resubmits before the deadline (versions supersede) <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Bid arrives after the deadline</td>
+<td>Stored, flagged <code>late</code>, never sealed — excluded per policy; the vendor is notified <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Vendor wants out</td>
+<td>Withdrawal with mandatory reason before close; refused after close <strong>[Current]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Technical vs commercial boundary (authoring)</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Field asks for pricing, rates, totals</td>
+<td>Commercial envelope only — publishing blocks price tokens in technical fields <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Field asks for methodology, staffing, HSE</td>
+<td>Technical envelope</td>
+</tr>
+<tr>
+<td>Compliance documents (licenses, declarations)</td>
+<td>Administrative envelope</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Escalate to Head of Procurement when:</strong> the tender must be cancelled or retendered; a below-minimum market requires a decision; a cost-sheet correction is needed after the window (HoP authority, guardian-flagged); weights must deviate from the governed 60/40.</p>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p><em>All names, values and records below are fictional examples.</em></p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> the Facilities BU needs 40 office chairs, estimated SAR 180,000, corporate context, no framework coverage. The sourcing case recommends and confirms the <code>rfq</code> route; strategy completion spawns tender TND/2026/00101 and your task.</p>
+<p><strong>Starting state:</strong> PR in <code>tendering</code>; tender <code>draft</code>; 4 qualified furniture vendors in the master.</p>
+<p><strong>Actions (Tender Administrator):</strong>
+1. Claim the task in <strong>My Role Workspace</strong>; open TND/2026/00101 from <strong>Tender Monitor</strong>.
+2. Confirm criteria per the resolved template — RFQ's policy floor is pass/fail evaluation, so the configured mode must be at least <code>passfail</code>. <strong>[Current]</strong>
+3. Publish the response template (specifications in the technical envelope; pricing fields in the commercial envelope).
+4. Attach the requirement document; invite the 4 qualified vendors (QUO-001 would block any unqualified one).
+5. <strong>Approve Release</strong> (goalposts snapshot) → <strong>Release</strong>. PR advances to <code>bidding</code>; vendors notified.
+6. During the window, one vendor asks about delivery floors — publish the clarification to all.
+7. Deadline passes; the cron closes the tender; 3 bids sealed, 1 vendor declined.</p>
+<p><strong>Context &amp; route:</strong> corporate BU purchase; <code>rfq</code> because the value band and no coverage/urgency applied. <strong>[Configuration-dependent]</strong></p>
+<p><strong>Artifacts:</strong> released tender + hash, invitation log, 1 published clarification, 3 sealed bids.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buyer</td>
+<td>Approve Strategy — tender auto-created + task</td>
+<td>Tender Administrator</td>
+<td>Tender <code>draft</code>, PR <code>tendering</code></td>
+</tr>
+<tr>
+<td>Tender Administrator</td>
+<td>Approve Release → Release (<code>TND-RELEASE</code>)</td>
+<td>Vendors</td>
+<td>Tender <code>released</code>, PR <code>bidding</code></td>
+</tr>
+<tr>
+<td>Vendors</td>
+<td>Sealed submissions</td>
+<td>System (deadline cron)</td>
+<td>Tender <code>submission_closed</code></td>
+</tr>
+<tr>
+<td>Bid Opener</td>
+<td><strong>Start Evaluation</strong></td>
+<td>Evaluation/committee</td>
+<td>Tender <code>evaluation</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> one vendor's first submission fails payload validation (missing mandatory attachment — ATT-001 report persisted); the vendor corrects and resubmits before the deadline; the new version supersedes the old. <strong>[Current]</strong></p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> you released TND/2026/00101, so you cannot authorize or execute its bid opening (SOD-02). Commercial content is never discussed with technical evaluators.</p>
+</blockquote>
+<p><strong>Final result:</strong> clean sealed set handed to the Bid Opener.</p>
+<p><strong>Common mistake + recovery:</strong> editing the submission deadline directly after release — the field is frozen and the write fails. Recovery: issue a formal addendum carrying the new (later) deadline; vendors acknowledge. <strong>[Current]</strong></p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> SoundStorm-style event; the Requester's event PR covers site cleaning (under an active cleaning MSA) plus a fenced-off VIP deep-clean scope the MSA does not cover. The system splits execution: package 1 = Framework Call-off (cleaning), package 2 = <code>rfq</code> (VIP scope). Event dimensions and an Operational Addendum apply because the PR is event-context. <strong>[Current]</strong></p>
+<p><strong>Starting state:</strong> package 1 completes as a call-off with <strong>no tender and no Tender Administrator action</strong> — call-offs skip competition only, never approvals, budget, or audit. Package 2 spawns tender TND/2026/00102 and your task.</p>
+<p><strong>Actions (Tender Administrator):</strong>
+1. Open TND/2026/00102; note event context. Verify a published Operational Addendum resolves for this event/pool combination — if nothing specific is configured the governed default (<code>OA-STD</code>) applies; release blocks without one. <strong>[Current]</strong>
+2. Check <strong>Addendum Applicability</strong> / <strong>Event Profiles</strong> if the content set looks wrong — the matrix shapes CONTENT only; the event itself mandates that an addendum exists. <strong>[Current]</strong>
+3. Author criteria and template; invite 3 qualified cleaning vendors; attach the scope document from the resolved category package.
+4. <strong>Approve Release</strong> → <strong>Release</strong>; the vendors fill the typed Operational Addendum sections (shipping, crew, onsite, HSE, …) and their commercial cost sheets in the portal.
+5. A vendor cannot meet the original deadline due to event-site access; you issue a formal addendum extending the deadline by 3 days. All vendors acknowledge.
+6. Close at the (extended) deadline; bids sealed.</p>
+<p><strong>Context &amp; route:</strong> event context; package split framework_calloff + rfq — coverage decides, not preference. <strong>[Current]</strong></p>
+<p><strong>Artifacts:</strong> released event tender, resolved Operational Addendum, addendum #1 (deadline extension) + acknowledgements, sealed bids.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buyer</td>
+<td>Strategy completion (2 packages)</td>
+<td>Tender Administrator (pkg 2 only)</td>
+<td>Tender <code>draft</code></td>
+</tr>
+<tr>
+<td>Tender Administrator</td>
+<td>Release (event addendum resolved)</td>
+<td>Vendors</td>
+<td>Tender <code>released</code></td>
+</tr>
+<tr>
+<td>Tender Administrator</td>
+<td>Formal addendum — deadline extension</td>
+<td>Vendors (ack mandatory)</td>
+<td>Deadline moved later</td>
+</tr>
+<tr>
+<td>System cron</td>
+<td>Deadline close</td>
+<td>Bid Opener</td>
+<td>Tender <code>submission_closed</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> one vendor submits without acknowledging the addendum — submission is refused until they acknowledge. <strong>[Current]</strong></p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> internal event rates (Event Operational Pricelist) are confidential — never shared with vendors or technical evaluators; the vendor's addendum captures facts, not internal costs. SOD-02 applies to you as releaser.</p>
+</blockquote>
+<p><strong>Final result:</strong> call-off proceeds on package 1; competitive package 2 delivers sealed bids to evaluation.</p>
+<p><strong>Common mistake + recovery:</strong> assuming the spend pool decides WHETHER an addendum is needed. It only shapes content — every event PR requires one. If the wrong content set resolved, fix the applicability matrix entry (or accept the governed default), don't waive the addendum. <strong>[Current]</strong></p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> stage production services estimated SAR 3.4M, multi-package PR. The route engine's value band resolves <code>rfp</code>; a route condition escalates governance (committee mandatory per the playbook). <strong>[Configuration-dependent]</strong> Tender TND/2026/00103, 5 invited vendors, technical + commercial committees, sealed envelopes, full award chain downstream.</p>
+<p><strong>Starting state:</strong> PR <code>tendering</code>; draft tender with RFP parent lines generated from the requester lines.</p>
+<p><strong>Actions (Tender Administrator):</strong>
+1. Author the full RFP: Standard Tender Scorecard criteria (technical and commercial kinds both mandatory for <code>rfp</code> — release blocks otherwise <strong>[Current]</strong>), controlled documents from the resolved <strong>Category Package</strong>, response template with strict envelope separation.
+2. Verify RFP parent lines (sealed at release; vendors price them but cannot change them). <strong>[Current]</strong>
+3. Invite 5 qualified vendors; one prospective bidder is unqualified — QUO-001 blocks the invitation; you notify the Buyer to run qualification instead.
+4. <strong>Approve Release</strong>: goalposts snapshot (min invitations, technical floor 70, weights 60/40). <strong>Release</strong>: policy-floor gate passes (<code>rfp</code> → full evaluation mode). PR → <code>bidding</code>.
+5. Bid window: 9 clarification questions published; 1 formal addendum (revised scope document + deadline extension); all 5 acknowledge.
+6. Support committee constitution (<strong>Constitute</strong>, with the Chair): quorum ≥ 3, COI declared by all, the PR requester barred from membership. <strong>[Current]</strong>
+7. Close at deadline: 4 sealed bids, 1 declined.
+8. After the Chair's <strong>Lock Technical</strong>: 3 of 4 bidders score ≥ 70. You press <strong>Confirm Qualified</strong> recording those 3 — the fourth bidder's commercial envelope will never be opened. <strong>[Current]</strong></p>
+<p><strong>Context &amp; route:</strong> corporate, high-value, <code>rfp</code> by value band; escalation is configuration, not discretion.</p>
+<p><strong>Artifacts:</strong> release hash, sealed RFP lines, clarification log, addendum + acks, constituted committees, <code>EVA-QUAL-CONFIRM</code> audit.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tender Administrator</td>
+<td>Release (hash, goalposts frozen)</td>
+<td>Vendors</td>
+<td><code>released</code>, PR <code>bidding</code></td>
+</tr>
+<tr>
+<td>System / Tender Administrator</td>
+<td>Close submissions</td>
+<td>Committee (via Bid Opener)</td>
+<td><code>submission_closed</code></td>
+</tr>
+<tr>
+<td>Bid Opener</td>
+<td><strong>Start Evaluation</strong></td>
+<td>Evaluators</td>
+<td>Tender <code>evaluation</code></td>
+</tr>
+<tr>
+<td>Committee Chair</td>
+<td>Lock Technical</td>
+<td>Tender Administrator</td>
+<td>technical locked</td>
+</tr>
+<tr>
+<td>Tender Administrator</td>
+<td><strong>Confirm Qualified</strong> (3 of 4)</td>
+<td>Bid Opener</td>
+<td>Qualified set recorded</td>
+</tr>
+<tr>
+<td>Bid Openers (two, different)</td>
+<td>Authorize + Open Commercial</td>
+<td>Committee / Buyer</td>
+<td>Ranking → award chain</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> mid-window, a material scope error is found. You do NOT edit released content; you issue a formal addendum with the corrected document and a deadline extension. Had the error been structural, the Head of Procurement's <strong>Retender</strong> would supersede the tender and open a governed successor. <strong>[Current]</strong></p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> four sealed commercial envelopes exist; you can see submission rows but must never act on commercial content; technical evaluators cannot see commercial rows at all (record-rule enforced). As releaser you are barred from the opening ceremony (SOD-02), and the two Bid Openers must be different people from each other and from you.</p>
+</blockquote>
+<p><strong>Final result:</strong> ranked, governed evaluation feeding the award chain (propose → recommend → endorse → DoA approval).</p>
+<p><strong>Common mistake + recovery:</strong> trying to press <strong>Start Evaluation</strong> yourself after close. That button is the Bid Opener's hand-off — the correct action is to confirm the file is complete and notify the Bid Opener; the system blocks you regardless. <strong>[Current]</strong></p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Release blocked (TND-001)</td>
+<td>Template not published / deadline in past / no releasable invitation / criteria weights ≠ 100 / missing envelope kind / no controlled document</td>
+<td>Fix the named item; the error names reason, required action and owner</td>
+<td>Tender Administrator</td>
+<td>Do not release "provisionally" via admin</td>
+</tr>
+<tr>
+<td>Release blocked (APR-001) "evaluation mode conflicts with mandatory policy controls"</td>
+<td>Configured evaluation mode weaker than the route's policy floor</td>
+<td>Split the package, change route, or obtain an authorized deviation; floors can be raised, never lowered</td>
+<td>Tender Administrator + Buyer/HoP</td>
+<td>Never lower the floor</td>
+</tr>
+<tr>
+<td>Below minimum invitations</td>
+<td>Market has fewer qualified vendors than the snapshot minimum</td>
+<td>Record the documented minimum-invitation exception (guardian-flagged); HoP is notified</td>
+<td>Tender Administrator → HoP</td>
+<td>Never invite unqualified vendors to pad the count</td>
+</tr>
+<tr>
+<td>Cannot invite a vendor (QUO-001)</td>
+<td>Vendor not qualified</td>
+<td>Route vendor to qualification (Buyer/vendor team); invite once qualified</td>
+<td>Buyer</td>
+<td>Qualification gate</td>
+</tr>
+<tr>
+<td>Cannot change deadline/template after release</td>
+<td>Frozen fields</td>
+<td>Formal addendum (deadline extension only, future date); template change = addendum with new version context</td>
+<td>Tender Administrator</td>
+<td>Direct field edits</td>
+</tr>
+<tr>
+<td>Duplicate tender refused</td>
+<td>One-active-tender-per-case constraint</td>
+<td>Use the existing tender; for a fresh start ask HoP to <strong>Retender</strong> (supersedes + successor)</td>
+<td>HoP</td>
+<td>Never cancel-and-recreate informally</td>
+</tr>
+<tr>
+<td>Vendor cannot submit</td>
+<td>Tender in <code>clarification</code>, or unacknowledged addendum</td>
+<td><strong>Resume Bidding</strong>; or vendor acknowledges the addendum first</td>
+<td>Tender Administrator / Vendor</td>
+<td>Submission preconditions</td>
+</tr>
+<tr>
+<td>Cannot close submissions</td>
+<td>Catalogue-response gate enabled and vendors unconfirmed</td>
+<td>Vendors confirm, or record the audited waiver</td>
+<td>Tender Administrator</td>
+<td>Silent waivers</td>
+</tr>
+<tr>
+<td>Weights deviation warning at release approval</td>
+<td>Criteria weights ≠ governed 60/40</td>
+<td>Confirm intent; deviation is guardian-audited (<code>EVA-WEIGHTS-DEVIATION</code>) — justify or correct</td>
+<td>Tender Administrator</td>
+<td>—</td>
+</tr>
+<tr>
+<td>You are blocked from an opening action</td>
+<td>SOD-02 — you are the <code>TND-RELEASE</code> author</td>
+<td>Hand to the Bid Openers; never seek an admin workaround</td>
+<td>Bid Opener</td>
+<td>SOD-02</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<p><strong>Start of task</strong>
+- Task claimed in My Role Workspace; tender opened from Tender Monitor
+- Route, context (corporate/event) and value understood
+- One active tender per case confirmed</p>
+<p><strong>Before Release</strong>
+- Criteria: 100 per kind; technical + commercial kinds present (rfp/tender)
+- Response template published; no price fields in the technical envelope
+- ≥ minimum qualified invitations (or documented exception)
+- ≥ 1 controlled document; category package documents resolved
+- Event tender: Operational Addendum resolves (or governed default)
+- Deadline in the future; goalposts reviewed (floor 70, weights 60/40)</p>
+<p><strong>Bid-window handoff</strong>
+- All clarifications answered and published (askers anonymous)
+- All addenda issued + acknowledged
+- Late/withdrawn bids correctly flagged; timely bids sealed
+- Confirm Qualified recorded after technical lock
+- Bid Opener notified — Start Evaluation is theirs</p>
+<p><strong>Confidentiality / SoD</strong>
+- I never open bids on tenders I released (SOD-02)
+- Commercial content never shown/described to technical evaluators
+- Question askers never identified
+- Internal event rates never shared externally</p>
+<p><strong>Status glossary (tender):</strong> <code>draft</code> → authoring · <code>approved_release</code> → goalposts frozen · <code>released</code> → bid window open · <code>clarification</code> → submissions paused · <code>submission_closed</code> → bids sealed · <code>evaluation</code> → with the committee · <code>awarded</code> → outcome recorded · <code>superseded</code> → replaced by retender · <code>cancelled</code> → terminated (HoP, reason). <strong>[Current]</strong></p>
+<p><strong>Escalation (by role):</strong> structural change / cancel / retender / restricted-vendor questions → Head of Procurement · sourcing-package or route questions → Procurement Buyer · scoring/committee questions → Committee Chair · opening ceremony → Bid Opener · suspected tampering or envelope-access attempts → Guardian.</p>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Tender Administrator · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

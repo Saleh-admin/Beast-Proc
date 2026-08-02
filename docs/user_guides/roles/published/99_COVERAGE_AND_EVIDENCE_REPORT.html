@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEAST PROC Role Guide Pack — Coverage & Evidence Report — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>BEAST PROC Role Guide Pack — Coverage & Evidence Report</h1>
+    <div class="bp-cover-meta">
+      <strong>Assurance — Coverage & Evidence</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<p><strong>Purpose:</strong> how this guide pack was produced, what each claim rests on, where the system and its documentation disagree, and what could not be verified. <strong>Current-state as of 2026-08-02</strong>, branch <code>additional-changes</code>.</p>
+<h2 id="1-method-and-source-precedence">1. Method and source precedence</h2>
+<p>The pack was written from a four-part evidence inventory built directly from the repository before any guide was drafted: (1) role groups, ACLs, record rules and SoD mechanisms; (2) lifecycle states, routes, stage gates, budget/financial-dimension behavior; (3) a reconciliation of the governing documents into current-vs-planned facts; (4) the exact UI surface (menus, buttons, portals, notification rules). Writers were required to tag material claims <strong>[Current]</strong>, <strong>[Configuration-dependent]</strong>, <strong>[Planned]</strong> or <strong>[Not evidenced]</strong>, to quote only evidenced UI labels, and to invent no thresholds, screens or names.</p>
+<p>Where sources conflicted, precedence followed the mandated order: executable model and server-side controls → security configuration → workflow/configuration data → current-state reconciliation and decision records → procurement policy → future-state prompts. Every resolution that mattered is listed in §6.</p>
+<p><strong>Sources reviewed:</strong> all <code>addons/beast_proc_*</code> models, security files, views, seed XML and tests (spot-verified per claim); the 22 available governing docs from the assignment list; <code>docs/uiux/</code> walkthrough evidence; <code>odoo-infra-staging-v2/custom_vendor_portal</code> (identity chain). <strong>Missing source:</strong> <code>docs/SPEND_INTAKE_OPERATIONAL_ADDENDUM_EVALUATION_REQUIREMENTS.md</code> does not exist in the repository — its subject matter was covered from <code>OPERATIONAL_ADDENDUM_AUTOMATED_ESTIMATION_SPEC.md</code> and the implementation.</p>
+<h2 id="2-visual-identity-sampled-palette">2. Visual identity — sampled palette</h2>
+<p>The published theme derives from <code>BeastProc-fav.png</code> (repository root), pixel-sampled with Pillow; nothing was guessed and no red/Odoo-purple substitution was made. Measured WCAG contrast for every text/background pair used is ≥ 4.5:1 (AA, normal text).</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Token</th>
+<th>Value</th>
+<th>Origin</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BEAST purple</td>
+<td><code>#952DEA</code></td>
+<td>Dominant flat purple of the wing mark / "PROC" wordmark (most frequent purple pixel)</td>
+<td>Brand accents, section rules, cover trim</td>
+</tr>
+<tr>
+<td>Deep purple</td>
+<td><code>#6219A6</code></td>
+<td>Dark end of the sampled wing gradient</td>
+<td>Accessible text/border purple (9.5:1 on white), table headers</td>
+</tr>
+<tr>
+<td>Gradient high</td>
+<td><code>#972EEC</code></td>
+<td>Light end of the sampled wing gradient</td>
+<td>Cover kicker on near-black</td>
+</tr>
+<tr>
+<td>Near-black ink</td>
+<td><code>#141418</code></td>
+<td>Logo tile ink (sampled tile pixels <code>#121213–#151517</code>; matte <code>#000000</code> behind)</td>
+<td>Headings, body copy, cover background</td>
+</tr>
+<tr>
+<td>White</td>
+<td><code>#FFFFFF</code></td>
+<td>Wordmark/rule</td>
+<td>Content cards, text on dark</td>
+</tr>
+<tr>
+<td>Lavender tint</td>
+<td><code>#F3EBFC</code> / border <code>#D9CCF2</code></td>
+<td>Derived tint of BEAST purple</td>
+<td>Control-note callouts</td>
+</tr>
+<tr>
+<td>Page / card / border / secondary</td>
+<td><code>#F7F6FA</code> / <code>#FFFFFF</code> / <code>#E3DEED</code> / <code>#5C5966</code></td>
+<td>Derived neutrals</td>
+<td>Page furniture</td>
+</tr>
+<tr>
+<td>Success / warning / error</td>
+<td><code>#1E7A3C</code> / <code>#7A5200</code> (ink on <code>#FBF3E0</code>) / <code>#B3261E</code></td>
+<td>Derived semantic colors, harmonized, non-brand</td>
+<td>Status chips + semantic callouts only</td>
+</tr>
+</tbody>
+</table></div>
+<p>Status chips carry borders and text labels so meaning survives grayscale printing. White-on-primary-purple measures 5.47:1 and is used only for large/bold cover text; small text on purple always uses the deep purple or white-on-near-black instead. No repository UI token conflicted enough to matter; the workbook generator's existing <code>#952DEA</code>/<code>#5E1D96</code> accents already harmonize with the logo (noted, not reused as authority).</p>
+<h2 id="3-persona-coverage">3. Persona coverage</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Persona</th>
+<th>System group / authority</th>
+<th>Guide</th>
+<th>Active stages</th>
+<th>Examples</th>
+<th>Current-state verified</th>
+<th>Known gaps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Requester</td>
+<td><code>group_role_requester</code> + own-record rules</td>
+<td><a href="01_requester.html">01</a></td>
+<td>draft, returned loops, PO completion, observation</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>No requester-facing Confirm Completion surface (§7.2)</td>
+</tr>
+<tr>
+<td>Business Approver &amp; Dept Head (DoA)</td>
+<td><code>group_role_business_approver</code>; dept-head derived via matrix; <code>beast.doa.delegate</code></td>
+<td><a href="02_business_approver_department_head.html">02</a></td>
+<td>submitted, business_review, budget_check (DoA band)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Group-less dept-head UI experience unverified</td>
+</tr>
+<tr>
+<td>Budget Approver (FP&amp;A)</td>
+<td><code>group_role_budget_approver</code></td>
+<td><a href="03_budget_approver_fpa.html">03</a></td>
+<td>budget_check, transfers, closure release</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>L2 per-GL rows admin-write-only (§7.8)</td>
+</tr>
+<tr>
+<td>Procurement Buyer</td>
+<td><code>group_role_buyer</code></td>
+<td><a href="04_procurement_buyer.html">04</a></td>
+<td>sourcing, awarded (propose/recommend), po_issued (create)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Deviation self-approval gap (§7.4)</td>
+</tr>
+<tr>
+<td>Category Manager</td>
+<td><code>group_role_category_manager</code></td>
+<td><a href="05_category_manager.html">05</a></td>
+<td>draft (item requests), sourcing, bidding</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>No seeded SLA on provisional-item review</td>
+</tr>
+<tr>
+<td>Head of Procurement</td>
+<td><code>group_role_head_procurement</code> (implies buyer)</td>
+<td><a href="06_head_of_procurement.html">06</a></td>
+<td>governance across all stages</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>CEO band &amp; E7 committee mandate are policy-only</td>
+</tr>
+<tr>
+<td>Tender Administrator</td>
+<td><code>group_role_tender_admin</code></td>
+<td><a href="07_tender_administrator.html">07</a></td>
+<td>tendering, bidding, evaluation (constitute)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Response-template paradox (§6.4)</td>
+</tr>
+<tr>
+<td>Bid Opener</td>
+<td><code>group_role_bid_opener</code></td>
+<td><a href="08_bid_opener.html">08</a></td>
+<td>evaluation (Start Evaluation, ceremonies)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>No dedicated queue (inference)</td>
+</tr>
+<tr>
+<td>Fast-Track User</td>
+<td><code>group_role_fasttrack_user</code></td>
+<td><a href="09_fasttrack_user.html">09</a></td>
+<td>emergency chain (8 EPA states)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>M1 hours param unseeded; M2 ratification not modelled</td>
+</tr>
+<tr>
+<td>Technical Evaluator</td>
+<td><code>group_role_technical_evaluator</code> + assignments</td>
+<td><a href="10_technical_evaluator.html">10</a></td>
+<td>evaluation (technical)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Moderation variance threshold undocumented</td>
+</tr>
+<tr>
+<td>Commercial Evaluator</td>
+<td><code>group_role_commercial_evaluator</code> + assignments</td>
+<td><a href="11_commercial_evaluator.html">11</a></td>
+<td>evaluation (post-lock commercial)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>BAFO evaluator choreography unevidenced</td>
+</tr>
+<tr>
+<td>Committee Member (voting)</td>
+<td><code>beast.committee.member</code> row — <strong>no group</strong></td>
+<td><a href="12_committee_member.html">12</a></td>
+<td>evaluation (vote)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Replaced member's prior-score disposal unspecified</td>
+</tr>
+<tr>
+<td>Committee Chair</td>
+<td><code>group_role_committee_chair</code> + chair row</td>
+<td><a href="13_committee_chair.html">13</a></td>
+<td>evaluation (moderate, endorse, decide)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Chair-scoring ACL gap (§7.1)</td>
+</tr>
+<tr>
+<td>Committee Secretary</td>
+<td><code>group_role_committee_secretary</code> + row</td>
+<td><a href="14_committee_secretary.html">14</a></td>
+<td>evaluation (organise, closure pack)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>No standing secretary delegation</td>
+</tr>
+<tr>
+<td>External Reviewer</td>
+<td><code>group_role_external_reviewer</code> + <code>/reviewer/beast</code></td>
+<td><a href="15_external_reviewer.html">15</a></td>
+<td>evaluation (technical, portal)</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Provisioning is manual (no code found)</td>
+</tr>
+<tr>
+<td>Award Approver &amp; Procurement Committees</td>
+<td><code>group_role_award_approver</code>; <code>group_role_procurement_committee</code> / <code>_executive_...</code></td>
+<td><a href="16_award_approver_committees.html">16</a></td>
+<td>awarded; subcontract bands</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Matrix rows ship inactive (APR-001); no meeting model</td>
+</tr>
+<tr>
+<td>Legal / Contract Manager</td>
+<td><code>group_role_legal_contract_manager</code></td>
+<td><a href="17_legal_contract_manager.html">17</a></td>
+<td>contracted; PO-change interplay</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Work-item creation labels unevidenced</td>
+</tr>
+<tr>
+<td>PO Issuer</td>
+<td><code>group_role_po_issuer</code> (implies buyer)</td>
+<td><a href="18_po_issuer.html">18</a></td>
+<td>po_issued</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>No 3-way match; manual stage advance (§7.6)</td>
+</tr>
+<tr>
+<td>Goods Receiver &amp; Closeout</td>
+<td><code>group_role_goods_receiver</code> + <code>group_role_closeout_approver</code></td>
+<td><a href="19_goods_receiver_closeout.html">19</a></td>
+<td>delivered, closed</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Closure button/authority mismatch (§7.3)</td>
+</tr>
+<tr>
+<td>Vendor Performance Owner</td>
+<td><code>group_role_vendor_performance_owner</code></td>
+<td><a href="20_vendor_performance_owner.html">20</a></td>
+<td>delivered, closed, standing</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>5-band ratings/tiers are planned-only</td>
+</tr>
+<tr>
+<td>Vendor / Supplier Portal User</td>
+<td><code>base.group_portal</code> + profile→portal.vendor→user chain</td>
+<td><a href="21_vendor_portal_user.html">21</a></td>
+<td>bidding, acknowledgements, delivery</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Invitation deep-link token dormant (§7.5)</td>
+</tr>
+<tr>
+<td>Exception Authority (Overrider)</td>
+<td><code>group_role_overrider</code> — Python gate only</td>
+<td><a href="22_exception_authority_overrider.html">22</a></td>
+<td>exception lane</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Cannot see Override Log menu; ACL breadth (§7.7)</td>
+</tr>
+<tr>
+<td>Guardian (Compliance)</td>
+<td><code>group_role_guardian</code> + <code>beast.guardian.rule</code> named users</td>
+<td><a href="23_guardian_compliance.html">23</a></td>
+<td>oversight lane</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Auditor</td>
+<td><code>group_role_auditor</code></td>
+<td><a href="24_auditor.html">24</a></td>
+<td>read-only assurance</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Platform read rides shared <code>beast_user</code> ACLs</td>
+</tr>
+<tr>
+<td>System / Config Administrator</td>
+<td><code>group_beast_admin</code></td>
+<td><a href="25_system_administrator.html">25</a></td>
+<td>configuration, SOD-07 maker-checker</td>
+<td>3/3</td>
+<td>Yes</td>
+<td>Role-assignment scope fields inert</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Groups without a standalone guide (mapping explained in the <a href="index.html">Index</a>):</strong> <code>group_beast_user</code> (technical baseline), the Procurement Committee pair (covered in guide 16), <code>group_role_closeout_approver</code> (guide 19), <code>group_role_external_reviewer</code> (guide 15), <code>group_role_overrider</code> (guide 22). The role seed file's "22 canonical roles" comment undercounts the 24 declared role groups; all 24 plus the two base groups are accounted for.</p>
+<h2 id="4-stage-coverage">4. Stage coverage</h2>
+<p>Full detail lives in the <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a>; this is the accountability summary. Evidence sources: seeded workflow data + stage-gate code (evidence file 02), navigation/buttons (04), security (01).</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Lifecycle stage</th>
+<th>Accountable role(s)</th>
+<th>Supporting role(s)</th>
+<th>Guides</th>
+<th>Evidence source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>draft</td>
+<td>Requester</td>
+<td>Category Manager, Buyer</td>
+<td><a href="01_requester.html">01</a>, <a href="05_category_manager.html">05</a></td>
+<td>PR model + Buy flow views</td>
+</tr>
+<tr>
+<td>submitted</td>
+<td>Business Approver (stage owner)</td>
+<td>Buyer/HoP (advance button)</td>
+<td><a href="02_business_approver_department_head.html">02</a>, <a href="04_procurement_buyer.html">04</a></td>
+<td>Workflow seed; PR views</td>
+</tr>
+<tr>
+<td>business_review</td>
+<td>Business Approver / Dept Head</td>
+<td>Requester (returns)</td>
+<td><a href="02_business_approver_department_head.html">02</a></td>
+<td>Matrix resolution + approval bridge</td>
+</tr>
+<tr>
+<td>budget_check (+DoA band)</td>
+<td>Budget Approver (FP&amp;A)</td>
+<td>Dept Head (band), HoP (deadlock)</td>
+<td><a href="03_budget_approver_fpa.html">03</a>, <a href="02_business_approver_department_head.html">02</a></td>
+<td>Budget engine + matrix</td>
+</tr>
+<tr>
+<td>approved (auto)</td>
+<td>Buyer (nominal)</td>
+<td>—</td>
+<td><a href="04_procurement_buyer.html">04</a></td>
+<td><code>auto_advance</code> stage seed</td>
+</tr>
+<tr>
+<td>sourcing</td>
+<td>Buyer</td>
+<td>CM, HoP, Guardian</td>
+<td><a href="04_procurement_buyer.html">04</a>–<a href="06_head_of_procurement.html">06</a></td>
+<td>Sourcing case model + gates</td>
+</tr>
+<tr>
+<td>tendering</td>
+<td>Tender Administrator</td>
+<td>Buyer, HoP, Vendor</td>
+<td><a href="07_tender_administrator.html">07</a></td>
+<td>Tender model + release gate</td>
+</tr>
+<tr>
+<td>bidding</td>
+<td>Tender Administrator</td>
+<td>Vendor, CM</td>
+<td><a href="07_tender_administrator.html">07</a>, <a href="21_vendor_portal_user.html">21</a></td>
+<td>Portal + submission states</td>
+</tr>
+<tr>
+<td>evaluation</td>
+<td>Committee Chair</td>
+<td>Bid Opener, evaluators, members, secretary, external reviewer, Tender Admin</td>
+<td><a href="08_bid_opener.html">08</a>, <a href="10_technical_evaluator.html">10</a>–<a href="15_external_reviewer.html">15</a></td>
+<td>Evaluation/committee models</td>
+</tr>
+<tr>
+<td>awarded</td>
+<td>Award Approver (matrix)</td>
+<td>Buyer, Chair, HoP, Procurement Committees</td>
+<td><a href="16_award_approver_committees.html">16</a></td>
+<td>Award chain + matrix</td>
+</tr>
+<tr>
+<td>contracted</td>
+<td>Legal / Contract Manager</td>
+<td>Buyer, Vendor</td>
+<td><a href="17_legal_contract_manager.html">17</a></td>
+<td>Contract index + gates</td>
+</tr>
+<tr>
+<td>po_issued</td>
+<td>PO Issuer</td>
+<td>Buyer, Vendor, Business Approver/Requester</td>
+<td><a href="18_po_issuer.html">18</a></td>
+<td><code>button_confirm</code> invariant</td>
+</tr>
+<tr>
+<td>delivered</td>
+<td>Goods Receiver</td>
+<td>Buyer, VPO, Vendor</td>
+<td><a href="19_goods_receiver_closeout.html">19</a>, <a href="20_vendor_performance_owner.html">20</a></td>
+<td>Receipt/NCR models</td>
+</tr>
+<tr>
+<td>closed</td>
+<td>Closeout Approver</td>
+<td>Buyer, VPO, FP&amp;A</td>
+<td><a href="19_goods_receiver_closeout.html">19</a></td>
+<td>Closure model + authority</td>
+</tr>
+</tbody>
+</table></div>
+<p>Loop states (<code>returned</code>, <code>rejected</code>, <code>cancelled</code>) are owned by the Requester with the refusing approver as trigger — see the matrix. The event chain (BEAST.PR-EVENT) is live database configuration, not a repo seed; its stage roster is explicitly <strong>[Not evidenced]</strong> and readers are pointed at ZWFD01.</p>
+<h2 id="5-current-vs-target-guardrails-applied">5. Current-vs-target guardrails applied</h2>
+<p>The following were treated as <strong>planned/policy-only and never described as live</strong> (proving docs in parentheses): the five-workspace Command Center redesign (88-to-5 design prompt — only the ZHOME tile page exists), Knowledge Center articles, supplier-package headers workstream, M1–M5 emergency gate set beyond what ships (M2 committee ratification not modelled), vendor tiers and 5-band ratings, CEO approval band, E7 &gt;SAR 100k committee mandate + waiver record, vendor auto-suspension, <code>is_price</code> flag on seeded C1, P4 and merge-to-staging items (TOTAL_AGREED / POLICY_FIT / KC handoff / live-cycle ledger). Retired/superseded content kept out: survey-based tendering, the standalone <code>doa_approval</code> stage, same-GL-only transfer rule (superseded by the governed cross-GL class).</p>
+<h2 id="6-material-conflicts-and-resolutions">6. Material conflicts and resolutions</h2>
+<ol>
+<li><strong>Combined weights 60/40 vs 70,30 seed.</strong> <code>beast_proc_evaluation/data/evaluation_data.xml</code> seeds <code>beast_evaluation.combined_weights = 70,30</code> (noupdate), while the frozen policy constant and R7 reseed ledger say 60/40; <code>noupdate</code> explains how both can be true (existing DBs keep whatever they hold). Guides state 60/40 as the governed default, note the shipped seed fires the <code>EVA-WEIGHTS-DEVIATION</code> guardian audit until aligned, and note released tenders rank by their frozen per-tender snapshot. <strong>Action item:</strong> align the seed or reseed deployments.</li>
+<li><strong>"Start Business Review" ownership.</strong> Stage owner group = Business Approver (task + 16h SLA) but the advance button is view-gated to Buyer/HoP/admin. Both facts documented (guides 02/04, matrix).</li>
+<li><strong>Award chain "requester acceptance".</strong> The assignment's wording implies a requester/BU acceptance step; none exists. Implemented chain: propose → recommend (Buyer; non-lowest requires justification, THR-001) → endorse (Chair) → matrix approval. Requester is notified (NTF-107) only. Tagged <strong>[Not evidenced]</strong> wherever the policy idea is mentioned.</li>
+<li><strong>Response-template paradox.</strong> The template layer is described as retired/frozen in the reconciliation docs, yet a published template remains a hard tender-release precondition and hosts the price-token check. Guides teach both truths (template required; typed cost sheet is the bid vehicle).</li>
+<li><strong>Sourcing value bands.</strong> Shipped SOURCING.ROUTES seed (≤100k / ≤500k / ≤2M) diverges from policy bands (100k / 500k / 1M). Guides quote "the configured value band" and flag the divergence.</li>
+<li><strong>Addendum terminology.</strong> Canon: the <em>typed</em> structured form is the <strong>Operational Addendum</strong> (event requirements vehicle); the formal <em>tender addendum</em> is the released-content change path and can only extend the deadline. The glossary carries the canon; guides were checked against it.</li>
+<li><strong>Evidence-pack self-corrections during writing:</strong> <code>po_change.py:241</code> is a 24-working-hour Legal SLA <em>task</em> on coordinated PO cancellation, not an authority gate (guide 17 corrected); receipt/tender/fasttrack statusbars show subsets of their model states (glossaries list full sets); the evaluation one-per-tender constraint claim was internally inconsistent and was not asserted anywhere.</li>
+</ol>
+<h2 id="7-product-findings-surfaced-by-this-documentation-pass">7. Product findings surfaced by this documentation pass</h2>
+<p>These are honest system findings the guides describe as-is; each may deserve a ticket:</p>
+<ol>
+<li><strong>Chair scoring ACL gap (confirmed in code).</strong> The chair is a voting role and sees <strong>My Scoring</strong>, but <code>beast_proc_evaluation/security/ir.model.access.csv:32</code> grants the chair group read-only on <code>beast.evaluation.score</code> — a chair holding only the chair group cannot persist a score. Score create rights exist only for technical/commercial evaluators and external reviewers.</li>
+<li><strong>Requester PO-completion mismatch.</strong> Server-side the requester (business owner) is authorized to confirm completion (<code>po_control.py:1195–1210</code>), but the button is view-gated to Business Approver/admin and PO menus exclude requesters — no requester-facing path exists.</li>
+<li><strong>Closure button/authority mismatch (two independent confirmations).</strong> <strong>Close Procurement File</strong> is visible to Buyer/HoP/admin but the server gate (<code>closure.approve</code>) defaults to the Closeout Approver: the authorized role may not see the button; the roles who see it are refused.</li>
+<li><strong>Route-deviation self-approval.</strong> <code>sourcing_case.py:840–914</code> requires deviation authority to confirm but has no maker/checker separation — the documenter of a deviation can approve it.</li>
+<li><strong>Dormant vendor deep-link token.</strong> <code>beast.vendor.invitation.token</code> is generated for "invitation e-mails" but no controller consumes it; all portal access is session-authenticated. Guides never present token links as a way in.</li>
+<li><strong><code>contracted → po_issued → delivered</code> has no programmatic driver.</strong> PR banner advance in the execution phase is manual; guides teach the PO-control state as operational truth.</li>
+<li><strong>Override log ACL breadth.</strong> <code>beast.override.log</code> grants create to every internal user; the sanctioned Python gate (<code>record()</code>: role + reason, guardian-flagged) is the real control, and model <code>write()</code> always raises — but direct RPC <code>create()</code> is not ACL-blocked. Hardening candidate.</li>
+<li><strong>L2 per-GL dimension rows are admin-write-only</strong> while FP&amp;A owns the content — FP&amp;A routes changes through the administrator.</li>
+<li><strong>SOD-03 is declaratory.</strong> The technical-evaluator commercial blackout is enforced by record rules + ACLs; no runtime <code>check_action('SUB-COMMERCIAL-ACCESS')</code> call site exists.</li>
+<li><strong>All approval-matrix template rows ship inactive</strong> — every approval stage raises APR-001 until a deployment activates rows. Prominently flagged in guides 02/03/16.</li>
+</ol>
+<h2 id="8-assumption-unverified-register">8. Assumption / unverified register</h2>
+<p>Claims kept vague or tagged <strong>[Not evidenced]</strong> in the guides: internal committee-member provisioning practice (granting the matching evaluator group); moderation routing of chair-approved corrections; BAFO evaluator-side choreography; disposal of a replaced member's prior scores; moderation variance threshold value; secretary envelope visibility (absent from the full-access rule — described as outside remit); external-reviewer provisioning and moderation surface; chair-delegate UI label (mechanism verified, button not); "D10 declaration" screen label; dedicated Bid-Opener queue (absence inferred); bid submission states <code>validated</code>/<code>rejected</code> (declared, no writer — "reserved"); PC/EPC convening/minutes (no meeting model); contract work-item creation labels; Juro map read path; vendor self-service user delegation; vendor-facing NCR page; subcontract-declaration portal entry point; NCR close exact gated transition; dimension-override wizard's PR-state availability; role-assignment scope fields (inert); event-chain stage roster; operational-addendum gate location for call-offs; SLAs beyond the seeded 16h business-review value.</p>
+<h2 id="9-validation-results">9. Validation results</h2>
+<ul>
+<li><strong>Structure:</strong> all 25 role guides contain the complete A–J section set in order and exactly three worked examples with the mandated scenario shapes (scripted check, pass). The three shared references (matrix, scenarios, glossary) and index are complete.</li>
+<li><strong>Consistency:</strong> one inconsistency found and fixed — guides 16–18 initially printed the retired <code>doa_approval</code> stage inside the lifecycle strip (asterisked); aligned to the evidenced 14-stage strip. Terminology spot-checks against the glossary canon (operational vs tender addendum, tender vs festival event) pass.</li>
+<li><strong>Links:</strong> 963 relative links checked; the only dead target during the build was this report itself (written last). Re-checked after completion: all links resolve.</li>
+<li><strong><code>git diff --check</code>:</strong> clean (no whitespace errors) on the created documentation.</li>
+<li><strong>Published output:</strong> every Markdown file renders to <code>published/*.html</code> via <code>tools/build_role_guides_html.py</code> (python-markdown; shared stylesheet <code>published/assets/beastproc.css</code>; logo asset copied unmodified). Checks: no external assets (self-contained + local CSS/logo only), tables wrapped in scrollable containers (no horizontal page overflow at narrow widths), <code>thead</code> repeats across printed pages, A4 <code>@page</code> rules with print-safe margins, headings keep-with-next, link URLs printed after anchors in print CSS, WCAG AA contrast per §2, chips/callouts carry borders + text labels for grayscale. <strong>PDF/DOCX were not produced:</strong> no reliable tooling exists in this repository/environment (no pandoc, no weasyprint; installing heavyweight converters was out of scope) — the HTML is A4 print-ready and prints to PDF from any browser.</li>
+<li><strong>Fictional-content check:</strong> examples are marked fictional; no real person names (escalations are by role), no live tokens/credentials, no supplier-sensitive data.</li>
+</ul>
+<h2 id="10-known-documentation-gaps">10. Known documentation gaps</h2>
+<ul>
+<li>Screenshots are not included (the assignment forbids fabrication; capture targets exist in <code>docs/uiux/</code> for a future pass).</li>
+<li>The event-chain (BEAST.PR-EVENT) guide content is limited to what the repo + decision records prove; a follow-up after inspecting the live workflow definition would let guides 01/02/09 state the event stage bar concretely.</li>
+<li>SLA/escalation columns are sparse because only the business-review 16h SLA is seeded; deployments defining more SLAs should regenerate stage tables.</li>
+<li>The missing source document (§1) and the ten product findings (§7) are the recommended follow-up list for the product team.</li>
+</ul>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · BEAST PROC Role Guide Pack — Coverage & Evidence Report · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

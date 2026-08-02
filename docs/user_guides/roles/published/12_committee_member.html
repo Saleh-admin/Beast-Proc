@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Committee Member (Voting) — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Committee Member (Voting)</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role:</strong> Committee Member (Voting) — a person appointed to an evaluation committee for a specific tender, who declares independence, scores assigned criteria, and casts one formal, immutable vote on the committee's outcome.</li>
+<li><strong>System group mapping:</strong> <strong>none — this persona has no dedicated <code>res.groups</code> security group.</strong> <strong>[Current]</strong> Membership is a data record: a <code>beast.committee.member</code> row with <code>role = voting</code> on a specific committee (member roles are chair, secretary, voting, observer; chair + voting are the voting-capable roles). What you can do flows from that row — vote eligibility and scoring assignments key on your user matching the member row, not on any group. In practice you will also hold internal role groups (typically <a href="10_technical_evaluator.html">Technical Evaluator</a> <code>group_role_technical_evaluator</code> or <a href="11_commercial_evaluator.html">Commercial Evaluator</a> <code>group_role_commercial_evaluator</code>) so the evaluation screens are visible to you; external members instead work through the reviewer portal. <strong>[Current]</strong></li>
+<li><strong>Audience:</strong> anyone appointed as a voting member of a tender evaluation committee — internal specialists and external experts alike.</li>
+<li><strong>Purpose:</strong> what committee membership means, the conflict-of-interest (COI) gate, how scoring and voting work, and how the committee's decision governs the outcome.</li>
+<li><strong>Current-state as of 2026-08-02.</strong> Describes the <code>additional-changes</code> branch state. <strong>[Configuration-dependent]</strong> items can be tuned by your administrator; <strong>[Planned]</strong> items are not live.</li>
+<li><strong>Related roles/aliases:</strong> "evaluation committee member", "voting member", "panel member". Related guides: <a href="13_committee_chair.html">Committee Chair</a>, <a href="14_committee_secretary.html">Committee Secretary</a>, <a href="10_technical_evaluator.html">Technical Evaluator</a>, <a href="11_commercial_evaluator.html">Commercial Evaluator</a>, <a href="15_external_reviewer.html">External Reviewer</a>. Note: the <strong>Procurement Committee</strong> and <strong>Executive Procurement Committee</strong> (subcontracting authorities) are different bodies with their own guide — <a href="16_award_approver_committees.html">Award Approver &amp; Procurement Committees</a>.</li>
+</ul>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform. It carries every purchase from the first business need to final closure as <strong>one controlled record</strong>: a requester raises a Purchase Request (PR), the system routes it through business and budget approvals, procurement selects a sourcing route, vendors bid in sealed envelopes, evaluation committees judge the bids, an award is approved under the Delegation of Authority (DoA), a contract and Purchase Order (PO) follow, deliveries are received, and the file is closed. Every decision is taken in-system with a recorded reason; the audit trail is append-only, so committee work is permanently reconstructable.</p>
+<p>The platform is <strong>configuration-driven</strong>: workflow stages, approval bands (the approval matrix), sourcing routes, evaluation templates and committee composition templates all come from governed configuration, not hard-coded names. Segregation of duties (SoD) runs automatically — the rules that touch you most: the PR's requester can never sit on the committee, nobody may overwrite another member's score, and commercial data stays sealed until the technical evaluation is locked and qualification is confirmed.</p>
+<p>A typical corporate PR travels this backbone (event-context PRs run a variant workflow; routes can skip stages) <strong>[Configuration-dependent]</strong>:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> as correction/exit loops. DoA is resolved at approval time, not a separate stage. <strong>[Current]</strong></p>
+<p>Records you will meet: the <strong>PR</strong> (the need), the <strong>tender</strong> (<code>beast.tender.event</code> — the sourcing exercise; distinct from a business <strong>Event</strong> such as Soundstorm), the <strong>evaluation</strong> (assignments, scores, ranking), and — your home — the <strong>committee</strong> (<code>beast.committee</code>): its members, COI declarations, votes and decision. A tender can carry <strong>multiple weighted committees</strong> (for example a technical committee and a commercial committee); the committee's <strong>weight</strong> and <strong>approving</strong> flag determine whose decision rules. Requests are <strong>corporate (Business Unit — BU)</strong> or <strong>event</strong> context; event tenders add an operational addendum and event dimensions, but committee mechanics are identical.</p>
+<p>For you specifically: BEAST PROC turns committee service from meetings-and-minutes into governed records — a personal COI declaration before you see anything, independent sealed scoring, one immutable vote with a mandatory reason, and quorum arithmetic the system enforces. That is what protects you personally when an outcome is challenged: the record shows you were independent, informed and on the record.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<ul>
+<li><strong>Mission:</strong> bring independent expert judgment to the evaluation — declare independence, score what you are assigned, vote once with reasons, and stand behind the committee's recorded outcome.</li>
+<li><strong>Authority / decision rights:</strong> your COI declaration; your scores on assigned criteria; <strong>one vote</strong> on the committee's outcome, chosen from: <code>approve</code>, <code>approve with conditions</code>, <code>return</code>, <code>reject</code>, <code>abstain (conflict)</code> — each with a mandatory reason. <strong>[Current]</strong> You do not decide the award itself; the committee's verdict feeds the award chain.</li>
+<li><strong>Required inputs:</strong> tender scope and criteria; sealed-envelope content appropriate to your committee's kind (technical members see technical envelopes; commercial members see opened commercial envelopes of qualified bidders); the evaluation results at voting time.</li>
+<li><strong>Outputs / evidence:</strong> audited COI declaration; immutable score rows; one immutable vote record with reason; conditions/return votes additionally spawn <strong>evidence-required tasks</strong> that block the award recommendation until satisfied. <strong>[Current]</strong></li>
+<li><strong>Visibility:</strong> your committee and its records; your own assignments and scores (others' scores only after the evaluation completes); ranking after technical lock. What you can <em>read</em> in the backend depends on the internal role groups you hold — the member row itself grants voting/scoring identity, not screen access. <strong>[Current]</strong></li>
+<li><strong>Restricted info:</strong> commercial content before the opening ceremony (for technical-kind members: always, until the evaluation completes); non-qualified bidders' commercial envelopes (sealed forever); internal rate cards (Event Operational Pricelists — no evaluator access). <strong>[Current]</strong></li>
+<li><strong>Never do:</strong> access records before declaring COI; vote twice or try to change a cast vote (immutable); overwrite anyone's score (SOD-04 — moderation resolved by the original evaluator is the only change path); contact bidders directly; lobby other members to change recorded votes; sit on a committee for a PR you requested.</li>
+<li><strong>SoD boundaries:</strong> <strong>the requester is excluded</strong> — constitution is blocked if the PR requester is an active member <strong>[Current]</strong> (tied to the SOD-REQ-APPROVE switch <strong>[Configuration-dependent]</strong>); <strong>external members are barred from any commercial committee</strong> <strong>[Current]</strong>; score overwriting barred (SOD-04); if your conflict emerges, your path is <code>abstain (conflict)</code> or replacement — never quiet participation.</li>
+<li><strong>Membership mechanics (what makes you a member):</strong></li>
+<li>A <code>beast.committee.member</code> row with your user, role <code>voting</code>, and a <strong>member kind</strong>: <code>internal</code> (an employee with backend access) or <code>external</code> (an outside expert who works through the <code>/reviewer/beast</code> portal and never joins commercial committees). <strong>[Current]</strong></li>
+<li>Composition can be loaded from a governed <strong>committee template</strong> (or a Standing Committee picker that loads members, head and quorum in one pick — COI still declared per review). <strong>[Current]</strong> <strong>[Configuration-dependent]</strong></li>
+<li><strong>COI declaration is personal and mandatory before access</strong> — a protected invariant: the committee cannot be constituted until every member has declared, and only you (or an administrator) can declare on your row; the identity guard, not menu visibility, is the control. <strong>[Current]</strong></li>
+<li><strong>Conflicted members are replaced by declared alternates</strong> and the original row is deactivated — membership is <strong>append-only</strong>; history is never deleted. <strong>[Current]</strong></li>
+<li><strong>Quorum is at least 3</strong> voting-capable members (hard THR-001 error below that), with exactly one chair and one secretary (the secretary is non-voting). <strong>[Current]</strong></li>
+<li><strong>Upstream handoff to you:</strong> appointment by the constituting officer (Tender Administrator or Chair); assignments generated when the Bid Opener starts the evaluation. <strong>Downstream handoff from you:</strong> your vote; when all have voted and non-abstaining votes still meet quorum, the chair closes voting and endorses; the committee's decision becomes the tender's <strong>engagement verdict</strong> through the ruling-vote mechanism (below).</li>
+<li><strong>The ruling vote (whose committee decides):</strong> when a tender has multiple committees, the <strong>highest-weight approving committee</strong> is the ruling committee, and <em>its</em> decision (approved/rejected) is the engagement verdict — always in force, not just for ties. Lower-weight approving committees are advisory; heavier committees that are score-only (not flagged approving) never rule. A <code>rejected</code> verdict blocks the award recommendation and the PR's exit from evaluation. <strong>[Current]</strong></li>
+<li><strong>Delegation/backup:</strong> votes and scores are personal — no delegation. Unavailability or conflict → alternate substitution by the constituting officer (append-only). The chair's endorsement step has its own delegate mechanics — see the <a href="13_committee_chair.html">Committee Chair</a> guide.</li>
+</ul>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<p>How work reaches you depends on your member kind:</p>
+<p><strong>Internal members</strong> (holding evaluator/chair role groups):
+1. <strong>Notifications and tasks</strong> — appointment and stage tasks appear under <strong>My Notifications</strong> and <strong>My Role Workspace</strong> (<strong>Claim</strong>/<strong>Complete</strong>). <strong>[Current]</strong>
+2. <strong>Committee screens</strong> — <strong>BEAST PROC ▸ Evaluation ▸ Committee Reviews</strong> shows committees; the committee form carries your member row with the COI <strong>Declare</strong> button and the votes list. The Evaluation menu is visible to evaluator/chair/secretary/tender-admin/bid-opener roles — a voting member holding <strong>none</strong> of those groups will not see these menus, even though the member row is valid; appointments for internal members should therefore come with the matching evaluator role group. <strong>[Current]</strong>
+3. <strong>Scoring</strong> — <strong>Evaluation ▸ My Scoring</strong> (voting members are auto-assigned every non-price criterion of their committee's kind × bidder when evaluation starts). <strong>[Current]</strong></p>
+<p><strong>External members</strong> (<code>member_kind = external</code>):
+4. <strong>Reviewer portal</strong> — log in and open <code>/reviewer/beast</code> (<strong>My Reviews</strong>): your assigned evaluations, scope-document titles, and a scoring screen. Least-exposure by design: bidder identity but no commercial cost data, document titles but not served files; scores are recorded as you, with the same guards as the backend. <strong>[Current]</strong> External members are never placed on commercial committees. <strong>[Current]</strong></p>
+<p>Finding a record: from the notification link, or Committee Reviews filtered by the tender reference (<code>TND/…</code>). Remember: menu visibility is not authorization — voting and scoring rights are enforced server-side against your member row and assignments.</p>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>committee <code>draft</code></td>
+<td>You are appointed</td>
+<td><strong>Declare</strong> COI on your own member row</td>
+<td>Personal declaration; committee cannot constitute until ALL members declare (protected invariant)</td>
+<td>Audited COI declaration</td>
+<td>Constituting officer (<strong>Constitute</strong>)</td>
+<td>Conflicted → replaced by alternate; row deactivated (append-only)</td>
+<td>Constitution blocks until done</td>
+</tr>
+<tr>
+<td>committee <code>constituted</code> / evaluation <code>in_progress</code></td>
+<td>Assignments auto-generated for voting members</td>
+<td>Score assigned criteria (see the evaluator guides)</td>
+<td>Own assignments only; reasons mandatory; scores immutable</td>
+<td>Score rows</td>
+<td>Chair (technical lock) / ranking</td>
+<td>Moderation resolved by the original evaluator (SOD-04)</td>
+<td>Stage-task SLA <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>voting open</td>
+<td>Scoring/ranking done; the committee must take its decision</td>
+<td>Cast your <strong>one</strong> vote: approve / approve with conditions / return / reject / abstain (conflict), with a mandatory reason</td>
+<td>One vote per member, immutable; conditions/returns spawn evidence-required tasks</td>
+<td>Vote record + reason (+ blocking tasks if conditional)</td>
+<td>Chair (<strong>Close Voting</strong> — requires all voted AND non-abstain ≥ quorum)</td>
+<td>A <code>return</code> vote sends the matter back with your stated conditions</td>
+<td>Chair chases missing votes</td>
+</tr>
+<tr>
+<td>endorsement / decision</td>
+<td>Chair endorses and records the committee decision</td>
+<td>Observe; answer follow-ups on your conditions</td>
+<td>Chair-only <strong>Endorse &amp; Close</strong>, <strong>Approve Outcome</strong> / <strong>Reject Outcome</strong> (reason mandatory when against the computed result)</td>
+<td>Committee <code>closed</code>; decision recorded</td>
+<td>Buyer/award chain — governed by the <strong>ruling committee's</strong> verdict</td>
+<td><code>rejected</code> verdict blocks award and the PR's evaluation exit</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not applicable to this role:</strong> everything on the PR spine outside evaluation (intake, approvals, budget, sourcing, tendering/bidding mechanics, award approval, contract, PO, delivery, closeout); <strong>Confirm Qualified</strong> (Tender Administrator); the commercial opening ceremony (Bid Openers); closure packs (Secretary/Chair). Direct and framework routes create no evaluation and therefore no committee.</p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f1-declare-your-conflict-of-interest-status-before-anything-else">F.1 Declare your conflict-of-interest status (before anything else)</h3>
+<ol>
+<li><strong>Trigger:</strong> you are added to a committee (directly, from a template, or via the Standing Committee picker — COI is still per review). <strong>[Current]</strong></li>
+<li><strong>Where:</strong> your member row on the committee form (internal), or as directed for external members.</li>
+<li><strong>Review:</strong> every listed bidder against your financial, personal and professional ties.</li>
+<li><strong>Control checks:</strong> the declaration is <strong>personal</strong> — only your own user (or an administrator) can declare on your row; the constitution of the committee is blocked until all members have declared. This is a protected invariant, not a formality. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> press <strong>Declare</strong> on your row (the declaration checkbox is read-only except through the button). <strong>[Current]</strong></li>
+<li><strong>Reason/evidence:</strong> a genuine conflict means saying so — you will be <strong>replaced by a declared conflict-free alternate</strong>; your row is deactivated, never deleted (append-only membership). <strong>[Current]</strong></li>
+<li><strong>System result:</strong> audited declaration; when composition passes (quorum ≥ 3, one chair, one secretary, all COI in, requester absent, no externals on a commercial committee) the officer can <strong>Constitute</strong>. <strong>[Current]</strong></li>
+<li><strong>Next owner:</strong> constituting officer (Tender Administrator / Chair).</li>
+<li><strong>Correction:</strong> conflict discovered later → tell the chair at once; abstain from further scoring; your vote option <code>abstain (conflict)</code> exists for exactly this.</li>
+<li><strong>Done when:</strong> your declaration is recorded and the committee shows <code>constituted</code>.</li>
+</ol>
+<h3 id="f2-score-your-assignments-voting-members-are-scorers">F.2 Score your assignments (voting members are scorers)</h3>
+<ol>
+<li><strong>Trigger:</strong> the Bid Opener starts the evaluation; the system generates one assignment per <strong>voting member × non-price criterion of your committee's kind × bidder</strong>. <strong>[Current]</strong></li>
+<li><strong>Where:</strong> <strong>Evaluation ▸ My Scoring</strong> (internal) or <code>/reviewer/beast</code> (external).</li>
+<li><strong>Action:</strong> score 0–100 with a mandatory reason per assignment; evidence for extreme scores. Scores are create-only and immutable; corrections go through chair-requested moderation that returns to you. Full detail: <a href="10_technical_evaluator.html">Technical Evaluator</a> §F / <a href="11_commercial_evaluator.html">Commercial Evaluator</a> §F.</li>
+<li><strong>Control checks:</strong> technical-kind members never see commercial envelopes; commercial-kind scoring opens only after technical lock, recorded qualification and the dual-control opening ceremony. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> all your assignments are scored and any moderation on your scores is resolved.</li>
+</ol>
+<h3 id="f3-cast-your-vote">F.3 Cast your vote</h3>
+<ol>
+<li><strong>Trigger:</strong> scoring is complete (and for commercial matters, ranking computed); the chair calls the vote.</li>
+<li><strong>Where:</strong> the committee form's votes area (internal members).</li>
+<li><strong>Review before voting:</strong> the evaluation results your committee is deciding on — technical qualification against the floor, or the combined ranking — plus any compliance flags raised during scoring.</li>
+<li><strong>Control checks:</strong> <strong>one vote per member, immutable once cast</strong>; the reason is mandatory. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> choose exactly one: <strong>approve</strong> · <strong>approve with conditions</strong> · <strong>return</strong> · <strong>reject</strong> · <strong>abstain (conflict)</strong> — and write your reason.</li>
+<li><strong>Reason/comment/evidence:</strong> if you vote <em>approve with conditions</em> or <em>return</em>, the system spawns <strong>evidence-required tasks</strong> carrying your conditions; these tasks <strong>block the award recommendation</strong> until satisfied — so state conditions precisely and verifiably. <strong>[Current]</strong></li>
+<li><strong>System result:</strong> immutable vote record; the chair can <strong>Close Voting</strong> only when everyone has voted and the non-abstaining count still meets quorum. <strong>[Current]</strong></li>
+<li><strong>Next owner:</strong> Committee Chair (<strong>Close Voting</strong>, then <strong>Endorse &amp; Close</strong>; the decision itself is recorded via <strong>Approve Outcome</strong> / <strong>Reject Outcome</strong>, with a mandatory reason when it goes against the computed result). <strong>[Current]</strong></li>
+<li><strong>Correction/refusal:</strong> a cast vote cannot be edited. If facts change materially before closure, raise it with the chair — the governed paths are the chair's return/endorse mechanics, not vote editing.</li>
+<li><strong>Done when:</strong> your vote is recorded; voting closes; the committee is endorsed and <code>closed</code>.</li>
+</ol>
+<h3 id="f4-understand-what-your-committees-decision-does-ruling-vote">F.4 Understand what your committee's decision does (ruling vote)</h3>
+<ol>
+<li><strong>Multiple committees:</strong> a tender may carry several weighted committees. The <strong>ruling committee</strong> is the highest-weight committee flagged as <em>approving</em> (ties resolve to the lead committee, then the oldest); its decision — approved or rejected — becomes the tender's <strong>engagement verdict</strong>. This is always in force, not only for ties. <strong>[Current]</strong></li>
+<li><strong>Consequences:</strong> a <code>rejected</code> verdict blocks the buyer's award recommendation and blocks the PR from leaving the evaluation stage; lower-weight approving committees are advisory; a heavier score-only committee never rules. <strong>[Current]</strong></li>
+<li><strong>Your part:</strong> your vote moves your committee's decision; whether your committee rules depends on its configured weight and approving flag. <strong>[Configuration-dependent]</strong></li>
+<li><strong>Done when:</strong> the verdict is recorded and the award chain proceeds (or the return/reject loop runs).</li>
+</ol>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Vote / act</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Evaluation is sound; outcome supported by scores</td>
+<td><strong>approve</strong></td>
+<td>Reason still mandatory</td>
+</tr>
+<tr>
+<td>Sound, but something specific must be fixed or evidenced first</td>
+<td><strong>approve with conditions</strong></td>
+<td>Conditions become evidence-required tasks that block the award until done — write them verifiably</td>
+</tr>
+<tr>
+<td>Process or content defect that needs rework before a decision</td>
+<td><strong>return</strong></td>
+<td>Same blocking-task mechanism; state exactly what must change</td>
+</tr>
+<tr>
+<td>Outcome not supportable (non-compliance, integrity concern)</td>
+<td><strong>reject</strong></td>
+<td>If yours is the ruling committee, this blocks award and the PR's evaluation exit</td>
+</tr>
+<tr>
+<td>You have (or discover) a conflict</td>
+<td><strong>abstain (conflict)</strong> — or seek replacement before voting</td>
+<td>Quorum must still hold among non-abstaining votes; if it can't, the officer substitutes an alternate</td>
+</tr>
+<tr>
+<td>Asked to vote against the computed pass/fail outcome</td>
+<td>The committee may — but the chair must record a mandatory reason when the decision contradicts the computation <strong>[Current]</strong></td>
+<td>Your own vote reason should address the divergence</td>
+</tr>
+<tr>
+<td>Pressure to change a recorded vote</td>
+<td>Refuse</td>
+<td>Votes are immutable; escalate pressure to the Guardian / Head of Procurement</td>
+</tr>
+<tr>
+<td>Recommend vs override boundary</td>
+<td>The committee recommends/verdicts; overriding a recommendation downstream is the award chain's governed, justified act — never the committee's edit</td>
+<td>See <a href="16_award_approver_committees.html">Award Approver &amp; Procurement Committees</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p>All examples are fictional.</p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> the Marketing BU (corporate) runs an RFQ for exhibition-stand fabrication; one committee (technical-kind, approving, quorum 3: chair, secretary, you + two other voting members); three bidders.</p>
+<p><strong>Starting state:</strong> committee <code>draft</code>; you are appointed as a voting member.</p>
+<p><strong>Your actions:</strong>
+1. <strong>Declare</strong> COI on your row — no conflicts. Constitution proceeds once all five rows are declared.
+2. After <strong>Start Evaluation</strong>, score your assigned criteria × 3 bidders in <strong>My Scoring</strong>, reasons on every score.
+3. Two bidders pass the 70 technical floor <strong>[Configuration-dependent]</strong>; ranking follows after the commercial steps.
+4. The chair calls the vote: you vote <strong>approve</strong> with your reason ("scores consistent, both qualified bids compliant").
+5. Chair closes voting (all voted, non-abstain ≥ 3) and endorses; the committee decision <code>approved</code> becomes the engagement verdict — this is the only approving committee, so it rules.</p>
+<p><strong>BU/event context:</strong> corporate; no event controls.
+<strong>Route + why:</strong> RFQ per the configured value band. <strong>[Configuration-dependent]</strong>
+<strong>Input/output artifacts:</strong> in — envelopes, criteria; out — COI declaration, scores, one vote.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tender Administrator</td>
+<td>Appointment + <strong>Constitute</strong> (all COI in)</td>
+<td>Committee</td>
+<td><code>constituted</code></td>
+</tr>
+<tr>
+<td>You (+ members)</td>
+<td>Scores with reasons</td>
+<td>Chair</td>
+<td>technical complete → locked</td>
+</tr>
+<tr>
+<td>You</td>
+<td>Vote <strong>approve</strong> + reason</td>
+<td>Chair</td>
+<td>vote recorded (immutable)</td>
+</tr>
+<tr>
+<td>Chair</td>
+<td><strong>Close Voting</strong> → <strong>Endorse &amp; Close</strong></td>
+<td>Buyer/award chain</td>
+<td>committee <code>closed</code>, verdict <code>approved</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception/correction loop:</strong> one member forgets to vote; <strong>Close Voting</strong> is refused until every member has voted — the chair chases; no workaround exists.
+<strong>Confidentiality &amp; SoD:</strong> requester not on the committee; scores sealed until completion; your vote immutable.
+<strong>Final result:</strong> award recommendation proceeds on the ranking.
+<strong>Common mistake + recovery:</strong> voting "approve" with an empty or token reason. The reason is mandatory and audited; if your recorded reason was inadequate, give the chair a written supplement for the committee record — the vote itself stays as cast.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> a Soundstorm event PR: security services largely covered by an MSA (framework call-off — no evaluation, no committee), plus an uncovered crowd-analytics line that goes RFQ with a committee. You are a voting member for that committee only.</p>
+<p><strong>Starting state:</strong> call-off package executing without you; RFQ package's tender closed; committee <code>draft</code>.</p>
+<p><strong>Your actions:</strong>
+1. Understand the split: call-offs skip competition, invitation and evaluation only — business approval, budget, DoA, vendor eligibility, PO authority and audit all still ran. No committee exists for the covered line, and that is correct. <strong>[Current]</strong>
+2. Declare COI. One appointed member declares a conflict (their spouse works for a bidder) — the officer substitutes the declared alternate; the conflicted row remains visible, deactivated.
+3. Score your assignments for the RFQ package (event context: bidders also completed the operational addendum; internal rates stay confidential).
+4. Vote <strong>approve with conditions</strong>: you require the winning bidder's data-protection certificate to be evidenced before award. The system spawns an evidence-required task that blocks the award recommendation until satisfied. <strong>[Current]</strong>
+5. The buyer attaches the certificate; the task closes; award proceeds.</p>
+<p><strong>BU/event context:</strong> event — Event dimension + operational addendum on the competitive package.
+<strong>Route + why:</strong> framework_calloff (covered) + RFQ (uncovered). <strong>[Current]</strong>
+<strong>Input/output artifacts:</strong> in — envelopes, addendum-derived estimates (figures, not rate cards); out — COI, scores, conditional vote + blocking task.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Constituting officer</td>
+<td>Alternate substitution (append-only)</td>
+<td>Committee</td>
+<td>composition valid</td>
+</tr>
+<tr>
+<td>You</td>
+<td>Vote <strong>approve with conditions</strong> + reason</td>
+<td>Chair + Buyer</td>
+<td>evidence-required task created</td>
+</tr>
+<tr>
+<td>Buyer</td>
+<td>Evidence attached, task done</td>
+<td>Award chain</td>
+<td>recommendation unblocked</td>
+</tr>
+<tr>
+<td>Chair</td>
+<td><strong>Endorse &amp; Close</strong></td>
+<td>Award chain</td>
+<td>committee <code>closed</code>, verdict <code>approved</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception/correction loop:</strong> the alternate substitution above — handled entirely through governed replacement, never by editing the conflicted member's row.
+<strong>Confidentiality &amp; SoD:</strong> conflicted member never accessed the records (COI gate precedes access); requester excluded; internal rates hidden.
+<strong>Final result:</strong> covered scope delivered under the MSA; competitive line awarded once your condition was evidenced.
+<strong>Common mistake + recovery:</strong> writing a vague condition ("vendor should prove compliance"). Vague conditions create unresolvable blocking tasks. Recovery: give the chair a precise restatement for the task's evidence requirement; next time, write conditions as verifiable artifacts.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> a high-value staging/rigging requirement escalated to a formal <strong>tender</strong>; five bidders; <strong>two committees</strong> — Technical (approving, weight 60) and Commercial (approving, weight 40) <strong>[Configuration-dependent]</strong>; you are a voting member of the Technical committee. Sealed envelopes, dual-control opening, full award chain.</p>
+<p><strong>Starting state:</strong> both committees <code>draft</code>; tender <code>submission_closed</code>.</p>
+<p><strong>Your actions:</strong>
+1. Declare COI; all members of both committees declare; both constitute (each with quorum ≥ 3, one chair, one secretary; the PR requester was auto-blocked from appointment; the external acoustics expert sits on the Technical committee only — externals are barred from commercial committees). <strong>[Current]</strong>
+2. Score your technical assignments across 5 bidders; resolve one moderation on your T2 score.
+3. Technical lock → three bidders qualify at the template floor; <strong>Confirm Qualified</strong>; dual-control opening; commercial committee scores; ranking computes at the tender's frozen weighting.
+4. Your committee votes on the technical outcome: you vote <strong>approve</strong>. The Commercial committee votes <strong>approve</strong> as well.
+5. Ruling vote: the Technical committee is the highest-weight approving committee, so <strong>its</strong> decision is the engagement verdict — had it rejected, the award and the PR's evaluation exit would be blocked regardless of the commercial vote. <strong>[Current]</strong>
+6. Chairs endorse; committees close; the buyer recommends the top-ranked bidder; chair endorsement and DoA approval follow downstream.</p>
+<p><strong>BU/event context:</strong> corporate, multi-package, high value.
+<strong>Route + why:</strong> tender — value band + approved deviation. <strong>[Configuration-dependent]</strong>
+<strong>Input/output artifacts:</strong> in — scope package, envelopes, ranking; out — COI, scores, moderation revision, one vote.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Officer</td>
+<td>Constitute ×2 (all COI, quorum, no requester, external on technical only)</td>
+<td>Committees</td>
+<td><code>constituted</code></td>
+</tr>
+<tr>
+<td>You</td>
+<td>Technical scores + moderation revision</td>
+<td>Chair</td>
+<td>technical locked</td>
+</tr>
+<tr>
+<td>Tender Administrator / Bid Openers</td>
+<td><strong>Confirm Qualified</strong> → dual-control opening</td>
+<td>Commercial committee</td>
+<td>commercial opened</td>
+</tr>
+<tr>
+<td>Both committees</td>
+<td>Votes + reasons</td>
+<td>Chairs</td>
+<td>decisions recorded</td>
+</tr>
+<tr>
+<td>System (ruling vote)</td>
+<td>Highest-weight approving committee's decision = engagement verdict</td>
+<td>Award chain</td>
+<td>verdict <code>approved</code></td>
+</tr>
+<tr>
+<td>Buyer → Chair → DoA</td>
+<td>Recommend → <strong>Endorse</strong> → approve</td>
+<td>Legal / PO Issuer</td>
+<td>PR <code>awarded</code> → <code>contracted</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception/correction loop:</strong> midway, a bidder's parent company acquires your employer's key supplier — a new potential conflict. You inform the chair, stop scoring, and are replaced by the alternate for the remainder; your existing scores are handled through the chair's governed moderation/correction path, and your vote is cast by the alternate, not you.
+<strong>Confidentiality &amp; SoD:</strong> two eliminated bidders' commercial envelopes sealed forever; requester excluded; preparer ≠ authorizer ≠ opener at the ceremony; votes and scores immutable.
+<strong>Final result:</strong> award to the top combined score, endorsed and DoA-approved; the committee record — COI, scores, votes, reasons — forms the defensible evidence base.
+<strong>Common mistake + recovery:</strong> assuming the "biggest" committee automatically decides. Weight rules only among <em>approving</em> committees — a heavier score-only committee never rules. If a verdict surprises you, check the weights and approving flags with the chair rather than disputing the outcome informally.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cannot see the committee/evaluation menus</td>
+<td>The member row grants identity, not screens: internal members also need an evaluator/chair role group for the Evaluation menus</td>
+<td>Ask the System Administrator to grant the matching role group (governed role assignment, audited)</td>
+<td>System Administrator</td>
+<td>Never share another user's login</td>
+</tr>
+<tr>
+<td>Cannot act before constitution</td>
+<td>COI declarations incomplete — access is COI-gated (protected invariant)</td>
+<td>Declare yours; the officer chases the rest</td>
+<td>All members / Officer</td>
+<td>No pre-COI peeking</td>
+</tr>
+<tr>
+<td>Constitution refused (THR-001)</td>
+<td>Quorum &lt; 3, missing chair/secretary, requester among members, or an external on a commercial committee</td>
+<td>Officer fixes composition (alternates, appointments)</td>
+<td>Constituting officer</td>
+<td>Quorum and exclusions are hard rules</td>
+</tr>
+<tr>
+<td><strong>Declare</strong> fails on a colleague's row</td>
+<td>Declarations are personal — only the member (or admin) declares their own row</td>
+<td>Each member declares for themselves</td>
+<td>Each member</td>
+<td>Never declare for someone else</td>
+</tr>
+<tr>
+<td>Cast vote needs changing</td>
+<td>Votes are immutable by design</td>
+<td>Raise material new facts with the chair; governed paths are the chair's return/endorse mechanics</td>
+<td>Chair</td>
+<td>No vote editing, ever</td>
+</tr>
+<tr>
+<td><strong>Close Voting</strong> refused</td>
+<td>Not everyone has voted, or non-abstaining votes dropped below quorum</td>
+<td>Chase missing votes; if abstentions broke quorum, the officer substitutes alternates</td>
+<td>Chair / Officer</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Award blocked after your conditional vote</td>
+<td>Your evidence-required task is open — working as designed</td>
+<td>Verify the evidence when produced; the task closes and the award unblocks</td>
+<td>Buyer (evidence) + task owner</td>
+<td>Do not waive conditions informally</td>
+</tr>
+<tr>
+<td>Verdict <code>rejected</code> and the PR is stuck in evaluation</td>
+<td>The ruling committee rejected — the block is intentional</td>
+<td>The return/reject loop runs (re-evaluation, retender or closure) under the chair/Head of Procurement</td>
+<td>Chair / Head of Procurement</td>
+<td>Never advance around a rejected verdict</td>
+</tr>
+<tr>
+<td>You can suddenly see others' scores</td>
+<td>Evaluation reached <code>completed</code>/<code>locked</code> — normal</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>External member cannot open backend screens</td>
+<td>External members work through <code>/reviewer/beast</code> only</td>
+<td>Use the portal; report access faults to the Tender Administrator</td>
+<td>Tender Admin / Sysadmin</td>
+<td>Externals never get commercial access</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<p><strong>Start of task (appointment)</strong>
+- I am not the requester of this PR
+- COI honestly assessed and <strong>declared on my own row</strong>
+- Committee <code>constituted</code> (quorum ≥ 3, one chair, one secretary)
+- I can reach my worklist (My Scoring / reviewer portal)</p>
+<p><strong>Before casting my vote</strong>
+- All my assignments scored; my moderations resolved
+- I reviewed the results my committee is deciding on
+- My vote is one of: approve / approve with conditions / return / reject / abstain (conflict)
+- My reason is written and specific; conditions (if any) are verifiable artifacts</p>
+<p><strong>Handoff</strong>
+- Vote recorded; chair can close voting
+- My conditional-vote tasks have clear evidence requirements
+- Any late conflict or integrity concern reported to the chair</p>
+<p><strong>Confidentiality / SoD</strong>
+- No access before COI declaration
+- No commercial data seen before the ceremony (technical-kind members: none at all until completion)
+- No score overwritten; no vote changed
+- No bidder contact outside the governed Q&amp;A</p>
+<p><strong>Status glossary (role-relevant)</strong>
+| Status | Meaning |
+|---|---|
+| committee <code>draft</code> | Members being appointed; COI collection running |
+| <code>constituted</code> | Composition valid; work may begin |
+| voting → closed voting | All votes in; non-abstain ≥ quorum |
+| <code>closed</code> | Chair endorsed; decision final |
+| decision <code>approved</code>/<code>rejected</code> | The committee's recorded outcome |
+| engagement verdict | The ruling (highest-weight approving) committee's decision — governs award/PR exit |</p>
+<p><strong>Escalation contacts (by role):</strong> committee process, voting, moderation → <strong>Committee Chair</strong>; appointments, composition, alternates → <strong>Tender Administrator</strong> (constituting officer); records and closure packs → <strong>Committee Secretary</strong>; integrity concerns, pressure on members, confidentiality breaches → <strong>Guardian</strong> and <strong>Head of Procurement</strong>; screen access → <strong>System Administrator</strong>.</p>
+<p><strong>Links:</strong> <a href="13_committee_chair.html">Committee Chair</a> · <a href="14_committee_secretary.html">Committee Secretary</a> · <a href="10_technical_evaluator.html">Technical Evaluator</a> · <a href="11_commercial_evaluator.html">Commercial Evaluator</a> · <a href="15_external_reviewer.html">External Reviewer</a> · <a href="07_tender_administrator.html">Tender Administrator</a> · <a href="08_bid_opener.html">Bid Opener</a> · <a href="16_award_approver_committees.html">Award Approver &amp; Procurement Committees</a></p>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Committee Member (Voting) · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vendor Performance Owner — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Vendor Performance Owner</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role name:</strong> Vendor Performance Owner (VPO).</li>
+<li><strong>System group:</strong> <code>beast_proc_core.group_role_vendor_performance_owner</code> (implies the baseline <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong></li>
+<li><strong>Audience:</strong> the procurement staff member(s) accountable for measuring vendor performance, running improvement plans, maintaining vendor performance data, and feeding restriction recommendations to the Head of Procurement.</li>
+<li><strong>Purpose:</strong> explain what the VPO measures, approves and proposes — and what the VPO explicitly may <strong>not</strong> decide (restrictions are decided and lifted only by the <a href="06_head_of_procurement.html">Head of Procurement</a>).</li>
+<li><strong>Current-state as of 2026-08-02</strong> (branch <code>additional-changes</code>). Planned features — notably the policy's 5-band vendor performance ratings and Tier 1–4 vendor classification — are tagged <strong>[Planned]</strong> and must not be treated as live.</li>
+<li><strong>Related roles/aliases:</strong> sometimes called "supplier performance manager". Related: <a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a> (receipts and NCRs are your raw material), <a href="04_procurement_buyer.html">Procurement Buyer</a> (qualification start/mark), <a href="05_category_manager.html">Category Manager</a> (catalogue side of vendor data), <a href="06_head_of_procurement.html">Head of Procurement</a> (restriction decisions).</li>
+</ul>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform. It runs each business need as <strong>one controlled record</strong> — a Purchase Request (PR) — from intake to closure: request → business approval → budget clearance → sourcing → (tender → evaluation → award, when competitive) → contract → purchase order (PO) → delivery → closeout. Everything that matters is done in-system, because the system is what enforces the rules: a <strong>workflow engine</strong> owns the states; an <strong>approval matrix</strong> and <strong>Delegation of Authority (DoA)</strong> resolve who approves what value; <strong>segregation of duties (SoD)</strong> stops conflicting roles landing on one person; tasks, notifications, documents and an append-only audit trail keep every decision owned and reconstructable.</p>
+<p>The one need takes different shapes along the way: the PR, the buyer's <strong>sourcing case</strong>, possibly a <strong>tender</strong> with sealed bids, an <strong>evaluation</strong> and <strong>award</strong>, a <strong>contract</strong>, a <strong>PO</strong>, then <strong>receipts</strong> and a <strong>procurement closure</strong>. Each PR belongs to either the corporate world of a Business Unit (BU) or to an <strong>event</strong> (a festival such as SoundStorm) with its own financial dimensions.</p>
+<p>The canonical corporate lifecycle strip is:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>(with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> loops; direct/framework routes pass through the middle stages without a tender <strong>[Configuration-dependent]</strong>).</p>
+<p><strong>Your seat is the feedback loop around this spine.</strong> While others move a single request forward, you look <em>across</em> requests at the vendors themselves: scorecards triggered by milestones, events, quarters, anniversaries, PO closures, serious non-conformances or manual review; rolling scores; improvement plans; and the vendor profile's qualification and classification data. Your outputs decide whether a vendor keeps flowing smoothly into future competitions — and your evidence is what allows the Head of Procurement to restrict or suspend a vendor with a defensible record. Acting in-system matters because performance history influences future sourcing: an opinion in a hallway changes nothing; an approved scorecard is part of the governed record.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<p><strong>Mission:</strong> measure vendor performance objectively against governed KPI templates, convert poor performance into structured improvement plans, keep vendor performance data current, and place well-evidenced restriction proposals in front of the Head of Procurement.</p>
+<p><strong>Authority / decision rights:</strong>
+- Create and maintain <strong>vendor scorecards</strong> and their lines; <strong>approve</strong> submitted scorecards (with a no-self-score SoD: you cannot approve a scorecard you scored yourself). <strong>[Current]</strong>
+- Create and maintain <strong>KPI templates</strong> and their lines (the measurement definitions). <strong>[Current]</strong>
+- Write to the <strong>vendor profile</strong> (performance-related data; also the <strong>Renew Qualification</strong> action). <strong>[Current]</strong>
+- Run <strong>improvement plans</strong> end-to-end. <strong>[Current]</strong>
+- Own performance-related gates in delivery closeout: the closure checklist requires an <strong>approved</strong> <code>po_closure</code> scorecard (while the closure-scorecard switch is on, its shipped default) <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong>, and certain non-conformance closure actions are gated to your role. <strong>[Current]</strong>
+- <strong>Propose</strong> — never impose — restriction: improvement-plan outcomes include <code>escalate_restriction</code>, which only ever <em>proposes</em>; the restriction decision (<strong>Restrict / Suspend</strong>) and its reversal (<strong>Lift Restriction</strong>) are Head of Procurement actions via the Vendor Restriction Decision wizard. The system <strong>never auto-restricts</strong> a vendor, even on critical failure — this is a deliberate design decision (a guardian-flagged alert plus a mandatory human decision replaces auto-suspension). <strong>[Current]</strong></p>
+<p><strong>Required inputs:</strong> certified receipts and delivery history, NCRs (you have read access), closed POs, tender/award context, KPI templates, vendor acknowledgements on improvement plans.</p>
+<p><strong>Outputs / evidence:</strong> approved scorecards (weights totalling 100, reasons required on scores), rolling scores, improvement plans with recorded outcomes, updated vendor classification data, restriction proposals with evidence.</p>
+<p><strong>Visibility:</strong> the <strong>Vendors</strong> menu and its children (Vendor Master &amp; Qualification, Vendor Scorecards, Improvement Plans, KPI Templates, Vendor Catalogues, Catalogue Imports) are visible to VPO, Category Manager, Buyer, Head of Procurement, Guardian and admin; the Command Center tile <strong>"Suppliers &amp; Contracts"</strong> includes your role. <strong>[Current]</strong> You read NCRs but do not own the receiving flow.</p>
+<p><strong>Restricted info:</strong> no role-specific access to sealed bid content, evaluation scoring internals, budget workspaces or configuration registries. KPI templates are performance configuration — requesters are deliberately blind to them; treat their content as internal. <strong>[Current]</strong></p>
+<p><strong>Never do:</strong>
+- Never approve a scorecard you scored (SoD, server-enforced). <strong>[Current]</strong>
+- Never present a restriction as decided — you propose; the Head of Procurement decides and is the only role that lifts restrictions. <strong>[Current]</strong>
+- Never score without reasons or with weights that don't total 100 — the system refuses. <strong>[Current]</strong>
+- Never edit vendor master/qualification facts to "help" a vendor pass a gate; qualification actions are governed (Buyer starts/marks qualification; you renew).
+- Never treat the low-score flag as an automatic sanction — it soft-flags an improvement plan, nothing else. <strong>[Current]</strong></p>
+<p><strong>SoD boundaries:</strong> scorer ≠ approver on scorecards; restriction proposer ≠ restriction decider (VPO vs Head of Procurement).</p>
+<p><strong>What I decide vs what others decide:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Mine?</th>
+<th>Whose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scorecard approval</td>
+<td>Yes (if I didn't score it)</td>
+<td>—</td>
+</tr>
+<tr>
+<td>KPI template content/publication</td>
+<td>Yes</td>
+<td>(policy weights are governed values)</td>
+</tr>
+<tr>
+<td>Improvement plan lifecycle and outcome</td>
+<td>Yes</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Qualification renewal</td>
+<td>Yes (<strong>Renew Qualification</strong>)</td>
+<td>Initial qualification: Buyer</td>
+</tr>
+<tr>
+<td>Restrict / suspend a vendor</td>
+<td><strong>No — propose only</strong></td>
+<td>Head of Procurement</td>
+</tr>
+<tr>
+<td>Lift a restriction</td>
+<td><strong>No</strong></td>
+<td>Head of Procurement only</td>
+</tr>
+<tr>
+<td>Close the procurement file</td>
+<td>No (my scorecard is a prerequisite)</td>
+<td>Closeout Approver</td>
+</tr>
+<tr>
+<td>Receipt/NCR facts</td>
+<td>No (read access)</td>
+<td>Goods Receiver</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Handoffs.</strong> Upstream: <a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a> (certified receipts, NCRs — closing a major/critical NCR auto-spawns a serious-NCR scorecard into your queue) and Buyers (qualification, awards). Downstream: <a href="06_head_of_procurement.html">Head of Procurement</a> (restriction decisions), the Closeout Approver (your approved closure scorecard unblocks file closure), and future sourcing (performance history informs invitations).</p>
+<p><strong>Delegation/backup:</strong> no VPO-specific delegation record; backup is a governed role assignment (<code>beast.role.assignment</code>, effective-dated, audited; delegated assignments require a reason). <strong>[Current]</strong></p>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<p>How work reaches you:</p>
+<ol>
+<li><strong>My Role Workspace</strong> — role tasks with <strong>Claim</strong> / <strong>Complete</strong> (plus fallback Odoo to-do activities). <strong>[Current]</strong></li>
+<li><strong>My Notifications</strong> — in-app notifications (the notification engine is in-app by default; e-mail is a configuration option <strong>[Configuration-dependent]</strong>). Exception notifications about critical non-conformance (NTF-133) route to the Head of Procurement; expect to be looped in operationally.</li>
+<li>Menu <strong>Vendors</strong>:
+   - <strong>Vendor Master &amp; Qualification</strong> — vendor profiles (<code>beast.vendor.profile</code>): qualification status, restriction, classification.
+   - <strong>Vendor Scorecards</strong> — your main worklist; scorecards arrive from triggers: milestone, event, quarterly, anniversary, PO closure, serious NCR, or manual. <strong>[Current]</strong>
+   - <strong>Improvement Plans</strong> — plans you run.
+   - <strong>KPI Templates</strong> — measurement definitions (draft → published → locked).
+   - <strong>Vendor Catalogues</strong> / <strong>Catalogue Imports</strong> — vendor-maintained catalogue data (primarily Category Manager/Buyer territory; you have visibility).</li>
+<li>Command Center (ZHOME): tile <strong>"Suppliers &amp; Contracts"</strong> opens the vendor list. <strong>[Current]</strong> A dedicated Suppliers &amp; Contracts <em>workspace</em> with performance dashboards is design intent only. <strong>[Planned]</strong></li>
+<li><strong>Delivery &amp; Closure → Non-Conformance</strong> is not in your menu set by default; you read NCR records from linked scorecards/vendor forms (your ACL grants read). <strong>[Current]</strong></li>
+</ol>
+<p><strong>Finding a record:</strong> scorecards filter by vendor, trigger and state; profiles by name/qualification status/classification; plans by vendor and state.</p>
+<p><strong>Scorecard triggers — what creates work for me:</strong> <strong>[Current]</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Trigger</th>
+<th>Fired by</th>
+<th>Typical urgency</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>po_closure</code></td>
+<td>Delivery closeout wanting its scorecard</td>
+<td>High — a Closeout Approver is blocked until approved</td>
+</tr>
+<tr>
+<td><code>serious_ncr</code></td>
+<td>Closing a major/critical NCR</td>
+<td>High — evidence is fresh; score promptly</td>
+</tr>
+<tr>
+<td><code>milestone</code></td>
+<td>Delivery-plan milestone completion</td>
+<td>Normal</td>
+</tr>
+<tr>
+<td><code>event</code></td>
+<td>Event conclusion</td>
+<td>Normal — batch with post-event reviews</td>
+</tr>
+<tr>
+<td><code>quarterly</code> / <code>anniversary</code></td>
+<td>Calendar cadence</td>
+<td>Plan ahead</td>
+</tr>
+<tr>
+<td><code>manual</code></td>
+<td>Deliberate review (yours or requested)</td>
+<td>As agreed</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<p>Your work is mostly <em>cross-transaction</em>; per-PR stages where you act or observe:</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sourcing</code>/<code>tendering</code> (observe)</td>
+<td>Buyers check vendor standing before inviting</td>
+<td>None mandatory; keep profiles current</td>
+<td>Qualification current, restriction accurate, performance history complete</td>
+<td>Up-to-date vendor profile</td>
+<td>Buyer / Tender Admin</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>awarded</code>/<code>contracted</code> (observe)</td>
+<td>New engagement begins; performance baseline starts</td>
+<td>Ensure KPI template exists for the category/engagement type</td>
+<td>Published template, weights = 100</td>
+<td>Published KPI template</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>delivered</code></td>
+<td>Receipts/NCRs generate performance facts; closing a major/critical NCR spawns a serious-NCR scorecard</td>
+<td>Score or assign scoring; approve submitted scorecards (not your own)</td>
+<td>Reasons on scores; weights 100; evidence for serious NCRs</td>
+<td>Approved scorecard; rolling score updated</td>
+<td>Goods Receiver (ongoing), me</td>
+<td>Return an unsupported scorecard to the scorer for rework (keep in <code>submitted</code>/redo) <strong>[Not evidenced]</strong> (no dedicated reject button found)</td>
+<td>No seeded SLA <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td><code>delivered → closed</code> (closure gate I own)</td>
+<td>Closure checklist requires an approved <code>po_closure</code> scorecard</td>
+<td>Complete and approve the closure scorecard promptly</td>
+<td>Same scorecard controls</td>
+<td>Approved <code>po_closure</code> scorecard</td>
+<td>Closeout Approver</td>
+<td>Closure stays <code>blocked</code> until approved</td>
+<td>Closure timing pressure comes from the Closeout Approver</td>
+</tr>
+<tr>
+<td>Post-closure / continuous</td>
+<td>Quarterly / anniversary / event triggers; rolling score below the low-score threshold (shipped default 60) soft-flags an improvement plan</td>
+<td>Run improvement plans; conclude with an outcome; propose restriction where warranted</td>
+<td>Vendor acknowledgement recorded; review evidence</td>
+<td>Plan outcome: resolved / extended / escalate_restriction (proposal only)</td>
+<td>Head of Procurement (restriction decision)</td>
+<td>Failed plan → escalate proposal</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not applicable:</strong> <code>draft</code> through <code>budget_check</code> (intake/approval/funding), <code>bidding</code>/<code>evaluation</code> scoring (evaluators and committees — vendor <em>performance</em> history is not a tender evaluation input you control), PO issuance, receipt certification.</p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f0-know-the-vendor-record-you-are-working-on">F0. Know the vendor record you are working on</h3>
+<ol>
+<li><strong>Where:</strong> <strong>Vendors → Vendor Master &amp; Qualification</strong>, the vendor profile (<code>beast.vendor.profile</code>).</li>
+<li><strong>Read the three status axes before any scoring or plan decision:</strong> <strong>[Current]</strong>
+   - <strong>Qualification:</strong> <code>unqualified / in_progress / qualified / expired</code> — drives tender eligibility (QUO-001 gate).
+   - <strong>Restriction:</strong> <code>none / restricted / suspended</code> — HoP-decided; blocks sourcing eligibility.
+   - <strong>Classification:</strong> <code>preferred / approved / improvement_plan / restricted / suspended / removal_recommended</code> — descriptive record that should follow real decisions and plans, never precede them.</li>
+<li><strong>Check history:</strong> approved scorecards, rolling score, open improvement plans, linked NCRs.</li>
+<li><strong>Done when</strong> you can state the vendor's current standing in one sentence, with the records that prove it.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> the profile is shared master data (Buyers, Category Managers and the Head of Procurement also work on it). Keep your writes to performance facts; qualification <em>initiation</em> and restriction <em>decisions</em> belong to others.</p>
+</blockquote>
+<h3 id="f1-maintain-kpi-templates">F1. Maintain KPI templates</h3>
+<ol>
+<li><strong>Trigger:</strong> a category/engagement type lacks a measurement definition, or policy KPIs change.</li>
+<li><strong>Where:</strong> <strong>Vendors → KPI Templates</strong>.</li>
+<li><strong>Review:</strong> existing templates; policy KPI sets are seeded as data — Post-event E1–E9 and Annual A1–A8 with fixed weights per the Procurement Policy. <strong>[Configuration-dependent]</strong> (seeded configuration; a site admin can change it — changing policy weights is a policy matter, not a tweak).</li>
+<li><strong>Control checks:</strong> template lifecycle is <code>draft → published → locked</code>; only published templates should be applied to live scorecards. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> create/edit lines (criteria + weights summing to 100), then publish.</li>
+<li><strong>System result:</strong> template available to <strong>Apply KPI Template</strong> on scorecards.</li>
+<li><strong>Next owner:</strong> scorers.</li>
+<li><strong>Done when</strong> the template is published with weights totalling 100.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> the policy KPI sets (Post-event E1–E9, Annual A1–A8) carry governed weights. You may add templates for new engagement types; changing the policy sets' weights is a policy decision to route through the Head of Procurement, not a quiet edit. <strong>[Configuration-dependent]</strong></p>
+</blockquote>
+<h3 id="f2-run-a-scorecard-score-submit-approve">F2. Run a scorecard (score, submit, approve)</h3>
+<ol>
+<li><strong>Trigger:</strong> a scorecard exists from a trigger — milestone, event, quarterly, anniversary, <code>po_closure</code>, <code>serious_ncr</code> (auto-spawned when a major/critical NCR closes) or manual. <strong>[Current]</strong></li>
+<li><strong>Where:</strong> <strong>Vendors → Vendor Scorecards</strong>; open the draft.</li>
+<li><strong>Review:</strong> delivery facts (certified receipts), NCR history, contract/PO context; the correct KPI template.</li>
+<li><strong>Action:</strong> press <strong>Apply KPI Template</strong> to load lines; score each line <strong>with a reason</strong> (reasons are required; weights must total 100 — the system enforces both). <strong>[Current]</strong></li>
+<li><strong>Submit:</strong> the assigned evaluator or you press <strong>Submit</strong> (<code>draft → submitted</code>).</li>
+<li><strong>Approve:</strong> you press <strong>Approve</strong> (<code>submitted → approved</code>) — <strong>only if you did not score it yourself</strong> (no-self-score SoD, server-enforced). If you scored it, another Vendor Performance Owner approves. <strong>[Current]</strong></li>
+<li><strong>System result:</strong> the vendor's <strong>rolling score</strong> updates. If the rolling score falls below the configured low-score threshold (shipped default 60), the system <strong>soft-flags an improvement plan</strong> — it never restricts or suspends anything automatically (design decision D10). <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong> (threshold value).</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>SoD:</strong> the no-self-score rule on <strong>Approve</strong> is server-enforced. Independence is the product here — an approved scorecard is only worth something because the approver did not write the scores.
+8. <strong>Next owner:</strong> for <code>po_closure</code> scorecards — the Closeout Approver (your approval unblocks the closure checklist); for poor scores — you (F3).
+9. <strong>Correction/refusal:</strong> an unsupported submitted scorecard should be corrected by the scorer before approval; there is no evidenced "reject" button on the scorecard — coordinate the rework directly. <strong>[Not evidenced]</strong>
+10. <strong>Done when</strong> the scorecard is <code>approved</code> and the rolling score reflects it.</p>
+</blockquote>
+<h3 id="f2a-the-closure-gate-scorecard-po_closure-the-one-everyone-waits-for">F2a. The closure-gate scorecard (<code>po_closure</code>) — the one everyone waits for</h3>
+<ol>
+<li><strong>Trigger:</strong> a procurement file heads to closure; the closure checklist requires an <strong>approved</strong> <code>po_closure</code> scorecard while the closure-scorecard switch is on (its shipped default). <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong></li>
+<li><strong>Where:</strong> the scorecard arrives in <strong>Vendor Scorecards</strong> with trigger <code>po_closure</code>; the blocked closure sits with the <a href="19_goods_receiver_closeout.html">Closeout Approver</a>.</li>
+<li><strong>Action:</strong> run F2 end-to-end promptly — apply the template, obtain independent scoring with reasons, <strong>Submit</strong>, <strong>Approve</strong> (not self-scored).</li>
+<li><strong>System result:</strong> on approval the Closeout Approver can re-evaluate the closure to <code>ready</code>.</li>
+<li><strong>Escalation:</strong> if scoring input is missing (no receiving-side evaluator available), agree a scorer with the Buyer rather than scoring-and-approving alone — the SoD will stop you anyway.</li>
+<li><strong>Done when</strong> the scorecard is <code>approved</code> and the closure is unblocked.</li>
+</ol>
+<h3 id="f3-run-an-improvement-plan">F3. Run an improvement plan</h3>
+<ol>
+<li><strong>Trigger:</strong> rolling score below threshold (soft flag), a failed engagement, or a serious-NCR pattern.</li>
+<li><strong>Where:</strong> <strong>Vendors → Improvement Plans</strong>; create or open the plan (states <code>draft → active → review → completed / failed</code>). <strong>[Current]</strong></li>
+<li><strong>Review:</strong> the evidence (scorecards, NCRs); define measurable corrective actions and a review point.</li>
+<li><strong>Actions in order:</strong> <strong>Activate</strong> → <strong>Record Vendor Acknowledgement</strong> (the vendor's formal acceptance of the plan) → at the review point, <strong>Start Review</strong> → <strong>Conclude Review</strong>.</li>
+<li><strong>Control checks:</strong> conclude with an explicit outcome: <code>resolved</code>, <code>extended</code>, or <code>escalate_restriction</code>. <strong>The escalate outcome only ever PROPOSES restriction</strong> — nothing changes on the vendor until the Head of Procurement decides. <strong>[Current]</strong></li>
+</ol>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> a plan without a recorded vendor acknowledgement is an internal memo, not an improvement plan. Do not advance past <strong>Record Vendor Acknowledgement</strong> on a verbal yes — attach the vendor's written acceptance.
+6. <strong>System result:</strong> plan state <code>completed</code> (resolved) or <code>failed</code>/escalated; profile classification data can reflect <code>improvement_plan</code>.
+7. <strong>Next owner:</strong> Head of Procurement for any restriction proposal (F4).
+8. <strong>Done when</strong> the plan carries a concluded outcome and, if escalating, the proposal package (evidence) is with the Head of Procurement.</p>
+</blockquote>
+<h3 id="f4-propose-and-never-decide-a-restriction">F4. Propose (and never decide) a restriction</h3>
+<ol>
+<li><strong>Trigger:</strong> failed improvement plan, critical failure pattern, integrity issue.</li>
+<li><strong>Where:</strong> assemble the case from scorecards, NCRs and the plan; bring it to the <a href="06_head_of_procurement.html">Head of Procurement</a>.</li>
+<li><strong>Control checks:</strong> the profile actions <strong>Restrict / Suspend</strong> and <strong>Lift Restriction</strong> open the Vendor Restriction Decision wizard and are Head of Procurement actions — not yours. Restriction states on the profile are <code>none → restricted → suspended</code>. <strong>[Current]</strong></li>
+</ol>
+<blockquote class="bp-callout"><p><strong>SoD:</strong> proposer ≠ decider is the design, not an accident. Your evidence pack must stand on its own so the Head of Procurement's decision is genuinely independent — write it for a reader who was not in the room.
+4. <strong>System result (when HoP decides):</strong> profile restriction updated; restricted/suspended vendors fail invitation/award eligibility checks downstream.
+5. <strong>Lifting:</strong> also exclusively the Head of Procurement. Your role after a lift: define the monitoring scorecards that verify recovered performance.
+6. <strong>Done when</strong> the decision (either way) is recorded on the profile by the Head of Procurement.</p>
+</blockquote>
+<h3 id="f5-renew-qualification-profile-upkeep">F5. Renew qualification (profile upkeep)</h3>
+<ol>
+<li><strong>Trigger:</strong> a vendor's qualification approaches/reaches <code>expired</code> (statuses: <code>unqualified / in_progress / qualified / expired</code>). <strong>[Current]</strong></li>
+<li><strong>Where:</strong> <strong>Vendors → Vendor Master &amp; Qualification</strong>, the profile form.</li>
+<li><strong>Action:</strong> press <strong>Renew Qualification</strong> (VPO or admin). Initial qualification (<strong>Start Qualification</strong> / <strong>Mark Qualified</strong>) belongs to the Buyer. <strong>[Current]</strong></li>
+<li><strong>Why it matters:</strong> unqualified/expired vendors are blocked from tender invitations (qualification gate) and awards require an invitable vendor — an expired profile silently stalls sourcing. <strong>[Current]</strong></li>
+<li><strong>Done when</strong> the qualification status is current again.</li>
+</ol>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<p><strong>Approve or hold a scorecard:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scores evidenced, reasons present, weights 100</td>
+<td><strong>Approve</strong></td>
+</tr>
+<tr>
+<td>You scored it yourself</td>
+<td>Route to another VPO for approval — SoD blocks you</td>
+</tr>
+<tr>
+<td>Scores contradict receipts/NCR record</td>
+<td>Hold; return to scorer for rework with the evidence</td>
+</tr>
+<tr>
+<td><code>po_closure</code> scorecard blocking a closure</td>
+<td>Prioritise — the Closeout Approver is waiting</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Improvement plan outcome:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Corrective actions met, performance recovered</td>
+<td><code>resolved</code> → plan completed</td>
+</tr>
+<tr>
+<td>Partial progress, credible trajectory</td>
+<td><code>extended</code> (new review point)</td>
+</tr>
+<tr>
+<td>No progress / repeated critical failures</td>
+<td><code>escalate_restriction</code> — a <strong>proposal</strong> to the Head of Procurement</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Restriction posture:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Critical failure just happened</td>
+<td>The system raises alerts; it never auto-restricts — prepare the evidence pack for a fast HoP decision <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Vendor requests restriction lift</td>
+<td>Not yours to grant; forward to Head of Procurement with your performance assessment</td>
+</tr>
+<tr>
+<td>Marginal vendor, thin evidence</td>
+<td>Improvement plan first; restriction proposals need a defensible record</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>KPI template lifecycle:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New engagement type, no fitting template</td>
+<td>Draft a new template; publish when weights = 100 and criteria evidenced</td>
+</tr>
+<tr>
+<td>Template needs a small wording fix</td>
+<td>Edit while <code>draft</code>; once published, treat changes as governed versioning</td>
+</tr>
+<tr>
+<td>Template must never change again (regulatory/policy)</td>
+<td>Move it to <code>locked</code></td>
+</tr>
+<tr>
+<td>Scorecard applied the wrong template</td>
+<td>Redo the scorecard with the right template; don't bend scores to fit</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Classification language:</strong> vendor profile classification values are <code>preferred / approved / improvement_plan / restricted / suspended / removal_recommended</code>. <strong>[Current]</strong> The policy's <strong>5-band performance ratings</strong> (Exceptional … Unsatisfactory) are <strong>[Planned]</strong> — do not report vendors in 5-band terms as if the system produced them. Likewise, <strong>Tier 1–4 vendor classification</strong> is <strong>[Planned]</strong>.</p>
+<p><strong>Live vs planned at a glance:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Capability</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Scorecards, KPI templates, rolling score, low-score soft flag</td>
+<td><strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Improvement plans with acknowledgement + outcomes</td>
+<td><strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Serious-NCR scorecard auto-spawn; closure scorecard gate</td>
+<td><strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Restriction proposal (<code>escalate_restriction</code>) / HoP-only decide &amp; lift</td>
+<td><strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>5-band performance ratings (Exceptional…Unsatisfactory)</td>
+<td><strong>[Planned]</strong></td>
+</tr>
+<tr>
+<td>Vendor Tier 1–4 classification + reclassification approvals</td>
+<td><strong>[Planned]</strong></td>
+</tr>
+<tr>
+<td>Auto-suspension on critical failure</td>
+<td>Deliberately <strong>not built</strong> — alert + mandatory HoP decision instead <strong>[Current]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p>All examples are fictional.</p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> Corporate context. The IT BU bought networking hardware from "NetParts Example" via RFQ; PO delivered in full, one minor NCR (wrong cable batch, replaced). Fictional refs: PO control P09910, scorecard VSC-9101.</p>
+<p><strong>Starting state:</strong> deliveries certified; procurement closure evaluated <code>blocked</code> — the checklist wants an approved <code>po_closure</code> scorecard.</p>
+<p><strong>My actions (VPO):</strong>
+1. The PO-closure trigger created scorecard VSC-9101 in <code>draft</code>. I open <strong>Vendors → Vendor Scorecards</strong>.
+2. <strong>Apply KPI Template</strong> (published post-engagement template). I ask the receiving-side evaluator to score delivery/quality lines; each line gets a score and a reason (the minor NCR costs points on quality, with the NCR reference as the reason).
+3. Evaluator presses <strong>Submit</strong>. Since I did not score it, I press <strong>Approve</strong>.
+4. Rolling score for NetParts Example updates (stays well above the low-score threshold; no flag).
+5. The Closeout Approver re-evaluates the closure → <code>ready</code> → closes the file.</p>
+<p><strong>BU/event context:</strong> corporate; no event dimensions. <strong>Route &amp; why:</strong> RFQ (value band) — irrelevant to scoring except as engagement context.</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Closure checklist</td>
+<td><code>po_closure</code> trigger</td>
+<td>Me</td>
+<td>Scorecard <code>draft</code></td>
+</tr>
+<tr>
+<td>Evaluator</td>
+<td>Scored lines + reasons, <strong>Submit</strong></td>
+<td>Me</td>
+<td>Scorecard <code>submitted</code></td>
+</tr>
+<tr>
+<td>Me</td>
+<td><strong>Approve</strong> (not self-scored)</td>
+<td>Closeout Approver</td>
+<td>Scorecard <code>approved</code>; closure unblocked</td>
+</tr>
+<tr>
+<td>Closeout Approver</td>
+<td>Close Procurement File</td>
+<td>—</td>
+<td>File <code>closed</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> first submission had a line without a reason — the system refused; the evaluator completed reasons and resubmitted.
+<strong>Confidentiality &amp; SoD:</strong> scorer ≠ approver held; KPI template content not shared with the vendor beyond agreed criteria.
+<strong>Final result:</strong> closure unblocked the same day; vendor record enriched.
+<strong>Common mistake + recovery:</strong> the VPO scoring <em>and</em> approving to "unblock closure fast" — the SoD refuses; recovery is a second VPO or genuinely independent scoring.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> Event context (SoundStorm-style). Framework vendor "CleanCo Example" delivered event cleaning under call-offs; a major NCR (under-crewing) was closed by the Goods Receiver during the event. Fictional refs: NCR/2026/9010, serious-NCR scorecard VSC-9102, post-event scorecard VSC-9103.</p>
+<p><strong>Starting state:</strong> closing the <strong>major</strong> NCR auto-spawned a <code>serious_ncr</code> scorecard into my queue. <strong>[Current]</strong></p>
+<p><strong>My actions (VPO):</strong>
+1. I complete VSC-9102 focused on the failure: service reliability scored low with the NCR evidence as reason; submitted by the event-ops evaluator; I <strong>Approve</strong>.
+2. After event close, the event trigger creates post-event scorecard VSC-9103; I apply the post-event KPI template (policy Post-event set, seeded <strong>[Configuration-dependent]</strong>), collect scores, approve (not self-scored).
+3. The combined rolling score dips below the low-score threshold (default 60) → the system soft-flags an <strong>improvement plan</strong>; nothing is restricted automatically. <strong>[Current]</strong>
+4. I create the plan: crewing guarantees + weekly rosters next event; <strong>Activate</strong> → <strong>Record Vendor Acknowledgement</strong>.
+5. At review (next call-off cycle): performance recovered → <strong>Start Review</strong> → <strong>Conclude Review</strong> with outcome <code>resolved</code>.</p>
+<p><strong>BU/event context:</strong> event — triggers (<code>event</code>, <code>serious_ncr</code>) and event delivery facts drive the scoring; the vendor stays on the framework throughout because no restriction was ever decided.</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Goods Receiver</td>
+<td>Major NCR closed with evidence</td>
+<td>Me</td>
+<td>Serious-NCR scorecard spawned</td>
+</tr>
+<tr>
+<td>Me</td>
+<td>Approved VSC-9102 + VSC-9103</td>
+<td>System</td>
+<td>Rolling score &lt; threshold, plan flagged</td>
+</tr>
+<tr>
+<td>Me</td>
+<td>Plan activated + vendor acknowledgement</td>
+<td>Vendor</td>
+<td>Plan <code>active</code></td>
+</tr>
+<tr>
+<td>Me</td>
+<td>Review concluded <code>resolved</code></td>
+<td>Head of Procurement (informed)</td>
+<td>Plan <code>completed</code>; no restriction proposal</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> the vendor initially refused to acknowledge the plan; the engagement paused at <strong>Record Vendor Acknowledgement</strong> until their signed acceptance was attached.
+<strong>Confidentiality &amp; SoD:</strong> internal event rate cards and estimates never entered the scorecard; scorer ≠ approver held.
+<strong>Final result:</strong> performance recovered under a documented plan; framework intact.
+<strong>Common mistake + recovery:</strong> announcing to the vendor "you're suspended" after the NCR — the system never auto-restricts and the VPO cannot restrict; recovery is correcting the message: an improvement plan is in force, restriction would be an HoP decision.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> High-value staging package escalated from RFQ to a formal sealed tender; award split across "StageWorks Example" (staging) and a rigging specialist. During delivery, StageWorks caused a <strong>critical</strong> NCR (bent load-bearing members), escalated commercially, eventually corrected. Fictional refs: tender TND/2026/9021, NCR/2026/9031, scorecards VSC-9104/9105, improvement plan VIP-9001.</p>
+<p><strong>Starting state:</strong> the critical NCR was closed with evidence → serious-NCR scorecard VSC-9104 spawned; the closure of the staging PO also needs its <code>po_closure</code> scorecard VSC-9105.</p>
+<p><strong>My actions (VPO):</strong>
+1. VSC-9104 (serious NCR): scored by an independent engineer-evaluator against the published template; low scores with inspection reports as reasons; <strong>Submit</strong> by the evaluator, <strong>Approve</strong> by me.
+2. VSC-9105 (<code>po_closure</code>): completed after final receipts; approved; the Closeout Approver's checklist unblocks.
+3. Rolling score falls below threshold → improvement plan VIP-9001: structural QA process, third-party certification on load-bearing items. <strong>Activate</strong>, vendor acknowledgement recorded.
+4. Review fails — a repeat quality issue on the next engagement. <strong>Conclude Review</strong> with outcome <code>escalate_restriction</code> — a <strong>proposal only</strong>.
+5. I hand the Head of Procurement the evidence pack (scorecards, NCRs, failed plan). HoP opens <strong>Restrict / Suspend</strong> on the profile (Vendor Restriction Decision wizard) and sets <code>restricted</code>. Downstream, the vendor now fails invitation/award eligibility. <strong>[Current]</strong>
+6. Nine months later the vendor demonstrates certified QA; <strong>only the Head of Procurement</strong> presses <strong>Lift Restriction</strong>. I define a monitoring scorecard cadence for the first post-lift engagement.</p>
+<p><strong>BU/event context:</strong> corporate high-value; committees/sealed envelopes governed the award upstream — none of it is my data. <strong>Route &amp; why:</strong> tender (escalated by value/complexity, approved upstream <strong>[Configuration-dependent]</strong>).</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Goods Receiver</td>
+<td>Critical NCR closed</td>
+<td>Me</td>
+<td>VSC-9104 spawned</td>
+</tr>
+<tr>
+<td>Me</td>
+<td>Approved scorecards</td>
+<td>Closeout Approver</td>
+<td>Closure unblocked</td>
+</tr>
+<tr>
+<td>Me</td>
+<td>Failed plan + <code>escalate_restriction</code></td>
+<td>Head of Procurement</td>
+<td>Restriction <strong>proposed</strong></td>
+</tr>
+<tr>
+<td>Head of Procurement</td>
+<td><strong>Restrict / Suspend</strong> decision</td>
+<td>System</td>
+<td>Profile <code>restricted</code>; sourcing eligibility blocked</td>
+</tr>
+<tr>
+<td>Head of Procurement</td>
+<td><strong>Lift Restriction</strong></td>
+<td>Me</td>
+<td>Monitoring scorecards scheduled</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> the failed improvement-plan review converting into an escalation.
+<strong>Confidentiality &amp; SoD:</strong> scorer ≠ approver on both scorecards; restriction proposer (me) ≠ decider (HoP); tender commercial data never touched.
+<strong>Final result:</strong> a defensible restriction record — imposed, evidenced, and eventually lifted, all by the right authorities.
+<strong>Common mistake + recovery:</strong> writing "suspended" into the profile classification yourself to force the outcome — classification data must follow real decisions; recovery is reverting the data change (it is audited) and routing the proposal properly to HoP.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Approve</strong> refused on a scorecard</td>
+<td>You scored it yourself (no-self-score SoD)</td>
+<td>Another VPO approves, or re-run scoring independently</td>
+<td>VPO</td>
+<td>Never approve your own scoring via any workaround</td>
+</tr>
+<tr>
+<td>Scorecard won't submit</td>
+<td>Weights ≠ 100 or missing reasons</td>
+<td>Fix template/lines; add reasons</td>
+<td>Scorer</td>
+<td>Don't delete lines to force totals</td>
+</tr>
+<tr>
+<td>Closure stuck <code>blocked</code> on scorecard</td>
+<td><code>po_closure</code> scorecard not yet approved</td>
+<td>Complete and approve it (F2)</td>
+<td>VPO</td>
+<td>Don't ask admin to flip the closure; don't disable the scorecard switch ad hoc <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Vendor "should be suspended" but isn't</td>
+<td>The system never auto-restricts (design D10) — a critical failure raises alerts and requires a human decision</td>
+<td>Assemble evidence; propose to Head of Procurement</td>
+<td>VPO → HoP</td>
+<td>No direct edits to the restriction field</td>
+</tr>
+<tr>
+<td>Vendor can't be invited to a tender</td>
+<td>Qualification <code>expired</code>/<code>unqualified</code>, or restriction active</td>
+<td>Renew qualification (yours) / qualification by Buyer / restriction lift is HoP-only</td>
+<td>VPO / Buyer / HoP</td>
+<td>Never edit qualification status directly to unblock</td>
+</tr>
+<tr>
+<td>Low-score flag seems wrong</td>
+<td>Threshold is configuration (shipped default 60) or a scorecard misapplied a template</td>
+<td>Verify the scorecards; raise threshold questions to governance</td>
+<td>VPO / admin</td>
+<td>Don't delete approved scorecards</td>
+</tr>
+<tr>
+<td>Reporting asked for "5-band rating"</td>
+<td>5-band ratings are <strong>[Planned]</strong>, not produced by the system</td>
+<td>Report rolling scores and classification values as implemented</td>
+<td>VPO</td>
+<td>Don't hand-invent band labels as system output</td>
+</tr>
+<tr>
+<td>Requester asks to see KPI templates</td>
+<td>Requesters are configuration-blind by design</td>
+<td>Share agreed evaluation criteria through proper channels, not raw config</td>
+<td>VPO</td>
+<td>Don't screenshot config to uncontrolled channels</td>
+</tr>
+<tr>
+<td>Expected serious-NCR scorecard never appeared</td>
+<td>The NCR closed below major/critical severity, or isn't closed yet</td>
+<td>Check the NCR severity and state with the Goods Receiver; create a <code>manual</code> scorecard if review is still warranted</td>
+<td>VPO + Goods Receiver</td>
+<td>Don't reclassify NCR severity after the fact to force a scorecard</td>
+</tr>
+<tr>
+<td>Need to change a <code>locked</code> KPI template</td>
+<td>Locked templates are final by design</td>
+<td>Create a successor template version; publish it for future scorecards</td>
+<td>VPO</td>
+<td>Don't unlock/edit history</td>
+</tr>
+<tr>
+<td>No access to the Reporting Center</td>
+<td>The Reporting Center menu is not granted to the VPO group by default</td>
+<td>Work from the Vendors lists/filters; request reporting via a role that has it (e.g. Buyer, HoP) or a governed access change</td>
+<td>Admin / governance</td>
+<td>Don't borrow logins for reports <strong>[Current]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<p><strong>Start of task:</strong>
+- Scorecard queue reviewed (triggers: milestone / event / quarterly / anniversary / po_closure / serious_ncr / manual)
+- Any closure waiting on my <code>po_closure</code> approval?
+- Improvement plans due for review?</p>
+<p><strong>Before approving a scorecard:</strong>
+- I did not score it (SoD)
+- Every score has a reason; weights total 100
+- Scores reconcile with receipts/NCR evidence</p>
+<p><strong>Before concluding an improvement plan:</strong>
+- Vendor acknowledgement recorded
+- Review evidence attached
+- Outcome honest: resolved / extended / escalate_restriction (proposal only)</p>
+<p><strong>Handoff checklist (restriction proposal):</strong>
+- Evidence pack: scorecards, NCRs, plan history
+- Clear recommendation and scope
+- Delivered to Head of Procurement — decision and any lift are theirs alone</p>
+<p><strong>Confidentiality / SoD:</strong>
+- Scorer ≠ approver everywhere
+- No sealed-bid, evaluation-scoring or internal-rate data used or disclosed
+- Performance data shared with vendors only through governed channels</p>
+<p><strong>Scores and thresholds at a glance:</strong>
+- Scorecard line scores need reasons; weights total 100 — enforced.
+- Rolling score aggregates approved scorecards per vendor.
+- Below the low-score threshold (shipped default 60 <strong>[Configuration-dependent]</strong>) → improvement-plan soft flag, nothing more.
+- Serious NCR (major/critical closed) → automatic scorecard, regardless of rolling score.
+- No score, flag or plan ever restricts a vendor by itself.</p>
+<p><strong>Status glossary (role-relevant):</strong>
+- Scorecard: <code>draft → submitted → approved</code>
+- KPI template: <code>draft → published → locked</code>
+- Improvement plan: <code>draft → active → review → completed / failed</code> (outcomes: resolved / extended / escalate_restriction)
+- Profile qualification: <code>unqualified / in_progress / qualified / expired</code>
+- Profile restriction: <code>none / restricted / suspended</code>
+- Profile classification: <code>preferred / approved / improvement_plan / restricted / suspended / removal_recommended</code></p>
+<p><strong>Restriction facts (memorise):</strong>
+- The system <strong>never</strong> auto-restricts — critical failures raise alerts and demand a human decision. <strong>[Current]</strong>
+- You <strong>propose</strong>; the Head of Procurement <strong>decides</strong> — and is the <strong>only</strong> role that lifts. <strong>[Current]</strong>
+- A restricted/suspended vendor fails sourcing eligibility downstream automatically.
+- Your evidence pack = approved scorecards + NCR record + plan history.</p>
+<p><strong>Escalation contacts (by role):</strong> restriction decisions and lifts → Head of Procurement; delivery-fact disputes → Goods Receiver / Buyer; closure timing → Closeout Approver; qualification onboarding → Procurement Buyer; suspected data manipulation → Guardian / Auditor.</p>
+<p><strong>Links:</strong> <a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a> · <a href="06_head_of_procurement.html">Head of Procurement</a> · <a href="04_procurement_buyer.html">Procurement Buyer</a> · <a href="05_category_manager.html">Category Manager</a></p>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Vendor Performance Owner · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

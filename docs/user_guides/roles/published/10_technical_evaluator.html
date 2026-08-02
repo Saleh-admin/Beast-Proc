@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Technical Evaluator — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Technical Evaluator</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role:</strong> Technical Evaluator — a subject-matter expert who independently scores the technical merit of vendor bids in a tender or RFQ/RFP evaluation.</li>
+<li><strong>System group mapping:</strong> <code>beast_proc_core.group_role_technical_evaluator</code> (implies the baseline <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong> Holding the group gives you the evaluation screens and the right to <em>create</em> score records; what you actually score is driven by <strong>assignment rows</strong> (<code>beast.evaluation.assignment</code>) generated from your committee membership — the group alone assigns you nothing.</li>
+<li><strong>Audience:</strong> business users appointed to technical evaluation committees (engineering, operations, HSE, event production, IT and similar specialists). No system-administration knowledge assumed.</li>
+<li><strong>Purpose:</strong> how technical evaluation work reaches you, how to score correctly, what you may and may not see, and how corrections work.</li>
+<li><strong>Current-state as of 2026-08-02.</strong> Describes the <code>additional-changes</code> branch state of BEAST PROC. Behavior marked <strong>[Configuration-dependent]</strong> can be tuned by your administrator; <strong>[Planned]</strong> items are not live.</li>
+<li><strong>Related roles/aliases:</strong> "technical committee member", "technical reviewer", "SME evaluator". Closely related guides: <a href="12_committee_member.html">Committee Member (Voting)</a>, <a href="13_committee_chair.html">Committee Chair</a>, <a href="11_commercial_evaluator.html">Commercial Evaluator</a>, <a href="15_external_reviewer.html">External Reviewer</a> (external specialists who score through a separate portal).</li>
+</ul>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform. It carries every purchase from the first business need to final closure as <strong>one controlled record</strong>: a requester raises a Purchase Request (PR), the system routes it through business and budget approvals, procurement selects a sourcing route, vendors bid, evaluators and committees judge the bids, an award is approved, a contract and Purchase Order (PO) follow, goods or services are received, and the file is closed. Nothing important happens by email or in side spreadsheets — every decision is taken in the system, with the reason recorded, so the audit trail is complete and disputes can be settled from the record.</p>
+<p>The platform is <strong>configuration-driven</strong>. Which stages a request passes through, who approves at each value band (the approval matrix and Delegation of Authority — DoA), which sourcing route applies, and which evaluation template governs scoring are all resolved from governed configuration — not hard-coded names. Segregation of duties (SoD) rules run automatically: a requester can never approve their own request, a tender preparer can never open bids, and — the rule that defines your role — a technical evaluator can never see commercial data before the technical evaluation is locked.</p>
+<p>A typical corporate PR travels this backbone (event-context PRs run a variant workflow, and routes can skip stages) <strong>[Configuration-dependent]</strong>:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> as the correction/exit loops. DoA approval is no longer a separate stage — authority is resolved at approval time inside the approval stages. <strong>[Current]</strong></p>
+<p>Know the record types you will meet: the <strong>PR</strong> is the requester's need; a <strong>sourcing case</strong> is procurement's execution record; a <strong>tender</strong> (<code>beast.tender.event</code> — the RFQ/RFP/tender exercise, not to be confused with a business <strong>Event</strong> like Soundstorm) collects sealed vendor bids in separate <strong>technical</strong> and <strong>commercial envelopes</strong>; the <strong>evaluation</strong> is where you work — assignments, scores, moderation, ranking; the <strong>award</strong>, <strong>contract</strong>, <strong>PO</strong>, <strong>receipt</strong> and <strong>closeout</strong> follow downstream. Requests are either <strong>corporate (Business Unit — BU)</strong> context or <strong>event</strong> context; event PRs additionally carry an operational addendum and event dimensions, but your scoring duties are the same in both.</p>
+<p>For you specifically: BEAST PROC exists to make technical judgment <strong>independent, sealed and immutable</strong>. You score alone (you cannot see colleagues' scores while scoring), you never see prices, and once a score is saved it can only be revised through a governed moderation loop that comes back to you. Acting in-system is not bureaucracy — it is what makes your professional judgment defensible when a losing vendor challenges the result.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<ul>
+<li><strong>Mission:</strong> deliver an independent, evidence-based technical score for every bidder and criterion assigned to you, before the technical lock, so the committee can qualify bidders against the technical floor.</li>
+<li><strong>Authority / decision rights:</strong> you decide the 0–100 score on <strong>your own assigned criteria only</strong>, with a mandatory written reason. You do not decide qualification, ranking, or award — those belong to the chair, the ceremony and the award chain.</li>
+<li><strong>Required inputs:</strong> the tender's scope documents, the bidders' <strong>technical envelope</strong> content, the criteria definitions and weights on the evaluation, and (where flagged) supporting evidence for extreme scores.</li>
+<li><strong>Outputs / evidence:</strong> immutable <code>beast.evaluation.score</code> rows (score + reason + evidence where required), and moderation revision rows when the chair asks you to revisit a score. Every score writes an <code>EVA-SCORE</code> audit event attributed to you. <strong>[Current]</strong></li>
+<li><strong>Visibility:</strong> your own assignments; tender technical and administrative envelope content; the evaluation record; your own scores. Other evaluators' scores become visible to you only once the evaluation reaches <code>completed</code>/<code>locked</code>. <strong>[Current]</strong></li>
+<li><strong>Restricted info — you can NOT see:</strong></li>
+<li><strong>Commercial envelope content.</strong> A server-side record rule shows technical evaluators only bid-submission rows whose envelope is <em>not</em> commercial. <strong>[Current]</strong></li>
+<li><strong>Ranking lines</strong> (they carry prices) until the evaluation's technical lock is set. <strong>[Current]</strong></li>
+<li><strong>Internal rates</strong> — the Event Operational Pricelists are deliberately given no access rights at all for evaluators: "vendors and technical evaluators cannot read internal rates at all". <strong>[Current]</strong></li>
+<li><strong>Never do:</strong> attempt to view commercial content (attempts are guardian-audited as <code>SEC-ENVELOPE-ATTEMPT</code>); score criteria or bidders not assigned to you (blocked server-side); edit or overwrite any saved score (yours or anyone's — blocked); discuss scores with other evaluators before the lock; approve anything by email or ask an administrator to "fix" a score directly.</li>
+<li><strong>SoD boundaries:</strong> the seeded rule <strong>SOD-03</strong> declares that a technical evaluator must not access commercial data before lock. In practice the commercial blackout is <strong>enforced by record rules and access rights</strong> (the SOD-03 rule itself is declaratory — no separate runtime check fires on it), so the control holds even if the rule text is edited. <strong>[Current]</strong> Score overwriting is barred by <strong>SOD-04</strong>: nobody — including the chair — may overwrite another member's score; the only change path is moderation resolved by the <em>original</em> evaluator. <strong>[Current]</strong> If you are also the PR's requester you are excluded from the committee at constitution. <strong>[Current]</strong> <strong>[Configuration-dependent]</strong> (tied to the SOD-REQ-APPROVE switch).</li>
+<li><strong>Upstream handoff to you:</strong> the Tender Administrator prepares the tender; the Bid Opener starts the evaluation (<strong>Start Evaluation</strong>), which auto-generates your assignments. <strong>Downstream handoff from you:</strong> once every technical assignment is scored and variance moderation is clean, the Committee Chair locks technical (<strong>Lock Technical</strong>); qualification confirmation and the commercial opening ceremony follow without you.</li>
+<li><strong>Delegation/backup:</strong> there is no score delegation — scores are personal. If you cannot serve, declare it (or a conflict of interest) so the constituting officer replaces you with an <strong>alternate member</strong>; membership changes are append-only (your row is deactivated, never deleted). <strong>[Current]</strong></li>
+</ul>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<p>How work reaches you:</p>
+<ol>
+<li><strong>Task / notification</strong> — when the evaluation stage opens, stage tasks go to the owning group and you receive in-app notifications under <strong>My Notifications</strong>; your tasks appear in <strong>My Role Workspace</strong> with <strong>Claim</strong>/<strong>Complete</strong> buttons. <strong>[Current]</strong></li>
+<li><strong>Menu path</strong> — <strong>BEAST PROC ▸ Evaluation ▸ My Scoring</strong> is your primary worklist: it opens a scoring session listing your open assignments. The <strong>Evaluation</strong> menu (including <strong>Evaluation Center</strong>) is visible to technical evaluators, commercial evaluators, chairs, secretaries, tender admins, bid openers, Head of Procurement, guardians and admins. <strong>[Current]</strong></li>
+<li><strong>From the evaluation form</strong> — the <strong>My Scoring</strong> button on the evaluation record opens the same session.</li>
+<li><strong>Portal alternative</strong> — if you have assignments, the reviewer portal at <code>/reviewer/beast</code> (<strong>My Reviews</strong>) also lists them and lets you score with the same server-side guards; it is designed for external reviewers but accepts any assigned evaluator. <strong>[Current]</strong></li>
+</ol>
+<p>Finding a record: open <strong>Evaluation ▸ Evaluation Center</strong> and filter by the tender reference (<code>TND/…</code>) or the PR reference. You will only see score rows that are yours until the evaluation completes. Remember: seeing a menu is not authorization — everything above is backed by server-side access rights and record rules.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> there is no menu literally named "My Work" — the Command Center (ZHOME) tile labeled <strong>My Work</strong> opens the My Role Workspace (ZMYW01). <strong>[Current]</strong></p>
+</blockquote>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>evaluation</code> (PR) / evaluation <code>in_progress</code></td>
+<td>Bid Opener started the evaluation; assignments auto-generated for every voting member × technical criterion × bidder</td>
+<td>Score every assigned criterion for every bidder via <strong>My Scoring</strong></td>
+<td>Read technical envelope + scope docs; 0–100; mandatory reason; evidence for extreme scores (defaults: below 20 / above 95) <strong>[Configuration-dependent]</strong></td>
+<td>Immutable score rows + <code>EVA-SCORE</code> audit</td>
+<td>Committee Chair (<strong>Lock Technical</strong>)</td>
+<td>Chair opens <strong>moderation</strong> — returns the score question to you; you resolve with a revision row</td>
+<td>Stage tasks carry the configured SLA on a Sun–Thu calendar <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>evaluation <code>moderation</code></td>
+<td>Variance between evaluators triggered auto-moderation, or the chair requested it on your score</td>
+<td><strong>Resolve (append revision)</strong> on the moderation record — restate or revise your own score with reasons</td>
+<td>Only you (the original evaluator) can resolve your moderation (SOD-04)</td>
+<td>Moderation record resolved + revision score row</td>
+<td>Chair re-attempts <strong>Lock Technical</strong></td>
+<td>n/a</td>
+<td>Chair follows up; escalate to chair if evidence is missing</td>
+</tr>
+<tr>
+<td>evaluation <code>completed</code>/<code>locked</code></td>
+<td>Read-only closure</td>
+<td>None — observe</td>
+<td>—</td>
+<td>Other members' scores now visible to you</td>
+<td>Award chain (buyer/chair)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not applicable to this role:</strong> <code>draft</code> through <code>sourcing</code> (requester/approver/FP&amp;A/buyer stages), <code>tendering</code>/<code>bidding</code> (Tender Administrator and vendors), qualification confirmation (Tender Administrator), commercial opening (Bid Openers), ranking computation, <code>awarded</code> onwards (award, contract, PO, delivery, closeout). You have no action in any of them; you may be shown PR context fields on assigned tenders only.</p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f1-accept-your-appointment-and-declare-coi">F.1 Accept your appointment and declare COI</h3>
+<ol>
+<li><strong>Trigger:</strong> you are added as a member of a technical committee for a tender.</li>
+<li><strong>Where:</strong> the committee record (Evaluation ▸ Committee Reviews, or via the notification/task).</li>
+<li><strong>Review:</strong> the tender scope, your listed role, and whether you have any conflict of interest (financial, personal, or professional ties to any bidder).</li>
+<li><strong>Control checks:</strong> the committee cannot be constituted until <strong>all</strong> members declare COI — this is a protected invariant. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> press the <strong>Declare</strong> COI button on your own member row; the declaration is personal — only you (or an administrator) can declare for your row, and the checkbox is read-only otherwise. <strong>[Current]</strong></li>
+<li><strong>Reason/evidence:</strong> if you <em>have</em> a conflict, say so honestly — a conflicted member is replaced by a declared conflict-free alternate and your row is deactivated (append-only membership). <strong>[Current]</strong></li>
+<li><strong>System result:</strong> COI declaration is audited; constitution proceeds when quorum (at least 3 voting-capable members), exactly one chair and one secretary, and all declarations are in place. <strong>[Current]</strong></li>
+<li><strong>Next owner:</strong> Tender Administrator / Committee Chair (<strong>Constitute</strong>).</li>
+<li><strong>Correction:</strong> discovered a conflict later? Tell the chair immediately — do not keep scoring.</li>
+<li><strong>Done when:</strong> your COI row shows declared and the committee state is <code>constituted</code>.</li>
+</ol>
+<h3 id="f2-score-your-assignments">F.2 Score your assignments</h3>
+<ol>
+<li><strong>Trigger:</strong> the Bid Opener presses <strong>Start Evaluation</strong>; the system generates one assignment per voting member × non-price criterion of the committee's kind × bidder, and your <strong>My Scoring</strong> worklist fills. <strong>[Current]</strong></li>
+<li><strong>Where:</strong> <strong>BEAST PROC ▸ Evaluation ▸ My Scoring</strong> (or the <strong>My Scoring</strong> button on the evaluation, or <code>/reviewer/beast</code>).</li>
+<li><strong>Review before scoring:</strong> the criterion definition and weight; the bidder's technical envelope response; the scope-package documents. On a standard tender the technical criteria are <strong>T1 Experience 20 · T2 Methodology 20 · T3 Personnel 15 · T4 HSE 15 · T5 Certifications 5 · T6 Quality 10 · T7 Customer service 5 · T8 Sustainability 5 · T9 Capacity 5</strong> (weights sum to 100). <strong>[Configuration-dependent]</strong> (seeded Standard Tender Scorecard; the actual template is chosen per tender).</li>
+<li><strong>Control checks:</strong> you can only enter scores for your own assignments — the server rejects anything else; you cannot see other evaluators' scores while the evaluation is in progress (own-scores-only record rule). <strong>[Current]</strong></li>
+<li><strong>Action:</strong> enter the score (0–100) and the <strong>mandatory reason</strong> for each line; save.</li>
+<li><strong>Reason/comment/evidence:</strong> the reason is required on every score (the save is refused without it — error ATT-001); disqualifying or extreme scores (defaults: below 20 or above 95) additionally require attached evidence. <strong>[Current]</strong> <strong>[Configuration-dependent]</strong> (bounds are configurable).</li>
+<li><strong>System result:</strong> each score is <strong>created once and never editable</strong> — there is no update path; an <code>EVA-SCORE</code> audit event attributes it to you. Your assignment shows as scored.</li>
+<li><strong>Next owner:</strong> you, until all your assignments are done; then the Committee Chair.</li>
+<li><strong>Correction/refusal:</strong> made a mistake? You cannot edit the score. Ask the <strong>chair to open moderation</strong> on that score; the moderation comes back to you and you resolve it with a revision (F.3). If you believe a criterion is wrong or a bid is non-compliant, raise it to the chair — do not "score around" it.</li>
+<li><strong>Done when:</strong> every assignment in your worklist is scored with reasons, and no evidence request is outstanding.</li>
+</ol>
+<h3 id="f3-resolve-a-moderation-on-your-score">F.3 Resolve a moderation on your score</h3>
+<ol>
+<li><strong>Trigger:</strong> variance between evaluators exceeded the moderation threshold at lock time, or the chair requested moderation on one of your scores. The evaluation moves to <code>moderation</code>.</li>
+<li><strong>Where:</strong> the moderation record (linked from the evaluation and your notifications).</li>
+<li><strong>Review:</strong> the chair's moderation reason and the score in question.</li>
+<li><strong>Control checks:</strong> <strong>only you</strong> — the original evaluator — can resolve it (SOD-04); the chair can request, never rewrite. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> press <strong>Resolve (append revision)</strong>; either confirm your original score or enter a revised one, with a reason.</li>
+<li><strong>System result:</strong> a <em>revision row</em> is appended — the original score remains in the record untouched; the audit trail shows the full history.</li>
+<li><strong>Next owner:</strong> Committee Chair (retry <strong>Lock Technical</strong>).</li>
+<li><strong>Correction:</strong> if you disagree with the moderation request, resolve it by restating your score with a strengthened reason.</li>
+<li><strong>Done when:</strong> the moderation record is resolved and the evaluation leaves <code>moderation</code>.</li>
+</ol>
+<h3 id="f4-after-the-technical-lock-observe-only">F.4 After the technical lock (observe only)</h3>
+<ol>
+<li><strong>Trigger:</strong> the chair presses <strong>Lock Technical</strong> — possible only when every technical assignment for every bidder is scored and moderation is clean. <strong>[Current]</strong></li>
+<li><strong>What happens without you:</strong> the technical score per bidder is computed as the sum over criteria of (mean of evaluator scores × criterion weight); bidders at or above the <strong>technical pass threshold — default 70/100</strong> qualify; bidders below are eliminated and <strong>their commercial envelopes are never opened</strong>. <strong>[Current]</strong> (Seeded templates: EVT-LOW/EVT-MEDIUM floor 70, EVT-HIGH 75; templates may raise the floor above 70, never lower it. <strong>[Configuration-dependent]</strong>)</li>
+<li><strong>Then:</strong> the Tender Administrator records <strong>Confirm Qualified</strong>; two different Bid Openers run the dual-control commercial opening; ranking is computed at 60/40 technical/commercial weighting. Only after the evaluation reaches <code>completed</code>/<code>locked</code> do you gain read access to other members' scores and the ranking lines. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> the evaluation is <code>locked</code>; your file of duties is closed.</li>
+</ol>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<p>Decisions that are actually yours:</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decide</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bid meets the criterion well / partially / poorly</td>
+<td>Score high / mid / low, 0–100</td>
+<td>Score + mandatory reason; anchor to the envelope content, not reputation</td>
+</tr>
+<tr>
+<td>Bid is technically non-compliant on an assigned criterion</td>
+<td>Score low (evidence required below the extreme-score bound)</td>
+<td>Attach the evidence; flag to the chair — formal disqualification is a committee/chair matter, not a solo evaluator call</td>
+</tr>
+<tr>
+<td>You cannot judge (missing information in the bid)</td>
+<td>Do not guess</td>
+<td>Raise to the chair; clarifications to vendors go through the Tender Administrator's governed Q&amp;A — never contact a vendor directly</td>
+</tr>
+<tr>
+<td>You realize a saved score is wrong</td>
+<td>Request moderation via the chair</td>
+<td>Never attempt to edit; resolve the moderation yourself when it returns</td>
+</tr>
+<tr>
+<td>You discover a conflict of interest mid-evaluation</td>
+<td>Stop scoring, declare it</td>
+<td>Chair/constituting officer replaces you with an alternate</td>
+</tr>
+<tr>
+<td>Commercial information reaches you accidentally (e.g. a price pasted into a technical response)</td>
+<td>Stop, report to the chair/Tender Administrator</td>
+<td>Published templates block price tokens in technical fields, but human error happens <strong>[Current]</strong>; do not use the information in your score</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Technical vs commercial boundary:</strong> everything about <em>what and how well</em> is yours; everything about <em>how much</em> is the commercial side, which opens only after your work is locked. If a judgment requires a price, it is not a technical criterion — escalate.</p>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p>All examples are fictional.</p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> the Facilities BU (corporate context) raises PR "Office access-control upgrade"; the sourcing engine recommends the <strong>RFQ</strong> route at the configured value band <strong>[Configuration-dependent]</strong>; three qualified vendors are invited. RFQ routes carry a pass/fail evaluation floor by policy, and the deployment uses the low-value template (floor 70). You are appointed to the small technical committee.</p>
+<p><strong>Starting state:</strong> PR in <code>evaluation</code>; tender submissions closed; evaluation <code>not_started</code>; committee <code>draft</code>.</p>
+<p><strong>Your actions:</strong>
+1. Declare COI on your member row (no conflicts).
+2. After the Bid Opener presses <strong>Start Evaluation</strong>, open <strong>My Scoring</strong> — 3 bidders × your assigned criteria appear.
+3. Score each bidder against each assigned criterion from the technical envelope, entering a reason each time.
+4. One bidder's installation methodology is missing a required certification — you score T5 low and attach the evidence page reference.
+5. All assignments scored; you mark your tasks complete.</p>
+<p><strong>BU/event context:</strong> corporate — no event dimensions or operational addendum involved.
+<strong>Route + why:</strong> RFQ — value band under the RFP threshold, no framework coverage. <strong>[Configuration-dependent]</strong>
+<strong>Input/output artifacts:</strong> in — technical envelopes, criteria; out — your score rows with reasons + one evidence attachment.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bid Opener</td>
+<td><strong>Start Evaluation</strong> — assignments generated</td>
+<td>You (+ other evaluators)</td>
+<td>evaluation <code>in_progress</code></td>
+</tr>
+<tr>
+<td>You</td>
+<td>Scores + reasons on all assignments</td>
+<td>Committee Chair</td>
+<td>your assignments complete</td>
+</tr>
+<tr>
+<td>Chair</td>
+<td><strong>Lock Technical</strong> (variance clean)</td>
+<td>Tender Administrator</td>
+<td><code>technical_locked</code></td>
+</tr>
+<tr>
+<td>Tender Administrator</td>
+<td><strong>Confirm Qualified</strong> (2 of 3 pass the 70 floor)</td>
+<td>Bid Openers</td>
+<td>qualified set recorded</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception/correction loop:</strong> your T5 score of 15 sits far from a colleague's 65 — auto-moderation opens at lock time; you <strong>Resolve (append revision)</strong>, restating 15 with the certification evidence; the colleague revises theirs; lock proceeds.
+<strong>Confidentiality &amp; SoD:</strong> at no point did you see the third envelope (commercial); the eliminated bidder's prices are never opened at all.
+<strong>Final result:</strong> two qualified bidders proceed to commercial; award follows downstream.
+<strong>Common mistake + recovery:</strong> scoring all three bidders in one sitting from memory of a site visit rather than the envelopes. Recovery: request moderation on the affected scores via the chair and re-resolve them against the recorded bid content.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> an event PR for Soundstorm site cleaning has two lines: line 1 is covered by an active cleaning framework (MSA), line 2 (specialist waste handling) is not. The system splits execution into packages: the covered line becomes a <strong>framework call-off</strong>, the uncovered line goes competitive (RFQ). You are appointed only for the competitive package's evaluation.</p>
+<p><strong>Starting state:</strong> PR in <code>sourcing</code> splitting into two packages; call-off package requires <strong>no evaluation at all</strong> — call-offs skip competition, invitations and evaluation (never budget, approvals or PO controls). <strong>[Current]</strong></p>
+<p><strong>Your actions:</strong>
+1. Note that the call-off package never reaches you — there is no committee and no scoring for it. Do not ask for access to its pricing; the framework's rates are contract data, not your input.
+2. For the RFQ package: declare COI, wait for <strong>Start Evaluation</strong>, then score your assignments exactly as in Example 1.
+3. Event context extras you will notice: the vendors' responses reference the event operational addendum; the internal cost estimate built from it is <strong>not visible to you</strong> — the Event Operational Pricelist is blocked for evaluators. <strong>[Current]</strong></p>
+<p><strong>BU/event context:</strong> event — the PR carries the Event dimension and a mandatory operational addendum; your scoring duties are unchanged.
+<strong>Route + why:</strong> framework_calloff for covered scope (valid coverage line), RFQ for the remainder. <strong>[Current]</strong>
+<strong>Input/output artifacts:</strong> in — technical envelopes for the RFQ package; out — score rows.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buyer</td>
+<td>Confirms call-off under coverage</td>
+<td>PO Issuer (downstream)</td>
+<td>call-off package completed, no evaluation</td>
+</tr>
+<tr>
+<td>Bid Opener</td>
+<td><strong>Start Evaluation</strong> on the RFQ package's tender</td>
+<td>You</td>
+<td>evaluation <code>in_progress</code></td>
+</tr>
+<tr>
+<td>You</td>
+<td>Scores + reasons</td>
+<td>Chair</td>
+<td>assignments complete</td>
+</tr>
+<tr>
+<td>Chair</td>
+<td><strong>Lock Technical</strong></td>
+<td>Tender Administrator → Bid Openers</td>
+<td>qualification + opening proceed</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception/correction loop:</strong> a vendor's technical response contains a day-rate figure pasted into a methodology field. You stop, report it to the Tender Administrator, and score the criterion from the remaining compliant content; the incident is handled on the tender side.
+<strong>Confidentiality &amp; SoD:</strong> you never saw the framework rates, the internal estimate, or any commercial envelope.
+<strong>Final result:</strong> the covered line is delivered under the MSA; the RFQ line is awarded competitively.
+<strong>Common mistake + recovery:</strong> assuming the call-off package "skipped controls". It skipped <em>competition only</em> — if asked, point colleagues to the coverage validation and PO controls rather than re-running an evaluation that is not required.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> a multi-package staging and rigging requirement initially assessed as RFQ is re-assessed above the RFP band after scope consolidation; the buyer confirms the <strong>tender</strong> route with a documented deviation basis. High value means committees, sealed envelopes and the full award chain. You are a voting member of the technical committee (weights T1–T9; floor 75 on the high-value template <strong>[Configuration-dependent]</strong>).</p>
+<p><strong>Starting state:</strong> tender released; bidding closed; submissions sealed; evaluation <code>not_started</code>; two committees exist (technical — approving, and commercial).</p>
+<p><strong>Your actions:</strong>
+1. Declare COI. One colleague declares a conflict (their former employer is bidding) — the alternate replaces them before constitution; the original row stays visible as deactivated.
+2. After <strong>Start Evaluation</strong>, work through a large worklist: 5 bidders × your assigned T-criteria. Use the scope package documents plus each technical envelope; never the commercial envelope, which the system hides from you.
+3. Score with reasons; attach evidence for one extreme score.
+4. Resolve one auto-moderation (variance on T2 Methodology).
+5. After <strong>Lock Technical</strong>: three bidders ≥ 75 qualify. You observe the rest read-only: <strong>Confirm Qualified</strong> (Tender Administrator), <strong>Authorize Opening</strong> + <strong>Open Commercial Envelopes</strong> (two different Bid Openers — dual control, and neither may be the tender preparer), ranking at 60/40, committee voting, chair endorsement, award chain.
+6. Once the evaluation is <code>locked</code>, you can see all members' scores and the ranking — useful for the closure record, not for reopening debate.</p>
+<p><strong>BU/event context:</strong> corporate, multi-package.
+<strong>Route + why:</strong> tender — value band + strategy; the earlier RFQ recommendation was superseded by an approved deviation. <strong>[Configuration-dependent]</strong>
+<strong>Input/output artifacts:</strong> in — scope package, technical envelopes; out — score rows, moderation revision, audit trail.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tender Administrator</td>
+<td>Release (content hash frozen)</td>
+<td>Vendors</td>
+<td>tender <code>released</code></td>
+</tr>
+<tr>
+<td>Bid Opener</td>
+<td><strong>Start Evaluation</strong></td>
+<td>You + committee</td>
+<td>evaluation <code>in_progress</code></td>
+</tr>
+<tr>
+<td>You</td>
+<td>Scores, evidence, moderation revision</td>
+<td>Chair</td>
+<td>technical complete</td>
+</tr>
+<tr>
+<td>Chair</td>
+<td><strong>Lock Technical</strong></td>
+<td>Tender Administrator</td>
+<td><code>technical_locked</code></td>
+</tr>
+<tr>
+<td>Tender Administrator</td>
+<td><strong>Confirm Qualified</strong> (3 of 5)</td>
+<td>Bid Openers</td>
+<td>qualified set recorded</td>
+</tr>
+<tr>
+<td>Bid Opener A / Bid Opener B</td>
+<td><strong>Authorize Opening</strong> / <strong>Open Commercial Envelopes</strong></td>
+<td>Commercial committee</td>
+<td>commercial opened; non-qualified envelopes sealed forever</td>
+</tr>
+<tr>
+<td>Committee → Chair → DoA</td>
+<td>Vote → <strong>Endorse</strong> → award approval</td>
+<td>Legal / PO Issuer</td>
+<td>PR <code>awarded</code> → <code>contracted</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception/correction loop:</strong> after lock, you spot an arithmetic worry in your own head about a score you gave. The chair uses <strong>Reopen Technical (Approved Correction)</strong> — only possible because opening had <em>not yet</em> been authorized — moderation returns the score to you, you resolve it, and lock is re-applied. Once opening is authorized/executed, technical can never be reopened. <strong>[Current]</strong>
+<strong>Confidentiality &amp; SoD:</strong> sealed envelopes; preparer ≠ authorizer ≠ opener; eliminated bidders' prices sealed forever; your scores immutable; requester excluded from the committee.
+<strong>Final result:</strong> award to the best combined score; a non-lowest-price award would require documented justification downstream — not your concern as a technical scorer.
+<strong>Common mistake + recovery:</strong> trying to "leave room" in technical scores because you suspect a bidder is expensive. Prices are unknowable to you by design; score technical merit only. If it happened, ask the chair for moderation and re-score on merit.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>My Scoring</strong> is empty though you expect work</td>
+<td>Evaluation not started yet, or you are not a voting member of the committee</td>
+<td>Check the committee membership row and evaluation state; ask the Tender Administrator/chair</td>
+<td>Tender Admin / Chair</td>
+<td>Do not score via any side channel</td>
+</tr>
+<tr>
+<td>Save refused: reason missing (ATT-001)</td>
+<td>Score submitted without a written reason</td>
+<td>Add the reason and save again</td>
+<td>You</td>
+<td>Reasons are mandatory — no empty placeholders</td>
+</tr>
+<tr>
+<td>Save refused: evidence required</td>
+<td>Score below/above the extreme-score bounds (defaults 20/95) <strong>[Configuration-dependent]</strong></td>
+<td>Attach the evidence document, then save</td>
+<td>You</td>
+<td>Do not nudge the score inside the bounds to avoid evidence</td>
+</tr>
+<tr>
+<td>Cannot edit a saved score</td>
+<td>By design — scores are create-only (no overwrite; SOD-04)</td>
+<td>Ask the chair to open moderation; resolve it yourself with a revision</td>
+<td>You + Chair</td>
+<td>Never ask an administrator to edit the row</td>
+</tr>
+<tr>
+<td>Cannot see a bid's commercial section / ranking lines</td>
+<td>Commercial blackout: record rules hide commercial envelopes from technical evaluators, and ranking lines are hidden until technical lock</td>
+<td>Nothing to fix — working as designed; access attempts are guardian-audited (<code>SEC-ENVELOPE-ATTEMPT</code>)</td>
+<td>—</td>
+<td>Never borrow another user's session to look</td>
+</tr>
+<tr>
+<td>Cannot see colleagues' scores</td>
+<td>Own-scores-only rule until the evaluation is <code>completed</code>/<code>locked</code></td>
+<td>Wait for completion</td>
+<td>—</td>
+<td>Independent scoring is the control</td>
+</tr>
+<tr>
+<td><strong>Lock Technical</strong> fails for the chair</td>
+<td>An assignment (possibly yours) unscored, or moderation open</td>
+<td>Finish your worklist / resolve your moderation</td>
+<td>You / Chair</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Cannot open Event Pricelists or internal estimates</td>
+<td>Evaluators have no access to internal rates at all</td>
+<td>Not needed for technical scoring</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Conflict of interest emerges mid-evaluation</td>
+<td>New information</td>
+<td>Declare immediately; alternate substitution; your prior scores are handled by the chair via moderation/governance</td>
+<td>You → Chair</td>
+<td>Never quietly continue</td>
+</tr>
+<tr>
+<td>Error THR-001 on committee actions</td>
+<td>Quorum/composition problem (e.g. fewer than 3 members)</td>
+<td>Constituting officer fixes membership</td>
+<td>Tender Admin / Chair</td>
+<td>Quorum is a hard floor</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<p><strong>Start of task</strong>
+- COI declared on my member row (personal action)
+- Committee <code>constituted</code>; evaluation <code>in_progress</code>
+- I can open <strong>My Scoring</strong> and see my assignments
+- Scope package and criteria read</p>
+<p><strong>Before saving each score</strong>
+- Score reflects the technical envelope content, 0–100
+- Written reason entered (mandatory)
+- Evidence attached if the score is extreme (defaults &lt;20 / &gt;95) <strong>[Configuration-dependent]</strong>
+- I am scoring my own assignment only</p>
+<p><strong>Handoff (to the chair)</strong>
+- Every assignment scored
+- All my moderations resolved with revision rows
+- Issues (non-compliance, accidental price exposure) reported to the chair/Tender Administrator</p>
+<p><strong>Confidentiality / SoD</strong>
+- I have not seen, sought, or used commercial/price data (enforced by record rules and ACLs; SOD-03 declares it)
+- I have not discussed in-progress scores with other evaluators
+- I am not the requester of this PR
+- No score of mine was changed except through moderation I resolved (SOD-04)</p>
+<p><strong>Status glossary (role-relevant)</strong>
+| Status | Meaning |
+|---|---|
+| evaluation <code>not_started</code> | Assignments not yet generated |
+| <code>in_progress</code> | Scoring window open — your work |
+| <code>moderation</code> | A score is being revisited — resolve yours if asked |
+| <code>technical_locked</code> (flag) | Technical judgment frozen; blackout on ranking ends for post-lock steps |
+| <code>completed</code> / <code>locked</code> | Evaluation finished; all scores visible to members |
+| tender <code>submission_closed</code> / <code>evaluation</code> | Bids sealed / evaluation running |</p>
+<p><strong>Escalation contacts (by role):</strong> scoring/assignment issues → <strong>Committee Chair</strong>; tender content, qualification, clarifications → <strong>Tender Administrator</strong>; opening ceremony → <strong>Bid Opener</strong>; governance exceptions or suspected confidentiality breach → <strong>Head of Procurement</strong> and the <strong>Guardian</strong>; access problems → <strong>System Administrator</strong> (never for score edits).</p>
+<p><strong>Links:</strong> <a href="12_committee_member.html">Committee Member (Voting)</a> · <a href="11_commercial_evaluator.html">Commercial Evaluator</a> · <a href="13_committee_chair.html">Committee Chair</a> · <a href="14_committee_secretary.html">Committee Secretary</a> · <a href="15_external_reviewer.html">External Reviewer</a> · <a href="08_bid_opener.html">Bid Opener</a> · <a href="07_tender_administrator.html">Tender Administrator</a></p>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Technical Evaluator · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

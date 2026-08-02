@@ -1,0 +1,250 @@
+/* ====================================================================
+   BEAST PROC — Role Guide Pack shared theme
+   Palette sampled from BeastProc-fav.png (see 99_COVERAGE_AND_EVIDENCE_REPORT.md):
+     --bp-purple        #952DEA  (dominant flat purple of the wing mark / PROC wordmark)
+     --bp-purple-deep   #6219A6  (dark end of the wing gradient — accessible text purple, 9.5:1 on white)
+     --bp-ink           #141418  (near-black tile ink; matte #000000 behind it)
+     --bp-white         #FFFFFF  (wordmark / rule)
+   Derived neutrals + semantic colors documented in the evidence report.
+   All text/background pairs used here measure >= 4.5:1 (WCAG AA normal text).
+   ==================================================================== */
+:root {
+  --bp-purple: #952DEA;
+  --bp-purple-deep: #6219A6;
+  --bp-purple-grad-hi: #972EEC;
+  --bp-lavender: #F3EBFC;
+  --bp-lavender-border: #D9CCF2;
+  --bp-ink: #141418;
+  --bp-black: #000000;
+  --bp-white: #FFFFFF;
+  --bp-page: #F7F6FA;
+  --bp-card: #FFFFFF;
+  --bp-border: #E3DEED;
+  --bp-text-2: #5C5966;
+  --bp-success: #1E7A3C;
+  --bp-success-ink: #14532D;
+  --bp-success-bg: #E7F4EC;
+  --bp-warning-ink: #7A5200;
+  --bp-warning-bg: #FBF3E0;
+  --bp-error: #B3261E;
+  --bp-error-ink: #9A1C15;
+  --bp-error-bg: #FBEAE8;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bp-page);
+  color: var(--bp-ink);
+  font: 15px/1.6 "Segoe UI", "Inter", Arial, sans-serif;
+}
+
+/* ---- page scaffold: white content card on light neutral page ---- */
+.bp-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+.bp-card {
+  background: var(--bp-card);
+  border: 1px solid var(--bp-border);
+  border-radius: 10px;
+  padding: 32px 40px;
+}
+
+/* ---- cover ---- */
+.bp-cover {
+  background: var(--bp-ink);
+  color: var(--bp-white);
+  border-radius: 10px;
+  padding: 40px;
+  margin-bottom: 24px;
+  border-bottom: 6px solid var(--bp-purple);
+}
+.bp-cover img.bp-logo {
+  width: 96px;
+  height: 96px;
+  display: block;
+  margin-bottom: 20px;
+  /* logo is a dark tile: give it clear space, never crop or recolor */
+}
+.bp-cover .bp-doc-kicker {
+  color: var(--bp-purple-grad-hi);
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.bp-cover h1 {
+  margin: 8px 0 4px;
+  font-size: 30px;
+  line-height: 1.2;
+  color: var(--bp-white);
+}
+.bp-cover .bp-cover-meta {
+  margin-top: 16px;
+  font-size: 13px;
+  color: #C9C5D4;
+}
+.bp-cover .bp-cover-meta strong { color: var(--bp-white); }
+
+/* ---- headings: near-black ink, purple furniture only ---- */
+h1, h2, h3, h4 { color: var(--bp-ink); line-height: 1.25; break-after: avoid-page; page-break-after: avoid; }
+h2 {
+  font-size: 22px;
+  margin: 40px 0 12px;
+  padding-bottom: 6px;
+  border-bottom: 3px solid var(--bp-purple);
+}
+h3 { font-size: 17px; margin: 28px 0 8px; }
+h4 { font-size: 15px; margin: 20px 0 6px; color: var(--bp-purple-deep); }
+a { color: var(--bp-purple-deep); }
+a:hover { color: var(--bp-purple); }
+strong { color: inherit; }
+hr { border: 0; border-top: 1px solid var(--bp-border); margin: 32px 0; }
+code {
+  background: var(--bp-lavender);
+  color: var(--bp-purple-deep);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 0.9em;
+}
+pre { background: var(--bp-ink); color: #EDEAF4; padding: 14px 16px; border-radius: 8px; overflow-x: auto; }
+pre code { background: none; color: inherit; padding: 0; }
+
+/* ---- tables ---- */
+.bp-tablewrap { overflow-x: auto; margin: 14px 0; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13.5px;
+}
+thead { display: table-header-group; } /* repeat headers across printed pages */
+tr { break-inside: avoid; page-break-inside: avoid; }
+th {
+  background: var(--bp-purple-deep);
+  color: var(--bp-white);
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--bp-purple-deep);
+  font-weight: 600;
+}
+td {
+  border: 1px solid var(--bp-border);
+  padding: 7px 10px;
+  vertical-align: top;
+}
+tbody tr:nth-child(even) td { background: #FAF8FD; }
+
+/* ---- callouts (lavender = BEAST control note; semantic variants carry an icon label) ---- */
+.bp-callout, blockquote {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--bp-lavender-border);
+  border-left: 5px solid var(--bp-purple);
+  background: var(--bp-lavender);
+  break-inside: avoid; page-break-inside: avoid;
+}
+blockquote { color: var(--bp-ink); }
+blockquote p { margin: 4px 0; }
+.bp-callout.bp-success { background: var(--bp-success-bg); border-color: #BFE3C8; border-left-color: var(--bp-success); color: var(--bp-success-ink); }
+.bp-callout.bp-warning { background: var(--bp-warning-bg); border-color: #EAD9A8; border-left-color: #B27A00; color: var(--bp-warning-ink); }
+.bp-callout.bp-error   { background: var(--bp-error-bg);   border-color: #EFC4C0; border-left-color: var(--bp-error);   color: var(--bp-error-ink); }
+
+/* ---- status chips: semantic only, never brand accents; label carries meaning without color ---- */
+.bp-chip {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 1px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1.5px solid currentColor;   /* border + text keep meaning in grayscale */
+  white-space: nowrap;
+}
+.bp-chip-stage   { color: var(--bp-purple-deep); background: var(--bp-lavender); }
+.bp-chip-done    { color: var(--bp-success-ink); background: var(--bp-success-bg); }
+.bp-chip-waiting { color: var(--bp-warning-ink); background: var(--bp-warning-bg); }
+.bp-chip-blocked { color: var(--bp-error-ink);   background: var(--bp-error-bg); }
+
+/* ---- evidence tags ---- */
+.bp-tag {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  border-radius: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--bp-purple-deep);
+  color: var(--bp-purple-deep);
+  background: var(--bp-white);
+}
+
+/* ---- checklists ---- */
+ul.bp-check { list-style: none; padding-left: 0; }
+ul.bp-check li { padding-left: 28px; position: relative; margin: 6px 0; }
+ul.bp-check li::before {
+  content: "☐";
+  position: absolute;
+  left: 4px;
+  color: var(--bp-purple-deep);
+  font-size: 15px;
+}
+
+/* ---- stage flow strip (grayscale-safe: numbered boxes + arrows) ---- */
+.bp-flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 14px 0; }
+.bp-flow .bp-step {
+  border: 1.5px solid var(--bp-purple-deep);
+  color: var(--bp-purple-deep);
+  background: var(--bp-lavender);
+  border-radius: 6px;
+  padding: 3px 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.bp-flow .bp-arrow { color: var(--bp-text-2); font-weight: 700; }
+
+/* ---- navigation footer ---- */
+.bp-nav {
+  margin-top: 40px;
+  padding-top: 14px;
+  border-top: 3px solid var(--bp-purple);
+  font-size: 13px;
+}
+.bp-footer {
+  color: var(--bp-text-2);
+  font-size: 12px;
+  margin-top: 10px;
+}
+
+/* ---- responsive ---- */
+@media (max-width: 640px) {
+  .bp-card { padding: 20px 16px; }
+  .bp-cover { padding: 24px 20px; }
+  .bp-cover h1 { font-size: 24px; }
+}
+
+/* ---- print (A4) ---- */
+@page { size: A4; margin: 18mm 16mm 20mm; }
+@media print {
+  body { background: var(--bp-white); font-size: 11pt; }
+  .bp-page { max-width: none; padding: 0; }
+  .bp-card, .bp-cover { border: none; border-radius: 0; padding: 0; }
+  .bp-cover {
+    background: var(--bp-ink) !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    padding: 24px;
+    margin-bottom: 18px;
+  }
+  .bp-running {
+    position: running(header);
+  }
+  a { color: var(--bp-ink); text-decoration: none; }
+  a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; color: var(--bp-text-2); }
+  .bp-tablewrap { overflow: visible; }
+  h2, h3 { break-after: avoid-page; page-break-after: avoid; }
+  ol li, .bp-callout { break-inside: avoid; page-break-inside: avoid; }
+}

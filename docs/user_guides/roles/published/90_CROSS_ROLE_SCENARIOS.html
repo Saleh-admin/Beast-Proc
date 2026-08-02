@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEAST PROC Cross-Role Scenarios — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>BEAST PROC Cross-Role Scenarios</h1>
+    <div class="bp-cover-meta">
+      <strong>Reference — Cross-Role Scenarios</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<p>This is a pack-wide reference for the BEAST PROC role guide pack. It walks three complete, fictional procurement cycles end to end and shows <strong>who does what, in which order, with which buttons, and what the system records</strong>. Each actor is named by ROLE only — for example "the Requester", "the Buyer" — and every role name links to that role's own guide.</p>
+<p><strong>Current-state as of 2026-08-02.</strong> All three scenarios are fictional worked examples. Behavioral claims are tagged where status could be doubted: <strong>[Current]</strong> (live behavior), <strong>[Configuration-dependent]</strong> (behavior exists but is driven by configuration a site administrator controls), <strong>[Planned]</strong> (target state, not live), <strong>[Not evidenced]</strong> (not confirmed in the current system).</p>
+<p><strong>The canonical lifecycle backbone</strong> (corporate Purchase Request, seeded workflow):</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>plus the loop states <code>returned</code>, <code>rejected</code>, <code>cancelled</code>. There is <strong>no</strong> standing <code>doa_approval</code> stage — Delegation of Authority (DoA) is resolved at approval time inside the <code>budget_check</code> and <code>awarded</code> approval stages by the Approval Matrix <strong>[Current]</strong>. Stage sets are workflow <em>data</em>: routes can skip stages, and event-context requests may run a different configured workflow without sourcing/tendering stages <strong>[Configuration-dependent]</strong>.</p>
+<p><strong>Control note:</strong> everywhere in these scenarios, what a role <em>sees</em> in menus is presentation only. What a role can <em>do</em> is enforced server-side by access rights, record rules, Segregation-of-Duties (SoD) rules, and Python gates. Approval stages only work once the site administrator has activated Approval Matrix rows — the shipped template rows are inactive <strong>[Configuration-dependent]</strong>. Monetary boundaries in these scenarios are always "the configured threshold", resolved by the Approval Matrix or the published sourcing-route configuration — this guide quotes no invented numbers.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Context</th>
+<th>Route</th>
+<th>What it demonstrates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Corporate / Business Unit (BU)</td>
+<td>RFQ (competitive)</td>
+<td>The ordinary full cycle: intake, approvals, budget, RFQ, evaluation, award, PO, receipt, closeout</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Event</td>
+<td>Framework call-off (MSA)</td>
+<td>Coverage detection, call-off, operational addendum + automated estimation, event dimensions, reconciliation</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Event</td>
+<td>RFP escalated to formal tender</td>
+<td>Returns, lots, qualification blocks, committees, sealed envelopes, COI, moderation, SoD-heavy award, contract gate, NCR</td>
+</tr>
+</tbody>
+</table></div>
+<hr>
+<h2 id="scenario-1-simple-corporate-bu-rfq">Scenario 1 — Simple corporate BU RFQ</h2>
+<p>An ordinary Business Unit requirement: clear scope, budget available, several qualified suppliers, quotations compared, one winner, purchase order, receipt, closeout.</p>
+<h3 id="11-scenario-facts">1.1 Scenario facts</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Fact</th>
+<th>Value (fictional)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Need</td>
+<td>Replacement office AV equipment for one BU meeting floor</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>Corporate ("Business Line" = corporate; department set) <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Estimated value</td>
+<td>Inside the configured RFQ value band of the published SOURCING.ROUTES configuration <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Budget</td>
+<td>An exact matching budget line exists with sufficient available amount</td>
+</tr>
+<tr>
+<td>Market</td>
+<td>Three qualified suppliers on the vendor master (meets the configured minimum of qualified vendors, seeded 3) <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Route outcome</td>
+<td><code>rfq</code> recommended and confirmed without deviation</td>
+</tr>
+<tr>
+<td>Contract</td>
+<td>Below the configured formal-contract triggers — no formal contract required; PO gate passes <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Roles on stage</td>
+<td>Requester, Business Approver/Department Head, FP&amp;A Budget Approver, Buyer, Tender Administrator, Bid Opener, Technical Evaluator, Commercial Evaluator, Committee Chair, Committee Secretary, Award Approver, Legal/Contract Manager, PO Issuer, Vendor, Goods Receiver, Vendor Performance Owner, Closeout Approver</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="12-stage-by-stage-flow">1.2 Stage-by-stage flow</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Stage/state</th>
+<th>Actor (role)</th>
+<th>Action (exact button where evidenced)</th>
+<th>System result / audit</th>
+<th>Next owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>PR <code>draft</code></td>
+<td><a href="01_requester.html">Requester</a></td>
+<td>Command Center tile <strong>Buy Something</strong>; pick catalogue items into the cart; checkout <strong>Create Request</strong>; complete justification + department; <strong>Submit</strong></td>
+<td>PR created with lines (each line carries a spend pool); validations run; workflow BEAST.PR starts; NTF-101 confirms receipt <strong>[Current]</strong></td>
+<td>Business Approver</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>submitted</code></td>
+<td><a href="02_business_approver_department_head.html">Business Approver</a></td>
+<td><strong>Start Business Review</strong></td>
+<td>Stage entered; approval request opened and approvers notified (NTF-102)</td>
+<td>Business Approver</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>business_review</code> (approval, protected)</td>
+<td><a href="02_business_approver_department_head.html">Business Approver</a> (matrix-resolved)</td>
+<td><strong>Claim Approval</strong> then <strong>Approve</strong></td>
+<td>Decision re-validated against the matrix and SoD (requester can never approve own request); PR advances to <code>budget_check</code>; NTF-103</td>
+<td>FP&amp;A</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>budget_check</code> (approval, protected)</td>
+<td><a href="03_budget_approver_fpa.html">FP&amp;A Budget Approver</a></td>
+<td><strong>Clear Budget</strong> → in the clearance workspace <strong>Clear Full Amount</strong></td>
+<td>Every line reserved against its exact budget line (all-or-nothing); Budget Validation Engine verdicts pass; NTF-109 had flagged clearance needed on entry</td>
+<td>Department Head (DoA)</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>budget_check</code> (DoA band, same stage)</td>
+<td>Department Head (derived by the matrix, <code>approver_source=department_head</code>)</td>
+<td><strong>Approve</strong> on the "DoA Authority" approval request</td>
+<td>Second approval opens inside the same stage when DoA-band matrix rows exist; standing delegate substitution applies if configured; PR advances to <code>approved</code> <strong>[Configuration-dependent]</strong></td>
+<td>System</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>approved</code> (auto-advance milestone)</td>
+<td>System</td>
+<td>— (no button)</td>
+<td>Milestone recorded and timelined, then the engine passes straight into <code>sourcing</code> <strong>[Current]</strong></td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>sourcing</code></td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td>Sourcing Workbench: <strong>Assess Route</strong> → <strong>Confirm Route</strong> → <strong>Approve Strategy</strong></td>
+<td>Engine recommends <code>rfq</code> from the published value bands; confirmation audited (<code>SRC-ROUTE-CONFIRM</code>); on strategy completion a draft Tender and its Evaluation record are auto-created (<code>SRC-EVAL-AUTOGEN</code>); buyer worklist intake NTF-106</td>
+<td>Tender Administrator</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>tendering</code></td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td>Author criteria/deadlines/invitations/documents; <strong>Approve Release</strong> → <strong>Release</strong></td>
+<td>Release preconditions checked (published template, future deadline, minimum invitations, criteria weights = 100, controlled document); content SHA-256 hashed; vendors invited (NTF-114); PR auto-advances to <code>bidding</code>; release author recorded for SoD</td>
+<td>Vendors</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>bidding</code></td>
+<td><a href="21_vendor_portal_user.html">Vendor</a> ×3</td>
+<td>Portal <code>/vendor/beast/invitations</code>: <strong>Acknowledge Participation</strong>; <strong>Save Cost Sheet</strong>; <strong>Validate &amp; Submit (seals on close)</strong></td>
+<td>Sealed submissions recorded (<code>SUB-RECEIVED</code>), versioned, hash-fingerprinted; late bids flagged and never sealed</td>
+<td>Tender Administrator</td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>bidding</code> → <code>evaluation</code></td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a> (or deadline cron)</td>
+<td><strong>Close Submissions</strong></td>
+<td>Bids sealed; PR advances to <code>evaluation</code></td>
+<td>Committee Chair</td>
+</tr>
+<tr>
+<td>11</td>
+<td><code>evaluation</code></td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a> / <a href="13_committee_chair.html">Committee Chair</a></td>
+<td><strong>Constitute</strong> the committee; then <a href="08_bid_opener.html">Bid Opener</a> presses <strong>Start Evaluation</strong></td>
+<td>Quorum ≥ 3 enforced; COI declared by all members before access; scoring assignments auto-generated</td>
+<td>Evaluators</td>
+</tr>
+<tr>
+<td>12</td>
+<td><code>evaluation</code></td>
+<td><a href="10_technical_evaluator.html">Technical Evaluator</a>s</td>
+<td><strong>My Scoring</strong> — score each assigned criterion per bidder with a mandatory reason</td>
+<td>Scores immutable once created; evaluators see only their own scores until completion <strong>[Current]</strong></td>
+<td>Committee Chair</td>
+</tr>
+<tr>
+<td>13</td>
+<td><code>evaluation</code></td>
+<td><a href="13_committee_chair.html">Committee Chair</a></td>
+<td><strong>Lock Technical</strong></td>
+<td>Requires every technical assignment scored and variance moderation clean; commercial data still sealed</td>
+<td>Tender Administrator</td>
+</tr>
+<tr>
+<td>14</td>
+<td><code>evaluation</code></td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td><strong>Confirm Qualified</strong></td>
+<td>The qualified set (bidders at or above the technical pass threshold, seeded default 70) is recorded — audit <code>EVA-QUAL-CONFIRM</code> <strong>[Configuration-dependent]</strong></td>
+<td>Bid Opener</td>
+</tr>
+<tr>
+<td>15</td>
+<td><code>evaluation</code></td>
+<td><a href="08_bid_opener.html">Bid Opener</a> A, then Bid Opener B</td>
+<td><strong>Authorize Opening</strong>; then <strong>Open Commercial Envelopes</strong></td>
+<td>Dual control: authorizer ≠ executor ≠ tender preparer (SOD-02); every seal hash re-verified; <code>OPEN-BID</code> audit per submission; non-qualified envelopes stay sealed forever</td>
+<td>Commercial Evaluator / Chair</td>
+</tr>
+<tr>
+<td>16</td>
+<td><code>evaluation</code></td>
+<td><a href="11_commercial_evaluator.html">Commercial Evaluator</a>, <a href="13_committee_chair.html">Committee Chair</a></td>
+<td>Commercial scoring via <strong>My Scoring</strong>; <strong>Compute Ranking</strong>; committee votes; <strong>Close Voting</strong>; <strong>Endorse &amp; Close</strong>; <strong>Complete</strong>; <strong>Lock (Final)</strong></td>
+<td>Ranking computed with mandatory calculation basis per line; combined weighting applies (governed policy default 60/40) <strong>[Configuration-dependent]</strong>; evaluation locked (<code>EVA-LOCK</code>)</td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>17</td>
+<td><code>evaluation</code> → <code>awarded</code></td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td>Award Center: <strong>Propose (Lowest Compliant)</strong> → <strong>Recommend</strong>; Chair <strong>Endorse</strong>; then <strong>Submit for DoA Approval</strong></td>
+<td>Recommend blockers checked (evaluation locked, committee closed, budget valid, dimensions valid, lines within qualified set); PR enters the <code>awarded</code> approval stage</td>
+<td>Award Approver</td>
+</tr>
+<tr>
+<td>18</td>
+<td><code>awarded</code> (approval, protected)</td>
+<td><a href="16_award_approver_committees.html">Award Approver</a> (matrix-resolved)</td>
+<td><strong>Approve</strong></td>
+<td>Award locked <code>approved</code> (immutable); SOD-05 prevents the Buyer being the sole final award approver; PR advances to <code>contracted</code>; requester + buyer notified (NTF-107)</td>
+<td>Legal / Contract Manager</td>
+</tr>
+<tr>
+<td>19</td>
+<td><code>contracted</code></td>
+<td><a href="17_legal_contract_manager.html">Legal / Contract Manager</a></td>
+<td><strong>Assess Requirement</strong></td>
+<td>Value/duration below the configured formal triggers → no formal contract required → the PO gate passes without a signed contract <strong>[Configuration-dependent]</strong></td>
+<td>Buyer / PO Issuer</td>
+</tr>
+<tr>
+<td>20</td>
+<td><code>contracted</code> → <code>po_issued</code></td>
+<td><a href="04_procurement_buyer.html">Buyer</a> then <a href="18_po_issuer.html">PO Issuer</a></td>
+<td><strong>Run Readiness Checklist</strong> → <strong>Create PO</strong> → <strong>Issue PO</strong></td>
+<td>All readiness rows pass (AWARD, GATE, BUDGET, VENDOR, DIMENSIONS, PRICE, DATES, TAX, CAPEX, NO_BLOCKERS); cleared reservation consumed into a commitment (<code>BUD-COMMIT</code>); <code>PO-ISSUED</code>; NTF-111. The PR banner advance from <code>contracted</code> onward is a manual stage advance <strong>[Current]</strong></td>
+<td>Vendor</td>
+</tr>
+<tr>
+<td>21</td>
+<td><code>po_issued</code></td>
+<td><a href="21_vendor_portal_user.html">Vendor</a></td>
+<td>Portal <code>/vendor/beast/pos</code> — acknowledge the PO</td>
+<td>Acknowledgement recorded; NTF-112</td>
+<td>Goods Receiver</td>
+</tr>
+<tr>
+<td>22</td>
+<td><code>delivered</code></td>
+<td><a href="19_goods_receiver_closeout.html">Goods Receiver</a>; certification by the <a href="04_procurement_buyer.html">Buyer</a></td>
+<td><strong>Submit Receipt</strong>; then <strong>Certify</strong></td>
+<td>Per-line accepted/rejected quantities; receiver ≠ certifier enforced (SoD); <code>REC-CERTIFIED</code>; NTF-113</td>
+<td>Business Approver</td>
+</tr>
+<tr>
+<td>23</td>
+<td><code>delivered</code></td>
+<td><a href="02_business_approver_department_head.html">Business Approver</a> (or the Requester as business owner)</td>
+<td><strong>Confirm Completion</strong> on the PO control</td>
+<td>Completion confirmation recorded — a precondition for closing the PO control</td>
+<td>Vendor Performance Owner</td>
+</tr>
+<tr>
+<td>24</td>
+<td><code>delivered</code></td>
+<td><a href="20_vendor_performance_owner.html">Vendor Performance Owner</a></td>
+<td>Scorecard: <strong>Apply KPI Template</strong> → <strong>Submit</strong> → <strong>Approve</strong></td>
+<td>PO-closure scorecard approved (self-scoring blocked by SoD); default closure checklist requires it <strong>[Configuration-dependent]</strong></td>
+<td>Closeout Approver</td>
+</tr>
+<tr>
+<td>25</td>
+<td><code>delivered</code> → <code>closed</code></td>
+<td><a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a> (Closeout Approver authority)</td>
+<td>Closure record: <strong>Evaluate</strong> → <strong>Close Procurement File</strong></td>
+<td>Checklist passes (deliveries complete, no open NCR, approved scorecard, invoice rule, no open tasks/changes); frozen Closure Pack document generated; remaining reservations released; PR advances to <code>closed</code> <strong>[Current]</strong></td>
+<td>— (file closed)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Control note:</strong> the <strong>Close Procurement File</strong> button is visible to the Buyer and Head of Procurement on screen, but the server-side authority for closing is the Closeout Approver (configured authority key) — visibility is not authorization <strong>[Current]</strong>.</p>
+<h3 id="13-role-swimlanes">1.3 Role swimlanes</h3>
+<h4 id="requester-guide">Requester — <a href="01_requester.html">guide</a></h4>
+<ul>
+<li>Opens <strong>Buy Something</strong>, builds the cart from published catalogue items, checkout <strong>Create Request</strong>.</li>
+<li>States the business justification once on the header; confirms department and corporate context.</li>
+<li>Presses <strong>Submit</strong>; then tracks progress in <strong>My Requests</strong> and the live approval chain on the PR.</li>
+<li>Takes no further action unless the PR is returned; is notified at award (NTF-107).</li>
+</ul>
+<h4 id="business-approver-department-head-guide">Business Approver / Department Head — <a href="02_business_approver_department_head.html">guide</a></h4>
+<ul>
+<li>Presses <strong>Start Business Review</strong> on the submitted PR.</li>
+<li><strong>Claim Approval</strong> → <strong>Approve</strong> at business review (or <strong>Refuse</strong> → "Refuse and Return" for corrections).</li>
+<li>As Department Head, decides the DoA-band approval inside <code>budget_check</code> when matrix rows require it.</li>
+<li>Later presses <strong>Confirm Completion</strong> on the PO control after delivery.</li>
+</ul>
+<h4 id="fpa-budget-approver-guide">FP&amp;A Budget Approver — <a href="03_budget_approver_fpa.html">guide</a></h4>
+<ul>
+<li>Receives NTF-109 on entry to <code>budget_check</code>; opens <strong>Clear Budget</strong>.</li>
+<li>Reviews per-line verdicts in the clearance workspace; presses <strong>Clear Full Amount</strong>.</li>
+<li>Approves the budget-check stage; reservation lifecycle (cleared → consumed at PO) then runs automatically.</li>
+</ul>
+<h4 id="buyer-guide">Buyer — <a href="04_procurement_buyer.html">guide</a></h4>
+<ul>
+<li>Picks up the sourcing case (NTF-106); <strong>Assess Route</strong>, <strong>Confirm Route</strong>, <strong>Approve Strategy</strong>.</li>
+<li>After evaluation lock: <strong>Propose (Lowest Compliant)</strong>, <strong>Recommend</strong>, <strong>Submit for DoA Approval</strong>.</li>
+<li>Runs <strong>Run Readiness Checklist</strong> and <strong>Create PO</strong>; certifies the receipt (<strong>Certify</strong>) as the second pair of eyes.</li>
+</ul>
+<h4 id="tender-administrator-guide">Tender Administrator — <a href="07_tender_administrator.html">guide</a></h4>
+<ul>
+<li>Authors the RFQ content: criteria, deadlines, invitations, controlled document.</li>
+<li><strong>Approve Release</strong> → <strong>Release</strong>; <strong>Close Submissions</strong> at deadline; <strong>Confirm Qualified</strong> after technical lock.</li>
+</ul>
+<h4 id="bid-opener-guide">Bid Opener — <a href="08_bid_opener.html">guide</a></h4>
+<ul>
+<li>Presses <strong>Start Evaluation</strong> on the tender (the tender→evaluation hand-off).</li>
+<li>Two different Bid Openers run the ceremony: <strong>Authorize Opening</strong>, then <strong>Open Commercial Envelopes</strong>.</li>
+</ul>
+<h4 id="evaluators-and-committee-technical-commercial-chair-secretary">Evaluators and committee — <a href="10_technical_evaluator.html">Technical</a> · <a href="11_commercial_evaluator.html">Commercial</a> · <a href="13_committee_chair.html">Chair</a> · <a href="14_committee_secretary.html">Secretary</a></h4>
+<ul>
+<li>Members declare COI; the Chair/Tender Administrator presses <strong>Constitute</strong>.</li>
+<li>Technical Evaluators score in <strong>My Scoring</strong> (reason mandatory); Chair presses <strong>Lock Technical</strong>.</li>
+<li>Commercial Evaluators score after opening; Chair presses <strong>Compute Ranking</strong>, runs the vote, <strong>Close Voting</strong>, <strong>Endorse &amp; Close</strong>, <strong>Complete</strong>, <strong>Lock (Final)</strong>; the Secretary maintains the record and closure pack.</li>
+</ul>
+<h4 id="award-approver-guide">Award Approver — <a href="16_award_approver_committees.html">guide</a></h4>
+<ul>
+<li>Decides the <code>awarded</code>-stage approval request; SOD-05 guarantees the Buyer is never the sole final approver.</li>
+</ul>
+<h4 id="legal-contract-manager-guide">Legal / Contract Manager — <a href="17_legal_contract_manager.html">guide</a></h4>
+<ul>
+<li><strong>Assess Requirement</strong> — records that no formal contract is required at this value/duration, which satisfies the PO gate.</li>
+</ul>
+<h4 id="po-issuer-guide">PO Issuer — <a href="18_po_issuer.html">guide</a></h4>
+<ul>
+<li>The only role that presses <strong>Issue PO</strong>; the underlying PO confirmation re-checks the contract gate, budget validity and dimension signature <strong>[Current]</strong>.</li>
+</ul>
+<h4 id="vendor-guide">Vendor — <a href="21_vendor_portal_user.html">guide</a></h4>
+<ul>
+<li><strong>Acknowledge Participation</strong>, prices the cost sheet, <strong>Validate &amp; Submit (seals on close)</strong>; later acknowledges the PO on the portal.</li>
+</ul>
+<h4 id="goods-receiver-vendor-performance-owner-closeout-guide-guide">Goods Receiver, Vendor Performance Owner, Closeout — <a href="19_goods_receiver_closeout.html">guide</a> · <a href="20_vendor_performance_owner.html">guide</a></h4>
+<ul>
+<li>Goods Receiver: <strong>Submit Receipt</strong> per delivery.</li>
+<li>Vendor Performance Owner: approves the PO-closure scorecard.</li>
+<li>Closeout authority: <strong>Evaluate</strong> → <strong>Close Procurement File</strong>.</li>
+</ul>
+<h3 id="14-key-records-and-documents-created">1.4 Key records and documents created</h3>
+<ul>
+<li><strong>Purchase Request (PR)</strong> with lines (each line: spend pool, catalogue item, financial signature, one reservation).</li>
+<li><strong>Approval requests</strong>: business review, budget check, DoA band, award — each with its decision trail.</li>
+<li><strong>Budget reservations</strong> (one per line, cleared → consumed).</li>
+<li><strong>Sourcing case</strong> (route basis + confirmation audit).</li>
+<li><strong>Tender</strong> (RFQ) with criteria, invitations, controlled document, release hash.</li>
+<li><strong>Sealed bid submissions</strong> (3), each with a SHA-256 fingerprint.</li>
+<li><strong>Evaluation</strong> with assignments, immutable scores, ranking lines; <strong>Committee</strong> with votes and endorsement.</li>
+<li><strong>Award</strong> (approved, immutable) with award lines and calculation basis.</li>
+<li><strong>Contract assessment</strong> result (no formal contract required).</li>
+<li><strong>PO control + purchase order</strong> (issued, acknowledged).</li>
+<li><strong>Receipt (GRN)</strong>, certification, completion confirmation.</li>
+<li><strong>Vendor scorecard</strong> (po_closure trigger), <strong>Closure record + frozen Closure Pack document</strong>.</li>
+<li>Throughout: append-only <strong>audit events</strong>, timeline entries, and in-app notifications.</li>
+</ul>
+<h3 id="15-state-transitions-chain">1.5 State transitions chain</h3>
+<ul>
+<li>PR: <code>draft → submitted → business_review → budget_check → approved → sourcing → tendering → bidding → evaluation → awarded → contracted → po_issued → delivered → closed</code></li>
+<li>Sourcing case: <code>intake → route_assessment → strategy_approval → completed</code></li>
+<li>Tender: <code>draft → approved_release → released → submission_closed → evaluation → awarded</code></li>
+<li>Bid submission: <code>draft → submitted → sealed</code> (opened bids remain state <code>sealed</code> with opening markers) <strong>[Current]</strong></li>
+<li>Evaluation: <code>not_started → in_progress → completed → locked</code>; Committee: <code>draft → constituted → closed</code></li>
+<li>Award: <code>draft → recommended → endorsed → approved</code></li>
+<li>PO control: <code>draft → ready → po_created → issued → acknowledged → closed</code></li>
+<li>Receipt: <code>pending → accepted</code>; Closure: <code>draft → ready → closed</code></li>
+<li>Reservations: <code>cleared → consumed</code> (remainder <code>released</code> at closure)</li>
+</ul>
+<h3 id="16-decisions-and-audit-evidence">1.6 Decisions and audit evidence</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Decider (role)</th>
+<th>Evidence recorded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Business need is valid</td>
+<td>Business Approver</td>
+<td>Approval decision + timeline; SoD check <code>PR-APPROVE</code></td>
+</tr>
+<tr>
+<td>Funds available and coded correctly</td>
+<td>FP&amp;A Budget Approver</td>
+<td>Per-line reservations; Budget Validation verdicts stored on the PR</td>
+</tr>
+<tr>
+<td>DoA authority for the value band</td>
+<td>Department Head (matrix-derived)</td>
+<td>DoA approval request; delegation basis shown when a standing delegate acted</td>
+</tr>
+<tr>
+<td>Route = RFQ</td>
+<td>Buyer (engine-recommended)</td>
+<td><code>SRC-ROUTE-CONFIRM</code> audit; route basis on the case</td>
+</tr>
+<tr>
+<td>Release the RFQ</td>
+<td>Tender Administrator</td>
+<td>Release content hash; frozen deadline/threshold snapshots</td>
+</tr>
+<tr>
+<td>Qualified set</td>
+<td>Tender Administrator</td>
+<td><code>EVA-QUAL-CONFIRM</code> audit</td>
+</tr>
+<tr>
+<td>Open commercial envelopes</td>
+<td>Two Bid Openers (dual control)</td>
+<td><code>EVA-OPEN-AUTH</code>, <code>OPEN-BID</code> per submission with seal hash verification</td>
+</tr>
+<tr>
+<td>Winner</td>
+<td>Buyer proposes, Chair endorses, Award Approver approves</td>
+<td>Award basis, endorsement, approval decision; ranking lines with calculation basis</td>
+</tr>
+<tr>
+<td>Accept delivery</td>
+<td>Goods Receiver + certifier (different users)</td>
+<td>Receipt lines, <code>REC-CERTIFIED</code></td>
+</tr>
+<tr>
+<td>Close the file</td>
+<td>Closeout authority</td>
+<td>Closure checklist results + frozen Closure Pack</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="17-return-and-rework-branches">1.7 Return and rework branches</h3>
+<ul>
+<li><strong>Business review refusal</strong>: the approver uses <strong>Refuse</strong> → "Refuse and Return"; the PR moves to <code>returned</code> with flagged lines and an instruction (NTF-105). The Requester corrects and presses <strong>Submit</strong> — the same workflow instance resumes at the return target; nothing restarts from zero <strong>[Current]</strong>.</li>
+<li><strong>Budget shortfall</strong>: the clearance workspace shows a per-line verdict (e.g. "SHORT … — transfer into this line") with in-context remedies: Reserve / <strong>Correct GL</strong> / <strong>Correct Dims</strong> / Create Line / <strong>Request Budget Transfer…</strong> — FP&amp;A resolves and re-clears; nobody edits the PR state directly.</li>
+<li><strong>Late bid</strong>: stored, flagged late, never sealed or opened; the vendor is notified.</li>
+<li><strong>Rejected receipt lines</strong>: mandatory rejection reason; corrections arrive as a <strong>new</strong> receipt (append-only), not an edit.</li>
+</ul>
+<h3 id="18-confidentiality-boundaries">1.8 Confidentiality boundaries</h3>
+<blockquote class="bp-callout"><p><strong>Confidentiality:</strong> Technical Evaluators never see commercial envelopes, prices, or ranking lines before technical lock — enforced by record rules, not screen design. Vendors see only their own invitation, submissions, clarification answers and addenda. Evaluators see only their own scores until the evaluation completes. The asker's identity in bidder Q&amp;A is never exposed. Non-qualified bidders' commercial envelopes remain sealed forever. <strong>[Current]</strong></p>
+<p><strong>SoD:</strong> the Requester can never approve their own request; the tender preparer can never open bids; the receipt submitter can never certify the same receipt; the Buyer can never be the sole final award approver (SOD-05); a Vendor Performance Owner cannot approve a scorecard they scored themselves.</p>
+</blockquote>
+<h3 id="19-final-record-chain">1.9 Final record chain</h3>
+<p>PR → approval decisions (business, budget, DoA) → per-line budget reservations → sourcing case (route basis) → RFQ tender (release hash) → 3 sealed submissions → evaluation (scores, qualified set, dual-control opening, ranking) → committee endorsement → approved award → contract assessment (not required) → PO control + issued PO → vendor acknowledgement → certified receipt → completion confirmation → approved scorecard → closure record + frozen Closure Pack → PR <code>closed</code>. Every link is connected, append-only audited, and reconstructable from the Audit Center by the <a href="24_auditor.html">Auditor</a>.</p>
+<hr>
+<h2 id="scenario-2-simple-event-framework-call-off">Scenario 2 — Simple event framework call-off</h2>
+<p>An event-context requirement where a Master Service Agreement (MSA / framework) already covers the need. Competition is skipped — <strong>only</strong> competition. Business authorization, budget, DoA, contract coverage, SoD, PO authority and audit all still apply <strong>[Current]</strong>.</p>
+<h3 id="21-scenario-facts">2.1 Scenario facts</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Fact</th>
+<th>Value (fictional)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Need</td>
+<td>Site cleaning services for one festival event, dates within the event window</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>Event ("Is this procurement related to an event?" = Yes → Event mandatory) <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Event dimension</td>
+<td>L9 EVENT financial dimension enabled for event context and carried on every line <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Coverage</td>
+<td>An active MSA framework coverage line covers the item, supplier, price, dates and event applicability — a computed status, never a checkbox <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Estimated value</td>
+<td>Within the coverage ceiling headroom</td>
+</tr>
+<tr>
+<td>Route outcome</td>
+<td><code>framework_calloff</code> (coverage precedence beats value bands) <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Operational addendum</td>
+<td>Required — the event mandates it; the Event-Profile × Spend-Pool matrix shapes its content only <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Contract</td>
+<td>The signed/active framework itself satisfies the PO contract gate <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Roles on stage</td>
+<td>Requester, Business Approver/Department Head, FP&amp;A Budget Approver, Buyer, Vendor, PO Issuer, Goods Receiver, Closeout Approver</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Control note:</strong> event PRs may run a differently configured workflow (a live environment has used an event workflow without sourcing/tendering stages, with procurement executed at object level). The stage bar you see depends on the workflow route configuration; the <em>objects and controls</em> below are the same either way <strong>[Configuration-dependent]</strong>.</p>
+<h3 id="22-stage-by-stage-flow">2.2 Stage-by-stage flow</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Stage/state</th>
+<th>Actor (role)</th>
+<th>Action (exact button where evidenced)</th>
+<th>System result / audit</th>
+<th>Next owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>PR <code>draft</code></td>
+<td><a href="01_requester.html">Requester</a></td>
+<td><strong>Buy Something</strong> → select the covered catalogue item; answer the event question Yes and pick the Event; <strong>Create Request</strong>; attach the event sourcing-pack documents; <strong>Submit</strong></td>
+<td>Event locked on the PR; L9 EVENT dimension populated on lines; the four sourcing-pack document slots are mandatory for event context <strong>[Current]</strong>; NTF-101</td>
+<td>Business Approver</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>submitted</code> → <code>business_review</code></td>
+<td><a href="02_business_approver_department_head.html">Business Approver</a></td>
+<td><strong>Start Business Review</strong>; <strong>Claim Approval</strong> → <strong>Approve</strong></td>
+<td>Business authorization recorded — a call-off never skips this <strong>[Current]</strong></td>
+<td>FP&amp;A</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>budget_check</code></td>
+<td><a href="03_budget_approver_fpa.html">FP&amp;A Budget Approver</a></td>
+<td><strong>Clear Budget</strong> → <strong>Clear Full Amount</strong></td>
+<td>The financial signature (company + effective GL + budget-keyed dimensions <strong>including L9 EVENT</strong> + period) must match one budget line exactly; reservation cleared. If the entity's budget operating mode resolves to <em>external</em>, clearance instead records an external reference + attestation and may await an External Budget Confirmation approval <strong>[Configuration-dependent]</strong></td>
+<td>Department Head (DoA)</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>budget_check</code> (DoA band)</td>
+<td>Department Head (matrix-derived)</td>
+<td><strong>Approve</strong> the "DoA Authority" request</td>
+<td>DoA is never skipped by a call-off <strong>[Current]</strong></td>
+<td>System</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>approved</code> → <code>sourcing</code></td>
+<td>System, then <a href="04_procurement_buyer.html">Buyer</a></td>
+<td><strong>Assess Route</strong></td>
+<td>Active framework coverage detected → route <code>framework_calloff</code> recommended (coverage precedence is first) <strong>[Current]</strong></td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>sourcing</code></td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td><strong>Confirm Route</strong> → <strong>Approve Strategy</strong></td>
+<td>No deviation, so no deviation approval needed; strategy completion <strong>executes the call-off</strong>; case <code>completed</code></td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Call-off object</td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td>Framework call-off: <strong>Confirm</strong></td>
+<td>Ceiling headroom checked under a row lock; call-off <code>confirmed</code>; a draft PO control is auto-created anchored to the call-off — the framework coverage acts as the signed contract for the PO gate <strong>[Current]</strong></td>
+<td>Vendor</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Operational addendum</td>
+<td><a href="21_vendor_portal_user.html">Vendor</a></td>
+<td>Portal "Event Operational Addendum" pages: <strong>Save Section</strong> per section (or "Answer this section Not applicable") → <strong>Submit Complete Addendum</strong></td>
+<td>The event mandates the addendum; profile × pool matrix selects the content sections; the governed default template fills configuration gaps <strong>[Current]</strong>. The enforcement gate location for call-offs is configured per deployment <strong>[Configuration-dependent]</strong></td>
+<td>Internal estimators</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Automated estimation</td>
+<td>Internal estimation owners (per-section owners, finalized by Procurement — the <a href="04_procurement_buyer.html">Buyer</a>)</td>
+<td>Review the auto-created internal estimate</td>
+<td>Submitting the typed addendum response auto-creates/opens the internal Operational Estimate and runs the first derivation pass; quantity-driver patterns compute costs from confidential event pricelist rates; unresolved sections block completion <strong>[Current]</strong></td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>10</td>
+<td>PO readiness</td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td><strong>Run Readiness Checklist</strong> → <strong>Create PO</strong></td>
+<td>GATE row passes on framework coverage; BUDGET row consumes the cleared reservation into a commitment (<code>BUD-COMMIT</code>); DIMENSIONS row re-resolves the signature live</td>
+<td>PO Issuer</td>
+</tr>
+<tr>
+<td>11</td>
+<td>PO issue</td>
+<td><a href="18_po_issuer.html">PO Issuer</a></td>
+<td><strong>Issue PO</strong></td>
+<td>PO confirmed (<code>PO-ISSUED</code>, NTF-111); vendor notified</td>
+<td>Vendor</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Supplier confirmation</td>
+<td><a href="21_vendor_portal_user.html">Vendor</a></td>
+<td>Portal <code>/vendor/beast/pos</code> — acknowledge the PO</td>
+<td>PO control <code>acknowledged</code>; NTF-112</td>
+<td>Goods Receiver</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Delivery</td>
+<td><a href="19_goods_receiver_closeout.html">Goods Receiver</a></td>
+<td><strong>Submit Receipt</strong> per service period; certifier (different user) presses <strong>Certify</strong></td>
+<td>Service completion certificate generated on certification; receiver ≠ certifier SoD; NTF-113</td>
+<td>Business Approver</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Completion</td>
+<td><a href="02_business_approver_department_head.html">Business Approver</a> or the Requester</td>
+<td><strong>Confirm Completion</strong></td>
+<td>Completion recorded on the PO control</td>
+<td>FP&amp;A / Closeout</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Reconciliation</td>
+<td><a href="03_budget_approver_fpa.html">FP&amp;A Budget Approver</a></td>
+<td>Review Reporting → "Dimension Reconciliation (Finance)"</td>
+<td>Vendor-bill journal lines checked against PO dimension levels; bills book to the approved GL by default (audited alignment, rollout dial) <strong>[Configuration-dependent]</strong>. Invoice posting reduces the open commitment; the invoice mirror on the PO control is read-only <strong>[Current]</strong></td>
+<td>Closeout</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Closeout</td>
+<td>Closeout authority (<a href="19_goods_receiver_closeout.html">guide</a>)</td>
+<td><strong>Evaluate</strong> → <strong>Close Procurement File</strong></td>
+<td>Closure checklist passes; frozen Closure Pack; remaining reservation amounts released; coverage headroom on the framework permanently reflects the consumed call-off amount</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="23-role-swimlanes">2.3 Role swimlanes</h3>
+<h4 id="requester-guide_1">Requester — <a href="01_requester.html">guide</a></h4>
+<ul>
+<li>Answers the event question Yes; the Event becomes mandatory and, once submitted, cannot be silently changed.</li>
+<li>Picks the covered catalogue item in <strong>Buy Something</strong> — "Under MSA" shows as a computed coverage status.</li>
+<li>Attaches the event sourcing-pack documents (mandatory in event context); <strong>Submit</strong>; tracks in <strong>My Requests</strong>.</li>
+</ul>
+<h4 id="business-approver-department-head-guide_1">Business Approver / Department Head — <a href="02_business_approver_department_head.html">guide</a></h4>
+<ul>
+<li>Approves business review and the DoA band exactly as for any PR — the call-off does not shorten authorization.</li>
+<li>Confirms completion after delivery.</li>
+</ul>
+<h4 id="fpa-budget-approver-guide_1">FP&amp;A Budget Approver — <a href="03_budget_approver_fpa.html">guide</a></h4>
+<ul>
+<li>Clears budget against the event-dimensioned budget line (L9 EVENT is part of the exact signature).</li>
+<li>Handles the External Budget Confirmation approval if the entity operates in external budget mode <strong>[Configuration-dependent]</strong>.</li>
+<li>Reviews Dimension Reconciliation after billing.</li>
+</ul>
+<h4 id="buyer-guide_1">Buyer — <a href="04_procurement_buyer.html">guide</a></h4>
+<ul>
+<li><strong>Assess Route</strong> (coverage wins), <strong>Confirm Route</strong>, <strong>Approve Strategy</strong> (executes the call-off), call-off <strong>Confirm</strong>.</li>
+<li>Owns readiness and <strong>Create PO</strong>; finalizes the internal estimate produced from the vendor's operational addendum.</li>
+</ul>
+<h4 id="vendor-guide_1">Vendor — <a href="21_vendor_portal_user.html">guide</a></h4>
+<ul>
+<li>Completes the typed Event Operational Addendum on the portal (<strong>Save Section</strong>, <strong>Submit Complete Addendum</strong>) — operational facts only; never sees MDLBEAST internal rates.</li>
+<li>Acknowledges the PO; delivers; responds to any receipt issue.</li>
+</ul>
+<h4 id="po-issuer-goods-receiver-closeout-guide-guide">PO Issuer / Goods Receiver / Closeout — <a href="18_po_issuer.html">guide</a> · <a href="19_goods_receiver_closeout.html">guide</a></h4>
+<ul>
+<li>PO Issuer presses <strong>Issue PO</strong> (the confirmation re-checks the framework-as-contract gate).</li>
+<li>Goods Receiver submits receipts; a different user certifies; the closeout authority closes the file.</li>
+</ul>
+<h3 id="24-key-records-and-documents-created">2.4 Key records and documents created</h3>
+<ul>
+<li>Event-context <strong>PR</strong> (Event locked; L9 EVENT on lines; sourcing-pack documents attached).</li>
+<li>Approval decisions (business, budget/DoA); <strong>budget reservation</strong> per line (event-dimensioned) — or an <strong>External Budget Confirmation</strong> in external mode <strong>[Configuration-dependent]</strong>.</li>
+<li><strong>Sourcing case</strong> with route basis <code>framework_calloff</code>; <strong>framework call-off</strong> record consuming coverage headroom.</li>
+<li>Vendor <strong>Operational Addendum response</strong> (typed, versioned) + auto-created <strong>internal Operational Estimate</strong> (confidential rates).</li>
+<li><strong>PO control + PO</strong> (anchored to the call-off; coverage acts as the signed contract), vendor acknowledgement.</li>
+<li><strong>Receipts + service completion certificate</strong>, completion confirmation, <strong>Dimension Reconciliation</strong> results, closure record + Closure Pack.</li>
+</ul>
+<h3 id="25-state-transitions-chain">2.5 State transitions chain</h3>
+<ul>
+<li>PR: standard backbone, with tendering/bidding/evaluation passed through ungated for a framework route (or absent entirely on an event-configured workflow) <strong>[Configuration-dependent]</strong></li>
+<li>Sourcing case: <code>intake → route_assessment → strategy_approval → completed</code></li>
+<li>Framework call-off: <code>draft → confirmed → po_created</code></li>
+<li>Framework coverage: stays <code>active</code>, headroom reduced (would become <code>exhausted</code> at ceiling)</li>
+<li>Operational addendum response: section statuses → complete; estimate derived</li>
+<li>PO control: <code>draft → ready → po_created → issued → acknowledged → closed</code>; reservation <code>cleared → consumed</code></li>
+</ul>
+<h3 id="26-decisions-and-audit-evidence">2.6 Decisions and audit evidence</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Decider (role)</th>
+<th>Evidence recorded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Event linkage and scope</td>
+<td>Requester + Business Approver</td>
+<td>Event question, locked Event, sourcing-pack documents, approval decision</td>
+</tr>
+<tr>
+<td>Coverage applies</td>
+<td>System (computed) + Buyer confirmation</td>
+<td>Coverage line match (item, supplier, dates, event applicability, ceiling headroom); route basis audit</td>
+</tr>
+<tr>
+<td>Funds</td>
+<td>FP&amp;A</td>
+<td>Exact-signature reservation incl. L9 EVENT; or external confirmation record</td>
+</tr>
+<tr>
+<td>Call-off execution</td>
+<td>Buyer</td>
+<td>Call-off confirm under row-locked ceiling check</td>
+</tr>
+<tr>
+<td>PO issue</td>
+<td>PO Issuer</td>
+<td><code>PO-ISSUED</code>; gate satisfied by the framework</td>
+</tr>
+<tr>
+<td>Delivery accepted</td>
+<td>Goods Receiver + certifier</td>
+<td>Receipt + service completion certificate</td>
+</tr>
+<tr>
+<td>Financial truth</td>
+<td>FP&amp;A</td>
+<td>Commitment consumption, invoice mirror, Dimension Reconciliation (guardian-flagged when drift exists)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="27-return-and-rework-branches">2.7 Return and rework branches</h3>
+<ul>
+<li><strong>Coverage invalid or exhausted</strong> at assessment: the request is flagged "MSA coverage exception — Procurement review required" and proceeds down a normal competitive route instead — never a silent bypass <strong>[Current]</strong>.</li>
+<li><strong>Incomplete addendum</strong>: sections left unresolved block estimate completion; the Vendor is asked to complete or mark sections "Not applicable".</li>
+<li><strong>Clearance blocked</strong> ("no exact budget line"): FP&amp;A corrects dimensions or funds the line by governed transfer from the clearance workspace.</li>
+<li><strong>Receipt dispute</strong>: rejected lines require a reason; a new receipt records the correction.</li>
+</ul>
+<h3 id="28-confidentiality-boundaries">2.8 Confidentiality boundaries</h3>
+<blockquote class="bp-callout"><p><strong>Confidentiality:</strong> the Event Operational Pricelist (internal rates) is confidential — hidden from vendors and from Technical Evaluators by design; the vendor describes operational facts, MDLBEAST costs them internally <strong>[Current]</strong>. The vendor sees only its own invitations, addendum, POs and receipts. Budget amounts and reservations are Finance-side records, not portal content.</p>
+<p><strong>SoD:</strong> call-off speed changes nothing about segregation: requester ≠ approver, receiver ≠ certifier, and only the PO Issuer confirms the PO.</p>
+</blockquote>
+<h3 id="29-final-record-chain">2.9 Final record chain</h3>
+<p>Event PR (L9 EVENT) → approvals (business, budget, DoA) → event-dimensioned reservation → sourcing case (<code>framework_calloff</code> basis) → call-off (ceiling-checked) → vendor Operational Addendum → auto-derived internal estimate → PO control (framework satisfies the contract gate) → issued PO → vendor acknowledgement → receipts + service completion certificate → completion confirmation → invoice reconciliation + Dimension Reconciliation → closure + Closure Pack. The framework's remaining ceiling and the event's cost picture are both permanently updated.</p>
+<hr>
+<h2 id="scenario-3-tough-rfp-escalated-to-a-formal-tender-event-production-infrastructure-multi-lot">Scenario 3 — Tough RFP escalated to a formal tender (event production infrastructure, multi-lot)</h2>
+<p>A high-value, high-risk event requirement — production infrastructure in two lots (staging structures; power distribution). The intake is initially incomplete and returned; the engine recommends RFP; the organization decides on a <strong>formal tender</strong>, which is a governed route deviation; committees, sealed envelopes, COI, moderation and the full award/contract/PO control chain follow.</p>
+<h3 id="31-scenario-facts">3.1 Scenario facts</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Fact</th>
+<th>Value (fictional)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Need</td>
+<td>Event production infrastructure: Lot A staging structures, Lot B power distribution</td>
+</tr>
+<tr>
+<td>Context</td>
+<td>Event (Event mandatory; L9 EVENT dimension; operational addendum required) <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Classification</td>
+<td>Two spend pools under the same L1 spend domain; the L1 domain supplies the default GL, fallback product, Category Manager and sourcing/evaluation profile <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Estimated value</td>
+<td>Above the configured RFP band; formal tender chosen — per policy, tender at this band is a documented deviation <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Vendors</td>
+<td>Four candidates; one fails qualification, leaving fewer than the configured minimum → release blocks until resolved</td>
+</tr>
+<tr>
+<td>Evaluation</td>
+<td>Two committees (Technical approving + Commercial); external specialist on the technical committee; 70 technical floor (seeded default); combined ranking at the governed 60/40 default <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Contract</td>
+<td>Above the configured formal-contract triggers (shipped default SAR 5,000,000 or 12 months) → full contract review before any PO <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td>Staged milestones; one delivery raises a receipt variance and an NCR</td>
+</tr>
+<tr>
+<td>Roles on stage</td>
+<td>All of Scenario 1, plus <a href="05_category_manager.html">Category Manager</a>, <a href="06_head_of_procurement.html">Head of Procurement</a>, <a href="12_committee_member.html">Committee Member</a>, <a href="15_external_reviewer.html">External Reviewer</a>, <a href="23_guardian_compliance.html">Guardian</a> (oversight), <a href="24_auditor.html">Auditor</a> (assurance)</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="32-stage-by-stage-flow">3.2 Stage-by-stage flow</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Stage/state</th>
+<th>Actor (role)</th>
+<th>Action (exact button where evidenced)</th>
+<th>System result / audit</th>
+<th>Next owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>draft</code> → <code>submitted</code></td>
+<td><a href="01_requester.html">Requester</a></td>
+<td><strong>Buy Something</strong> + free-text "Add a requirement" lines for both lots; event = Yes; <strong>Submit</strong></td>
+<td>Lines carry spend pools; event documents attached; NTF-101</td>
+<td>Business Approver</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>business_review</code></td>
+<td><a href="02_business_approver_department_head.html">Business Approver</a></td>
+<td><strong>Refuse</strong> → "Refuse and Return" with flagged lines + instruction ("power specifications incomplete")</td>
+<td>PR state <code>returned</code>; targeted return recorded (<code>WF-RETURN</code>); NTF-105 to the Requester <strong>[Current]</strong></td>
+<td>Requester</td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>returned</code> → resume</td>
+<td><a href="01_requester.html">Requester</a></td>
+<td>Correct the flagged lines and specifications; <strong>Submit</strong></td>
+<td>Same workflow instance resumes at the return target (<code>WF-RESUME</code>) — no restart</td>
+<td>Business Approver</td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>business_review</code></td>
+<td><a href="02_business_approver_department_head.html">Business Approver</a></td>
+<td><strong>Claim Approval</strong> → <strong>Approve</strong></td>
+<td>Business authorization recorded</td>
+<td>FP&amp;A</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>budget_check</code></td>
+<td><a href="03_budget_approver_fpa.html">FP&amp;A Budget Approver</a></td>
+<td><strong>Clear Budget</strong> → <strong>Clear Full Amount</strong></td>
+<td>Each lot's lines reserve against their own exact budget lines (one account never funds the rest) <strong>[Current]</strong></td>
+<td>Department Head (DoA)</td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>budget_check</code> (DoA band)</td>
+<td>Department Head, per the matrix band for this value</td>
+<td><strong>Approve</strong> the "DoA Authority" request</td>
+<td>High band resolved by the Approval Matrix; standing delegate substitution possible <strong>[Configuration-dependent]</strong></td>
+<td>System</td>
+</tr>
+<tr>
+<td>7</td>
+<td><code>approved</code> → <code>sourcing</code></td>
+<td>System → <a href="04_procurement_buyer.html">Buyer</a></td>
+<td>—</td>
+<td>Compatible lines group into execution packages; here both lots share coverage/L1/evaluation-mode/need-date signature → one package, one sourcing case <strong>[Current]</strong></td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>8</td>
+<td><code>sourcing</code></td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td><strong>Assess Route</strong></td>
+<td>Engine recommends <code>rfp</code> from the published value bands and L1 profile; anti-splitting screen runs across the 30-day window (warn-only unless configured to block) <strong>[Configuration-dependent]</strong></td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>9</td>
+<td><code>sourcing</code></td>
+<td><a href="04_procurement_buyer.html">Buyer</a> → deviation approver</td>
+<td>Select route <code>tender</code>; enter the deviation reason; <strong>Confirm Route</strong></td>
+<td>Route deviation recorded and audited (<code>SRC-ROUTE-DEVIATION</code>); approver resolved from <code>route_deviation</code> matrix rows, defaulting to the <a href="06_head_of_procurement.html">Head of Procurement</a> <strong>[Configuration-dependent]</strong>; exception notification NTF-130</td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>10</td>
+<td><code>sourcing</code></td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td><strong>Approve Strategy</strong></td>
+<td>Case <code>completed</code>; draft Tender + Evaluation auto-created for the competitive route; Tender Administrator task opened</td>
+<td>Tender Administrator</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Vendor qualification</td>
+<td><a href="04_procurement_buyer.html">Buyer</a> / <a href="05_category_manager.html">Category Manager</a></td>
+<td>Vendor Master: <strong>Start Qualification</strong> → <strong>Mark Qualified</strong> for candidates</td>
+<td>Unqualified vendors cannot be invited (QUO-001 gate on invitations) <strong>[Current]</strong></td>
+<td>Tender Administrator</td>
+</tr>
+<tr>
+<td>12</td>
+<td><code>tendering</code> — authoring</td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td>Author the tender: criteria (technical + commercial kinds, weights totalling 100 each — both kinds mandatory for a tender), sealed RFP parent lines for both lots, controlled documents, response template, invitations</td>
+<td>Content assembled; criteria frozen at release; lots appear to vendors as sealed line groups (one workbook worksheet per spend pool) <strong>[Current]</strong></td>
+<td>Chair</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Committee constitution</td>
+<td><a href="13_committee_chair.html">Committee Chair</a> / <a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td>Load a committee template; every member declares COI (the COI Declare action on their own row); <strong>Constitute</strong></td>
+<td>Quorum ≥ 3; exactly one chair + one secretary; the PR Requester is barred from membership; the <a href="15_external_reviewer.html">External Reviewer</a> may sit on the technical committee only — never a commercial committee <strong>[Current]</strong></td>
+<td>Chair</td>
+</tr>
+<tr>
+<td>14</td>
+<td>COI recusal</td>
+<td>A voting <a href="12_committee_member.html">Committee Member</a></td>
+<td>Declares a conflict of interest on their own member row</td>
+<td>Conflicted member replaced by a declared conflict-free alternate and deactivated — membership is append-only; constitution cannot proceed with an unresolved conflict <strong>[Current]</strong></td>
+<td>Chair</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Release readiness — block</td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td><strong>Approve Release</strong> attempt</td>
+<td>One candidate failed qualification → releasable invitations below the configured minimum snapshot → release <strong>blocked</strong> (TND-001). The honest paths: qualify another vendor, or record a documented minimum-invitation exception, which is guardian-flagged; below-minimum competitive situations also notify the Head of Procurement (NTF-131) <strong>[Current]</strong></td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Resolution</td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td>Qualify a fourth vendor (<strong>Start Qualification</strong> → <strong>Mark Qualified</strong>), add its invitation</td>
+<td>Minimum met without an exception; the exception path remains available but unused</td>
+<td>Tender Administrator</td>
+</tr>
+<tr>
+<td>17</td>
+<td><code>tendering</code> → <code>bidding</code></td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td><strong>Approve Release</strong> → <strong>Release</strong></td>
+<td>Snapshots frozen (minimum invitations, technical pass threshold, combined weights); content SHA-256 hash sealed (<code>TND-RELEASE</code> — the release author is barred from later opening bids, SOD-02); RFP lines sealed (<code>TND-RFP-LINES-SEAL</code>); the event's operational addendum resolution must be published or release blocks <strong>[Current]</strong>; vendors invited (NTF-114)</td>
+<td>Vendors</td>
+</tr>
+<tr>
+<td>18</td>
+<td>Invitation + acknowledgement</td>
+<td><a href="21_vendor_portal_user.html">Vendor</a>s</td>
+<td>Portal: <strong>Acknowledge Participation</strong> (or <strong>Decline</strong> with reason)</td>
+<td>Invitation states tracked; acknowledgement is a precondition chain for later submission</td>
+<td>Vendors</td>
+</tr>
+<tr>
+<td>19</td>
+<td>Bidder Q&amp;A</td>
+<td><a href="21_vendor_portal_user.html">Vendor</a> → <a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td>Vendor <strong>Submit Question</strong>; Tender Administrator publishes the answer</td>
+<td>Published answers visible to all invited vendors of the tender; the asker's identity is never exposed <strong>[Current]</strong></td>
+<td>All bidders</td>
+</tr>
+<tr>
+<td>20</td>
+<td>Clarification window</td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td><strong>Open Clarification Window</strong> … <strong>Resume Bidding</strong></td>
+<td>Tender toggles <code>released ↔ clarification</code>; new submissions are refused during clarification <strong>[Current]</strong></td>
+<td>Vendors</td>
+</tr>
+<tr>
+<td>21</td>
+<td>Formal addendum (deadline extension)</td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td>Issue a formal tender addendum with a later submission deadline</td>
+<td>The only permitted change to frozen tender fields is a future submission-deadline extension carried by an issued addendum; all invited vendors are notified equally and <strong>must acknowledge</strong> the addendum before they can submit <strong>[Current]</strong></td>
+<td>Vendors</td>
+</tr>
+<tr>
+<td>22</td>
+<td>Bidding</td>
+<td><a href="21_vendor_portal_user.html">Vendor</a>s</td>
+<td>Complete required actions per tender: <strong>Acknowledge</strong> addenda, typed Event Operational Addendum (<strong>Save Section</strong> → <strong>Submit Complete Addendum</strong>), price the sealed RFP lines (<strong>Download Workbook (.xlsx)</strong> / <strong>Import Workbook</strong> or <strong>Save Cost Sheet</strong>), then <strong>Validate &amp; Submit (seals on close)</strong></td>
+<td>Typed responses validated; submissions versioned + hash-fingerprinted (<code>SUB-RECEIVED</code>); each vendor's addendum submission auto-creates the internal estimate feeding Anticipated True Cost <strong>[Current]</strong></td>
+<td>Tender Administrator</td>
+</tr>
+<tr>
+<td>23</td>
+<td><code>bidding</code> close</td>
+<td>Deadline cron (or <a href="07_tender_administrator.html">Tender Administrator</a> early)</td>
+<td><strong>Close Submissions</strong></td>
+<td>Submitted bids sealed; late bids flagged, never sealed; PR advances to <code>evaluation</code></td>
+<td>Bid Opener</td>
+</tr>
+<tr>
+<td>24</td>
+<td>Evaluation start</td>
+<td><a href="08_bid_opener.html">Bid Opener</a></td>
+<td><strong>Start Evaluation</strong></td>
+<td>Requires a constituted committee; scoring assignments auto-generated (every voting member × criterion of their committee's kind × bidder)</td>
+<td>Technical committee</td>
+</tr>
+<tr>
+<td>25</td>
+<td>Technical scoring</td>
+<td><a href="10_technical_evaluator.html">Technical Evaluator</a>s + <a href="15_external_reviewer.html">External Reviewer</a> (at <code>/reviewer/beast</code>)</td>
+<td><strong>My Scoring</strong> / portal <strong>Submit Scores</strong> — score + mandatory reason; evidence required for disqualifying or extreme scores</td>
+<td>Immutable score rows attributed to each evaluator; the reviewer sees only assigned criteria and bidder identity — never prices <strong>[Current]</strong></td>
+<td>Chair</td>
+</tr>
+<tr>
+<td>26</td>
+<td>Missing score / moderation</td>
+<td><a href="13_committee_chair.html">Committee Chair</a> → original evaluator</td>
+<td><strong>Lock Technical</strong> attempt blocks while an assignment is unscored; after completion, a high-variance criterion opens a moderation record; the <strong>original evaluator</strong> resolves it via <strong>Resolve (append revision)</strong></td>
+<td>SOD-04: neither the Chair nor anyone else may overwrite another member's score — revision rows are appended by the original evaluator only <strong>[Current]</strong></td>
+<td>Chair</td>
+</tr>
+<tr>
+<td>27</td>
+<td>Technical lock</td>
+<td><a href="13_committee_chair.html">Committee Chair</a></td>
+<td><strong>Lock Technical</strong></td>
+<td>All assignments scored, moderation clean; ranking lines (which carry prices) stay hidden from evaluators until this lock <strong>[Current]</strong></td>
+<td>Tender Administrator</td>
+</tr>
+<tr>
+<td>28</td>
+<td>Confirm qualified</td>
+<td><a href="07_tender_administrator.html">Tender Administrator</a></td>
+<td><strong>Confirm Qualified</strong></td>
+<td>Bidders at/above the frozen technical pass threshold (seeded default 70; raisable, never lowerable) recorded — <code>EVA-QUAL-CONFIRM</code>; one bidder below 70 is eliminated and its commercial envelope will never be opened <strong>[Current]</strong></td>
+<td>Bid Opener</td>
+</tr>
+<tr>
+<td>29</td>
+<td>Dual-control opening</td>
+<td><a href="08_bid_opener.html">Bid Opener</a> A then B</td>
+<td><strong>Authorize Opening</strong>; <strong>Open Commercial Envelopes</strong></td>
+<td>Authorizer ≠ executor ≠ release author (SOD-02); confirmed-set divergence blocks; every seal hash re-verified (mismatch aborts with a guardian alert); <code>OPEN-BID</code> per submission</td>
+<td>Commercial committee</td>
+</tr>
+<tr>
+<td>30</td>
+<td>Commercial evaluation + ranking</td>
+<td><a href="11_commercial_evaluator.html">Commercial Evaluator</a>s, <a href="13_committee_chair.html">Committee Chair</a></td>
+<td>Commercial scoring via <strong>My Scoring</strong>; <strong>Compute Ranking</strong></td>
+<td>Price basis: cost-sheet Anticipated True Cost (fingerprint-verified) where present; the price criterion is auto-scored from the price ratio when flagged as the price criterion, otherwise committee-scored <strong>[Configuration-dependent]</strong>; combined ranking at the governed 60/40 default; FX conversions audited; mandatory calculation basis per ranking line</td>
+<td>Committees</td>
+</tr>
+<tr>
+<td>31</td>
+<td>Committee ruling</td>
+<td>Voting <a href="12_committee_member.html">Committee Member</a>s → <a href="13_committee_chair.html">Committee Chair</a></td>
+<td>Each member votes (approve / approve with conditions / return / reject / abstain-conflict, reason mandatory); <strong>Close Voting</strong>; <strong>Endorse &amp; Close</strong></td>
+<td>Votes immutable, one per member; the <strong>highest-weight approving committee's decision is the ruling verdict</strong> — lower-weight decisions are advisory; approve-with-conditions spawns evidence-required tasks that block award recommendation until done <strong>[Current]</strong></td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>32</td>
+<td>Evaluation completion</td>
+<td><a href="13_committee_chair.html">Committee Chair</a></td>
+<td><strong>Complete</strong> → <strong>Lock (Final)</strong></td>
+<td><code>EVA-LOCK</code>; the <a href="14_committee_secretary.html">Committee Secretary</a> generates and freezes the closure pack (<strong>Generate</strong>, <strong>Freeze</strong>, <strong>Distribute</strong>)</td>
+<td>Buyer</td>
+</tr>
+<tr>
+<td>33</td>
+<td>Recommendation — accept or reasoned override</td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td><strong>Propose (Lowest Compliant)</strong> to accept the system-proposed basis — or <strong>Propose Basis</strong> for a different, split-by-lot basis with a documented non-lowest justification</td>
+<td>Non-lowest awards require a recorded justification and raise exception notification NTF-132 to oversight <strong>[Current]</strong>. A separate requester-acceptance step is <strong>[Not evidenced]</strong> in the current award chain — the Requester is notified at award approval (NTF-107)</td>
+<td>Chair</td>
+</tr>
+<tr>
+<td>34</td>
+<td>Award chain</td>
+<td><a href="04_procurement_buyer.html">Buyer</a> → <a href="13_committee_chair.html">Committee Chair</a></td>
+<td><strong>Recommend</strong>; Chair <strong>Endorse</strong> (or <strong>Return to Buyer</strong> with a note); <strong>Submit for DoA Approval</strong></td>
+<td>Recommend blockers: evaluation locked, committee closed, verdict not rejected, allocations 100%, lines within the qualified set, budget + dimension signatures valid, no open condition tasks <strong>[Current]</strong>; PR enters <code>awarded</code></td>
+<td>Award Approver</td>
+</tr>
+<tr>
+<td>35</td>
+<td><code>awarded</code> approval (SOD-05)</td>
+<td><a href="16_award_approver_committees.html">Award Approver</a> (matrix-resolved for the band)</td>
+<td><strong>Approve</strong></td>
+<td>SOD-05: the Buyer can never be the sole final award approver; award locked <code>approved</code> (immutable); PR → <code>contracted</code>; NTF-107</td>
+<td>Legal</td>
+</tr>
+<tr>
+<td>36</td>
+<td><code>contracted</code></td>
+<td><a href="17_legal_contract_manager.html">Legal / Contract Manager</a></td>
+<td><strong>Assess Requirement</strong> → <strong>Start Drafting</strong> → <strong>Start Negotiation</strong> → <strong>Internal Approval</strong> → <strong>Send for Signature</strong> → signature confirmation</td>
+<td>Above the configured formal triggers → full contract lifecycle; signature cannot be marked until all review work items (legal/insurance/finance/tax/HSE/infosec as raised) are done (CTR-001); external signature confirmation requires the signed copy and entity match <strong>[Current]</strong></td>
+<td>Buyer / PO Issuer</td>
+</tr>
+<tr>
+<td>37</td>
+<td>PO readiness — signed-contract gate</td>
+<td><a href="04_procurement_buyer.html">Buyer</a></td>
+<td><strong>Run Readiness Checklist</strong></td>
+<td>GATE row fails until the contract is signed with valid coverage (window, ceiling ≥ award); once signed → all rows pass → <strong>Create PO</strong> consumes reservations into commitments</td>
+<td>PO Issuer</td>
+</tr>
+<tr>
+<td>38</td>
+<td>PO issue</td>
+<td><a href="18_po_issuer.html">PO Issuer</a></td>
+<td><strong>Issue PO</strong></td>
+<td>Confirmation re-checks issuer role, contract gate, budget validity and dimension signature — the gate is re-run at the moment of confirmation, not just at readiness <strong>[Current]</strong>; NTF-111; vendor acknowledges on the portal (NTF-112)</td>
+<td>Vendor / Goods Receiver</td>
+</tr>
+<tr>
+<td>39</td>
+<td>Staged delivery + variance</td>
+<td><a href="19_goods_receiver_closeout.html">Goods Receiver</a></td>
+<td><strong>Submit Receipt</strong> per milestone; on the second delivery, part of the quantity is rejected with a mandatory reason</td>
+<td>Delivery plan milestones mirror receipt outcomes; the receipt records accepted vs rejected per line; a Non-Conformance Report (NCR) is opened for the rejected portion</td>
+<td>Vendor / Buyer</td>
+</tr>
+<tr>
+<td>40</td>
+<td>NCR loop</td>
+<td><a href="04_procurement_buyer.html">Buyer</a> / <a href="19_goods_receiver_closeout.html">Goods Receiver</a> with the <a href="21_vendor_portal_user.html">Vendor</a></td>
+<td>NCR: <strong>Record Vendor Response</strong> → <strong>Start Correction</strong> → <strong>Ready for Reinspection</strong> → <strong>Accept</strong> → <strong>Close</strong> (closure requires an evidence document)</td>
+<td>Closing a major/critical NCR automatically spawns a serious-NCR vendor scorecard <strong>[Current]</strong>; critical NCRs raise exception notification NTF-133</td>
+<td>Vendor Performance Owner</td>
+</tr>
+<tr>
+<td>41</td>
+<td>Certification + completion</td>
+<td>Certifier (different user from the receiver), then <a href="02_business_approver_department_head.html">Business Approver</a></td>
+<td><strong>Certify</strong> each receipt; <strong>Confirm Completion</strong></td>
+<td>Receiver ≠ certifier SoD; inspection evidence mandatory where flagged; <code>REC-CERTIFIED</code></td>
+<td>Vendor Performance Owner</td>
+</tr>
+<tr>
+<td>42</td>
+<td>Performance</td>
+<td><a href="20_vendor_performance_owner.html">Vendor Performance Owner</a></td>
+<td>Scorecards: <strong>Apply KPI Template</strong> → <strong>Submit</strong> → <strong>Approve</strong></td>
+<td>Weights total 100, reasons required; approver cannot self-score (SoD); a low rolling score flags an improvement plan — the system never auto-restricts a vendor; restriction is a Head-of-Procurement decision <strong>[Current]</strong></td>
+<td>Closeout</td>
+</tr>
+<tr>
+<td>43</td>
+<td>Closeout</td>
+<td>Closeout authority (<a href="19_goods_receiver_closeout.html">guide</a>)</td>
+<td><strong>Evaluate</strong> → <strong>Close Procurement File</strong></td>
+<td>Checklist: deliveries complete, <strong>no open NCR</strong>, approved closure scorecard, invoice rule satisfied, contract obligations, no open tasks or PO changes; frozen Closure Pack; remaining reservations released; PR <code>delivered → closed</code></td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="33-role-swimlanes">3.3 Role swimlanes</h3>
+<h4 id="requester-guide_2">Requester — <a href="01_requester.html">guide</a></h4>
+<ul>
+<li>Submits the two-lot event PR; receives the targeted return (NTF-105); corrects flagged lines; resubmits (same instance resumes).</li>
+<li>Excluded by SoD from approving anything on this PR and barred from committee membership.</li>
+<li>Notified when the award is approved (NTF-107); may later confirm completion as the business owner.</li>
+</ul>
+<h4 id="business-approver-department-head-guide_2">Business Approver / Department Head — <a href="02_business_approver_department_head.html">guide</a></h4>
+<ul>
+<li>Returns the incomplete intake with flagged lines and instructions; approves on resubmission.</li>
+<li>Decides the high-band DoA approval per the matrix; confirms delivery completion at the end.</li>
+</ul>
+<h4 id="fpa-budget-approver-guide_2">FP&amp;A Budget Approver — <a href="03_budget_approver_fpa.html">guide</a></h4>
+<ul>
+<li>Clears each lot's lines against their own budget lines; monitors reservation → commitment conversion and final release at closure.</li>
+</ul>
+<h4 id="buyer-guide_2">Buyer — <a href="04_procurement_buyer.html">guide</a></h4>
+<ul>
+<li>Confirms the route deviation to <code>tender</code> with a documented reason; approves strategy.</li>
+<li>Drives vendor qualification to clear the minimum-vendor block.</li>
+<li>After lock: accepts the lowest-compliant basis or proposes a justified alternative; <strong>Recommend</strong>; <strong>Submit for DoA Approval</strong>.</li>
+<li>Runs PO readiness, creates the PO, manages the NCR loop commercially.</li>
+</ul>
+<h4 id="category-manager-guide">Category Manager — <a href="05_category_manager.html">guide</a></h4>
+<ul>
+<li>Owns the L1 spend-domain configuration these lots classify under (default GL, fallback product, profiles); supports vendor qualification and catalogue mapping of vendor-added items.</li>
+</ul>
+<h4 id="head-of-procurement-guide">Head of Procurement — <a href="06_head_of_procurement.html">guide</a></h4>
+<ul>
+<li>Default approver of the route deviation <strong>[Configuration-dependent]</strong>; receives below-minimum-vendor exceptions (NTF-131); the only role that could cancel or retender the tender if it failed.</li>
+</ul>
+<h4 id="tender-administrator-guide_1">Tender Administrator — <a href="07_tender_administrator.html">guide</a></h4>
+<ul>
+<li>Authors the multi-lot tender (criteria both kinds, sealed RFP parent lines, documents, invitations); hits and resolves the release block; releases (becoming SOD-02-barred from opening); runs Q&amp;A, the clarification window, the deadline-extension addendum, and <strong>Close Submissions</strong>; records <strong>Confirm Qualified</strong>.</li>
+</ul>
+<h4 id="bid-opener-guide_1">Bid Opener — <a href="08_bid_opener.html">guide</a></h4>
+<ul>
+<li>Presses <strong>Start Evaluation</strong>; two different Bid Openers execute <strong>Authorize Opening</strong> and <strong>Open Commercial Envelopes</strong> — neither may be the release author.</li>
+</ul>
+<h4 id="technical-evaluator-guide">Technical Evaluator — <a href="10_technical_evaluator.html">guide</a></h4>
+<ul>
+<li>Scores assigned criteria per bidder with reasons and evidence for extreme scores; resolves their own moderation record by appending a revision; never sees prices, cost sheets, internal rates, or pre-lock rankings.</li>
+</ul>
+<h4 id="external-reviewer-guide">External Reviewer — <a href="15_external_reviewer.html">guide</a></h4>
+<ul>
+<li>Scores assigned technical criteria at <code>/reviewer/beast</code> (<strong>Submit Scores</strong>); technical committees only; sees document titles and bidder identity, never commercial data.</li>
+</ul>
+<h4 id="commercial-evaluator-guide">Commercial Evaluator — <a href="11_commercial_evaluator.html">guide</a></h4>
+<ul>
+<li>Scores commercial criteria after the dual-control opening; own scores only until the evaluation completes.</li>
+</ul>
+<h4 id="committee-member-voting-guide">Committee Member (voting) — <a href="12_committee_member.html">guide</a></h4>
+<ul>
+<li>Declares COI before access (one member recuses and is replaced by an alternate); scores per assignments; casts one immutable, reasoned vote.</li>
+</ul>
+<h4 id="committee-chair-guide">Committee Chair — <a href="13_committee_chair.html">guide</a></h4>
+<ul>
+<li>Constitutes the committee; requests moderation (never edits scores — SOD-04); <strong>Lock Technical</strong>; <strong>Compute Ranking</strong>; runs voting to <strong>Close Voting</strong> and <strong>Endorse &amp; Close</strong>; endorses the award or returns it to the Buyer.</li>
+</ul>
+<h4 id="committee-secretary-guide">Committee Secretary — <a href="14_committee_secretary.html">guide</a></h4>
+<ul>
+<li>Non-voting; maintains the record; <strong>Generate</strong>, <strong>Freeze</strong>, <strong>Distribute</strong> the closure pack.</li>
+</ul>
+<h4 id="award-approver-guide_1">Award Approver — <a href="16_award_approver_committees.html">guide</a></h4>
+<ul>
+<li>Decides the <code>awarded</code>-stage approval for this value band; SOD-05 enforced.</li>
+</ul>
+<h4 id="legal-contract-manager-guide_1">Legal / Contract Manager — <a href="17_legal_contract_manager.html">guide</a></h4>
+<ul>
+<li>Runs the full contract lifecycle from <strong>Assess Requirement</strong> through signature; clears the PO gate only with a signed, valid-coverage contract.</li>
+</ul>
+<h4 id="po-issuer-guide_1">PO Issuer — <a href="18_po_issuer.html">guide</a></h4>
+<ul>
+<li>Issues the PO once — and only once — readiness and the signed-contract gate pass.</li>
+</ul>
+<h4 id="vendors-guide">Vendors — <a href="21_vendor_portal_user.html">guide</a></h4>
+<ul>
+<li>Acknowledge participation and every addendum; ask questions (anonymous to peers); complete the typed operational addendum; price the sealed lot lines by workbook or cost sheet; submit sealed bids; later acknowledge the PO, deliver, and respond to the NCR.</li>
+</ul>
+<h4 id="goods-receiver-vendor-performance-owner-closeout-guide-guide_1">Goods Receiver, Vendor Performance Owner, Closeout — <a href="19_goods_receiver_closeout.html">guide</a> · <a href="20_vendor_performance_owner.html">guide</a></h4>
+<ul>
+<li>Staged receipts with a variance and an NCR; certification by a different user; serious-NCR and closure scorecards; final <strong>Close Procurement File</strong>.</li>
+</ul>
+<h4 id="guardian-and-auditor-guide-guide">Guardian and Auditor — <a href="23_guardian_compliance.html">guide</a> · <a href="24_auditor.html">guide</a></h4>
+<ul>
+<li>The Guardian is alerted on guardian-flagged events in this cycle (route deviation exception, any minimum-invitation exception, seal mismatches, non-lowest award). The Auditor can reconstruct the entire cycle read-only from the append-only audit trail.</li>
+</ul>
+<h3 id="34-key-records-and-documents-created">3.4 Key records and documents created</h3>
+<ul>
+<li><strong>PR</strong> (event context, two lots as lines under two spend pools) + one targeted return record.</li>
+<li>Approval decisions: business review (refused once, then approved), budget check, DoA band, award — plus the <strong>route deviation approval</strong>.</li>
+<li><strong>Per-line budget reservations</strong>; later commitments; final release at closure.</li>
+<li><strong>Sourcing case</strong> with recommended <code>rfp</code>, selected <code>tender</code>, deviation reason + approver.</li>
+<li><strong>Vendor qualification records</strong> (including one failed candidate and one newly qualified vendor).</li>
+<li><strong>Tender</strong> with frozen snapshots (minimum invitations, technical threshold, combined weights), sealed RFP parent lines per lot, controlled documents, release hash; <strong>clarifications</strong> (published Q&amp;A); <strong>formal addendum</strong> (deadline extension) with acknowledgements.</li>
+<li>Vendor <strong>typed operational addendum responses</strong> + auto-created <strong>internal operational estimates</strong> (Anticipated True Cost inputs).</li>
+<li><strong>Sealed bid submissions</strong> with fingerprints; <strong>evaluation</strong> (assignments, immutable scores + one moderation revision, qualified set, dual-control opening audits, ranking lines with calculation bases); <strong>two committees</strong> with COI declarations, one recusal/replacement, votes, ruling verdict, endorsement; <strong>closure pack</strong> (frozen).</li>
+<li><strong>Award</strong> (split by lot, approved, immutable); <strong>contract index</strong> with review work items and signed contract; <strong>PO control + PO</strong>; <strong>delivery plan + staged receipts + NCR + evidence document</strong>; <strong>vendor scorecards</strong>; <strong>closure record + frozen Closure Pack</strong>.</li>
+</ul>
+<h3 id="35-state-transitions-chain">3.5 State transitions chain</h3>
+<ul>
+<li>PR: <code>draft → submitted → business_review → returned → business_review → budget_check → approved → sourcing → tendering → bidding → evaluation → awarded → contracted → po_issued → delivered → closed</code></li>
+<li>Sourcing case: <code>intake → route_assessment</code> (deviation) <code>→ strategy_approval → completed</code></li>
+<li>Tender: <code>draft → approved_release → released → clarification → released → submission_closed → evaluation → awarded</code></li>
+<li>Bid submissions: <code>draft → submitted → sealed</code> (qualified bids opened under audit, state remains <code>sealed</code>; the eliminated bidder's commercial envelope never opened)</li>
+<li>Evaluation: <code>not_started → in_progress → moderation → in_progress → completed → locked</code>; Committees: <code>draft → constituted → closed</code></li>
+<li>Award: <code>draft → recommended → endorsed → approved</code></li>
+<li>Contract: <code>assessment → drafting → negotiation → internal_approval → signature → signed → active</code></li>
+<li>PO control: <code>draft → ready → po_created → issued → acknowledged → closed</code></li>
+<li>Receipts: <code>pending → partial → accepted</code>; NCR: <code>open → vendor_responded → correction_in_progress → ready_reinspection → accepted → closed</code></li>
+<li>Closure: <code>draft → blocked → ready → closed</code></li>
+</ul>
+<h3 id="36-decisions-and-audit-evidence">3.6 Decisions and audit evidence</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Decider (role)</th>
+<th>Evidence recorded</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Return the intake</td>
+<td>Business Approver</td>
+<td>Flagged lines + instruction; <code>WF-RETURN</code> with mandatory reason</td>
+</tr>
+<tr>
+<td>Escalate RFP → formal tender</td>
+<td>Buyer documents; deviation approver decides (default Head of Procurement)</td>
+<td>Deviation reason, <code>SRC-ROUTE-DEVIATION</code> audit, NTF-130 exception notification <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>Vendor qualified / not qualified</td>
+<td>Buyer / Category Manager</td>
+<td>Qualification status; QUO-001 blocks unqualified invitations</td>
+</tr>
+<tr>
+<td>Release despite short vendor list — NOT taken</td>
+<td>(available path)</td>
+<td>A documented minimum-invitation exception would be recorded and guardian-flagged; here the block was resolved by qualifying a fourth vendor <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Extend the deadline</td>
+<td>Tender Administrator</td>
+<td>Issued formal addendum with the new deadline; equal notification; per-vendor acknowledgements</td>
+</tr>
+<tr>
+<td>COI recusal</td>
+<td>The conflicted Committee Member (own declaration)</td>
+<td>COI fields on the member row; alternate substitution; append-only membership</td>
+</tr>
+<tr>
+<td>Moderation outcome</td>
+<td>Original evaluator (only)</td>
+<td>Appended revision row; Chair's moderation request; SOD-04</td>
+</tr>
+<tr>
+<td>Qualified set at 70 floor</td>
+<td>Tender Administrator (recorded confirmation)</td>
+<td><code>EVA-QUAL-CONFIRM</code>; frozen threshold snapshot</td>
+</tr>
+<tr>
+<td>Open commercial envelopes</td>
+<td>Two different Bid Openers</td>
+<td><code>EVA-OPEN-AUTH</code> + <code>OPEN-BID</code> with hash verification</td>
+</tr>
+<tr>
+<td>Ruling verdict</td>
+<td>Highest-weight approving committee</td>
+<td>Immutable votes + verdict; conditions spawn blocking evidence tasks</td>
+</tr>
+<tr>
+<td>Award basis (accept vs override)</td>
+<td>Buyer</td>
+<td>Lowest-compliant proposal, or documented non-lowest justification + NTF-132</td>
+</tr>
+<tr>
+<td>Final award</td>
+<td>Award Approver via the matrix</td>
+<td>Approval decision; SOD-05</td>
+</tr>
+<tr>
+<td>Contract signature</td>
+<td>Legal / Contract Manager</td>
+<td>Completed review work items; signed copy; coverage validation</td>
+</tr>
+<tr>
+<td>PO issue</td>
+<td>PO Issuer</td>
+<td><code>PO-ISSUED</code>; gate re-checked at confirmation</td>
+</tr>
+<tr>
+<td>Delivery variance</td>
+<td>Goods Receiver</td>
+<td>Receipt rejection reasons; NCR chain with closure evidence</td>
+</tr>
+<tr>
+<td>Close the file</td>
+<td>Closeout authority</td>
+<td>Closure checklist + frozen Closure Pack</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="37-return-and-rework-branches">3.7 Return and rework branches</h3>
+<ul>
+<li><strong>Targeted intake return</strong> (step 2–3): flagged lines + instruction; resubmission resumes the same instance.</li>
+<li><strong>Release blocked below minimum vendors</strong> (step 15): resolved by qualifying another vendor; the documented, guardian-flagged exception is the alternative — never an undocumented bypass.</li>
+<li><strong>Clarification window</strong>: bidding pauses (<code>clarification</code>); submissions refused until <strong>Resume Bidding</strong>.</li>
+<li><strong>Moderation</strong>: the evaluation moves to <code>moderation</code> and back; only the original evaluator appends the revision.</li>
+<li><strong>Chair returns the award</strong>: <strong>Return to Buyer</strong> with a mandatory note sends the award back to <code>draft</code> for a revised basis.</li>
+<li><strong>Approve-with-conditions</strong>: committee conditions become evidence-required tasks that block <strong>Recommend</strong> until satisfied.</li>
+<li><strong>NCR</strong>: the rejected delivery portion loops <code>open → … → closed</code> with an evidence document; the milestone completes only after reinspection acceptance.</li>
+<li><strong>If the tender itself failed</strong> (not needed here): the governed paths are a formal addendum deadline extension before close, or a Head-of-Procurement <strong>Retender</strong> creating a superseding tender with lineage — there is no path to quietly reopen a closed tender <strong>[Current]</strong>.</li>
+</ul>
+<h3 id="38-confidentiality-boundaries">3.8 Confidentiality boundaries</h3>
+<blockquote class="bp-callout"><p><strong>Confidentiality:</strong> sealed-envelope separation is absolute: no commercial content before technical lock, recorded qualification confirmation, and the dual-control ceremony; the eliminated bidder's commercial envelope is never opened — permanently. Technical Evaluators and the External Reviewer never see prices, cost sheets, rankings pre-lock, or the confidential Event Operational Pricelist. Vendors see only their own invitation, submissions, receipts and published answers; Q&amp;A askers stay anonymous. Evaluators see only their own scores until completion. Committee deliberation records live in the closure pack, distributed by the Secretary — not in vendor-visible surfaces. <strong>[Current]</strong></p>
+<p><strong>SoD:</strong> requester ≠ approver and requester never sits on the committee; tender release author ≠ bid opener (SOD-02); opening authorizer ≠ executor; no one overwrites another evaluator's score (SOD-04); Buyer ≠ sole final award approver (SOD-05); receiver ≠ certifier; scorecard approver ≠ self-scorer. All are server-enforced; several are guardian-flagged on breach attempts.</p>
+</blockquote>
+<h3 id="39-final-record-chain">3.9 Final record chain</h3>
+<p>Event PR (two lots) → targeted return + resubmission → approvals (business, budget, DoA band) → per-line reservations → sourcing case with approved route deviation (RFP → tender) → qualification records → multi-lot tender (frozen snapshots, sealed lot lines, release hash) → Q&amp;A + clarification window + acknowledged deadline-extension addendum → typed operational addenda + internal estimates → sealed submissions → evaluation (immutable scores, moderation revision, 70-floor qualified set, dual-control opening, ranking with calculation bases) → committee votes + ruling verdict + endorsement + frozen closure pack → award (accepted/overridden basis, endorsed, DoA-approved under SOD-05) → signed contract (review items complete, coverage valid) → PO (readiness + signed-contract gate, issuer-confirmed) → staged receipts + closed NCR + certifications → completion confirmation → approved scorecards → closure record + frozen Closure Pack → PR <code>closed</code>. Every decision names its decider, reason and evidence in the append-only audit trail.</p>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · BEAST PROC Cross-Role Scenarios · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

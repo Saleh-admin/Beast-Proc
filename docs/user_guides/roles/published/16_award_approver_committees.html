@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Award Approver & Procurement Committees — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Award Approver & Procurement Committees</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role name:</strong> Award Approver; and the two collective authority groups, the Procurement Committee and the Executive Procurement Committee.</li>
+<li><strong>System group mapping:</strong></li>
+<li><code>beast_proc_core.group_role_award_approver</code> — "Award Approver". Implies <code>group_beast_user</code> (baseline BEAST access). <strong>[Current]</strong></li>
+<li><code>beast_proc_core.group_role_procurement_committee</code> — "Procurement Committee". Implies <strong>no other group</strong> — see Section C for what that means in practice. <strong>[Current]</strong></li>
+<li><code>beast_proc_core.group_role_executive_procurement_committee</code> — "Executive Procurement Committee". Implies <strong>no other group</strong>. <strong>[Current]</strong></li>
+<li><strong>Audience:</strong> managers and executives who hold final award authority under the Delegation of Authority (DoA), and members of the two standing procurement committees who decide subcontracting requests above policy thresholds.</li>
+<li><strong>Purpose:</strong> explain how an award reaches you, what you must check before approving, how the reasoned-override rules work, and how the two committee groups decide subcontracting percentages.</li>
+<li><strong>Current-state as of 2026-08-02.</strong> This guide describes the system on the <code>additional-changes</code> branch; behavior marked <strong>[Configuration-dependent]</strong> is driven by seeded data an administrator can change.</li>
+<li><strong>Related roles/aliases:</strong> "DoA approver", "award authority". Do not confuse the Procurement Committee (a standing authority group) with an <strong>evaluation committee</strong> (<code>beast.committee</code> — the tender scoring body covered in <a href="12_committee_member.html">Committee Member</a>, <a href="13_committee_chair.html">Committee Chair</a> and <a href="14_committee_secretary.html">Committee Secretary</a>). Neighbouring guides: <a href="04_procurement_buyer.html">Procurement Buyer</a>, <a href="06_head_of_procurement.html">Head of Procurement</a>, <a href="17_legal_contract_manager.html">Legal / Contract Manager</a>.</li>
+</ul>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform. It carries every purchase from the first business need to final closure as <strong>one controlled record</strong> — a Purchase Request (PR) — so that nothing is approved by email, nothing is bought outside the system, and every decision leaves an audit trail. A requester states a need once; the system then routes the request through configured approvals, budget clearance, sourcing, tendering, evaluation, award, contract, purchase order (PO), delivery and closeout.</p>
+<p>The routing is deliberately <strong>configuration-driven, not hard-coded</strong>: a workflow definition decides which stages a request passes through; an approval matrix decides <em>who</em> approves at each approval stage, by value band, department and context; Delegation of Authority (DoA) is resolved at approval time from that matrix (it is not a separate stage); Segregation of Duties (SoD) rules block dangerous combinations such as a requester approving their own request; and every stage owner receives a task with an SLA. Documents, comments, notifications and an append-only audit trail hang off the same record.</p>
+<p>The chain of documents matters: the <strong>PR</strong> captures the need; a <strong>sourcing case</strong> decides the route (framework call-off, direct, RFQ, RFP or tender); a <strong>tender</strong> collects sealed bids; an <strong>evaluation</strong> scores them; an <strong>award</strong> records the winner; a <strong>contract</strong> (when policy requires one) is signed before the <strong>PO</strong> is issued; <strong>receipts</strong> evidence delivery; and a <strong>closeout</strong> ends the file. Requests carry a business context — corporate (Business Unit (BU)) or event (a festival such as SoundStorm) — and the context changes which controls apply.</p>
+<p>The canonical corporate lifecycle is:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>(There is no separate DoA stage: <code>doa_approval</code> survives only as an approval <strong>band code</strong> — DoA authority is resolved at approval time inside <code>budget_check</code>. <strong>[Current]</strong>) Routes can skip stages — a framework call-off passes through tendering/bidding/evaluation ungated — and there are <code>returned</code>, <code>rejected</code> and <code>cancelled</code> loops. Event PRs may run a different configured workflow with fewer stages. <strong>[Configuration-dependent]</strong></p>
+<p>For you specifically: the <code>awarded</code> stage is a <strong>protected approval stage</strong> — the recommendation the buyer and committee chair built cannot become a binding award until the matrix-resolved approver (you) decides in-system. And when a winning vendor wants to subcontract a large share of the work, the decision escalates out of individual hands into the Procurement Committee (over 30% cumulative) or the Executive Procurement Committee (over 50%). Acting in-system is what makes your decision auditable, SoD-checked and immutable.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<h3 id="c1-award-approver">C.1 Award Approver</h3>
+<ul>
+<li><strong>Mission:</strong> give (or refuse) the final Delegation-of-Authority approval that turns an endorsed award recommendation into an immutable, binding award.</li>
+<li><strong>Authority / decision rights:</strong> decide the approval request opened when a PR enters the <code>awarded</code> stage. Approval locks the award (<code>endorsed -&gt; approved</code>) and advances the PR to <code>contracted</code>; refusal returns the PR with a mandatory reason. <strong>[Current]</strong> <em>Who</em> is resolved per transaction by the approval matrix (stage/band, value, department, context) — the group alone does not put a specific award on your desk. <strong>[Configuration-dependent]</strong> Note: <strong>all shipped approval-matrix template rows are inactive</strong>; a deployment must activate matrix rows or entering the <code>awarded</code> stage raises error APR-001. <strong>[Configuration-dependent]</strong></li>
+<li><strong>Required inputs:</strong> the endorsed award (lines, amounts, basis of award), the locked evaluation and closed committee decision behind it, the non-lowest justification if the recommendation is not the lowest compliant bid, budget validity, and any subcontracting declarations.</li>
+<li><strong>Outputs / evidence:</strong> an in-system Approve/Refuse decision; the <code>AWD-APPROVED</code> audit event names the approval request and approvers and states that the award record is now immutable; notification NTF-107 "Award approved — notify requester and buyer" fires. <strong>[Current]</strong></li>
+<li><strong>Visibility:</strong> the "Award Center (ZAWD01)" menu; the PR form's approval buttons; approval requests fronted by the standard approvals app. Server-side, the Award Approver group has <strong>write access to award decision fields only</strong> — award lines and BAFO rounds are read-only to you. <strong>[Current]</strong></li>
+<li><strong>Restricted info:</strong> nothing beyond baseline staff visibility is added; sealed commercial envelopes of non-qualified bidders remain sealed forever regardless of role. <strong>[Current]</strong></li>
+<li><strong>Never-do:</strong> approve outside the system; approve your own request (blocked — see SoD); edit award lines to "fix" a recommendation (change requests go back to the buyer); ask an administrator to force the state.</li>
+<li><strong>SoD boundaries:</strong></li>
+<li><strong>SOD-05 — "Buyer is sole final award approver" (block, high severity):</strong> the engine consults the audit trail; the user recorded as the assigned buyer (<code>SRC-BUYER-ASSIGN</code>) is blocked from being the final award approver (<code>AWD-APPROVE</code>). Exception authority: Head of Procurement. <strong>[Current]</strong></li>
+<li><strong>Requester cannot approve:</strong> the generic requester-SoD guard (<code>SOD-REQ-APPROVE</code>) excludes the PR requester from every resolved approver set, including the award stage; if exclusion empties the set, the decision escalates to configured pools with a guardian-flagged audit. <strong>[Current]</strong> (an administrator can deactivate the rule — <strong>[Configuration-dependent]</strong>)</li>
+<li>Approval decisions are re-validated server-side against the matrix and the SoD engine before any state moves — "the app is UX; the engine re-validates". <strong>[Current]</strong></li>
+<li><strong>Upstream handoffs:</strong> <a href="04_procurement_buyer.html">Procurement Buyer</a> recommends; <a href="13_committee_chair.html">Committee Chair</a> endorses; either submits for DoA approval.</li>
+<li><strong>Downstream handoffs:</strong> <a href="17_legal_contract_manager.html">Legal / Contract Manager</a> (contracted stage), then <a href="18_po_issuer.html">PO Issuer</a>.</li>
+<li><strong>Delegation/backup:</strong> per-decision delegation via the <strong>"Delegate this decision"</strong> wizard on an approval you hold; standing delegation records (<code>beast.doa.delegate</code>) are managed by the Head of Procurement or an administrator and substitute a resolved approver within a date window. <strong>[Current]</strong></li>
+</ul>
+<h3 id="c2-procurement-committee-executive-procurement-committee-collective-groups">C.2 Procurement Committee &amp; Executive Procurement Committee (collective groups)</h3>
+<ul>
+<li><strong>Mission:</strong> decide subcontracting requests whose <strong>cumulative</strong> share of the governing contract value exceeds policy thresholds: over 30% and up to 50% → Procurement Committee; over 50% → Executive Procurement Committee (a policy exception). At or below 30% the Head of Procurement decides. Thresholds are system parameters seeded at 30 and 50. <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong> (values)</li>
+<li><strong>What the groups technically grant — read this honestly:</strong></li>
+<li>Each group carries exactly <strong>one access right</strong>: read + write (no create, no delete) on the subcontracting request (<code>beast.subcontract.request</code>). <strong>[Current]</strong></li>
+<li>Each group appears in exactly <strong>one menu gate</strong> (the "Subcontracting" menu under Contracts) plus visibility of the Award menu. <strong>[Current]</strong></li>
+<li><strong>Neither group implies <code>group_beast_user</code>.</strong> A user who holds <em>only</em> a committee group cannot use the BEAST backend at all — committee membership is designed as an <strong>additional badge on an internal user</strong> who already holds another BEAST role (for example Business Approver or Head of Procurement). If a committee member cannot see any BEAST menus, that is why. <strong>[Current]</strong></li>
+<li><strong>Authority mechanism:</strong> when a subcontracting request is submitted, the system freezes the requested and cumulative percentages and stamps <code>required_authority</code> (Head of Procurement / Procurement Committee / Executive Procurement Committee). The <strong>Approve</strong> action then verifies, server-side, that the acting user is in the resolved authority group (configuration-first: parameter <code>subcontract.&lt;authority&gt;</code> can redirect the authority; the shipped group is the default). Approval records who decided, when, and the reason. <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong></li>
+<li><strong>One person clicks:</strong> the system records a single deciding user per request. Convening the committee, quorum and minutes are business process outside the system — the system evidences the decision, not the meeting. <strong>[Not evidenced]</strong> (no committee-meeting model exists for these groups)</li>
+<li><strong>Never-do:</strong> approve a request routed to a higher authority (the server blocks with APR-001 naming the required authority); decide without a documented reason where conditions apply.</li>
+<li><strong>Policy items NOT live:</strong> the policy mandate that the Procurement Committee <strong>ratifies emergency procurements (M2)</strong> is not implemented — no ratification step exists in the fast-track flow. Do not treat committee membership as covering emergency ratification in-system. <strong>[Planned]</strong></li>
+<li><strong>Membership:</strong> business-configured. Group membership is normally granted through effective-dated role assignments (<code>beast.role.assignment</code>) synced to groups, with grants audited. <strong>[Current]</strong></li>
+</ul>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<p>How work reaches you:</p>
+<ol>
+<li><strong>Approval requests (Award Approver).</strong> When a PR enters <code>awarded</code>, the matrix opens an approval request. On the PR form you see <strong>"Claim Approval"</strong>, <strong>"Approve"</strong> and <strong>"Refuse"</strong> when the approval is claimable by you or pending on you. The Command Center (menu <strong>"Command Center (ZHOME)"</strong> under Reporting) shows the KPI tile <strong>"Waiting for My Approval"</strong>. <strong>[Current]</strong></li>
+<li><strong>Tasks.</strong> Stage tasks land in <strong>"My Role Workspace"</strong> (top-level menu) with <strong>"Claim"</strong> / <strong>"Complete"</strong> buttons and an SLA clock; notifications appear under <strong>"My Notifications"</strong>. NTF-102 "Approval request opened — notify approvers" fires to approvers. <strong>[Current]</strong></li>
+<li><strong>Award records.</strong> Menu <strong>BEAST PROC → Award → "Award Center (ZAWD01)"</strong> lists awards. Effective visibility of this menu: award approver, buyer, category manager, procurement committee, executive procurement committee, Head of Procurement, guardian, admin. <strong>[Current]</strong></li>
+<li><strong>Subcontracting requests (committees).</strong> Menu <strong>BEAST PROC → Contracts → "Subcontracting"</strong>. Buttons on the request: <strong>"Submit"</strong>, <strong>"Approve"</strong>, <strong>"Reject"</strong>, <strong>"Revoke"</strong>; status bar <code>draft, pending_approval, approved</code>. <strong>[Current]</strong></li>
+</ol>
+<p>Finding a record: search the Award Center by award reference or PR reference; a PR's award is reachable from the PR form. Menu visibility is presentation only — authorization is enforced server-side by access rights, record rules and Python gates. <strong>[Current]</strong></p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> there is no separate "award approval inbox" beyond the standard approval surfaces; if you expect an award and see nothing, check that a matrix row for the <code>awarded</code> stage is active — with none active the stage itself errors (APR-001). <strong>[Configuration-dependent]</strong></p>
+</blockquote>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>evaluation</code></td>
+<td>Observation only — the committee's verdict and ranking are forming the basis of the award</td>
+<td>None (read)</td>
+<td>—</td>
+<td>—</td>
+<td>Buyer / Chair</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>awarded</code> (approval, protected)</td>
+<td>Matrix resolved me as the DoA approver for this band/context</td>
+<td><strong>Approve</strong> or <strong>Refuse</strong> the approval request</td>
+<td>Basis of award; non-lowest justification; committee closed &amp; verdict not rejected; budget valid; subcontracting within policy</td>
+<td>Decision + <code>AWD-APPROVED</code> audit; award immutable; NTF-107</td>
+<td><a href="17_legal_contract_manager.html">Legal / Contract Manager</a> (<code>contracted</code>)</td>
+<td><strong>Refuse</strong> returns the PR with mandatory reason (targeted return, NTF-104/105)</td>
+<td>No SLA seeded on the <code>awarded</code> stage; generic SLA warning/escalation rules NTF-120/121 apply where SLAs exist <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td><code>awarded</code>/<code>contracted</code>/<code>po_issued</code> (subcontract decisions)</td>
+<td>A subcontracting request's cumulative % resolved to my committee</td>
+<td><strong>Approve</strong> / <strong>Reject</strong> the subcontracting request</td>
+<td>Cumulative % vs threshold; second-tier subcontracting prohibited; subcontractor eligibility; conditions documented</td>
+<td>Decision fields + <code>SUB-APPROVE</code>/<code>SUB-REJECT</code> audit</td>
+<td>Buyer / Legal continue the file</td>
+<td><strong>Reject</strong> with reason; <strong>Revoke</strong> later if misused</td>
+<td>None seeded <strong>[Not evidenced]</strong></td>
+</tr>
+<tr>
+<td><code>contracted</code> → <code>closed</code></td>
+<td>Observation only</td>
+<td>None</td>
+<td>—</td>
+<td>—</td>
+<td>Legal, PO Issuer, Receiver, Closeout</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not applicable to this role:</strong> <code>draft</code>, <code>submitted</code>, <code>business_review</code>, <code>budget_check</code>, <code>approved</code>, <code>sourcing</code>, <code>tendering</code>, <code>bidding</code> — no action reaches the Award Approver or the committees in these stages (business and budget approvals belong to the <a href="02_business_approver_department_head.html">Business Approver</a> and <a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a>).</p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f1-approve-or-refuse-an-award-stage-awarded">F.1 Approve or refuse an award (stage <code>awarded</code>)</h3>
+<p>The chain <strong>before</strong> your decision, so you know what you are signing <strong>[Current]</strong>:</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Actor</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>System / Buyer</td>
+<td><strong>"Propose Basis"</strong> or <strong>"Propose (Lowest Compliant)"</strong> fills award lines (ties detected, BAFO suggested)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Buyer</td>
+<td><strong>"Recommend"</strong> (<code>draft -&gt; recommended</code>) — blocked unless the evaluation is locked, the committee closed with a verdict other than rejected, allocations total 100%, every line is a qualified invitee, budget and financial-dimension signatures are valid, and any non-lowest choice carries a justification</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Committee Chair</td>
+<td><strong>"Endorse"</strong> (<code>recommended -&gt; endorsed</code>) or <strong>"Return to Buyer"</strong> with a mandatory note</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Buyer or Chair</td>
+<td><strong>"Submit for DoA Approval"</strong> — advances the PR into the <code>awarded</code> approval stage</td>
+</tr>
+</tbody>
+</table></div>
+<p>Your steps:</p>
+<ol>
+<li><strong>Trigger:</strong> NTF-102 notification and/or the approval appears under "Waiting for My Approval"; a stage task may appear in "My Role Workspace".</li>
+<li><strong>Where to open:</strong> the PR form (approval buttons live there), and the award record via <strong>Award → "Award Center (ZAWD01)"</strong>.</li>
+<li><strong>What to review:</strong>
+   - Award lines, vendors, amounts, and the <strong>basis of award</strong> text.
+   - Whether the recommendation is the lowest compliant bid; if not, the documented <strong>non-lowest justification</strong> must exist (the system blocked Recommend without it), and a guardian-routed exception notification NTF-132 "EXCEPTION — non-lowest award recommended" was fired. <strong>[Current]</strong>
+   - The evaluation result: technical pass floor 70/100 and combined weighting 60% technical / 40% commercial are the governed policy defaults. <strong>[Current]</strong> (values frozen policy; per-tender threshold is snapshotted at release — <strong>[Configuration-dependent]</strong>)
+   - Subcontracting: an award cannot even be submitted for your approval while any line's declared subcontracting exceeds 50% without an approved Executive Procurement Committee exception (error THR-001). <strong>[Current]</strong></li>
+<li><strong>Control checks (automatic, on your decision):</strong> matrix authority re-validated; SoD <code>PR-APPROVE</code>/<code>AWD-APPROVE</code> checks run — SOD-05 blocks the assigned buyer, and the requester is excluded from the approver set. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> click <strong>"Approve"</strong>, or <strong>"Refuse"</strong> (opens the refusal wizard — button <strong>"Refuse and Return"</strong>, reason mandatory).</li>
+<li><strong>Required reason/comment:</strong> refusal reason is mandatory; approval needs no free text (the decision itself is the record).</li>
+<li><strong>System result + audit:</strong> approval triggers the callback that locks the award (<code>endorsed -&gt; approved</code>, immutable), adjusts the budget reservation to the award amount, writes <code>AWD-APPROVED</code>, fires NTF-107, and advances the PR to <code>contracted</code>. <strong>[Current]</strong></li>
+<li><strong>Next owner:</strong> <a href="17_legal_contract_manager.html">Legal / Contract Manager</a>.</li>
+<li><strong>Correction/return/refusal/escalation:</strong> refusal returns the PR to a correction target with your reason (NTF-104, NTF-105 for targeted returns); the buyer may later <strong>"Re-Award"</strong> after a No Award. If you cannot decide, use <strong>"Delegate this decision"</strong> — never share your login.</li>
+<li><strong>Done when</strong> the PR shows <code>contracted</code> (or the refusal return is visible on the PR timeline) and the award status bar shows <code>approved</code>.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>SoD:</strong> if you were the assigned buyer on this case, do not attempt to approve — the engine blocks it (SOD-05) and logs a <code>SEC-SOD-HIT</code> audit. The exception path runs through the Head of Procurement, not around the rule.</p>
+</blockquote>
+<h3 id="f2-delegate-or-escalate-an-award-decision">F.2 Delegate or escalate an award decision</h3>
+<ol>
+<li><strong>Per-decision delegation:</strong> on an approval you hold, open the <strong>"Delegate this decision"</strong> wizard, pick the delegate, and confirm with <strong>"Delegate"</strong>. The delegation is recorded on the approval itself. <strong>[Current]</strong></li>
+<li><strong>Standing delegation (planned absence):</strong> ask the <a href="06_head_of_procurement.html">Head of Procurement</a> or an administrator to create a <strong>Standing DoA Delegate</strong> record (menu "Standing DoA Delegates" under Governance &amp; Workflow config): delegator → delegate, optional department scope, a date-time window. The matrix substitutes the delegate automatically while the window is open, and the PR shows the delegation basis in plain language. Self-delegation is blocked. <strong>[Current]</strong></li>
+<li><strong>Deadlock:</strong> if SoD exclusions empty the resolved approver set entirely (for example, the only matrix-resolved approver is the requester), the system escalates the decision to the configured escalation pools (default: administrators + Head of Procurement) with a guardian-flagged audit — you do not need to do anything to trigger this. <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong> (pools)</li>
+<li><strong>Done when</strong> the substitute decision is recorded under the delegate's own login — decisions are never taken from someone else's session.</li>
+</ol>
+<h3 id="f3-what-you-may-observe-but-never-drive">F.3 What you may observe but never drive</h3>
+<ul>
+<li><strong>BAFO (Best and Final Offer):</strong> when the proposal step detects ties, the buyer may run <strong>"Open BAFO Round"</strong>. You see the BAFO history read-only on the award; you never run rounds. <strong>[Current]</strong></li>
+<li><strong>No Award:</strong> if the whole exercise should end without award, that is the Head of Procurement's <strong>"No Award"</strong> action (mandatory reason, guardian-flagged); the buyer may later <strong>"Re-Award"</strong> from a no-award or cancelled state. <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong> (authority keys)</li>
+<li><strong>Cancel:</strong> award cancellation is an administrator action with a mandatory reason (<strong>"Cancel (Admin, reason mandatory)"</strong>), guardian-flagged. <strong>[Current]</strong></li>
+<li><strong>Requester/BU acceptance of the recommendation:</strong> the shipped chain is buyer Recommend → chair Endorse → your DoA decision. A separate requester/Business-Unit "acceptance" step of the recommendation does not exist in the current system. <strong>[Not evidenced]</strong></li>
+</ul>
+<h3 id="f4-decide-a-subcontracting-request-committees">F.4 Decide a subcontracting request (committees)</h3>
+<ol>
+<li><strong>Trigger:</strong> a subcontracting request reaches <code>pending_approval</code> with <code>required_authority</code> = your committee. For an over-50% request, a high-severity exception-register entry was logged at submission. <strong>[Current]</strong></li>
+<li><strong>Where to open:</strong> <strong>Contracts → "Subcontracting"</strong>; open the request.</li>
+<li><strong>What to review:</strong> primary vendor, subcontractor, scope description, <strong>requested %</strong> and <strong>cumulative %</strong> (both frozen at submission — the cumulative figure is the anti-evasion number across all approved subcontracts on the same governing contract); second-tier subcontracting is prohibited and was asserted at submission; the subcontractor passed the eligibility check. <strong>[Current]</strong></li>
+<li><strong>Control checks:</strong> the <strong>"Approve"</strong> button verifies server-side that you are in the resolved authority group; a Procurement Committee member cannot approve an over-50% request (APR-001 names the required authority). <strong>[Current]</strong></li>
+<li><strong>Action:</strong> <strong>"Approve"</strong> (optionally with conditions — unsatisfied conditions surface as blocking work items downstream) or <strong>"Reject"</strong> with a reason.</li>
+<li><strong>System result + audit:</strong> state <code>approved</code>/<code>rejected</code>; decided-by, decided-at and reason stamped; <code>SUB-APPROVE</code>/<code>SUB-REJECT</code> audit. Downstream, the PO readiness checklist carries a SUBCONTRACT row that fails until the required approval exists. <strong>[Current]</strong></li>
+<li><strong>Next owner:</strong> the buyer (award/PO continues) or Legal (contract consequences).</li>
+<li><strong>Correction path:</strong> <strong>"Revoke"</strong> an approved request if the arrangement is misused; actual-use status (<code>used / not_used / discrepancy</code>) tracks reality after the fact.</li>
+<li><strong>Done when</strong> the request shows <code>approved</code> or <code>rejected</code> with your identity stamped.</li>
+</ol>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<h3 id="g1-approve-refuse-an-award">G.1 Approve / refuse an award</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lowest compliant bid recommended, evaluation locked, committee approved, budget valid</td>
+<td>Approve</td>
+<td>All controls green</td>
+</tr>
+<tr>
+<td>Non-lowest recommendation with a documented justification you find adequate</td>
+<td>Approve</td>
+<td>The reasoned-override path is legitimate; it is guardian-visible (NTF-132) by design</td>
+</tr>
+<tr>
+<td>Non-lowest justification thin or missing context</td>
+<td>Refuse with reason</td>
+<td>Send it back — do not approve and annotate</td>
+</tr>
+<tr>
+<td>Committee verdict was <code>rejected</code></td>
+<td>You will not see it</td>
+<td>Recommend is blocked server-side on a rejected verdict <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Subcontracting over 50% without an approved exception</td>
+<td>You will not see it</td>
+<td>Submit-for-approval is blocked (THR-001) <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>You were the buyer on the case</td>
+<td>Do not decide</td>
+<td>SOD-05 blocks; escalate to the Head of Procurement</td>
+</tr>
+<tr>
+<td>No award should be made at all (market failure, cancelled need)</td>
+<td>Route to the Head of Procurement</td>
+<td><strong>"No Award"</strong> is a Head-of-Procurement action (guardian-flagged), not yours <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="g2-recommend-vs-override-what-override-means-here">G.2 Recommend vs override (what "override" means here)</h3>
+<p>There is <strong>no dedicated award-override wizard</strong>. Overriding the system-proposed lowest-compliant basis is done upstream by the buyer via <strong>"Propose Basis"</strong> plus the mandatory non-lowest justification, and it is surfaced to you and the Guardian as an exception. Your lever is Approve/Refuse. <strong>[Current]</strong></p>
+<h3 id="g3-subcontracting-bands-current-threshold-values-configuration-dependent-seeded-3050">G.3 Subcontracting bands <strong>[Current]</strong> (threshold values <strong>[Configuration-dependent]</strong>, seeded 30/50)</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Cumulative subcontracting share</th>
+<th>Deciding authority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>≤ 30%</td>
+<td>Head of Procurement</td>
+</tr>
+<tr>
+<td>&gt; 30% and ≤ 50%</td>
+<td><strong>Procurement Committee</strong></td>
+</tr>
+<tr>
+<td>&gt; 50%</td>
+<td><strong>Executive Procurement Committee</strong> (policy exception; exception-register entry logged)</td>
+</tr>
+<tr>
+<td>Any second-tier subcontracting</td>
+<td>Prohibited outright — blocked at submission</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p>All examples are fictional.</p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> the Marketing BU (corporate context) requests media-production services; the sourcing case resolved the <strong>RFQ</strong> route; three quotes came in; the buyer proposed the lowest compliant bidder, "Vendor Alfa", and the chair endorsed. <strong>Starting state:</strong> PR in <code>evaluation</code>, award <code>endorsed</code>.</p>
+<p><strong>Your actions (Award Approver):</strong>
+1. The buyer clicks <strong>"Submit for DoA Approval"</strong>; the PR enters <code>awarded</code>; the matrix resolves you (corporate context, mid value band). You receive NTF-102 and see the item under "Waiting for My Approval".
+2. Open the PR, then the award in the <strong>Award Center (ZAWD01)</strong>. Confirm: lowest compliant basis, evaluation locked, committee closed <code>approved</code>, budget check green.
+3. Click <strong>"Claim Approval"</strong> then <strong>"Approve"</strong>.</p>
+<p><strong>Route + why:</strong> RFQ — value band within the RFQ band of the published sourcing configuration. <strong>[Configuration-dependent]</strong></p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buyer</td>
+<td>Recommend (basis: lowest compliant)</td>
+<td>Committee Chair</td>
+<td>award <code>recommended</code></td>
+</tr>
+<tr>
+<td>Chair</td>
+<td>Endorse</td>
+<td>Buyer</td>
+<td>award <code>endorsed</code></td>
+</tr>
+<tr>
+<td>Buyer</td>
+<td>Submit for DoA Approval</td>
+<td><strong>Award Approver</strong></td>
+<td>PR <code>awarded</code></td>
+</tr>
+<tr>
+<td><strong>Award Approver</strong></td>
+<td>Approve → <code>AWD-APPROVED</code> audit</td>
+<td>Legal / Contract Manager</td>
+<td>award <code>approved</code> (immutable), PR <code>contracted</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> on first review you notice the basis text is empty of delivery terms; you <strong>"Refuse and Return"</strong> with the reason "state delivery terms in the basis of award". The buyer amends and resubmits; you approve the second request.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> you were not the buyer and not the requester, so no SoD rule fires; you never needed (or had) access to sealed envelope content — you judge the recommendation, not raw bids.</p>
+</blockquote>
+<p><strong>Final result:</strong> award approved; requester and buyer notified (NTF-107). <strong>Common mistake + recovery:</strong> approving "in principle" by replying to the notification email — nothing moves until the in-system <strong>Approve</strong> is clicked; if you did reply by email, go back and decide in-system; never ask an admin to write the state.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> SoundStorm (event context). Site cleaning is covered by an active framework (MSA) with "CleanCo 966"; the PR is executed as a <strong>framework call-off</strong>. CleanCo declares it will subcontract night-shift crews to "NightWorks Ltd" for 35% of the governing contract value.</p>
+<p><strong>Starting state:</strong> call-off confirmed; subcontracting request submitted → <code>pending_approval</code>, <code>required_authority = Procurement Committee</code> (cumulative 35% sits in the 30–50% band).</p>
+<p><strong>Why the Award Approver is quiet here:</strong> a valid call-off <strong>skips competition, evaluation and the award recommendation</strong> — there is no <code>beast.award</code> record to approve. It never skips business approval, budget, DoA at the approval stages, contract coverage or PO authority. <strong>[Current]</strong> Your involvement in this example is as a <strong>Procurement Committee member</strong>.</p>
+<p><strong>Your actions (Procurement Committee):</strong>
+1. Open <strong>Contracts → "Subcontracting"</strong>; open the request for CleanCo/NightWorks.
+2. Review: requested 35%, cumulative 35% (no prior approved subcontracts on this contract), no second tier, NightWorks passes eligibility.
+3. Click <strong>"Approve"</strong>, recording the condition "NightWorks crews badge through MDLBEAST HSE induction".
+4. The condition surfaces as a blocking work item downstream; the PO readiness SUBCONTRACT row goes green once the approval exists.</p>
+<p><strong>BU/event context:</strong> the event context drove the operational addendum and event dimensions on the PR — none of which changes the subcontracting bands.</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vendor / Buyer</td>
+<td>Subcontract declaration + request Submit (cumulative 35% frozen)</td>
+<td><strong>Procurement Committee</strong></td>
+<td>request <code>pending_approval</code></td>
+</tr>
+<tr>
+<td><strong>Procurement Committee</strong></td>
+<td>Approve with condition, <code>SUB-APPROVE</code> audit</td>
+<td>Buyer / PO Issuer</td>
+<td>request <code>approved</code></td>
+</tr>
+<tr>
+<td>Buyer</td>
+<td>PO readiness re-run — SUBCONTRACT row passes</td>
+<td>PO Issuer</td>
+<td>PO control <code>ready</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> had CleanCo later added a second subcontractor taking the cumulative share to 55%, the new request would freeze at 55% and route to the <strong>Executive Procurement Committee</strong> with a high-severity exception-register entry — the Procurement Committee could not approve it (APR-001).</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> committee members hold no special data access — remember the group grants only subcontract-request write; if you can see wider procurement data it is because of your <em>other</em> BEAST role.</p>
+</blockquote>
+<p><strong>Final result:</strong> call-off PO proceeds with an approved, conditioned 35% subcontract. <strong>Common mistake + recovery:</strong> a committee member with only the committee group reports "I can't see anything in BEAST" — correct: the group implies no baseline access; ask the administrator to grant the appropriate operational role via a role assignment, not to share another user's session.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> a corporate RFQ for staging structures is re-assessed at SAR-multi-million scale and escalates to a formal <strong>tender</strong> with sealed envelopes, a technical and a commercial evaluation committee, and three bidders. The technical floor eliminates one bidder (below 70). After the dual-control commercial opening and ranking, the buyer recommends <strong>the second-lowest</strong> bidder on delivery-risk grounds, with a documented non-lowest justification; the chair endorses. One awarded line carries a declared 52% subcontracting share.</p>
+<p><strong>Starting state:</strong> evaluation <code>locked</code>, committee <code>closed</code> (approved), award <code>endorsed</code> — but <strong>"Submit for DoA Approval" is blocked</strong> (THR-001): 52% exceeds the 50% limit and no Executive Procurement Committee exception exists.</p>
+<p><strong>Actions:</strong>
+1. <strong>Executive Procurement Committee:</strong> the subcontracting request (cumulative 52%, <code>required_authority = Executive Procurement Committee</code>, exception-register entry logged) is opened from <strong>Contracts → "Subcontracting"</strong> and <strong>approved</strong> with a documented reason. <code>SUB-APPROVE</code> audit written.
+2. <strong>Buyer:</strong> re-clicks <strong>"Submit for DoA Approval"</strong> — the gate now passes; the PR enters <code>awarded</code>.
+3. <strong>Award Approver:</strong> reviews the award: non-lowest justification present (NTF-132 exception fired to the Guardian), evaluation math (70 floor, 60/40 weighting) satisfied, budget valid, subcontract exception approved. Clicks <strong>"Approve"</strong>.
+4. Award locks <code>approved</code>; PR advances to <code>contracted</code>.</p>
+<p><strong>Route + why:</strong> tender — top value band of the published sourcing configuration; sealed-envelope and committee controls follow the route's policy floor. <strong>[Configuration-dependent]</strong> (bands) / <strong>[Current]</strong> (controls)</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buyer</td>
+<td>Submit for DoA blocked (THR-001, 52% subcontract)</td>
+<td><strong>Executive Procurement Committee</strong></td>
+<td>subcontract request <code>pending_approval</code></td>
+</tr>
+<tr>
+<td><strong>Exec. Procurement Committee</strong></td>
+<td>Approve exception, reason recorded</td>
+<td>Buyer</td>
+<td>request <code>approved</code></td>
+</tr>
+<tr>
+<td>Buyer</td>
+<td>Submit for DoA Approval</td>
+<td><strong>Award Approver</strong></td>
+<td>PR <code>awarded</code></td>
+</tr>
+<tr>
+<td><strong>Award Approver</strong></td>
+<td>Approve (non-lowest justification reviewed)</td>
+<td>Legal / Contract Manager</td>
+<td>award <code>approved</code>, PR <code>contracted</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> the Award Approver initially refuses — the delivery-risk justification cites no evidence. The buyer attaches the risk assessment document and resubmits; approval follows.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> the eliminated bidder's commercial envelope stays sealed forever; the Award Approver judges outputs, never raw sealed content. SOD-05 was checked on the approval; the assigned buyer could not have been the approver.</p>
+</blockquote>
+<p><strong>Final result:</strong> a reasoned non-lowest award, doubly evidenced (justification + guardian exception + EPC subcontract exception). <strong>Common mistake + recovery:</strong> treating the EPC approval as also being the award approval — they are two separate decisions on two records; if the award was approved but the subcontract exception was skipped, the PO readiness SUBCONTRACT row will still block; obtain the exception, never override readiness.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PR stuck entering <code>awarded</code> with <strong>APR-001</strong></td>
+<td>No active approval-matrix row for the award stage/band (all template rows ship inactive)</td>
+<td>Administrator/HoP activates the correct matrix rows</td>
+<td><a href="25_system_administrator.html">System Administrator</a> / <a href="06_head_of_procurement.html">Head of Procurement</a></td>
+<td>Do not hand-write the PR state</td>
+</tr>
+<tr>
+<td><strong>"Submit for DoA Approval"</strong> blocked with <strong>THR-001</strong> naming subcontracting</td>
+<td>Declared subcontracting &gt; 50% without an approved EPC exception</td>
+<td>Obtain the Executive Procurement Committee exception, then resubmit</td>
+<td>Buyer → Exec. Procurement Committee</td>
+<td>Do not reduce the declared % to dodge the gate — declarations are frozen and audited</td>
+</tr>
+<tr>
+<td>Your <strong>Approve</strong> click errors with an SoD message (<code>SEC-SOD-HIT</code> audit)</td>
+<td>You are the assigned buyer (SOD-05) or the requester (SOD-REQ-APPROVE)</td>
+<td>Let another resolved approver decide, or escalate to the Head of Procurement (SOD-05 exception authority)</td>
+<td>Award Approver / HoP</td>
+<td>Never deactivate the SoD rule to pass one decision</td>
+</tr>
+<tr>
+<td>Approval request never reached you though you hold the group</td>
+<td>Matrix resolves specific rows/pools, not the group at large; or a standing delegate substituted you</td>
+<td>Check with the HoP who the matrix resolved; review "Standing DoA Delegates"</td>
+<td>HoP / Admin</td>
+<td>Do not decide from another user's session</td>
+</tr>
+<tr>
+<td>Committee member sees no BEAST menus at all</td>
+<td>Committee groups imply no baseline access</td>
+<td>Grant an operational role via role assignment (audited)</td>
+<td>System Administrator</td>
+<td>No shared logins</td>
+</tr>
+<tr>
+<td>Award needs changing after approval</td>
+<td>Approved awards are immutable</td>
+<td>Head of Procurement <strong>"No Award"</strong> (guardian-flagged) then buyer <strong>"Re-Award"</strong>; or PO-stage change control</td>
+<td>HoP / Buyer</td>
+<td>Never edit an approved award</td>
+</tr>
+<tr>
+<td>Cannot decide in time (leave, travel)</td>
+<td>—</td>
+<td><strong>"Delegate this decision"</strong> wizard, or a standing DoA delegate arranged via HoP</td>
+<td>You / HoP</td>
+<td>No email approvals</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<h3 id="start-of-task-checklist">Start-of-task checklist</h3>
+<ul>
+<li>Open the item from "Waiting for My Approval" / "My Role Workspace" — not from a forwarded email.</li>
+<li>Confirm which record you are deciding: an <strong>award approval</strong> (PR + award) or a <strong>subcontracting request</strong>.</li>
+<li>Check you are not the requester or the assigned buyer on this case.</li>
+</ul>
+<h3 id="before-approve-checklist-award">Before-approve checklist (award)</h3>
+<ul>
+<li>Evaluation <code>locked</code>; committee <code>closed</code>; verdict not rejected.</li>
+<li>Basis of award reads coherently; non-lowest choice has a real justification (NTF-132 fired).</li>
+<li>Budget validation green; allocations 100%.</li>
+<li>Subcontracting within policy or exception approved.</li>
+<li>Refusals carry an actionable reason.</li>
+</ul>
+<h3 id="before-approve-checklist-subcontracting">Before-approve checklist (subcontracting)</h3>
+<ul>
+<li>Cumulative % (not just this request's %) sits in my committee's band.</li>
+<li>No second-tier subcontracting; subcontractor eligible.</li>
+<li>Conditions, if any, written into the request.</li>
+</ul>
+<h3 id="handoff-checklist">Handoff checklist</h3>
+<ul>
+<li>After approval: PR shows <code>contracted</code>; Legal has the file.</li>
+<li>After refusal: return reason visible on the PR timeline; buyer notified.</li>
+</ul>
+<h3 id="confidentiality-sod-checklist">Confidentiality / SoD checklist</h3>
+<ul>
+<li>I never requested sealed envelope content.</li>
+<li>I did not approve anything I prepared, bought for, or requested.</li>
+<li>My decision (and any delegation) is recorded in-system under my own login.</li>
+</ul>
+<h3 id="status-glossary-role-relevant-subset">Status glossary (role-relevant subset)</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Object</th>
+<th>State</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Award</td>
+<td><code>draft</code></td>
+<td>Basis being proposed by the buyer; editable</td>
+</tr>
+<tr>
+<td>Award</td>
+<td><code>recommended</code></td>
+<td>Buyer's recommendation stands; awaiting chair endorsement</td>
+</tr>
+<tr>
+<td>Award</td>
+<td><code>endorsed</code></td>
+<td>Chair endorsed; ready to submit for DoA approval</td>
+</tr>
+<tr>
+<td>Award</td>
+<td><code>approved</code></td>
+<td>Your approval locked it — <strong>immutable</strong> from here</td>
+</tr>
+<tr>
+<td>Award</td>
+<td><code>no_award</code></td>
+<td>Head of Procurement ended the exercise without award (guardian-flagged)</td>
+</tr>
+<tr>
+<td>Award</td>
+<td><code>cancelled</code></td>
+<td>Administrator cancellation with mandatory reason (guardian-flagged)</td>
+</tr>
+<tr>
+<td>PR (your span)</td>
+<td><code>evaluation -&gt; awarded -&gt; contracted</code></td>
+<td>Plus <code>returned/rejected/cancelled</code> loops</td>
+</tr>
+<tr>
+<td>Subcontract request</td>
+<td><code>draft, pending_approval, approved, rejected</code></td>
+<td>Plus revoke / breach review after approval</td>
+</tr>
+<tr>
+<td>Evaluation</td>
+<td><code>not_started, in_progress, moderation, completed, locked</code></td>
+<td>Must be <code>locked</code> before a recommendation reaches you</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="escalation-contacts-by-role">Escalation contacts (by role)</h3>
+<ul>
+<li>Matrix/authority configuration → <a href="06_head_of_procurement.html">Head of Procurement</a> or <a href="25_system_administrator.html">System Administrator</a></li>
+<li>SoD conflicts on an award → <a href="06_head_of_procurement.html">Head of Procurement</a> (SOD-05 exception authority)</li>
+<li>Suspicious pattern / exception review → <a href="23_guardian_compliance.html">Guardian</a></li>
+<li>Contract consequences of an award → <a href="17_legal_contract_manager.html">Legal / Contract Manager</a></li>
+</ul>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Award Approver & Procurement Committees · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

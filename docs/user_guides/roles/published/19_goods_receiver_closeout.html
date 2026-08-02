@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goods Receiver & Closeout — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Goods Receiver & Closeout</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role name:</strong> Goods Receiver &amp; Closeout — one guide covering <strong>two system groups</strong>:</li>
+<li><code>beast_proc_core.group_role_goods_receiver</code> — display name <strong>Goods Receiver / Service Entry Owner</strong>. Records and certifies what was actually delivered (goods receipts and service entries) and raises non-conformances. <strong>[Current]</strong></li>
+<li><code>beast_proc_core.group_role_closeout_approver</code> — display name <strong>Closeout Approver</strong>. The <strong>sole role that closes a procurement file</strong> (final closure of the delivery-and-payment cycle). <strong>[Current]</strong></li>
+<li><strong>Why two groups, one guide:</strong> receiving and closeout are the same end-of-lifecycle workstream — receipts feed the closure checklist — but the authority is deliberately split. Many people receive; only a Closeout Approver closes. In smaller teams one person may hold both groups, but the <em>closure decision</em> always requires the Closeout Approver group (or a configured replacement — see Section C). If you only receive goods, read Sections A–I and skip the closure steps; if you only approve closures, focus on stages <code>delivered → closed</code> and Section F steps 4–5.</li>
+</ul>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>Goods Receiver / Service Entry Owner</th>
+<th>Closeout Approver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Records receipts / service entries</td>
+<td>Yes (create + write)</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Certifies receipts</td>
+<td>Yes — never one they submitted</td>
+<td>No (Buyers may also certify)</td>
+</tr>
+<tr>
+<td>Raises / progresses NCRs</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Evaluates the closure checklist</td>
+<td>Can view</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><strong>Close Procurement File</strong></td>
+<td>Never</td>
+<td><strong>Sole authority</strong> (configured key <code>closure.approve</code>)</td>
+</tr>
+<tr>
+<td>Shared menu</td>
+<td><strong>Delivery &amp; Closure</strong> (both groups see it)</td>
+<td></td>
+</tr>
+<tr>
+<td>- <strong>Audience:</strong> warehouse/site staff, event operations staff who confirm services were performed, project owners certifying delivery, and the procurement/finance staff entrusted with final file closure.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>- <strong>Current-state as of 2026-08-02.</strong> Behavior is described as implemented on the <code>additional-changes</code> branch. Planned or configurable behavior is tagged.</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>- <strong>Related roles:</strong> <a href="04_procurement_buyer.html">Procurement Buyer</a> (can also certify receipts and sees delivery menus), <a href="18_po_issuer.html">PO Issuer</a> (upstream), <a href="20_vendor_performance_owner.html">Vendor Performance Owner</a> (closure scorecard, non-conformance outcomes), <a href="02_business_approver_department_head.html">Business Approver</a> and the Requester (PO completion confirmation).</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform. It carries every business need through <strong>one controlled record</strong> — a Purchase Request (PR) — from the moment someone asks for something until the file is finally closed. Nothing important happens by e-mail or memory: routing, approvals, funding, competition, contracts, orders, deliveries and closure are all steps on the same record, each with an owner, an audit trail, and rules the system enforces on the server (not just in the screens you happen to see).</p>
+<p>The journey is configuration-driven. A <strong>workflow engine</strong> moves the PR through stages; an <strong>approval matrix</strong> decides who must approve at each approval stage and value band; <strong>Delegation of Authority (DoA)</strong> is resolved at approval time, not hard-coded to names; <strong>segregation of duties (SoD)</strong> rules stop the same person from playing two conflicting parts (for this guide, the person who <em>records</em> a receipt cannot be the person who <em>certifies</em> it); tasks and notifications tell each owner when work has arrived; and documents and an append-only audit trail preserve the evidence.</p>
+<p>Along the way the one need takes different shapes: the PR (the requester's record) spawns a <strong>sourcing case</strong> (how procurement will buy), possibly a <strong>tender</strong> (the competition), an <strong>evaluation</strong> and <strong>award</strong> (who wins), a <strong>contract</strong> (if required), a <strong>purchase order (PO)</strong> (the commitment to the vendor), then <strong>receipts</strong> (what actually arrived or was performed) and finally a <strong>procurement closure</strong> (the audited end of the file). A PR belongs either to the corporate world of a Business Unit (BU) or to an <strong>event</strong> (a festival such as SoundStorm); event PRs carry event financial dimensions and event-specific controls.</p>
+<p>The canonical corporate lifecycle is:</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>(with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> loops; direct and framework routes pass through the middle stages without tender activity, and event PRs may run a shorter configured workflow <strong>[Configuration-dependent]</strong>).</p>
+<p><strong>Your part of the map is the end of it.</strong> Everything before <code>po_issued</code> was about promising money to a vendor; your work is about <em>proving what MDLBEAST actually got</em>. Receipts you record are the factual basis for vendor payment, for non-conformance action against the vendor, and for releasing any leftover budget when the file closes. Acting in-system matters here more than anywhere: a delivery confirmed in a corridor conversation cannot be certified, cannot block payment when it should, and cannot close a file.</p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<p><strong>Mission.</strong>
+- <em>Goods Receiver:</em> record truthfully what was delivered or performed against each PO, certify receipts under dual control, and raise a non-conformance report (NCR) whenever delivery does not conform.
+- <em>Closeout Approver:</em> verify the closure checklist is genuinely satisfied and perform the single, audited act of closing the procurement file.</p>
+<p><strong>Authority / decision rights.</strong>
+- Record receipts and per-line accepted/rejected quantities; the receipt outcome (<code>accepted</code>, <code>partial</code>, <code>rejected</code>, <code>conditional</code>) is computed from your line entries. <strong>[Current]</strong>
+- Certify a receipt — but <strong>never one you submitted yourself</strong> (server-enforced SoD, code <code>SOD-REC</code>, via <code>assert_different_user</code>). A Buyer may also certify. <strong>[Current]</strong>
+- Raise, progress and close NCRs (closing needs evidence attached). <strong>[Current]</strong>
+- Closeout Approver only: execute <strong>Close Procurement File</strong> on a ready closure. Server-side this action resolves the configured authority key <code>closure.approve</code>, whose shipped default is the Closeout Approver group; system administrators always pass. <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong> (a site can re-point the authority key).</p>
+<p><strong>Required inputs:</strong> the issued PO (and its delivery plan/milestones where used), the physical delivery or performed service, inspection evidence where inspection is flagged, vendor delivery documents, and — for closure — the state of NCRs, the closure scorecard, invoices and open tasks.</p>
+<p><strong>Outputs / evidence:</strong> receipt records (sequence <code>GRN/…</code>), service completion certificates (generated on certifying service receipts), asset references on CAPEX lines, NCR records (sequence <code>NCR/…</code>) with evidence, and the frozen <strong>Closure Pack</strong> document generated at closure. Every action writes audit events (e.g. <code>REC-CERTIFIED</code>). <strong>[Current]</strong></p>
+<p><strong>Visibility.</strong> Menu <strong>Delivery &amp; Closure</strong> and its children are visible to Goods Receiver, Closeout Approver, Buyer, Head of Procurement, Guardian and admin. Server access: Goods Receivers can create/write receipts and receipt lines and create NCRs, and update delivery plans/milestones; Closeout Approvers hold write access on the procurement closure record. <strong>[Current]</strong></p>
+<p><strong>Restricted info:</strong> you have no role-specific access to sealed tender content, evaluation scores, budget workspaces or configuration registries; menu visibility elsewhere is not authorization — server rules govern. <strong>[Current]</strong></p>
+<p><strong>Never do:</strong>
+- Never certify your own receipt, or ask someone to "just click certify" without checking — the block is deliberate.
+- Never record quantities you did not verify; corrections are made by a <strong>new</strong> receipt, not by editing (receipts are append-only once submitted). <strong>[Current]</strong>
+- Never close an NCR without the evidence document — the system refuses. <strong>[Current]</strong>
+- Never bypass a blocked closure by editing states or via admin access; fix the blocking item.
+- Never accept over-delivery into the record: a line's received quantity cannot exceed ordered minus previously accepted. <strong>[Current]</strong></p>
+<p><strong>SoD boundaries:</strong> receiver ≠ certifier (<code>SOD-REC</code>); closure is reserved to the Closeout Approver authority; the <em>business</em> confirmation that a PO is complete belongs to the requester (business owner) or a Business Approver — not to you (button <strong>Confirm Completion</strong> on the PO control). <strong>[Current]</strong></p>
+<p><strong>Handoffs.</strong> Upstream: <a href="18_po_issuer.html">PO Issuer</a> issues the PO; the vendor delivers and acknowledges via the portal. Downstream: <a href="20_vendor_performance_owner.html">Vendor Performance Owner</a> (closure scorecard, serious-NCR scorecards), Finance (certified receipts underpin invoicing; closure releases remaining budget reservations), and the PR itself (closure advances the PR from <code>delivered</code> to <code>closed</code>).</p>
+<p><strong>Delegation/backup:</strong> there is no receiver- or closeout-specific delegation record. Backup is arranged by granting the group through governed role assignments (<code>beast.role.assignment</code>, effective-dated and audited). <strong>[Current]</strong> Standing DoA delegates apply to approval-matrix approvals, not to these role-gated buttons.</p>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<p>How work reaches you:</p>
+<ol>
+<li><strong>My Role Workspace</strong> (top-level menu) — stage tasks and role tasks appear here with <strong>Claim</strong> / <strong>Complete</strong> buttons; a fallback Odoo activity (to-do) is also created. <strong>[Current]</strong></li>
+<li><strong>My Notifications</strong> — in-app notification feed (e.g. NTF-113 "Receipt certified — delivery progress" informs progress; critical NCRs raise NTF-133 to the Head of Procurement). <strong>[Current]</strong></li>
+<li>Menu <strong>Delivery &amp; Closure</strong>:
+   - <strong>Delivery Tracking (ZDEL01)</strong> — delivery plans and milestones.
+   - <strong>Goods Receipt (ZGRN01)</strong> — receipt records; create new receipts here.
+   - <strong>Service Completion (ZSCC01)</strong> — service-entry receipts and completion certificates.
+   - <strong>Non-Conformance</strong> — NCR register.
+   - <strong>Procurement Closure</strong> — closure records (Closeout Approver's queue).</li>
+<li>From the PO: <strong>Purchase Orders (BEAST) → PO Readiness &amp; Issuance (ZPO01)</strong> shows the PO control an issued order belongs to (visible to PO roles/buyers; receivers normally start from Delivery &amp; Closure). <strong>[Current]</strong></li>
+</ol>
+<p><strong>Finding a record:</strong> receipts are numbered <code>GRN/…</code>, NCRs <code>NCR/…</code>; filter lists by PO, vendor or state. Closures are one-per-PO-control — search by the PO reference.</p>
+<p><strong>What lands in my queue, and when:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Arrives</th>
+<th>Because</th>
+<th>Where I see it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stage task "delivered"</td>
+<td>The PR entered the <code>delivered</code> stage (owner group: Goods Receiver) <strong>[Current]</strong></td>
+<td>My Role Workspace</td>
+</tr>
+<tr>
+<td>Pending receipt to certify</td>
+<td>A colleague submitted a receipt</td>
+<td>Goods Receipt / Service Completion lists (filter uncertified)</td>
+</tr>
+<tr>
+<td>NCR movement</td>
+<td>Vendor responded / reinspection due</td>
+<td>Non-Conformance list</td>
+</tr>
+<tr>
+<td>Closure to evaluate</td>
+<td>Deliveries complete, completion confirmed</td>
+<td>Procurement Closure (Closeout Approver)</td>
+</tr>
+<tr>
+<td>Progress notifications</td>
+<td>e.g. NTF-113 "Receipt certified — delivery progress"</td>
+<td>My Notifications</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not yet live:</strong> there is no dedicated "receiving workspace" in the Command Center; the <strong>Procurement Cases</strong> and <strong>Suppliers &amp; Contracts</strong> tiles open existing list views, and the full five-workspace redesign is a design target only. <strong>[Planned]</strong></p>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>po_issued</code></td>
+<td>PO issued to vendor; delivery plan may be activated (by Buyer)</td>
+<td>Observe: know what is coming, when, and against which milestones</td>
+<td>PO lines, delivery dates, inspection flags</td>
+<td>—</td>
+<td>Vendor (deliver), me (receive)</td>
+<td>PO exceptions (vendor clarify/reject) go to the Buyer</td>
+<td>Vendor-exception follow-up opens a 16-hour Buyer task <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td><code>delivered</code> (stage owner: Goods Receiver)</td>
+<td>Goods arrive / services performed</td>
+<td>Record receipt (<strong>Submit Receipt</strong>); hand to a <em>different</em> user to <strong>Certify</strong>; raise NCR on any non-conformance</td>
+<td>Per line: accepted + rejected = received; rejection reasons; qty ≤ ordered − previously accepted; inspection evidence if flagged; asset ref on CAPEX lines</td>
+<td>Receipt <code>GRN/…</code>; <code>REC-CERTIFIED</code> audit; service completion certificate; NCR if needed</td>
+<td>Vendor Performance Owner (scorecards), Finance (invoicing), Closeout Approver</td>
+<td>Rejected lines → NCR loop with vendor; corrections = new receipt</td>
+<td>No seeded SLA on this stage <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td>NCR loop (within <code>delivered</code>)</td>
+<td>Delivery variance / defect / failed service</td>
+<td>Progress NCR: <strong>Record Vendor Response</strong> → <strong>Start Correction</strong> → <strong>Ready for Reinspection</strong> → <strong>Accept</strong>/<strong>Reject</strong>/<strong>Escalate</strong> → <strong>Close</strong></td>
+<td>Evidence document before close; severity set honestly</td>
+<td>NCR record; serious-NCR scorecard auto-spawned on closing major/critical NCRs</td>
+<td>Vendor Performance Owner / Head of Procurement (escalations)</td>
+<td><strong>Escalate</strong> for unresolved issues (critical NCR notifies Head of Procurement, NTF-133)</td>
+<td>Escalation is manual via <strong>Escalate</strong> <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>PO completion confirmation</td>
+<td>All deliveries done</td>
+<td><em>Not mine</em>: the requester (business owner) or a Business Approver clicks <strong>Confirm Completion</strong> on the PO control</td>
+<td>—</td>
+<td>Completion confirmation on PO control</td>
+<td>Closeout Approver</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>delivered → closed</code> (Closeout Approver)</td>
+<td>Closure record ready</td>
+<td><strong>Evaluate</strong> the checklist; when <code>ready</code>, <strong>Close Procurement File</strong></td>
+<td>Deliveries complete; no open NCR; approved closure scorecard; invoice rule satisfied; contract obligations done; no open tasks; no open PO changes</td>
+<td>Frozen Closure Pack document; PO control closed; remaining budget reservations released; PR advances to <code>closed</code></td>
+<td>File closed (Auditor may review)</td>
+<td>Closure stays <code>blocked</code> until every checklist item passes</td>
+<td>No seeded SLA <strong>[Configuration-dependent]</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Not applicable to this role:</strong> all stages from <code>draft</code> through <code>contracted</code> — you neither act nor approve there. You may be consulted informally on delivery dates during sourcing, but the system gives you no action.</p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f0-before-anything-arrives-read-the-delivery-plan">F0. Before anything arrives — read the delivery plan</h3>
+<ol>
+<li><strong>Trigger:</strong> a PO relevant to your site/scope is issued (you may receive a notification or hear from the Buyer).</li>
+<li><strong>Where:</strong> <strong>Delivery &amp; Closure → Delivery Tracking (ZDEL01)</strong>. A delivery plan (one per PO control, activated by the Buyer with <strong>Activate Plan</strong>) lists milestones; milestone states mirror receipt states. <strong>[Current]</strong></li>
+<li><strong>Review:</strong> what is due, when, at which location; which lines are flagged for inspection; which lines are CAPEX (they will need asset references at certification).</li>
+<li><strong>If no plan exists:</strong> receipts can still be recorded directly against the PO; plans are a Buyer tool, not a precondition. <strong>[Current]</strong></li>
+<li><strong>Done when</strong> you know, per expected delivery, what "conforming" will look like.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> decide <em>before</em> the truck arrives who will submit and who will certify. The system will refuse a certify by the submitter (<code>SOD-REC</code>), and discovering that at 18:00 with a vendor waiting is avoidable.</p>
+</blockquote>
+<h3 id="f1-record-a-receipt-goods-or-service">F1. Record a receipt (goods or service)</h3>
+<ol>
+<li><strong>Trigger:</strong> goods arrive at site/warehouse, or a service milestone is performed. A delivery plan milestone (if the Buyer activated a plan) tells you what is expected.</li>
+<li><strong>Where:</strong> <strong>Delivery &amp; Closure → Goods Receipt (ZGRN01)</strong> (or <strong>Service Completion (ZSCC01)</strong> for services); create a receipt against the PO, or open the pending receipt if one exists.</li>
+<li><strong>Review:</strong> PO lines and quantities ordered; what was previously accepted; the vendor's delivery note; whether any line is flagged for inspection; whether lines are CAPEX.</li>
+<li><strong>Control checks the system enforces:</strong>
+   - A receipt is submitted only from <code>pending</code>; once submitted it is append-only — corrections mean a <strong>new</strong> receipt. <strong>[Current]</strong>
+   - Per line, accepted + rejected must equal received; every rejected quantity needs a reason. <strong>[Current]</strong>
+   - Received quantity cannot exceed ordered minus previously accepted (over-receipt blocked). <strong>[Current]</strong></li>
+<li><strong>Action:</strong> enter per-line received/accepted/rejected quantities and reasons, attach delivery documents, then press <strong>Submit Receipt</strong>.</li>
+<li><strong>System result:</strong> the receipt outcome is computed — <code>accepted</code>, <code>partial</code>, <code>rejected</code> or <code>conditional</code> — and the receipt awaits certification; the action is audited.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> the receipt is the payment-side truth. Rejected quantities recorded here are what later justify withholding payment and pursuing the vendor; quantities you wave through cannot be un-accepted later except by the NCR route.
+7. <strong>Next owner:</strong> a <em>different</em> user certifies (F2). If anything was rejected, raise an NCR (F3).
+8. <strong>Correction/refusal:</strong> wrong figures after submission → record a correcting receipt; do not attempt to edit. If the vendor disputes quantities, keep the record factual and handle the dispute through the NCR/Buyer channel.
+9. <strong>Done when</strong> the receipt is submitted with a computed outcome and all rejections carry reasons.</p>
+</blockquote>
+<h3 id="f2-certify-a-receipt-dual-control">F2. Certify a receipt (dual control)</h3>
+<ol>
+<li><strong>Trigger:</strong> a submitted receipt awaits certification.</li>
+<li><strong>Where:</strong> the receipt form (ZGRN01/ZSCC01).</li>
+<li><strong>Review:</strong> line quantities vs physical reality; inspection evidence where the line is flagged (mandatory); CAPEX lines carry an asset reference (mandatory); service receipts describe what was actually performed.</li>
+<li><strong>Control checks:</strong> the certifier must hold the configured <code>receipt.certify</code> authority (shipped default: Goods Receiver or Buyer) <strong>and must not be the user who submitted the receipt</strong> — the server raises the SoD error if you try to certify your own receipt. <strong>[Current]</strong></li>
+<li><strong>Action:</strong> press <strong>Certify</strong>.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>SoD:</strong> receiver ≠ certifier is a hard, server-side dual control (<code>assert_different_user</code>, code <code>SOD-REC</code>). It protects <em>you</em>: a certified receipt carries two independent names, so neither person alone answers for a payment dispute.
+6. <strong>System result:</strong> <code>REC-CERTIFIED</code> audit event; for service receipts a service completion certificate is generated; the result is applied to the delivery-plan milestone; notification NTF-113 informs progress. <strong>[Current]</strong>
+7. <strong>Next owner:</strong> Finance (invoice matching against certified receipts is procedural — there is <strong>no automated 3-way-match engine</strong>; receipt lines reference PO lines by a text reference <strong>[Current]</strong>), Vendor Performance Owner, and eventually the Closeout Approver.
+8. <strong>Refusal/escalation:</strong> if you are not satisfied, do not certify — send it back to the receiver informally and, for real defects, ensure an NCR exists. There is no in-form "refuse certification" button; the receipt simply stays uncertified. <strong>[Not evidenced]</strong> (no dedicated refusal action found).
+9. <strong>Done when</strong> the receipt is certified by a user other than the submitter, with evidence and asset references complete.</p>
+</blockquote>
+<h3 id="f3-raise-and-run-a-non-conformance-ncr">F3. Raise and run a non-conformance (NCR)</h3>
+<ol>
+<li><strong>Trigger:</strong> rejected quantities, defects, late/short delivery, or failed service quality.</li>
+<li><strong>Where:</strong> <strong>Delivery &amp; Closure → Non-Conformance</strong>; create the NCR (sequence <code>NCR/…</code>) referencing the receipt/PO; set severity honestly (major/critical severities have downstream consequences).</li>
+<li><strong>Lifecycle and buttons</strong> (states <code>open → vendor_responded → correction_in_progress → ready_reinspection → accepted / rejected / escalated → closed</code>):
+   - <strong>Record Vendor Response</strong> when the vendor answers.
+   - <strong>Start Correction</strong> when remediation begins.
+   - <strong>Ready for Reinspection</strong> when the vendor claims it is fixed.
+   - <strong>Accept</strong> or <strong>Reject</strong> after reinspection; <strong>Escalate</strong> if it cannot be resolved at your level.
+   - <strong>Close</strong> — only with an evidence document attached (the system refuses otherwise). <strong>[Current]</strong></li>
+<li><strong>Control notes:</strong> closing a <strong>major or critical</strong> NCR automatically spawns a <em>serious-NCR</em> vendor scorecard for the <a href="20_vendor_performance_owner.html">Vendor Performance Owner</a>; a critical NCR raises exception notification NTF-133 to the Head of Procurement. <strong>[Current]</strong></li>
+</ol>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> severity is a control input, not a mood. Understating severity to "keep the vendor relationship smooth" suppresses the serious-NCR scorecard and the HoP alert — both exist precisely so that patterns of failure become visible. Set it to the facts.
+5. <strong>System result &amp; audit:</strong> every transition is tracked on the record; open NCRs block closure of the procurement file.
+6. <strong>Next owner:</strong> vendor (respond/correct), Vendor Performance Owner (performance consequences), Head of Procurement (escalations).
+7. <strong>Done when</strong> the NCR is closed with evidence, or formally escalated.</p>
+</blockquote>
+<h3 id="f4-prepare-closure-closeout-approver-with-the-team">F4. Prepare closure (Closeout Approver, with the team)</h3>
+<ol>
+<li><strong>Trigger:</strong> deliveries complete and the business owner has confirmed PO completion (<strong>Confirm Completion</strong> on the PO control, by the requester or a Business Approver — not by you). <strong>[Current]</strong></li>
+<li><strong>Where:</strong> <strong>Delivery &amp; Closure → Procurement Closure</strong>; one closure record exists per PO control.</li>
+<li><strong>Action:</strong> press <strong>Evaluate</strong> to run the checklist. The closure lands in <code>ready</code> or <code>blocked</code>.</li>
+<li><strong>The checklist (server-enforced):</strong> <strong>[Current]</strong>
+   - all deliveries complete;
+   - no open NCR;
+   - an <strong>approved</strong> closure (<code>po_closure</code>) scorecard — required while the switch <code>beast_delivery.require_closure_scorecard</code> is on (default on) <strong>[Configuration-dependent]</strong>;
+   - invoice rule satisfied — default <code>fully_invoiced_or_none</code> (either fully invoiced or nothing invoiced; sites may configure <code>any</code> or <code>paid_only</code>) <strong>[Configuration-dependent]</strong>;
+   - contract obligations done; no open tasks; no open PO changes.</li>
+<li><strong>If blocked:</strong> the row names the failing item. Route it to its owner (NCR → receiver/vendor loop; scorecard → Vendor Performance Owner; invoices → Finance; PO change → Buyer). Never force past a block.</li>
+<li><strong>Done when</strong> the closure shows <code>ready</code>.</li>
+</ol>
+<h3 id="f5-close-the-procurement-file-closeout-approver-only">F5. Close the procurement file (Closeout Approver only)</h3>
+<ol>
+<li><strong>Trigger:</strong> closure record in <code>ready</code>.</li>
+<li><strong>Where:</strong> the closure form.</li>
+<li><strong>Control checks:</strong> the server resolves authority key <code>closure.approve</code> — shipped default the Closeout Approver group; admins pass. Note the form button <strong>Close Procurement File</strong> is <em>displayed</em> to Buyer/Head of Procurement/admin as well, but a user without the resolved authority is refused server-side (menu/button visibility is not authorization). <strong>[Current]</strong></li>
+<li><strong>Action:</strong> press <strong>Close Procurement File</strong>.</li>
+<li><strong>System result:</strong> a frozen <strong>Closure Pack</strong> document is generated and attached; the PO control closes; <strong>remaining budget reservations are released</strong> back to the budget; the PR is advanced <code>delivered → closed</code> (defensively, if not already there); everything is audited. <strong>[Current]</strong></li>
+</ol>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> closure is financially consequential — releasing the remaining reservation returns money to the budget line for others to use. Close only when the file is genuinely finished; there is no evidenced reopen.</p>
+<p><strong>Confidentiality:</strong> the Closure Pack is a frozen record used by auditors. Do not annotate, redact or "tidy" evidence before closure — the pack's value is that it is exactly what happened.
+6. <strong>Next owner:</strong> none — the file is closed. Auditors can review the pack at any time.
+7. <strong>Correction:</strong> there is no reopen action on a closed procurement file in evidence; corrections after closure follow governed exception channels (Head of Procurement / Guardian oversight). <strong>[Not evidenced]</strong>
+8. <strong>Done when</strong> the closure state is <code>closed</code> and the Closure Pack document exists.</p>
+</blockquote>
+<h3 id="f6-handle-delivery-variances">F6. Handle delivery variances</h3>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Variance</th>
+<th>What to record</th>
+<th>Then</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Short delivery</td>
+<td>Receive what arrived (outcome <code>partial</code>); the open balance stays on the PO</td>
+<td>Chase the balance via the Buyer; later drops are new receipts</td>
+</tr>
+<tr>
+<td>Over-delivery</td>
+<td>Receive only up to ordered − previously accepted (the system blocks more)</td>
+<td>Surplus back to the vendor commercially via the Buyer</td>
+</tr>
+<tr>
+<td>Damaged / non-conforming</td>
+<td>Accept the good units, reject the bad <strong>with reasons</strong> and photos</td>
+<td>Raise an NCR (F3)</td>
+</tr>
+<tr>
+<td>Wrong item delivered</td>
+<td>Do not accept it against the ordered line</td>
+<td>NCR and/or Buyer resolution; never "receive as if"</td>
+</tr>
+<tr>
+<td>Late delivery</td>
+<td>Receive factually when it arrives</td>
+<td>Lateness is a performance fact — flag it to the Vendor Performance Owner</td>
+</tr>
+<tr>
+<td>Service under-performed</td>
+<td>Record the shortfall in the service entry lines</td>
+<td>NCR with severity per contract impact</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><strong>Golden rule:</strong> the receipt records what <em>happened</em>, the NCR records what was <em>wrong</em>, the Buyer handles what happens <em>commercially</em>. Keep the three separate and all three honest.</li>
+<li><strong>Done when</strong> the record matches physical reality and every wrongness has an NCR or a Buyer thread.</li>
+</ol>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<p><strong>Goods receipt vs service entry:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Use</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Physical items delivered</td>
+<td>Goods receipt (ZGRN01, type goods)</td>
+<td>Count, inspect, record per line</td>
+</tr>
+<tr>
+<td>Work performed / period of service</td>
+<td>Service entry (ZSCC01, type service)</td>
+<td>Certification generates a service completion certificate <strong>[Current]</strong></td>
+</tr>
+<tr>
+<td>Mixed PO (items + services)</td>
+<td>Record each against its own lines</td>
+<td>Same receipt controls apply to both types</td>
+</tr>
+<tr>
+<td>Milestone-based delivery</td>
+<td>Receipt per milestone; the plan tracks progress</td>
+<td>Milestones mirror receipt states</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Receipt outcome decision (per line):</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Quantity and quality conform</td>
+<td>Accept the line</td>
+<td>Outcome contributes to <code>accepted</code>/<code>partial</code></td>
+</tr>
+<tr>
+<td>Part conforms, part does not</td>
+<td>Accept the good part, reject the rest <strong>with reason</strong></td>
+<td>System requires accepted + rejected = received</td>
+</tr>
+<tr>
+<td>Nothing usable delivered</td>
+<td>Reject all, with reason; raise NCR</td>
+<td>Rejected receipt + NCR loop</td>
+</tr>
+<tr>
+<td>Conforms but with reservations (e.g. pending document)</td>
+<td>Conditional outcome via honest line entries; keep evidence</td>
+<td><code>conditional</code> flags follow-up before closure</td>
+</tr>
+<tr>
+<td>More delivered than ordered balance</td>
+<td>Record only up to the open balance; return the surplus commercially via the Buyer</td>
+<td>Over-receipt is blocked server-side</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Certify or not:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>You submitted this receipt</td>
+<td>You cannot certify — hand to another receiver or a Buyer (SoD <code>SOD-REC</code>)</td>
+</tr>
+<tr>
+<td>Inspection flagged, no evidence attached</td>
+<td>Do not certify; obtain evidence first (system will refuse anyway)</td>
+</tr>
+<tr>
+<td>CAPEX line without asset reference</td>
+<td>Do not certify until the asset ref is recorded</td>
+</tr>
+<tr>
+<td>Doubt about what was performed (services)</td>
+<td>Walk the site / verify with the business owner before certifying</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>NCR severity and escalation:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Minor cosmetic/short-shelf issue, vendor fixes fast</td>
+<td>Minor NCR, normal loop</td>
+</tr>
+<tr>
+<td>Safety, contractual breach, repeated failure</td>
+<td>Major/critical — closing it will spawn a serious-NCR scorecard; expect performance consequences</td>
+</tr>
+<tr>
+<td>Vendor unresponsive or dispute beyond delivery facts</td>
+<td><strong>Escalate</strong> (Head of Procurement is notified on critical NCRs)</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Closure ready vs blocked:</strong> never argue with the checklist — each blocked item has a named owner (Section F4 step 5). If the <em>configuration</em> seems wrong (e.g. scorecard switch), that is a governance question for the Head of Procurement / administrator, not a bypass.</p>
+<p><strong>Not my decision:</strong> whether the PO is commercially complete (<strong>Confirm Completion</strong> — business owner / Business Approver); whether a vendor is restricted (Head of Procurement); invoice payment (Finance).</p>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p>All examples are fictional.</p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> The Marketing BU (corporate context) bought 40 office chairs via an RFQ; PO issued to vendor "Example Furnishings Co."; delivery in two drops. Fictional refs: PR/26/90001, PO control with purchase order P09901, receipts GRN/2026/9001–9002.</p>
+<p><strong>Starting state:</strong> PR at <code>po_issued</code>; PO control <code>issued</code>; vendor acknowledged the PO via the portal.</p>
+<p><strong>My actions (Goods Receiver, user "Receiver A"):</strong>
+1. First drop: 25 chairs arrive, 2 damaged. In <strong>Goods Receipt (ZGRN01)</strong> I create GRN/2026/9001: received 25, accepted 23, rejected 2 with reason "transit damage — cracked frames", photos attached. <strong>Submit Receipt</strong> → outcome <code>partial</code>.
+2. I raise NCR/2026/9001 (severity minor) for the 2 chairs; the vendor agrees to replace.
+3. "Receiver B" (a different user) reviews and presses <strong>Certify</strong> — I cannot certify my own receipt (SoD). <code>REC-CERTIFIED</code> fires; NTF-113 informs progress.
+4. Second drop: 17 chairs (15 balance + 2 replacements). GRN/2026/9002: received 17, accepted 17. Receiver B submits this one, so <strong>I</strong> certify it.
+5. On the NCR I click <strong>Record Vendor Response</strong>, then after the replacement <strong>Accept</strong> and <strong>Close</strong> with the replacement delivery note as evidence.
+6. The requester clicks <strong>Confirm Completion</strong> on the PO control (their action, not mine).</p>
+<p><strong>Closeout Approver actions:</strong> opens <strong>Procurement Closure</strong>, presses <strong>Evaluate</strong> — blocked once (closure scorecard not yet approved). After the <a href="20_vendor_performance_owner.html">Vendor Performance Owner</a> approves the <code>po_closure</code> scorecard, <strong>Evaluate</strong> again → <code>ready</code> → <strong>Close Procurement File</strong>. Closure Pack generated; leftover budget reservation released; PR reaches <code>closed</code>.</p>
+<p><strong>BU/event context:</strong> corporate; no event dimensions or operational addendum involved. <strong>Route &amp; why:</strong> RFQ (competitive, within the configured RFQ value band <strong>[Configuration-dependent]</strong>).</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vendor</td>
+<td>Delivery + delivery note</td>
+<td>Receiver A</td>
+<td>Receipt GRN/…9001 submitted (<code>partial</code>)</td>
+</tr>
+<tr>
+<td>Receiver A</td>
+<td>Submitted receipt + NCR</td>
+<td>Receiver B</td>
+<td>Receipt certified; NCR <code>open</code></td>
+</tr>
+<tr>
+<td>Vendor</td>
+<td>Replacement chairs</td>
+<td>Receiver A</td>
+<td>NCR closed with evidence</td>
+</tr>
+<tr>
+<td>Requester</td>
+<td><strong>Confirm Completion</strong></td>
+<td>Closeout Approver</td>
+<td>Closure evaluable</td>
+</tr>
+<tr>
+<td>Vendor Performance Owner</td>
+<td>Approved closure scorecard</td>
+<td>Closeout Approver</td>
+<td>Closure <code>ready</code></td>
+</tr>
+<tr>
+<td>Closeout Approver</td>
+<td><strong>Close Procurement File</strong></td>
+<td>—</td>
+<td>PO closed, PR <code>closed</code>, reservations released</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> the damaged chairs (rejection + NCR + replacement receipt).
+<strong>Confidentiality &amp; SoD:</strong> receiver ≠ certifier enforced both directions across the two receipts; receiving staff saw no tender or budget internals.
+<strong>Final result:</strong> file closed with a frozen Closure Pack.
+<strong>Common mistake + recovery:</strong> recording all 40 chairs as accepted on drop one "to save time" — over-receipt is blocked, and falsifying acceptance corrupts payment control. Correct recovery: record only what physically arrived; corrections are new receipts.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> SoundStorm-style event (event context). Site cleaning services are called off under an active framework (MSA) with vendor "CleanCo Example"; service milestones per event week; PO from the call-off. Fictional refs: call-off CALL/2026/9007, PO control P09902, service receipts via <strong>Service Completion (ZSCC01)</strong>.</p>
+<p><strong>Starting state:</strong> PR carries the Event dimension; framework call-off confirmed; PO issued; delivery plan activated by the Buyer with weekly milestones. The call-off skipped competition only — receiving and closure controls are untouched. <strong>[Current]</strong></p>
+<p><strong>My actions (Goods Receiver — event operations):</strong>
+1. Week 1 milestone performed. In ZSCC01 I record the service receipt: performed days, areas covered, HSE checklist attached (inspection evidence — the line is flagged).
+2. <strong>Submit Receipt</strong>; a colleague certifies → a <strong>service completion certificate</strong> is generated automatically and the milestone is marked. <strong>[Current]</strong>
+3. Week 2: the vendor under-crews two nights. I record the shortfall (accepted reduced service units, rejected the shortfall with reason) and raise NCR/2026/9010 (major — contractual service level). The vendor responds, corrects crewing; <strong>Ready for Reinspection</strong> → <strong>Accept</strong> → <strong>Close</strong> with the corrected roster as evidence. Closing this <strong>major</strong> NCR auto-spawns a serious-NCR scorecard for the Vendor Performance Owner.
+4. Remaining weeks certified normally; delivery plan completes when all milestones are accepted.</p>
+<p><strong>Closeout Approver actions:</strong> after the business owner's <strong>Confirm Completion</strong>, <strong>Evaluate</strong> → blocked on the invoice rule (one weekly invoice unposted; default rule <code>fully_invoiced_or_none</code> <strong>[Configuration-dependent]</strong>). Finance posts it; <strong>Evaluate</strong> → <code>ready</code> → <strong>Close Procurement File</strong>. Budget reservation remainder (unused contingency days) is released back to the event budget.</p>
+<p><strong>BU/event context:</strong> event — receipts and closure behave the same as corporate, but the money released at closure returns to event-dimensioned budget lines. <strong>Route &amp; why:</strong> framework call-off (valid MSA coverage; competition skipped only).</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Buyer</td>
+<td>Activated delivery plan</td>
+<td>Receiver</td>
+<td>Milestones visible</td>
+</tr>
+<tr>
+<td>Receiver + colleague</td>
+<td>Weekly certified service receipts</td>
+<td>Finance / VPO</td>
+<td>Milestones accepted; certificates issued</td>
+</tr>
+<tr>
+<td>Receiver</td>
+<td>Major NCR closed with evidence</td>
+<td>Vendor Performance Owner</td>
+<td>Serious-NCR scorecard spawned</td>
+</tr>
+<tr>
+<td>Business owner</td>
+<td><strong>Confirm Completion</strong></td>
+<td>Closeout Approver</td>
+<td>Closure evaluable</td>
+</tr>
+<tr>
+<td>Finance</td>
+<td>Invoice posted</td>
+<td>Closeout Approver</td>
+<td>Closure <code>ready</code></td>
+</tr>
+<tr>
+<td>Closeout Approver</td>
+<td><strong>Close Procurement File</strong></td>
+<td>—</td>
+<td>File closed; event budget released</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> the under-crewed week (variance receipt + major NCR).
+<strong>Confidentiality &amp; SoD:</strong> internal event rate cards and estimates were never part of receiving; receiver ≠ certifier held every week.
+<strong>Final result:</strong> framework call-off closed with certificates and a performance record.
+<strong>Common mistake + recovery:</strong> certifying a service week from a verbal "all fine" — recovery: uncertified stays uncertified until evidence exists; walk the site, then certify.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> A high-value staging package started as an RFQ, was escalated to a formal tender (sealed envelopes, committees, award chain), and ended in a multi-line PO to vendor "StageWorks Example" plus a second PO to a specialist rigging vendor (two execution packages under one PR). Fictional refs: PR/26/90055, tender TND/2026/9021, POs P09905/P09906.</p>
+<p><strong>Starting state:</strong> both POs issued; two PO controls, two delivery plans, and — important — <strong>two closures</strong> (closure is one per PO control).</p>
+<p><strong>My actions (Goods Receiver):</strong>
+1. Staging structures arrive in five drops over three weeks; I record a receipt per drop, always certified by a second user. CAPEX truss items require an <strong>asset reference</strong> on the line before certification. <strong>[Current]</strong>
+2. Drop 3 fails inspection (bent load-bearing members). Received quantities recorded, failing units rejected with reason; NCR/2026/9031 raised <strong>critical</strong> — NTF-133 alerts the Head of Procurement automatically. <strong>[Current]</strong>
+3. Vendor disputes; <strong>Record Vendor Response</strong>, then <strong>Escalate</strong> — commercial resolution runs above my level (Buyer/HoP). After agreed replacement and reinspection: <strong>Ready for Reinspection</strong> → <strong>Accept</strong> → <strong>Close</strong> with the inspection report attached. The critical NCR's closure spawns a serious-NCR scorecard.
+4. Rigging vendor's PO: clean receipts, certified normally.</p>
+<p><strong>Closeout Approver actions:</strong> the rigging PO closure evaluates <code>ready</code> early and is closed first. The staging closure stays <code>blocked</code> for weeks: open NCR, then an open <strong>PO change</strong> (a material amendment triggered re-approval upstream), then the closure scorecard. Each block names its owner; I chase none of them past the system. When all pass: <strong>Close Procurement File</strong> → Closure Pack frozen, reservations released, PR reaches <code>closed</code> when both packages are done.</p>
+<p><strong>BU/event context:</strong> corporate high-value; committees and sealed envelopes governed the award upstream — none of that content is visible to receiving. <strong>Route &amp; why:</strong> tender (value band + escalation deviation, approved upstream <strong>[Configuration-dependent]</strong>).</p>
+<p><strong>Handoffs:</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vendor</td>
+<td>Five delivery drops</td>
+<td>Receiver</td>
+<td>Receipts GRN chain (<code>partial</code> → …)</td>
+</tr>
+<tr>
+<td>Receiver</td>
+<td>Critical NCR</td>
+<td>Head of Procurement (NTF-133) / Vendor</td>
+<td>NCR <code>escalated</code>, later <code>closed</code></td>
+</tr>
+<tr>
+<td>Receiver + certifier</td>
+<td>Certified CAPEX receipts with asset refs</td>
+<td>Finance</td>
+<td>Payment basis established</td>
+</tr>
+<tr>
+<td>Buyer</td>
+<td>PO change executed/closed</td>
+<td>Closeout Approver</td>
+<td>Block lifted</td>
+</tr>
+<tr>
+<td>Vendor Performance Owner</td>
+<td>Approved scorecard</td>
+<td>Closeout Approver</td>
+<td>Closure <code>ready</code></td>
+</tr>
+<tr>
+<td>Closeout Approver</td>
+<td><strong>Close Procurement File</strong> ×2</td>
+<td>—</td>
+<td>Both files closed; PR <code>closed</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Exception loop:</strong> critical NCR escalation + closure blocked on an open PO change.
+<strong>Confidentiality &amp; SoD:</strong> sealed tender/commercial data never reached the receiving team; receiver ≠ certifier held on every one of seven receipts; closure required the Closeout Approver authority even though buyers could <em>see</em> the button.
+<strong>Final result:</strong> both packages closed with full evidence chains.
+<strong>Common mistake + recovery:</strong> trying to "close out" by cancelling the open NCR without evidence to unblock closure — the system refuses closing an NCR without an evidence document; recovery is to finish the vendor correction loop genuinely.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Error on <strong>Certify</strong>: not allowed</td>
+<td>You submitted this receipt (SoD <code>SOD-REC</code>), or you lack the <code>receipt.certify</code> authority</td>
+<td>Have a different Goods Receiver or a Buyer certify</td>
+<td>Receiver/Buyer</td>
+<td>Do not swap logins or ask admin to certify</td>
+</tr>
+<tr>
+<td>Cannot submit receipt quantities</td>
+<td>accepted + rejected ≠ received, missing rejection reason, or qty exceeds ordered − previously accepted</td>
+<td>Correct the line entries to the physical truth</td>
+<td>Goods Receiver</td>
+<td>Never inflate "ordered" data or edit the PO</td>
+</tr>
+<tr>
+<td>Need to fix a submitted receipt</td>
+<td>Receipts are append-only after submission</td>
+<td>Record a correcting <strong>new</strong> receipt</td>
+<td>Goods Receiver</td>
+<td>No direct state/quantity edits</td>
+</tr>
+<tr>
+<td><strong>Certify</strong> blocked on a CAPEX line</td>
+<td>Missing asset reference</td>
+<td>Record the asset ref, then certify</td>
+<td>Receiver + Finance/asset owner</td>
+<td>—</td>
+</tr>
+<tr>
+<td>NCR won't close</td>
+<td>Evidence document missing</td>
+<td>Attach the evidence, then <strong>Close</strong></td>
+<td>Goods Receiver</td>
+<td>Never close "administratively"</td>
+</tr>
+<tr>
+<td>Closure stuck in <code>blocked</code></td>
+<td>Open NCR / unapproved closure scorecard / invoice rule / open tasks / open PO change / contract obligations</td>
+<td>Read the checklist row; route to its owner (VPO, Finance, Buyer, Legal)</td>
+<td>Closeout Approver (coordinator)</td>
+<td>Never edit closure state; never disable the scorecard switch just to pass <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td><strong>Close Procurement File</strong> visible but refused</td>
+<td>Button is shown to Buyer/HoP too, but the server authority <code>closure.approve</code> resolves to Closeout Approver</td>
+<td>The Closeout Approver performs the closure</td>
+<td>Closeout Approver</td>
+<td>Menu/button visibility is not authorization</td>
+</tr>
+<tr>
+<td>Invoice ↔ receipt mismatch questions</td>
+<td>There is no automated 3-way match engine; receipt lines reference PO lines by text reference</td>
+<td>Reconcile manually with Finance against certified receipts</td>
+<td>Finance + Receiver</td>
+<td>Don't certify to "make the invoice pass"</td>
+</tr>
+<tr>
+<td>PR still shows <code>po_issued</code> though goods are being received</td>
+<td>Advance from <code>po_issued</code> to <code>delivered</code> is manual on the PR</td>
+<td>Ask the Buyer/owner to advance the stage; receipts themselves are unaffected</td>
+<td>Buyer</td>
+<td>Don't write PR states directly</td>
+</tr>
+<tr>
+<td>Delivery plan milestone not updating</td>
+<td>Certification not done, or receipt not linked to the milestone</td>
+<td>Certify the receipt; verify the milestone linkage on the plan</td>
+<td>Goods Receiver / Buyer</td>
+<td>Don't edit milestone states by hand</td>
+</tr>
+<tr>
+<td>Vendor delivers to the wrong location / too early</td>
+<td>Logistics mismatch</td>
+<td>Record only what you can verify at your location; coordinate redirection via the Buyer</td>
+<td>Buyer</td>
+<td>Never receive "on trust" for another site</td>
+</tr>
+<tr>
+<td><strong>Confirm Completion</strong> expected from you</td>
+<td>It belongs to the requester (business owner) or a Business Approver, not receiving</td>
+<td>Prompt the business owner</td>
+<td>Requester / Business Approver</td>
+<td>Don't self-confirm business completion</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<p><strong>Start of task (receiving):</strong>
+- I know the PO, its open balance per line, and the delivery plan milestones
+- Inspection flags and CAPEX lines identified before the truck arrives
+- Vendor delivery documents in hand</p>
+<p><strong>Before Submit Receipt:</strong>
+- Quantities are what I physically verified
+- accepted + rejected = received on every line; reasons on all rejections
+- Evidence attached (photos, delivery note, HSE/inspection where flagged)</p>
+<p><strong>Before Certify:</strong>
+- I did <strong>not</strong> submit this receipt (SoD)
+- Inspection evidence present where required; asset refs on CAPEX lines
+- Service receipts describe what was actually performed</p>
+<p><strong>Handoff checklist:</strong>
+- NCRs raised for every non-conformance, severity honest
+- Serious NCRs: Vendor Performance Owner aware (scorecard auto-spawns on close)
+- Business owner reminded to <strong>Confirm Completion</strong> when deliveries finish</p>
+<p><strong>Closeout Approver — before Close Procurement File:</strong>
+- Checklist <code>ready</code> (deliveries, NCRs, scorecard, invoices, contract obligations, tasks, PO changes)
+- I hold the closure authority; I am not bypassing any blocked row
+- I understand remaining budget reservations will be released on close</p>
+<p><strong>Confidentiality / SoD:</strong>
+- Receiver ≠ certifier on every receipt
+- No tender, evaluation or budget internals disclosed through delivery discussions
+- All vendor disputes handled via NCR/Buyer, never side agreements</p>
+<p><strong>Receipt data rules at a glance:</strong>
+- accepted + rejected = received, per line — always.
+- received ≤ ordered − previously accepted — over-receipt blocked.
+- Every rejection carries a reason; every inspection-flagged line carries evidence.
+- CAPEX lines need an asset reference before certification.
+- Submitted receipts are append-only; corrections are new receipts.
+- Certifier ≠ submitter (<code>SOD-REC</code>).</p>
+<p><strong>Status glossary (role-relevant):</strong>
+- Receipt: <code>pending</code> → <code>partial</code> / <code>accepted</code> / <code>rejected</code> / <code>conditional</code>
+- NCR: <code>open</code> → <code>vendor_responded</code> → <code>correction_in_progress</code> → <code>ready_reinspection</code> → <code>accepted</code>/<code>rejected</code>/<code>escalated</code> → <code>closed</code>
+- Delivery plan: <code>draft</code> → <code>active</code> → <code>completed</code>
+- Closure: <code>draft</code> → <code>blocked</code>/<code>ready</code> → <code>closed</code>
+- PO control: <code>draft, ready, po_created, issued, acknowledged, closed, cancelled</code>
+- PR (end of life): <code>po_issued</code> → <code>delivered</code> → <code>closed</code></p>
+<p><strong>Closeout Approver quick card:</strong>
+- One closure per PO control; states <code>draft → blocked/ready → closed</code>.
+- <strong>Evaluate</strong> re-runs the checklist any time; it never closes anything.
+- <strong>Close Procurement File</strong> = frozen Closure Pack + PO closed + remaining reservations released + PR to <code>closed</code>.
+- Your authority is the configured <code>closure.approve</code> key (shipped default: your group). Others may see the button; only you (or admin) pass server-side. <strong>[Current]</strong>
+- If a checklist item looks wrongly configured (scorecard switch, invoice rule), raise it with governance — never close around it. <strong>[Configuration-dependent]</strong></p>
+<p><strong>Escalation contacts (by role):</strong> delivery variance/commercial dispute → Procurement Buyer; critical NCR / vendor escalation → Head of Procurement (auto-notified via NTF-133); performance consequences → Vendor Performance Owner; invoice/payment blocks → FP&amp;A / Finance; suspected control bypass → Guardian.</p>
+<p><strong>Links:</strong> <a href="18_po_issuer.html">PO Issuer</a> · <a href="20_vendor_performance_owner.html">Vendor Performance Owner</a> · <a href="04_procurement_buyer.html">Procurement Buyer</a> · <a href="02_business_approver_department_head.html">Business Approver &amp; Department Head</a></p>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Goods Receiver & Closeout · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>

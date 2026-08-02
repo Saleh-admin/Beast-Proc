@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Approver & Department Head (DoA) — BEAST PROC</title>
+<link rel="stylesheet" href="assets/beastproc.css">
+<link rel="icon" href="assets/BeastProc-fav.png">
+</head>
+<body>
+<div class="bp-page">
+  <header class="bp-cover">
+    <img class="bp-logo" src="assets/BeastProc-fav.png" alt="BEAST PROC logo">
+    <div class="bp-doc-kicker">BEAST PROC · Role-Based User Guide Pack</div>
+    <h1>Business Approver & Department Head (DoA)</h1>
+    <div class="bp-cover-meta">
+      <strong>Role Guide</strong> · Current-state as of 2026-08-02 ·
+      Internal — MDLBEAST confidential · Examples are fictional
+    </div>
+  </header>
+  <main class="bp-card">
+<h2 id="a-guide-identity">A. Guide identity</h2>
+<ul>
+<li><strong>Role:</strong> Business Approver — the person who confirms a purchase request is a legitimate, correctly scoped business need — and the <strong>Department Head acting under the Delegation of Authority (DoA)</strong>.</li>
+<li><strong>System group mapping:</strong> <code>beast_proc_core.group_role_business_approver</code> (implies <code>beast_proc_core.group_beast_user</code>). <strong>Department heads have no group of their own</strong> — they are resolved per transaction by the Approval Matrix (<code>approver_source = 'department_head'</code>) from the HR department manager chain. <strong>[Current]</strong></li>
+<li><strong>Audience:</strong> budget-holding managers, department heads, and anyone named or pooled as a business-side approver.</li>
+<li><strong>Purpose:</strong> how approval work reaches you, how to decide (approve / return / refuse / delegate), and what the engine enforces regardless of what the screen shows.</li>
+<li><strong>Current-state:</strong> as of <strong>2026-08-02</strong>, <code>additional-changes</code> branch build. Behavior tags: <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong> / <strong>[Planned]</strong> / <strong>[Not evidenced]</strong>.</li>
+<li><strong>Related roles / aliases:</strong> "DoA approver", "business owner" (endorser of master-data and access requests; confirmer of PO completion), "line manager". Award-stage approval belongs to the <a href="16_award_approver_committees.html">Award Approver</a>; budget clearance to <a href="03_budget_approver_fpa.html">FP&amp;A</a>.</li>
+</ul>
+<h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
+<p>BEAST PROC is MDLBEAST's procurement platform, built on Odoo. Its founding idea: <strong>one controlled record carries a business need from request to closure</strong> — through business approval, budget clearance, sourcing, tendering (RFQ/RFP/Tender), evaluation, award, contract, purchase order (PO), delivery and closeout. Every decision is taken in-system, validated server-side, and written to an append-only audit trail; nothing binding happens by email.</p>
+<p>The hub record is the <strong>Purchase Request (PR)</strong> — one per business need, one shared justification, multiple requirement lines each carrying a mandatory spend pool and its own financial coding. Around it hang the buyer's sourcing case, tenders and sealed bids, committee evaluations, the award, the contract, the PO, receipts and the closure file. Requests come in two contexts — <strong>corporate / Business Unit (BU)</strong> and <strong>event</strong> (tied to a festival or event record) — and the context changes intake requirements and can change the stage chain. <strong>[Current]</strong></p>
+<p>What makes the platform governable is that <strong>routing and authority are configuration, not code</strong>: a workflow definition sets the stages; the <strong>Approval Matrix</strong> decides <em>who</em> must approve at each approval stage; <strong>Segregation of Duties (SoD)</strong> rules block conflicts; sourcing route bands pick the method. Tasks with SLAs and in-app notifications move the work; the timeline and audit trail record it.</p>
+<p>For you specifically, two design decisions define the job. First, <strong>DoA is not a stage</strong> — there is no "DoA approval" box on the status bar. Authority is resolved <em>at approval time</em>: when a PR enters an approval stage, the matrix resolves the right approver(s) for that stage, value band, context and organisation unit — which may be a role pool, a named approver, or <em>the requester's department head</em>, discovered by walking up the department tree. <strong>[Current]</strong> Second, <strong>the app is UX; the engine re-validates</strong>: seeing an Approve button proves nothing — at the moment you decide, the engine re-checks your authority against the matrix and re-runs SoD (including "requesters never approve their own request"). A decision that fails re-validation is refused server-side. <strong>[Current]</strong></p>
+<p>Your approval is the first protected gate: nothing you approve can have been seen by no one — and nothing gets funded, sourced or ordered unless business review passed. The stages <code>business_review</code>, <code>budget_check</code> and <code>awarded</code> are <strong>protected</strong> — even the governed emergency fast-track cannot skip them. <strong>[Current]</strong></p>
+<p>Typical corporate lifecycle strip <strong>[Current]</strong> (<code>returned</code>, <code>rejected</code>, <code>cancelled</code> are loop/exit states):</p>
+<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
+<p>Route-dependent skips apply (direct/framework routes pass through the tender stages), and event-context PRs can run a shorter configured chain. <strong>[Configuration-dependent]</strong></p>
+<h2 id="c-role-definition">C. Role definition</h2>
+<ul>
+<li><strong>Mission:</strong> confirm the need is real, correctly scoped, correctly classified and correctly justified — before any money or market activity happens; exercise delegated authority honestly and only within your resolved scope.</li>
+<li><strong>Authority / decision rights:</strong></li>
+<li><strong>Approve</strong> or <strong>Refuse</strong> (return for correction) the approval requests resolved to you at <code>business_review</code> — and at any other stage/band the matrix routes to you, including DoA band follow-on approvals. <strong>[Configuration-dependent]</strong> (which stages/bands reach you is entirely matrix configuration)</li>
+<li><strong>Claim</strong> a decision from a pool when the matrix row runs in single (claimable) mode. <strong>[Current]</strong></li>
+<li><strong>Delegate a single decision</strong> via the per-decision wizard. <strong>[Current]</strong></li>
+<li>Endorse master-data requests (<strong>"Business Owner: Endorse"</strong>) and grant/revoke access requests. <strong>[Current]</strong></li>
+<li>Confirm PO completion (<strong>"Confirm Completion"</strong> on the PO control — Business Approver or the requester as business owner). <strong>[Current]</strong></li>
+<li><strong>Required inputs:</strong> the PR content (justification, lines, documents), the return instructions history, budget context shown on the form, the resolved chain (who else approves).</li>
+<li><strong>Outputs / evidence:</strong> approval/refusal decisions with reasons; targeted-return instructions with flagged lines; endorsements; every decision audited.</li>
+<li><strong>Visibility:</strong> Business Approver is a staff role — you see PRs across the platform (staff record rule), and approval requests fronted to BEAST are readable by any internal BEAST user. <strong>[Current]</strong> Sealed bid content, evaluation scores and internal rate cards remain outside your reach unless you also hold those roles.</li>
+<li><strong>Restricted info / never-do:</strong></li>
+<li><strong>Never approve your own request.</strong> SOD-01 and the <code>SOD-REQ-APPROVE</code> guard block it at decision time; the resolver also removes you from the approver set of your own PRs in advance (defence in depth). <strong>[Current]</strong></li>
+<li>Never approve on the basis of an email or verbal assurance — the evidence must be on the record.</li>
+<li>Never share your login or decide "on behalf of" someone without a recorded delegation.</li>
+<li>Never use returns to renegotiate scope informally — a return states named, correctable defects.</li>
+<li><strong>SoD boundaries:</strong> requester ≠ approver (blocked); if excluding the requester empties the approver set, the decision <strong>escalates automatically</strong> to configured escalation pools (default: administrators + Head of Procurement) with a guardian-flagged audit — the requester stays excluded even then. <strong>[Current]</strong></li>
+<li><strong>Handoffs:</strong> upstream — Requester (submission, corrections). Downstream — Budget Approver/FP&amp;A (<code>budget_check</code>), then the Buyer. Refusals hand back to the Requester with instructions.</li>
+<li><strong>Delegation / backup — two distinct mechanisms:</strong>
+  1. <strong>Standing DoA delegate</strong> (<code>beast.doa.delegate</code>): a windowed, optionally department-scoped substitution applied when the matrix resolves a <em>department head</em> — set up in advance under Configuration → <strong>"Standing DoA Delegates"</strong>. Managed <strong>only by the Head of Procurement or admin</strong>; self-delegation is blocked; department-scoped rows beat global ones; the PR shows the delegation basis in plain text. <strong>[Current]</strong>
+  2. <strong>Per-decision delegation</strong>: the <em>"Delegate this decision"</em> wizard on a specific approval — you hand one pending decision to a colleague. <strong>[Current]</strong>
+  (Delegated <em>role assignments</em> also exist platform-wide and require a reason and end date. <strong>[Current]</strong>)</li>
+</ul>
+<h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
+<p>How work reaches you:</p>
+<ol>
+<li><strong>Approval requests</strong> — when a PR enters an approval stage, an approval request ("PR …" or <em>"DoA Authority — …"</em> for band follow-ons) is created for the resolved approvers. On the <strong>PR form</strong> you see <strong>"Claim Approval"</strong>, <strong>"Approve"</strong> and <strong>"Refuse"</strong> buttons when a decision is claimable by you or pending on you. <strong>[Current]</strong></li>
+<li><strong>Command Center</strong> (menu "Command Center (ZHOME)") — KPI button <strong>"Waiting for My Approval"</strong> opens your pending decisions; <strong>"My Open Tasks"</strong> the rest. <strong>[Current]</strong></li>
+<li><strong>"My Role Workspace"</strong> — stage tasks for the owner group (the seeded <code>submitted</code> and <code>business_review</code> stages are owned by the Business Approver group, with 16-hour SLAs) with <strong>"Claim"</strong> / <strong>"Complete"</strong>. <strong>[Configuration-dependent]</strong> (stage ownership and SLAs are workflow data)</li>
+<li><strong>"My Notifications"</strong> — NTF-102 <em>"Approval request opened — notify approvers"</em>, SLA warnings/escalations (NTF-120/121). In-app by default; email is a site configuration. <strong>[Configuration-dependent]</strong></li>
+<li><strong>Menus:</strong> "Purchase Requests (ZPR04)" for lookup. Department heads who hold <strong>no</strong> BEAST role group receive the approval through the approvals layer; their BEAST menu surface is minimal — how a group-less department head experiences the UI end-to-end is <strong>[Not evidenced]</strong>; sites typically also grant Business Approver.</li>
+</ol>
+<p>Finding a record: search ZPR04 by PR reference; or open the record straight from the notification/task. The PR's approval-chain tracker shows every step live (✓ approved / ⏳ waiting / · upcoming).</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> one seeded quirk — the hand-off button <strong>"Start Business Review"</strong> on the PR form is view-gated to Buyer/Head of Procurement/admin, even though the <code>submitted</code> stage task is owned by Business Approvers. If you cannot press it, the stage task or one of those roles moves the PR into <code>business_review</code>; your Approve/Refuse work is unaffected. <strong>[Current]</strong> (finding — see coverage report)</p>
+</blockquote>
+<h2 id="e-role-stage-map">E. Role stage map</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Why it reaches me</th>
+<th>Required action</th>
+<th>Required checks</th>
+<th>Evidence/output</th>
+<th>Next owner</th>
+<th>Return/reject path</th>
+<th>SLA/escalation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>submitted</code></td>
+<td>Stage owned by Business Approver group; intake triage</td>
+<td>Move to review (stage task; button gating caveat above)</td>
+<td>PR is complete enough to review</td>
+<td>Stage advance</td>
+<td>Business Approver (review)</td>
+<td>—</td>
+<td>16h seeded <strong>[Configuration-dependent]</strong></td>
+</tr>
+<tr>
+<td><code>business_review</code></td>
+<td><strong>Approval stage (protected)</strong> — matrix resolves me (role pool, named, or department head)</td>
+<td><strong>Claim</strong> (single mode) → <strong>Approve</strong> or <strong>Refuse</strong></td>
+<td>Need real? scope right? justification honest? classification/pools right? duplicates/splitting? correct context (BU vs event)?</td>
+<td>Decision + reason; targeted return instruction if refused</td>
+<td>FP&amp;A (<code>budget_check</code>)</td>
+<td>Refuse → <code>returned</code> to Requester with flagged lines</td>
+<td>16h seeded; overdue → SLA escalation notices</td>
+</tr>
+<tr>
+<td><code>budget_check</code></td>
+<td>Only if the matrix routes a <strong>DoA band follow-on</strong> to me (e.g. department head by value band) — opens <em>within</em> the stage after FP&amp;A's approval</td>
+<td>Decide the DoA Authority request</td>
+<td>Amount within my authority? funding cleared?</td>
+<td>Decision</td>
+<td>Buyer (via <code>approved</code>)</td>
+<td>Refusal returns per configuration</td>
+<td>matrix-driven</td>
+</tr>
+<tr>
+<td><code>sourcing</code> → <code>evaluation</code></td>
+<td>Observation only (unless matrix adds me)</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>Buyer/Tender Admin</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>awarded</code></td>
+<td>Only if the matrix names me for award-band approval (normally the Award Approver's guide)</td>
+<td>Decide</td>
+<td>Award basis + justification</td>
+<td>Decision</td>
+<td>Legal / PO</td>
+<td>Return to buyer</td>
+<td>matrix-driven</td>
+</tr>
+<tr>
+<td><code>po_issued</code>/<code>delivered</code></td>
+<td>PO completion confirmation (business owner side)</td>
+<td><strong>"Confirm Completion"</strong> when the engagement is done</td>
+<td>Delivered = ordered; requester agrees</td>
+<td>Completion confirmation</td>
+<td>Closeout Approver</td>
+<td>NCR loops are the receiver's</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>returned</code></td>
+<td>I triggered it</td>
+<td>Re-review on resubmission</td>
+<td>Only flagged items changed?</td>
+<td>Re-decision</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Master/access requests</td>
+<td>Endorsement queue</td>
+<td><strong>"Business Owner: Endorse"</strong> / <strong>"Grant"</strong> / <strong>"Reject"</strong> / <strong>"Revoke"</strong></td>
+<td>Legitimacy of the data/access change</td>
+<td>Endorsement</td>
+<td>FP&amp;A (master data) / —</td>
+<td>Reject</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>Not applicable: budget clearance mechanics (FP&amp;A), sourcing/tender/evaluation operations, PO issuance, receipts, closure. <strong>Which approval stages and value bands reach you is 100% Approval Matrix configuration — all shipped matrix template rows are inactive until a site activates them; an approval stage with no active row blocks with APR-001 until configured. [Configuration-dependent]</strong></p>
+<h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<h3 id="f1-decide-a-business-review-approval-business_review">F1. Decide a business-review approval (<code>business_review</code>)</h3>
+<ol>
+<li><strong>Trigger:</strong> NTF-102 notification, "Waiting for My Approval" KPI, or a claimable decision visible on the PR.</li>
+<li><strong>Where:</strong> open the PR (from the notification, Command Center or ZPR04).</li>
+<li><strong>Claim if pooled:</strong> in single (claimable) mode the matrix resolved a pool — press <strong>"Claim Approval"</strong> so exactly one person owns the decision. In sequential mode you decide when your turn arrives; in parallel/quorum mode all resolved approvers decide independently. <strong>[Current]</strong> (quorum is enforced as parallel — a documented engine limitation)</li>
+<li><strong>Review:</strong> the business justification (once, on the header — reject "see lines" justifications); every line's spend pool and description; quantities vs the stated need; context correctness (BU vs event — event PRs must carry the Event and event documents); attached evidence; the return history; any vendor recommendations (these are suggestions only, never selections).</li>
+<li><strong>Control checks before approving:</strong>
+   - Not your own request (the engine enforces this — if it is yours, you will not be in the chain).
+   - No sign of need-splitting to dodge a band (multiple related small PRs).
+   - Scope matches what the department actually intends to buy.</li>
+<li><strong>Act:</strong> <strong>"Approve"</strong> — the engine re-validates your matrix authority and SoD <strong>at this moment</strong>, then advances the PR; or <strong>"Refuse"</strong> → wizard <em>"Refuse — return for correction"</em> → write the instruction, flag the specific lines, press <strong>"Refuse and Return"</strong>. <strong>[Current]</strong></li>
+<li><strong>System result:</strong> Approve → PR advances to <code>budget_check</code>; NTF-103 to the parties. Refuse → PR state <code>returned</code>, requester gets NTF-104/NTF-105 with your flagged lines and instruction; on resubmission the same instance resumes and the approval re-opens.</li>
+<li><strong>Next owner:</strong> FP&amp;A (approve) or Requester (refuse).</li>
+<li><strong>Done when:</strong> your decision and reason appear in the chain tracker and audit trail.</li>
+</ol>
+<h3 id="f2-decide-a-doa-band-follow-on-department-head">F2. Decide a DoA band follow-on (department head)</h3>
+<ol>
+<li><strong>Trigger:</strong> after the <code>budget_check</code> stage approval, the matrix opens a second request titled <em>"DoA Authority — …"</em> <strong>within the same stage</strong> for the configured band — resolved to you either as a named/pooled approver or because you are the requester's <strong>department head</strong>. <strong>[Configuration-dependent]</strong> (band rows are matrix data; none are active out of the box)</li>
+<li><strong>How department-head resolution works:</strong> the engine takes the requesting PR's department and reads its manager; if that manager has no login, it <strong>walks up parent departments</strong> until it finds one; a standing DoA delegate in a matching window/department substitutes automatically and the PR displays the delegation basis. No resolvable head → the approval blocks with APR-001 until configuration is fixed. <strong>[Current]</strong></li>
+<li><strong>Review:</strong> amount vs your authority band; funding already cleared by FP&A; the business case still holds.</li>
+<li><strong>Act:</strong> <strong>"Approve"</strong> / <strong>"Refuse"</strong> exactly as F1; re-validation applies.</li>
+<li><strong>Done when:</strong> the band decision is recorded; with no further band rows the PR advances to <code>approved</code> (a pass-through milestone) and on to <code>sourcing</code>.</li>
+</ol>
+<h3 id="f3-delegate">F3. Delegate</h3>
+<ol>
+<li><strong>One decision:</strong> on the pending approval, open <em>"Delegate this decision"</em>, pick the delegate, press <strong>"Delegate"</strong>. Use when you are conflicted or briefly unavailable. <strong>[Current]</strong></li>
+<li><strong>A period (department heads):</strong> ask the <strong>Head of Procurement</strong> to create a <strong>Standing DoA Delegate</strong> (Configuration → "Standing DoA Delegates"): delegator → delegate, optional department scope, date window. Self-delegation is refused; the substitution is automatic and visible on affected PRs. <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> the delegate sees the decision; the audit shows the basis.</li>
+</ol>
+<blockquote class="bp-callout"><p><strong>SoD:</strong> delegation never launders a conflict — a delegate approving is still subject to every SoD rule, and delegating <em>to the requester</em> of the PR would simply produce a blocked decision.</p>
+</blockquote>
+<h3 id="f4-handle-a-deadlock-requester-exclusion">F4. Handle a deadlock (requester-exclusion)</h3>
+<ol>
+<li><strong>Trigger:</strong> the only resolvable approver for a PR <em>is</em> its requester (e.g. a department head submitting their own request with a single-row chain).</li>
+<li><strong>What happens:</strong> the engine drops the requester, finds the set empty, and <strong>escalates automatically</strong> to the configured escalation pools (default administrators + Head of Procurement), guardian-flagged. <strong>[Current]</strong></li>
+<li><strong>Your action:</strong> if you are in the escalation pool, decide it like any approval (F1 checks). If you <em>are</em> the requester, do nothing — wait for the escalated decision.</li>
+<li><strong>Done when:</strong> the escalated approver decides; the audit shows the escalation event.</li>
+</ol>
+<h3 id="f5-re-review-a-resubmission">F5. Re-review a resubmission</h3>
+<ol>
+<li><strong>Trigger:</strong> a PR you returned comes back — the requester pressed <strong>Submit</strong> on the <code>returned</code> record and the same workflow instance resumed at your stage; the approval re-opens.</li>
+<li><strong>Where:</strong> the same PR (reference unchanged); the timeline shows the return and resume events.</li>
+<li><strong>Review the delta:</strong> check the flagged lines against your instruction — the requester should have changed <em>only</em> what was flagged. Broader changes mid-correction are a scope change and belong in an amendment, not a correction.</li>
+<li><strong>Act:</strong> <strong>"Approve"</strong> if the instruction is satisfied; <strong>"Refuse and Return"</strong> again, citing the original flagged lines, if it is not — do not approve "to move it along".</li>
+<li><strong>Done when:</strong> the resumed instance advances (or returns again with a clear, cumulative instruction).</li>
+</ol>
+<h3 id="f6-endorse-master-data-and-access-requests">F6. Endorse master-data and access requests</h3>
+<ol>
+<li><strong>Where:</strong> "Master Data Requests" / "Access Requests" menus.</li>
+<li>Master data: review, press <strong>"Business Owner: Endorse"</strong> → moves to FP&amp;A mapping (<strong>"FP&amp;A: Approve Mapping"</strong> → <strong>"Publish Value"</strong> happen on the finance side). Access: <strong>"Grant"</strong> / <strong>"Reject"</strong> / <strong>"Revoke"</strong> with the business justification for the access. <strong>[Current]</strong></li>
+<li><strong>Control checks:</strong> the requested value/access serves a real business purpose; access requests follow least-privilege (grant the narrowest role that does the job); revoke promptly when the need ends.</li>
+<li><strong>Done when:</strong> the request shows the next state (<code>fpa_review</code> / <code>granted</code>), or <code>rejected</code> with a standalone reason.</li>
+</ol>
+<h3 id="f7-confirm-po-completion">F7. Confirm PO completion</h3>
+<ol>
+<li><strong>Trigger:</strong> deliveries are complete; the business owner must confirm before closure.</li>
+<li><strong>Where:</strong> the PO control form → <strong>"Confirm Completion"</strong> (Business Approver or the PR's requester are authorized server-side). <strong>[Current]</strong></li>
+<li><strong>Check:</strong> the requester agrees the engagement is genuinely complete; open non-conformances belong to the receiver's loop, not yours.</li>
+<li><strong>Done when:</strong> completion confirmation is recorded; the Closeout Approver can close the file.</li>
+</ol>
+<h2 id="g-decision-guide">G. Decision guide</h2>
+<p><strong>Approve / Return / Refuse at business review</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Finding</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Need real, scope and classification right, justification honest</td>
+<td><strong>Approve</strong></td>
+</tr>
+<tr>
+<td>Correctable defect (wrong qty, missing doc, vague justification, wrong pool)</td>
+<td><strong>Refuse and Return</strong> with flagged lines + precise instruction</td>
+</tr>
+<tr>
+<td>Need not legitimate / duplicate / policy-contrary</td>
+<td><strong>Refuse</strong> with a reason that stands on its own (the request will land <code>returned</code>; the requester should not simply resubmit)</td>
+</tr>
+<tr>
+<td>Suspected threshold-splitting</td>
+<td>Return asking for consolidation; mention it explicitly — patterns are audited</td>
+</tr>
+<tr>
+<td>I know the vendor personally / conflict of interest</td>
+<td>Delegate the decision; never decide conflicted</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Corporate vs event sanity check</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Expect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Event context</td>
+<td>Event set and locked; event documents attached; event dimension present</td>
+</tr>
+<tr>
+<td>Corporate context</td>
+<td>Department/org key present; no event controls</td>
+</tr>
+<tr>
+<td>Mixed (one PR, two events)</td>
+<td>Invalid — return: one PR = one Event</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Budget interplay (what is yours vs FP&amp;A's)</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Justification/scope/classification doubt</td>
+<td>You (business review)</td>
+</tr>
+<tr>
+<td>No exact budget line / shortfall / signature issues</td>
+<td>FP&amp;A — approve on merit; funding gates independently at <code>budget_check</code></td>
+</tr>
+<tr>
+<td>Requester asks you to "pre-clear budget"</td>
+<td>Refuse — budget clearance is FP&amp;A's exact-signature process, and SOD-08 bars requesters from self-clearing regardless</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Claim vs sequential vs parallel</strong> — you don't choose: the matrix row's mode decides. If you see <strong>"Claim Approval"</strong>, claim before working the record so no one duplicates the review. If you claim and cannot finish, delegate the decision rather than sitting on it past SLA.</p>
+<p><strong>Master-data / access endorsement</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Request</th>
+<th>Endorse/Grant when</th>
+<th>Reject when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>New master-data value</td>
+<td>The value is genuinely missing (not a near-duplicate) and business-justified</td>
+<td>A published value already covers it; the naming would fragment reporting</td>
+</tr>
+<tr>
+<td>Access grant</td>
+<td>Narrowest role that does the job; time-bounded where possible</td>
+<td>Convenience-driven breadth ("give me everything"); the requester's role already covers it</td>
+</tr>
+<tr>
+<td>Access revoke</td>
+<td>The need ended (role change, project end) — act promptly</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>SLA discipline</strong> — the seeded approval stages carry 16-hour SLAs on a Sunday–Thursday working calendar; overdue decisions trigger SLA warning and escalation notifications (NTF-120/121). <strong>[Configuration-dependent]</strong> Treat an SLA breach as a signal to claim, decide or delegate — never to shortcut the review.</p>
+<h2 id="h-worked-examples">H. Worked examples</h2>
+<p><em>(All examples are fictional.)</em></p>
+<h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
+<p><strong>Scenario facts:</strong> a Marketing requester submits a corporate PR for 40 branded jackets (fictional value in a mid RFQ band). You are the Marketing department head, resolved by the matrix as the business-review approver via <code>department_head</code>. <strong>Starting state:</strong> PR in <code>business_review</code>, decision pending on you.</p>
+<ol>
+<li>NTF-102 arrives; "Waiting for My Approval" shows 1.</li>
+<li>Open the PR: one justification, one catalogue line under the Merchandising pool, spec attached.</li>
+<li>Checks: quantity 40 vs headcount — plausible after the requester's earlier correction; no related PRs suggesting splitting; corporate context with department key set.</li>
+<li><strong>"Approve"</strong> — the engine re-validates your authority for this stage/band/context and confirms you are not the requester, then advances the PR to <code>budget_check</code>.</li>
+<li>FP&amp;A clears funding; a configured DoA band row for this value resolves your department chain again — this time your standing delegate decides (you are on leave; the Head of Procurement set a two-week standing delegate scoped to Marketing). The PR displays the delegation basis. <strong>[Configuration-dependent]</strong> (band rows)</li>
+<li>The PR passes <code>approved</code> automatically and proceeds to sourcing (RFQ).</li>
+</ol>
+<p><strong>Exception loop:</strong> on first pass you found the justification said only "needed for Q4" — you pressed <strong>"Refuse and Return"</strong>, flagged the line, wrote "state business purpose and headcount basis"; the requester corrected and resubmitted; the same approval re-opened.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Requester</td>
+<td>Submit</td>
+<td>Business Approver (you)</td>
+<td><code>business_review</code></td>
+</tr>
+<tr>
+<td>You</td>
+<td>Refuse and Return (instruction)</td>
+<td>Requester</td>
+<td><code>returned</code></td>
+</tr>
+<tr>
+<td>Requester</td>
+<td>Corrected justification</td>
+<td>You</td>
+<td><code>business_review</code></td>
+</tr>
+<tr>
+<td>You</td>
+<td>Approve</td>
+<td>FP&amp;A</td>
+<td><code>budget_check</code></td>
+</tr>
+<tr>
+<td>Standing delegate</td>
+<td>DoA band approval</td>
+<td>Buyer</td>
+<td><code>approved</code> → <code>sourcing</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Confidentiality &amp; SoD:</strong> you never see the eventual RFQ quotes; your delegate could not have been the requester. <strong>Common mistake:</strong> approving with a private note "reduce to 30 later" — approvals are unconditional; correct recovery is a return stating the required quantity change.</p>
+<h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
+<p><strong>Scenario facts:</strong> an ops coordinator on the fictional "Desert Lights" festival submits an event PR for cleaning services under an active cleaning MSA. You are the Events department Business Approver. <strong>Starting state:</strong> <code>business_review</code>, claimable pool decision.</p>
+<ol>
+<li>Press <strong>"Claim Approval"</strong> — the pool decision becomes yours alone.</li>
+<li>Review event specifics: Event set and locked (started from the Event page); four sourcing-pack documents attached; the covered line shows computed MSA coverage; quantities match the event run-of-show.</li>
+<li>Check that the call-off shortcut changes nothing about <em>your</em> gate: a framework call-off skips <strong>competition only</strong> — business approval, budget, DoA, vendor eligibility, PO authority and audit all still run. <strong>[Current]</strong></li>
+<li><strong>"Approve"</strong>; FP&amp;A clears the event-dimensioned lines; the buyer executes the call-off.</li>
+<li>The event workflow on your site runs a shorter stage chain (no tendering stages) — the status bar differs from corporate PRs. <strong>[Configuration-dependent]</strong></li>
+<li>After the event, you (or the requester) record <strong>"Confirm Completion"</strong> on the PO control; closure follows.</li>
+</ol>
+<p><strong>Exception loop:</strong> one line exceeds the MSA ceiling headroom → flagged <em>MSA coverage exception — Procurement review required</em>; the buyer splits it into a competitive package. The changed execution does <strong>not</strong> reopen your approval — your gate covered the need, not the route; had the requester changed scope, an amendment would have returned it to you.</p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Requester</td>
+<td>Event PR + event docs</td>
+<td>You (claimed)</td>
+<td><code>business_review</code></td>
+</tr>
+<tr>
+<td>You</td>
+<td>Approve</td>
+<td>FP&amp;A</td>
+<td><code>budget_check</code></td>
+</tr>
+<tr>
+<td>FP&amp;A</td>
+<td>Per-line clearance</td>
+<td>Buyer</td>
+<td>funded</td>
+</tr>
+<tr>
+<td>Buyer</td>
+<td>Call-off + split package for excess line</td>
+<td>PO Issuer</td>
+<td>executing</td>
+</tr>
+<tr>
+<td>You / Requester</td>
+<td>Confirm Completion</td>
+<td>Closeout Approver</td>
+<td>toward <code>closed</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Confidentiality &amp; SoD:</strong> internal event rate cards are confidential — your role gives no access to Event Operational Pricelists. Claiming prevents duplicate decisions but does not widen your authority. <strong>Common mistake:</strong> treating "it's under MSA" as a reason to rubber-stamp — coverage is computed and can be wrong for the <em>need</em>; you still validate quantities and legitimacy.</p>
+<h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
+<p><strong>Scenario facts:</strong> a high-value multi-line AV production PR (fictional SAR multi-million band) from the Production department. The department manager position is vacant. You are the <em>parent</em> division head. <strong>Starting state:</strong> <code>business_review</code> pending.</p>
+<ol>
+<li>The matrix row for this band uses <code>approver_source='department_head'</code>. The Production department's manager slot is empty, so the resolver <strong>walks up to your division</strong> — the decision lands on you with the walk shown in the chain. <strong>[Current]</strong></li>
+<li>Review the multi-line scope: three lines across staging/audio/lighting pools; one free-text line with a proper brief; justification once. You return once for a missing technical brief on the free-text line (flagged, instructed); it comes back corrected.</li>
+<li><strong>"Approve"</strong>. FP&amp;A clears per line (one governed transfer on their side). A configured high-band DoA follow-on then opens <em>within</em> <code>budget_check</code> — resolved to a senior authority pool per the matrix. <strong>[Configuration-dependent]</strong></li>
+<li>Sourcing escalates the route to RFP/Tender; execution splits into packages. Tender, sealed bids, committee evaluation and dual-control opening run without you.</li>
+<li>The award is endorsed and goes to the <code>awarded</code> approval stage — the <strong>Award Approver</strong> band decides there (not you, unless the matrix names you; see <a href="16_award_approver_committees.html">16_award_approver_committees.md</a>).</li>
+<li>Contract signature (Legal), PO issuance, delivery milestones; at the end the business owner confirms completion.</li>
+</ol>
+<p><strong>Exception loop (deadlock):</strong> midway, the <em>requester himself</em> is promoted into your vacant division-head seat while his own PR is in flight. On the next approval resolution, he is excluded (requester ≠ approver), the set is empty, and the decision <strong>auto-escalates</strong> to the escalation pool (Head of Procurement + administrators), guardian-flagged. The escalated approver decides; nobody overrides the exclusion. <strong>[Current]</strong></p>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Action / evidence</th>
+<th>To</th>
+<th>Resulting state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Requester</td>
+<td>Multi-line PR + briefs</td>
+<td>You (via dept-head walk-up)</td>
+<td><code>business_review</code></td>
+</tr>
+<tr>
+<td>You</td>
+<td>Return (missing brief) → Approve</td>
+<td>FP&amp;A</td>
+<td><code>budget_check</code></td>
+</tr>
+<tr>
+<td>Matrix</td>
+<td>DoA band follow-on</td>
+<td>Senior authority pool</td>
+<td>within <code>budget_check</code></td>
+</tr>
+<tr>
+<td>Engine</td>
+<td>Requester-exclusion deadlock</td>
+<td>Escalation pool (guardian-flagged)</td>
+<td>decision escalated</td>
+</tr>
+<tr>
+<td>Buyer → Committees → Award Approver</td>
+<td>RFP → award chain</td>
+<td>Legal → PO Issuer</td>
+<td><code>contracted</code> → <code>po_issued</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Confidentiality &amp; SoD:</strong> you never see bid prices or scores; the promoted requester never regains approval power over his own PR at any step. <strong>Common mistake:</strong> "I'll just approve it from his account since he's my report" — never; recovery for a wrongly-entered decision is escalation to the Head of Procurement/admin with the audit trail intact, not account sharing.</p>
+<h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
+<div class="bp-tablewrap"><table>
+<thead>
+<tr>
+<th>Symptom</th>
+<th>Likely cause</th>
+<th>Safe recovery</th>
+<th>Owner</th>
+<th>Never bypass</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PR stuck entering <code>business_review</code> with <strong>APR-001</strong></td>
+<td>No active Approval Matrix row for this stage/band/context (all templates ship inactive)</td>
+<td>Admin/Head of Procurement activates or adds the matrix row</td>
+<td>Head of Procurement / Admin</td>
+<td>Never advance the state manually</td>
+</tr>
+<tr>
+<td>Approve refused with an SoD error</td>
+<td>You are the requester (or the decision resolved to the requester)</td>
+<td>Let the auto-escalation route it; a different authority decides</td>
+<td>Approval engine</td>
+<td>Second accounts, "on-behalf" approvals</td>
+</tr>
+<tr>
+<td>Approve refused despite the visible button</td>
+<td>Decision-time re-validation failed (matrix authority changed, delegation expired)</td>
+<td>Re-check your resolved authority; ask HoP to fix matrix/delegation</td>
+<td>You / HoP</td>
+<td>Asking admin to force the state</td>
+</tr>
+<tr>
+<td><strong>APR-001</strong> "no resolvable department head"</td>
+<td>Department manager chain empty / manager has no login</td>
+<td>HR/admin fixes <code>hr.department</code> manager or a standing delegate is set</td>
+<td>Admin / HoP</td>
+<td>Guessing an approver</td>
+</tr>
+<tr>
+<td>Decision sat past SLA</td>
+<td>Unclaimed pool decision or absence</td>
+<td>Claim or delegate; standing delegate for planned absence</td>
+<td>You</td>
+<td>Ignoring SLA escalations</td>
+</tr>
+<tr>
+<td>Requester resubmitted without fixing</td>
+<td>Return instruction unread</td>
+<td>Refuse again citing the original flagged lines</td>
+<td>You</td>
+<td>Approving "to move it along"</td>
+</tr>
+<tr>
+<td>I can't press "Start Business Review"</td>
+<td>View gating (buyer/HoP/admin) despite the stage task</td>
+<td>Work via the stage task; flag the gating to the admin</td>
+<td>Admin</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Delegation to a conflicted person</td>
+<td>Delegate is the requester or conflicted</td>
+<td>The engine blocks the requester case; otherwise revoke and re-delegate</td>
+<td>You / HoP</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Asked to approve by email "urgently"</td>
+<td>Process bypass attempt</td>
+<td>Decline; point to the PR; emergencies go through the governed fast-track (which still cannot skip your protected stage)</td>
+<td>You</td>
+<td>Email approvals</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
+<p><strong>Start-of-task</strong>
+- Decision claimed (single mode) or my turn confirmed (sequential)
+- I am not the requester and have no undeclared conflict
+- Return history read</p>
+<p><strong>Before Approve</strong>
+- Justification stands alone, once, on the header
+- Every line: correct spend pool, sane quantity, need date
+- Context correct (BU key vs Event + event docs)
+- No splitting pattern across related PRs
+- Evidence attached where claimed</p>
+<p><strong>Before Refuse/Return</strong>
+- Instruction states exactly what to fix
+- Defective lines flagged individually
+- Reason recorded (mandatory)</p>
+<p><strong>Handoff</strong>
+- Decision visible in the chain tracker
+- Requester notified (return) or FP&amp;A next (approve)</p>
+<p><strong>Confidentiality / SoD</strong>
+- No decision on my own or a conflicted request
+- Delegation recorded in-system (wizard or standing delegate)
+- Nothing decided or promised outside the system</p>
+<p><strong>Status glossary (approver subset):</strong> <code>submitted</code> intake · <code>business_review</code> <strong>my protected gate</strong> · <code>budget_check</code> FP&amp;A + possible DoA band follow-on · <code>approved</code> auto milestone · <code>awarded</code> award-band approval (matrix) · <code>returned</code> requester correcting · <code>rejected</code> refused terminally.</p>
+<p><strong>Escalation (by role):</strong> matrix/config gaps → Head of Procurement, then System Administrator. Deadlocks → automatic (escalation pool). Conflicts of interest → delegate + inform Head of Procurement. Suspected fraud/splitting → Guardian.</p>
+<p><strong>Links:</strong> <a href="01_requester.html">01_requester.md</a> · <a href="03_budget_approver_fpa.html">03_budget_approver_fpa.md</a> · <a href="06_head_of_procurement.html">06_head_of_procurement.md</a> · <a href="16_award_approver_committees.html">16_award_approver_committees.md</a></p>
+<hr>
+<p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
+<em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>
+  </main>
+  <nav class="bp-nav">
+    <strong>Guide pack:</strong>
+    <a href="index.html">Index</a> ·
+    <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> ·
+    <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> ·
+    <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary</a> ·
+    <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence</a>
+    <div class="bp-footer">BEAST PROC · Business Approver & Department Head (DoA) · current-state 2026-08-02</div>
+  </nav>
+</div>
+</body>
+</html>
