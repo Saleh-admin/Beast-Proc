@@ -17,6 +17,7 @@ override with the BEAST_TEMPLATES_PATH environment variable).
 import os
 
 import xlsxwriter
+from xlsxwriter.utility import xl_col_to_name, xl_rowcol_to_cell
 
 env = env  # noqa: F821 — provided by odoo shell
 
@@ -35,14 +36,8 @@ def labels(model, field):
     return [(code, label) for code, label in sel]
 
 
-def names(model, domain=None, field='name', limit=400):
-    recs = env[model].sudo().search(domain or [], limit=limit)
-    out = []
-    for rec in recs:
-        value = rec[field]
-        if value and value not in out:
-            out.append(value)
-    return sorted(out)
+def sel_map(model, field):
+    return dict(labels(model, field))
 
 
 LISTS = {}
@@ -78,19 +73,210 @@ register('Sourcing route', labels('beast.sourcing.case', 'selected_route'))
 register('Approval mode', labels('beast.approval.matrix', 'mode'))
 
 LISTS['Yes / No'] = ['Yes', 'No']
-LISTS['Department'] = names('hr.department') or ['(create in Odoo first)']
-LISTS['BEAST role'] = names(
-    'res.groups', [('category_id.name', 'ilike', 'BEAST')])
-LISTS['Unit of measure'] = names('uom.uom')
-LISTS['Currency'] = names('res.currency', [('active', '=', True)],
-                          field='name')
-LISTS['Event'] = names('beast.event') or ['(add on the Events sheet)']
-LISTS['Approval stage'] = sorted(set(
-    env['beast.workflow.stage'].sudo().search([]).mapped('code')))
-LISTS['Spend pool (existing)'] = sorted(set(
-    env['beast.spend.pool'].sudo().search([]).mapped('code')))[:400]
-LISTS['GL account (existing)'] = sorted(set(
-    env['account.account'].sudo().search([]).mapped('code')))[:400]
+
+
+# ----------------------------------------------------------------------
+# Linked tables — existing records with their permanent system IDs.
+# Dropdowns on the sheets come from these, and a companion "System ID"
+# column resolves whatever is picked to its external ID, so the returned
+# file UPDATES existing records instead of duplicating them.
+# ----------------------------------------------------------------------
+LINKS = {}              # list name -> [(display label, external id)]
+
+
+def _ensure_xids(records):
+    """External IDs, creating stable __export__ ids where missing."""
+    if not records:
+        return []
+    return [row[0] for row in records.sudo().export_data(['id'])['datas']]
+
+
+def xmap(records):
+    return dict(zip(records.ids, _ensure_xids(records)))
+
+
+def register_link(key, records, display):
+    pairs = []
+    for rec, xid in zip(records, _ensure_xids(records)):
+        label = display(rec)
+        if label:
+            pairs.append((str(label), xid))
+    seen = set()
+    LINKS[key] = [p for p in sorted(pairs)
+                  if not (p[0] in seen or seen.add(p[0]))]
+
+
+def disp(rec):
+    return '%s — %s' % (rec.code, rec.name) if rec else ''
+
+
+def S(model):
+    return env[model].sudo()
+
+
+pools = S('beast.spend.pool').search([], order='parent_path')
+gls = S('account.account').search([], limit=400)
+depts = S('hr.department').search([])
+groups = S('res.groups').search([('category_id.name', 'ilike', 'BEAST')])
+users = S('res.users').search([('share', '=', False),
+                               ('active', '=', True)])
+uoms = S('uom.uom').search([])
+currencies = S('res.currency').search([('active', '=', True)])
+events = S('beast.event').search([])
+vendors = S('beast.vendor.profile').search([])
+committees = S('beast.committee.template').search([])
+members = S('beast.committee.template.member').search([])
+stages = S('beast.workflow.stage').search([])
+items = S('beast.catalogue.item').search([])
+matrix = S('beast.approval.matrix').search([])
+resources = S('beast.operational.resource').search([])
+budget_lines = S('beast.budget.line').search([])
+
+register_link('Spend pool', pools, disp)
+register_link('GL account', gls, disp)
+register_link('Department', depts, lambda d: d.name)
+register_link('BEAST role', groups, lambda g: g.name)
+register_link('User', users, lambda u: u.name)
+register_link('Unit of measure', uoms, lambda u: u.name)
+register_link('Currency', currencies, lambda c: c.name)
+register_link('Event', events, disp)
+register_link('Vendor', vendors, lambda v: v.partner_id.name)
+register_link('Committee', committees, lambda t: t.name)
+register_link('Approval stage', stages, lambda s: s.code)
+
+
+# ----------------------------------------------------------------------
+# Existing records, pre-filled per sheet: [(external id, row values)]
+# ----------------------------------------------------------------------
+def d(value):
+    return str(value) if value else ''
+
+
+LVL = sel_map('beast.spend.pool', 'level')
+EVM = sel_map('beast.spend.pool', 'evaluation_mode')
+ITY = sel_map('beast.catalogue.item', 'item_type')
+CTX = sel_map('beast.catalogue.item', 'context_applicability')
+QUAL = sel_map('beast.vendor.profile', 'qualification_status')
+RESTR = sel_map('beast.vendor.profile', 'restriction')
+AMODE = sel_map('beast.approval.matrix', 'mode')
+ACTX = sel_map('beast.approval.matrix', 'context_applicability')
+QB = sel_map('beast.operational.resource', 'qty_basis')
+OT = sel_map('beast.operational.resource', 'owner_team')
+MROLE = sel_map('beast.committee.template.member', 'role')
+MKIND = sel_map('beast.committee.template.member', 'member_kind')
+
+EXISTING = {}
+
+_xm = xmap(users)
+_rows = []
+for _g in groups:
+    for _u in _g.users:
+        if _u.share or not _u.active:
+            continue
+        _emp = S('hr.employee').search([('user_id', '=', _u.id)], limit=1)
+        _rows.append((_xm[_u.id], [
+            _u.name, _u.login, _emp.department_id.name or '', _g.name,
+            _emp.job_title or '', '']))
+EXISTING['01'] = sorted(_rows, key=lambda r: (r[1][0], r[1][3]))
+
+_xm = xmap(events)
+EXISTING['02'] = [(_xm[e.id], [
+    e.code, e.name, d(e.preprod_date_start), d(e.preprod_date_end),
+    d(e.live_date_start), d(e.live_date_end), d(e.loadout_date_end),
+    e.venue or '', e.festival_contact_id.name or '']) for e in events]
+
+_xm = xmap(pools)
+EXISTING['03'] = [(_xm[p.id], [
+    p.code, p.name, LVL.get(p.level, ''), disp(p.parent_id),
+    p.category_manager_id.name or '', '', EVM.get(p.evaluation_mode, ''),
+    '', p.description or '']) for p in pools]
+
+_coding = []
+try:
+    for _p in pools.filtered(
+            lambda p: p.level == 'domain' and p.default_gl_account_id):
+        _gl = _p.default_gl_account_id
+        _rule = S('account.analytic.default').search(
+            [('account_id', '=', _gl.id)], limit=1)
+        _dims = S('beast.fd.gl.dimension').search(
+            [('default_id', '=', _rule.id), ('applicable', '=', True)],
+            order='level_index', limit=3) if _rule else \
+            S('beast.fd.gl.dimension').browse()
+        _cells = []
+        for _ln in _dims:
+            _cells += [_ln.dimension_id.name or '',
+                       _ln.default_account_id.name or '',
+                       'Yes' if _ln.mandatory_effective else 'No']
+        _cells += [''] * (9 - len(_cells))
+        _coding.append((_xm[_p.id],
+                        [disp(_p), disp(_gl), _gl.name] + _cells + ['']))
+except Exception:
+    _coding = []
+EXISTING['04'] = _coding
+
+_xm = xmap(items)
+EXISTING['05'] = [(_xm[i.id], [
+    i.name, ITY.get(i.item_type, ''), disp(i.suggested_spend_pool_id),
+    i.uom_id.name or '', CTX.get(i.context_applicability, ''),
+    i.description or '', i.synonym_text or '', disp(i.gl_account_id),
+    '']) for i in items]
+
+_xm = xmap(vendors)
+EXISTING['06'] = [(_xm[v.id], [
+    v.partner_id.name, '', v.partner_id.vat or '',
+    v.partner_id.country_id.name or '', v.partner_id.name,
+    v.partner_id.email or '', QUAL.get(v.qualification_status, ''),
+    d(v.qualification_expiry), RESTR.get(v.restriction, ''),
+    v.categories or '']) for v in vendors]
+
+_xm = xmap(matrix)
+EXISTING['07'] = [(_xm[m.id], [
+    m.stage_code, ACTX.get(m.context_applicability, ''),
+    m.org_unit_ref or '', m.value_from, m.value_to,
+    m.currency_id.name or '', AMODE.get(m.mode, ''),
+    m.approver_user_id.name or '', m.approver_group_id.name or '',
+    m.sequence, m.alt_user_id.name or '']) for m in matrix]
+
+_xm = xmap(committees)
+EXISTING['08'] = [(_xm[t.id], [
+    t.name, t.committee_type or '', t.quorum_count,
+    'Yes' if t.is_approving else 'No', int(t.default_weight or 0),
+    t.description or '']) for t in committees]
+
+_xm = xmap(members)
+EXISTING['09'] = [(_xm[m.id], [
+    m.template_id.name, m.user_id.name, m.user_id.login,
+    MROLE.get(m.role, ''), MKIND.get(m.member_kind, ''), ''])
+    for m in members]
+
+_rate_rows = []
+_xm = xmap(resources)
+for _res in resources:
+    _lines = S('beast.event.pricelist.line').search(
+        [('resource_id', '=', _res.id)])
+    _head = [_res.name, _res.code, OT.get(_res.owner_team, ''),
+             _res.uom_name or '', QB.get(_res.qty_basis, '')]
+    if _lines:
+        _lx = xmap(_lines)
+        for _ln in _lines:
+            _rate_rows.append((_lx[_ln.id], _head + [
+                _ln.rate, _ln.currency_id.name or '',
+                disp(_ln.pricelist_id.event_id), _ln.source or '']))
+    else:
+        _rate_rows.append((_xm[_res.id], _head + ['', '', '', '']))
+EXISTING['14'] = _rate_rows
+
+_xm = xmap(budget_lines)
+EXISTING['15'] = [(_xm[l.id], [
+    '%s — %s' % (l.version_id.code or '', l.version_id.name or ''),
+    disp(l.gl_account_id), l.analytic_account_ids_level_1.name or '',
+    l.analytic_account_ids_level_2.name or '',
+    l.analytic_account_ids_level_3.name or '', l.amount,
+    l.currency_id.name or '', '', '', '']) for l in budget_lines]
+
+# The __export__ external ids created above must outlive this shell run,
+# otherwise re-importing the workbook would duplicate every record.
+env.cr.commit()
 
 wb = xlsxwriter.Workbook(OUT, {'default_date_format': 'yyyy-mm-dd'})
 
@@ -136,6 +322,17 @@ f_body = wb.add_format({'text_wrap': True, 'valign': 'top',
                         'font_size': 11})
 f_step = wb.add_format({'bold': True, 'font_size': 11,
                         'font_color': '#952DEA'})
+f_hdr_auto = wb.add_format({
+    'bold': True, 'font_color': '#FFFFFF', 'bg_color': '#6B6B7A',
+    'text_wrap': True, 'valign': 'vcenter', 'border': 1,
+    'border_color': '#4A4A55'})
+f_auto = wb.add_format({
+    'italic': True, 'font_size': 9, 'font_color': '#6B6B7A',
+    'bg_color': '#F4F4F6', 'border': 1, 'border_color': '#DDDDE3',
+    'valign': 'top'})
+f_exist = wb.add_format({
+    'bg_color': '#EAF7EE', 'border': 1, 'border_color': '#BFE3C8',
+    'valign': 'top', 'text_wrap': True})
 
 # ----------------------------------------------------------------------
 # Config sheet (validation sources) + Reference (label -> code)
@@ -147,23 +344,66 @@ for col, (key, values) in enumerate(sorted(LISTS.items())):
     cfg.write(0, col, key)
     for row, value in enumerate(values, start=1):
         cfg.write(row, col, value)
-    letter = chr(ord('A') + col) if col < 26 else \
-        'A' + chr(ord('A') + col - 26)
+    letter = xl_col_to_name(col)
     RANGES[key] = '=Config!$%s$2:$%s$%d' % (
         letter, letter, max(len(values) + 1, 2))
 
+# Links sheet: one (label, system id) column pair per linked table.
+# Dropdowns read the label column; the companion "System ID" columns on
+# each sheet VLOOKUP the picked label to its external id.
+lnk = wb.add_worksheet('Links')
+lnk.hide()
+LINK_SRC = {}           # dropdown source (label column only)
+LINK_TABLE = {}         # VLOOKUP table (label -> system id)
+for i, (key, pairs) in enumerate(sorted(LINKS.items())):
+    c0, c1 = 2 * i, 2 * i + 1
+    lnk.write(0, c0, key)
+    lnk.write(0, c1, 'system id')
+    if not pairs:
+        pairs = [('(none in the system yet)', '')]
+    for row, (label, xid) in enumerate(pairs, start=1):
+        lnk.write(row, c0, label)
+        lnk.write(row, c1, xid)
+    a, b = xl_col_to_name(c0), xl_col_to_name(c1)
+    last_row = len(pairs) + 1
+    LINK_SRC[key] = '=Links!$%s$2:$%s$%d' % (a, a, last_row)
+    LINK_TABLE[key] = 'Links!$%s$2:$%s$%d' % (a, b, last_row)
 
-def sheet(name, title, subtitle, explanation, columns, examples):
-    """columns: list of dicts {h, w, req, kind, list, help}"""
+
+AUTO_HELP = ('AUTO — fills itself when you pick a value from the dropdown '
+             '(or is pre-filled for green existing rows). It is the '
+             'permanent system identity: rows carrying one UPDATE the '
+             'existing record on load instead of creating a duplicate. '
+             'Never type in this column.')
+
+
+def sheet(name, title, subtitle, explanation, columns, examples,
+          existing=None):
+    """columns: list of dicts {h, w, req, kind, list, link, help}
+
+    ``link`` columns validate (softly) against the Links sheet of
+    existing records, and each one gets a companion "System ID" column
+    that resolves the picked label to its external id. ``existing`` is
+    [(external id, row values)] — records already in the system, shown
+    in green so the business edits them instead of re-creating them.
+    """
+    existing = existing or []
+    linked = [i for i, c in enumerate(columns) if c.get('link')]
+    base = len(columns)
+    auto = [('System ID — this row', None)] + [
+        ('System ID — %s' % columns[i]['h'], i) for i in linked]
     ws = wb.add_worksheet(name)
     ws.set_row(0, 34)
-    last = len(columns) - 1
+    last = base + len(auto) - 1
     ws.merge_range(0, 0, 0, last, title, f_title)
     ws.merge_range(1, 0, 1, last, subtitle, f_sub)
     ws.merge_range(2, 0, 5, last, explanation, f_expl)
-    ws.write(6, 0, 'Purple headers marked * are mandatory. The grey rows '
-                   'below the header are EXAMPLES — delete them before '
-                   'you send the file back.', f_note)
+    ws.write(6, 0, 'Purple headers marked * are mandatory. Grey rows are '
+                   'EXAMPLES — delete them before sending the file back. '
+                   'GREEN rows already exist in the system: edit one to '
+                   'change that record, leave it to keep it. Grey "System '
+                   'ID" columns fill in by themselves — never type there.',
+             f_note)
     hrow = 7
     for idx, col in enumerate(columns):
         ws.write(hrow, idx,
@@ -173,34 +413,75 @@ def sheet(name, title, subtitle, explanation, columns, examples):
         if col.get('help'):
             ws.write_comment(hrow, idx, col['help'],
                              {'width': 260, 'height': 110})
+    for j, (header, _src) in enumerate(auto):
+        idx = base + j
+        ws.write(hrow, idx, header, f_hdr_auto)
+        ws.set_column(idx, idx, 30)
+        ws.write_comment(hrow, idx, AUTO_HELP,
+                         {'width': 260, 'height': 110})
     for r, row in enumerate(examples):
         for c, value in enumerate(row):
             ws.write(hrow + 1 + r, c, value, f_example)
-    first = hrow + 1 + len(examples)
+    first = hrow + 1 + len(examples)      # first existing (green) row
+    for r, (xid, values) in enumerate(existing):
+        for c in range(base):
+            value = values[c] if c < len(values) else ''
+            if value in (None, '', False):
+                ws.write_blank(first + r, c, None, f_exist)
+            else:
+                ws.write(first + r, c, value, f_exist)
+        ws.write(first + r, base, xid, f_auto)
+    blank = first + len(existing)         # first empty data row
+    end = blank + DATA_ROWS - 1           # last validated row
     fmt_by_kind = {'num': f_num, 'int': f_int, 'date': f_date}
     for idx, col in enumerate(columns):
         fmt = fmt_by_kind.get(col.get('kind'), f_cell)
-        for r in range(first, first + DATA_ROWS):
+        for r in range(blank, end + 1):
             ws.write_blank(r, idx, None, fmt)
         if col.get('list'):
-            ws.data_validation(first, idx, first + DATA_ROWS - 1, idx, {
+            ws.data_validation(first, idx, end, idx, {
                 'validate': 'list', 'source': RANGES[col['list']],
                 'input_title': col['h'][:32],
                 'input_message': (col.get('help') or '')[:255],
                 'error_title': 'Pick from the list',
                 'error_message': 'Use the dropdown — free text is not '
                                  'accepted for this column.'})
+        elif col.get('link'):
+            ws.data_validation(first, idx, end, idx, {
+                'validate': 'list', 'source': LINK_SRC[col['link']],
+                'error_type': 'warning',
+                'input_title': col['h'][:32],
+                'input_message': (col.get('help') or '')[:255],
+                'error_title': 'Not an existing record',
+                'error_message': 'Pick an existing entry to link it (its '
+                                 'System ID then fills itself), or keep '
+                                 'your text if you are defining it on '
+                                 'another sheet of this workbook.'})
         elif col.get('kind') in ('num', 'int'):
-            ws.data_validation(first, idx, first + DATA_ROWS - 1, idx, {
+            ws.data_validation(first, idx, end, idx, {
                 'validate': 'decimal', 'criteria': '>=', 'value': 0,
                 'error_title': 'Numbers only',
                 'error_message': 'Enter a number of 0 or more.'})
         elif col.get('kind') == 'date':
-            ws.data_validation(first, idx, first + DATA_ROWS - 1, idx, {
+            ws.data_validation(first, idx, end, idx, {
                 'validate': 'date', 'criteria': '>=',
                 'value': __import__('datetime').date(2000, 1, 1),
                 'error_title': 'Date format',
                 'error_message': 'Use a real date, e.g. 2026-11-01.'})
+    for j, (_header, src) in enumerate(auto):
+        idx = base + j
+        for r in range(first, end + 1):
+            if src is None:
+                if r >= blank:
+                    ws.write_blank(r, idx, None, f_auto)
+                continue
+            cell = xl_rowcol_to_cell(r, src)
+            table = LINK_TABLE[columns[src]['link']]
+            ws.write_formula(
+                r, idx,
+                '=IF(%s="","",IFERROR(VLOOKUP(%s,%s,2,FALSE),'
+                '"(new — not in the system yet)"))' % (cell, cell, table),
+                f_auto)
     ws.freeze_panes(hrow + 1, 0)
     ws.set_default_row(18)
     return ws
@@ -239,6 +520,12 @@ rows = [
     ('s', '4.  Hover a column header for a short note on what it means.'),
     ('s', '5.  If you cannot answer something, leave it blank and add a '
           'comment — do not invent a value. Blanks are safer than guesses.'),
+    ('s', '6.  GREEN rows are what already exists in the system today, '
+          'shown so you never re-create it: edit a green row to change '
+          'that record, leave it alone to keep it. The grey "System ID" '
+          'columns are the permanent link back to the system — they fill '
+          'in by themselves (including when you pick a value from a '
+          'dropdown) and must never be typed into.'),
     ('h2', 'The sheets, in order'),
     ('p', '01 People & Roles — who may do what.\n'
           '02 Events — the festival calendar procurement plans against.\n'
@@ -312,9 +599,9 @@ sheet(
          'help': 'As it should appear on approvals and audit trails.'},
         {'h': 'Work email', 'w': 30, 'req': True,
          'help': 'Becomes the login. Must be unique.'},
-        {'h': 'Department', 'w': 24, 'req': True, 'list': 'Department',
+        {'h': 'Department', 'w': 24, 'req': True, 'link': 'Department',
          'help': 'Drives routing and approval scoping.'},
-        {'h': 'BEAST role', 'w': 30, 'req': True, 'list': 'BEAST role',
+        {'h': 'BEAST role', 'w': 30, 'req': True, 'link': 'BEAST role',
          'help': 'One row per role. See the Reference sheet for what each '
                  'role may do.'},
         {'h': 'Job title', 'w': 24},
@@ -327,7 +614,8 @@ sheet(
         ['Omar Nasser', 'omar.nasser@mdlbeast.com', 'Administration',
          'Bid Opener', 'Procurement Officer',
          'Second opener for the ceremony — never prepares tenders'],
-    ])
+    ],
+    existing=EXISTING.get('01'))
 
 # ======================================================================
 # 02 Events
@@ -363,7 +651,8 @@ sheet(
         ['SS26', 'Soundstorm 2026', '2026-11-01', '2026-12-01',
          '2026-12-02', '2026-12-04', '2026-12-06', 'Banban, Riyadh',
          'Layla Al-Harbi'],
-    ])
+    ],
+    existing=EXISTING.get('02'))
 
 # ======================================================================
 # 03 Spend Pools
@@ -390,10 +679,12 @@ sheet(
         {'h': 'Name', 'w': 34, 'req': True},
         {'h': 'Level', 'w': 16, 'req': True, 'list': 'Pool level',
          'help': 'Domain → Category → Subcategory.'},
-        {'h': 'Parent code', 'w': 16,
-         'help': 'Blank for a domain; otherwise the code one level up.'},
-        {'h': 'Category Manager', 'w': 24,
-         'help': 'Owns catalogue items and new-item requests here.'},
+        {'h': 'Parent code', 'w': 26, 'link': 'Spend pool',
+         'help': 'Blank for a domain; otherwise pick the existing parent '
+                 'from the dropdown, or type the code of a row above.'},
+        {'h': 'Category Manager', 'w': 24, 'link': 'User',
+         'help': 'Owns catalogue items and new-item requests here. Pick '
+                 'an existing user or name someone from sheet 01.'},
         {'h': 'Minimum sourcing route', 'w': 24, 'list': 'Sourcing route',
          'help': 'The weakest competition allowed for this branch.'},
         {'h': 'Evaluation strength', 'w': 22, 'list': 'Evaluation mode',
@@ -413,7 +704,8 @@ sheet(
         ['D07-C3-S1', 'General Cleaning', 'Subcategory', 'D07-C3',
          'Nora Faisal', 'Request for Quotation', 'Inherit', 'Events',
          'Day/night cleaning crews, consumables'],
-    ])
+    ],
+    existing=EXISTING.get('03'))
 
 # ======================================================================
 # 04 Financial Coding
@@ -435,10 +727,12 @@ sheet(
     'Mark a dimension MANDATORY only when spend genuinely cannot post '
     'without it — mandatory blanks stop requests.',
     [
-        {'h': 'Spend pool code', 'w': 18, 'req': True,
-         'help': 'From sheet 03 (usually the subcategory).'},
-        {'h': 'GL account code', 'w': 18, 'req': True,
-         'help': 'The expense account this spend posts to.'},
+        {'h': 'Spend pool code', 'w': 26, 'req': True, 'link': 'Spend pool',
+         'help': 'Pick an existing pool (its System ID fills itself) or '
+                 'type a code you are defining on sheet 03.'},
+        {'h': 'GL account code', 'w': 26, 'req': True, 'link': 'GL account',
+         'help': 'The expense account this spend posts to. Pick from the '
+                 'live chart of accounts.'},
         {'h': 'GL account name', 'w': 30},
         {'h': 'Dimension 1 — name', 'w': 20,
          'help': 'e.g. Department. Leave blank if not used.'},
@@ -457,7 +751,8 @@ sheet(
          'Events Production', 'Yes', 'Event', '(the request\'s event)',
          'Yes', 'Cost Centre', '', 'No',
          'Event is mandatory so show costs are always attributable'],
-    ])
+    ],
+    existing=EXISTING.get('04'))
 
 # ======================================================================
 # 05 Catalogue Items
@@ -480,15 +775,16 @@ sheet(
         {'h': 'Item name', 'w': 34, 'req': True,
          'help': 'What a requester would search for.'},
         {'h': 'Type', 'w': 16, 'req': True, 'list': 'Item type'},
-        {'h': 'Spend pool code', 'w': 18, 'req': True,
-         'help': 'Subcategory from sheet 03.'},
-        {'h': 'Unit of measure', 'w': 18, 'list': 'Unit of measure'},
+        {'h': 'Spend pool code', 'w': 26, 'req': True, 'link': 'Spend pool',
+         'help': 'Subcategory from sheet 03 — pick an existing pool or '
+                 'type a code you are defining there.'},
+        {'h': 'Unit of measure', 'w': 18, 'link': 'Unit of measure'},
         {'h': 'Applies to', 'w': 16, 'list': 'Business context'},
         {'h': 'Description', 'w': 44,
          'help': 'Plain description a requester understands.'},
         {'h': 'Also known as', 'w': 30,
          'help': 'Synonyms people search by — improves findability.'},
-        {'h': 'GL account code', 'w': 18,
+        {'h': 'GL account code', 'w': 26, 'link': 'GL account',
          'help': 'Only if it differs from the classification default.'},
         {'h': 'Indicative price', 'w': 16, 'kind': 'num',
          'help': 'Guide price only — never a commitment.'},
@@ -500,7 +796,8 @@ sheet(
         ['Site cleaning crew (day shift)', 'Service', 'D07-C3-S1', 'Days',
          'Events', 'Cleaning operative, 12-hour day shift',
          'cleaner, housekeeping', '610240', 350.0],
-    ])
+    ],
+    existing=EXISTING.get('05'))
 
 # ======================================================================
 # 06 Vendors
@@ -539,7 +836,8 @@ sheet(
         ['Arkaz Saudi Contracting Co.', 'Arkaz', '311111111111199',
          'Saudi Arabia', 'Sara Idris', 'sara@arkaz.example', 'Qualified',
          '2027-06-30', 'None', 'D07-C3-S1, D07-C3-S2'],
-    ])
+    ],
+    existing=EXISTING.get('06'))
 
 # ======================================================================
 # 07 Approval Matrix
@@ -563,20 +861,21 @@ sheet(
     'approval escalates rather than stalling.',
     [
         {'h': 'Approval stage', 'w': 20, 'req': True,
-         'list': 'Approval stage',
+         'link': 'Approval stage',
          'help': 'business_review = the business case; budget_check = '
                  'funding; doa_approval = the value authority.'},
         {'h': 'Applies to', 'w': 16, 'list': 'Business context'},
-        {'h': 'Department', 'w': 24, 'list': 'Department',
+        {'h': 'Department', 'w': 24, 'link': 'Department',
          'help': 'Blank = every department.'},
         {'h': 'Value from', 'w': 16, 'kind': 'num', 'req': True},
         {'h': 'Value to', 'w': 16, 'kind': 'num', 'req': True,
          'help': 'Use a very large number for the top band.'},
-        {'h': 'Currency', 'w': 12, 'list': 'Currency'},
+        {'h': 'Currency', 'w': 12, 'link': 'Currency'},
         {'h': 'Mode', 'w': 16, 'req': True, 'list': 'Approval mode'},
-        {'h': 'Approver — person', 'w': 26,
-         'help': 'Name a person OR a role, not usually both.'},
-        {'h': 'Approver — role', 'w': 26, 'list': 'BEAST role'},
+        {'h': 'Approver — person', 'w': 26, 'link': 'User',
+         'help': 'Name a person OR a role, not usually both. Pick an '
+                 'existing user or someone from sheet 01.'},
+        {'h': 'Approver — role', 'w': 26, 'link': 'BEAST role'},
         {'h': 'Order', 'w': 10, 'kind': 'int',
          'help': 'Only for Sequential mode: 1, 2, 3…'},
         {'h': 'Deputy (holiday cover)', 'w': 24},
@@ -586,7 +885,8 @@ sheet(
          'Single — any listed approver', 'Layla Al-Harbi', '', 1, 'Omar Nasser'],
         ['doa_approval', 'Both', '', 500000, 999999999, 'SAR',
          'Sequential', '', 'Head of Procurement', 1, ''],
-    ])
+    ],
+    existing=EXISTING.get('07'))
 
 # ======================================================================
 # 08 Committees
@@ -626,7 +926,8 @@ sheet(
          'Yes', 100, 'All event-services RFPs and open tenders'],
         ['Commercial Evaluation Committee', 'Commercial', 3, 'No', 100,
          'Opens only after the technical stage is locked'],
-    ])
+    ],
+    existing=EXISTING.get('08'))
 
 # ======================================================================
 # 09 Committee Members
@@ -645,8 +946,9 @@ sheet(
     'the conflict-of-interest declaration is not — it is made fresh for '
     'every tender.',
     [
-        {'h': 'Committee name', 'w': 36, 'req': True,
-         'help': 'Must match a name on sheet 08 exactly.'},
+        {'h': 'Committee name', 'w': 36, 'req': True, 'link': 'Committee',
+         'help': 'Pick an existing committee or match a name on sheet 08 '
+                 'exactly.'},
         {'h': 'Member name', 'w': 26, 'req': True},
         {'h': 'Member email', 'w': 30, 'req': True},
         {'h': 'Capacity', 'w': 18, 'req': True, 'list': 'Committee role',
@@ -663,7 +965,8 @@ sheet(
         ['Technical Evaluation Committee — Event Services', 'Dana Rahal',
          'dana@safety-consult.example', 'Voting Member', 'External',
          'Independent safety assessor'],
-    ])
+    ],
+    existing=EXISTING.get('09'))
 
 # ======================================================================
 # 10 Scorecards
@@ -768,7 +1071,7 @@ sheet(
         {'h': 'Package name', 'w': 32, 'req': True,
          'help': 'e.g. Event site services — document set.'},
         {'h': 'Applies to', 'w': 16, 'list': 'Business context'},
-        {'h': 'Department', 'w': 22, 'list': 'Department',
+        {'h': 'Department', 'w': 22, 'link': 'Department',
          'help': 'Blank = every department.'},
         {'h': 'Document', 'w': 34, 'req': True},
         {'h': 'Document type', 'w': 20, 'req': True, 'list': 'Document type'},
@@ -805,8 +1108,9 @@ sheet(
     [
         {'h': 'Agreement reference', 'w': 20, 'req': True,
          'help': 'e.g. MSA-014.'},
-        {'h': 'Vendor', 'w': 30, 'req': True,
-         'help': 'Must exist on sheet 06.'},
+        {'h': 'Vendor', 'w': 30, 'req': True, 'link': 'Vendor',
+         'help': 'Pick an existing vendor or one you are adding on '
+                 'sheet 06.'},
         {'h': 'Title / scope', 'w': 40, 'req': True},
         {'h': 'Spend pools covered', 'w': 30, 'req': True,
          'help': 'Codes from sheet 03, comma separated.'},
@@ -814,7 +1118,7 @@ sheet(
         {'h': 'Valid to', 'w': 14, 'kind': 'date', 'req': True},
         {'h': 'Ceiling value', 'w': 18, 'kind': 'num',
          'help': 'Maximum spend across the life of the agreement.'},
-        {'h': 'Currency', 'w': 12, 'list': 'Currency'},
+        {'h': 'Currency', 'w': 12, 'link': 'Currency'},
         {'h': 'Call-off needs approval?', 'w': 20, 'list': 'Yes / No'},
         {'h': 'Notes', 'w': 34},
     ],
@@ -854,8 +1158,8 @@ sheet(
         {'h': 'Quantity basis', 'w': 24, 'req': True,
          'list': 'Quantity basis'},
         {'h': 'Rate', 'w': 14, 'kind': 'num', 'req': True},
-        {'h': 'Currency', 'w': 12, 'list': 'Currency'},
-        {'h': 'Applies to event', 'w': 22, 'list': 'Event',
+        {'h': 'Currency', 'w': 12, 'link': 'Currency'},
+        {'h': 'Applies to event', 'w': 26, 'link': 'Event',
          'help': 'Blank = a standing rate for every event.'},
         {'h': 'Source of the rate', 'w': 34,
          'help': 'Contract, quote, travel policy year…'},
@@ -866,7 +1170,8 @@ sheet(
         ['Lunch', 'OPS-LUNCH', 'Catering', 'meal',
          'People × Service Days', 45.50, 'SAR', 'SS26',
          'Catering contract 2026'],
-    ])
+    ],
+    existing=EXISTING.get('14'))
 
 # ======================================================================
 # 15 Budgets
@@ -889,13 +1194,14 @@ sheet(
     [
         {'h': 'Budget name / version', 'w': 28, 'req': True,
          'help': 'e.g. FY2026 Event Operations.'},
-        {'h': 'GL account code', 'w': 18, 'req': True},
+        {'h': 'GL account code', 'w': 26, 'req': True,
+         'link': 'GL account'},
         {'h': 'Dimension 1 value', 'w': 24,
          'help': 'e.g. the department.'},
         {'h': 'Dimension 2 value', 'w': 24, 'help': 'e.g. the event.'},
         {'h': 'Dimension 3 value', 'w': 24},
         {'h': 'Planned amount', 'w': 18, 'kind': 'num', 'req': True},
-        {'h': 'Currency', 'w': 12, 'list': 'Currency'},
+        {'h': 'Currency', 'w': 12, 'link': 'Currency'},
         {'h': 'Period from', 'w': 14, 'kind': 'date'},
         {'h': 'Period to', 'w': 14, 'kind': 'date'},
         {'h': 'Owner', 'w': 22, 'help': 'Who defends this budget.'},
@@ -903,7 +1209,8 @@ sheet(
     [
         ['FY2026 Event Operations', '610240', 'Events Production', 'SS26',
          '', 3500000, 'SAR', '2026-01-01', '2026-12-31', 'Layla Al-Harbi'],
-    ])
+    ],
+    existing=EXISTING.get('15'))
 
 # ======================================================================
 # Reference sheet — label → technical code
