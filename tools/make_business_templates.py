@@ -595,8 +595,10 @@ sheet(
     'role. Anyone who approves spend needs their approval limit captured on '
     'sheet 07.',
     [
-        {'h': 'Full name', 'w': 26, 'req': True,
-         'help': 'As it should appear on approvals and audit trails.'},
+        {'h': 'Full name', 'w': 26, 'req': True, 'link': 'User',
+         'help': 'As it should appear on approvals and audit trails. Pick '
+                 'an existing user to change their access, or type a new '
+                 'name to create one.'},
         {'h': 'Work email', 'w': 30, 'req': True,
          'help': 'Becomes the login. Must be unique.'},
         {'h': 'Department', 'w': 24, 'req': True, 'link': 'Department',
@@ -644,8 +646,9 @@ sheet(
         {'h': 'Show ends', 'w': 16, 'kind': 'date', 'req': True},
         {'h': 'Load-out ends', 'w': 16, 'kind': 'date'},
         {'h': 'Venue / site', 'w': 26},
-        {'h': 'Production contact', 'w': 24,
-         'help': 'Person vendors and procurement chase on site.'},
+        {'h': 'Production contact', 'w': 24, 'link': 'User',
+         'help': 'Person vendors and procurement chase on site. Pick an '
+                 'existing user or name someone from sheet 01.'},
     ],
     [
         ['SS26', 'Soundstorm 2026', '2026-11-01', '2026-12-01',
@@ -878,7 +881,7 @@ sheet(
         {'h': 'Approver — role', 'w': 26, 'link': 'BEAST role'},
         {'h': 'Order', 'w': 10, 'kind': 'int',
          'help': 'Only for Sequential mode: 1, 2, 3…'},
-        {'h': 'Deputy (holiday cover)', 'w': 24},
+        {'h': 'Deputy (holiday cover)', 'w': 24, 'link': 'User'},
     ],
     [
         ['business_review', 'Both', 'Events Production', 0, 100000, 'SAR',
@@ -949,7 +952,9 @@ sheet(
         {'h': 'Committee name', 'w': 36, 'req': True, 'link': 'Committee',
          'help': 'Pick an existing committee or match a name on sheet 08 '
                  'exactly.'},
-        {'h': 'Member name', 'w': 26, 'req': True},
+        {'h': 'Member name', 'w': 26, 'req': True, 'link': 'User',
+         'help': 'Pick an existing user (the member must have a login), '
+                 'or name someone you are adding on sheet 01.'},
         {'h': 'Member email', 'w': 30, 'req': True},
         {'h': 'Capacity', 'w': 18, 'req': True, 'list': 'Committee role',
          'help': 'One chair; secretary does not vote.'},
@@ -1204,7 +1209,8 @@ sheet(
         {'h': 'Currency', 'w': 12, 'link': 'Currency'},
         {'h': 'Period from', 'w': 14, 'kind': 'date'},
         {'h': 'Period to', 'w': 14, 'kind': 'date'},
-        {'h': 'Owner', 'w': 22, 'help': 'Who defends this budget.'},
+        {'h': 'Owner', 'w': 22, 'link': 'User',
+         'help': 'Who defends this budget.'},
     ],
     [
         ['FY2026 Event Operations', '610240', 'Events Production', 'SS26',
