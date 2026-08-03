@@ -72,6 +72,19 @@ Finding a record: open **"My Requests"**, search by the request reference (for e
 
 > **Control note:** menus you cannot see still exist for other roles; equally, seeing a menu never grants data access. The system checks every action itself.
 
+
+### What it looks like
+
+![Buy Something — browse the catalogue and add what you need to your cart](published/assets/screens/buy_something.png)
+
+*Screenshot — Buy Something — browse the catalogue and add what you need to your cart.*
+
+![A request form — the stage bar across the top shows where it is; the journey panel on the right shows every step already completed](published/assets/screens/pr_form.png)
+
+*Screenshot — A request form — the stage bar across the top shows where it is; the journey panel on the right shows every step already completed.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |

@@ -56,6 +56,15 @@ For you specifically: the PO is where the organization becomes **externally comm
 
 > **Control note:** menus only control what you see. The real control is the confirmation rule the system enforces, plus the gates inside it.
 
+
+### What it looks like
+
+![A purchase order control — the readiness checklist that must fully pass before the order can be issued](published/assets/screens/po_form.png)
+
+*Screenshot — A purchase order control — the readiness checklist that must fully pass before the order can be issued.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |

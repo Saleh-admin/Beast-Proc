@@ -77,6 +77,15 @@ How work reaches you:
 
 Finding a record: open **Open Evaluation Workspace** on a tender (once submissions are closed or later), or follow the evaluation link on the request (visible to evaluation roles). Filter Committee Reviews by committee status (Draft / Constituted / Closed).
 
+
+### What it looks like
+
+![The evaluation workspace — scoring progress, moderation and the ranking controls](published/assets/screens/evaluation_workspace.png)
+
+*Screenshot — The evaluation workspace — scoring progress, moderation and the ranking controls.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |

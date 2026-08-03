@@ -81,6 +81,15 @@ Menus a Buyer can see: "Purchase Requests" including PR Monitoring; "Sourcing"; 
 
 Seeing a menu is not permission to act — the system checks your real access on every read and write.
 
+
+### What it looks like
+
+![A sourcing case — the recommended route, why it was recommended, and the route decision](published/assets/screens/sourcing_case.png)
+
+*Screenshot — A sourcing case — the recommended route, why it was recommended, and the route decision.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |

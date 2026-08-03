@@ -70,6 +70,15 @@ Finding a record: "FP&A Funding Clearance (ZFUND01)" for the clearance queue; "P
 
 > **Control note:** menu visibility is presentation only — the system re-checks every budget action itself (access rights, permissions, no-conflict rules).
 
+
+### What it looks like
+
+![A budget version with its lines — each line carries the account, the cost tags and the amounts planned, reserved and still available](published/assets/screens/budget_lines.png)
+
+*Screenshot — A budget version with its lines — each line carries the account, the cost tags and the amounts planned, reserved and still available.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |

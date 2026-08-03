@@ -69,6 +69,15 @@ Finding a record: search "Purchase Requests (ZPR04)" by the request reference, o
 
 > **Control note:** one seeded quirk — the hand-off button **"Start Business Review"** on the request form is only shown to the Buyer, Head of Procurement and admins, even though the Submitted stage task is owned by Business Approvers. If you cannot press it, the stage task or one of those roles moves the request into Business Review; your Approve/Refuse work is unaffected.
 
+
+### What it looks like
+
+![A request under way — the stage bar shows where it is; the journey panel shows each approval already given, by whom and when](published/assets/screens/pr_form.png)
+
+*Screenshot — A request under way — the stage bar shows where it is; the journey panel shows each approval already given, by whom and when.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |

@@ -58,6 +58,15 @@ Finding a record: open **Evaluation ▸ Evaluation Center** and filter by the te
 
 > **Control note:** there is no menu literally named "My Work" — the Command Center tile labeled **My Work** opens the My Role Workspace.
 
+
+### What it looks like
+
+![The evaluation workspace — your scoring entry point, the committees and their weights, and the envelope safeguards](published/assets/screens/evaluation_workspace.png)
+
+*Screenshot — The evaluation workspace — your scoring entry point, the committees and their weights, and the envelope safeguards.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |

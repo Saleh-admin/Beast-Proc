@@ -1,26 +1,27 @@
 # Screen capture manifest
 
-Captured 2026-08-03 05:18 against beast_dev (http://127.0.0.1:8069), viewport 1440x900, real Playwright screenshots.
+Real Playwright screenshots of the running demonstration system (beast_dev,
+http://127.0.0.1:8069), viewport 1440x900, captured 2026-08-03 and
+individually verified (no error dialogs, no stray tooltips, correct screen).
+All data shown is sample/demo data.
 
-| File | Screen | Role | Record / note |
-|---|---|---|---|
-| zhome_command_center.png | Command Center (ZHOME) tile page | admin | n/a |
-| buy_something.png | Buy Something - catalogue browse (kanban, published items) | admin | catalogue items |
-| my_requests.png | My Requests (ZPR04, My filter) list | admin | PR list |
-| approvals_queue.png | Approvals queue (ZAPR01) | admin | approvals list |
-| budget_lines.png | Budget version form with lines | admin | test |
-| sourcing_case.png | Sourcing case form | admin | SRC/2026/00060 |
-| tender_form.png | Tender event form | admin | TND/2026/00027 |
-| evaluation_workspace.png | Evaluation workspace form | admin | Evaluation TND/2026/00027 |
-| committee_form.png | Committee form (beast.committee) | admin | Commercial Evaluation Committee |
-| award_form.png | Award decision form | admin | AWD/2026/00001 |
-| po_form.png | Purchase order form (BEAST PO control) | admin | P00023 (RECON-DEMO) |
-| receipt_form.png | Receipts list (ZGRN01, no receipt records - honest empty list) | admin | none |
-| workflow_designer.png | Workflow Designer (ZWFD01) canvas, BEAST.PR stage cards | admin | BEAST.PR definition |
-| role_config.png | Role Configuration (ZROL01) | admin | role list |
-| notifications.png | My Notifications list | admin | notification inbox |
-| vendor_portal_home.png | Vendor portal home /vendor/beast | portal vendor cycle_vendor | portal workspace |
+| File | Screen | Logged in as | Record / note | Embedded in |
+|---|---|---|---|---|
+| zhome_command_center.png | Command Center tile page | admin | dashboard tiles | README |
+| buy_something.png | Buy Something — catalogue browse with Add to Cart | admin | published catalogue items | 01 |
+| pr_form.png | Purchase request form (stage bar + journey panel) | admin | PR/26/00309, Evaluation stage | 01, 02 |
+| budget_lines.png | Budget version form with budget lines | admin | FY2026 version "test" | 03 |
+| sourcing_case.png | Sourcing case form (route recommendation + decision) | admin | SRC/2026/00060 | 04 |
+| tender_form.png | Tender form (stage bar, frozen release goalposts) | admin | TND/2026/00027 | 07 |
+| evaluation_workspace.png | Evaluation workspace (committees, envelope gates) | admin | Evaluation TND/2026/00027 | 10, 13 |
+| committee_form.png | Committee form (members, conflict declarations, votes) | admin | Commercial Evaluation Committee | 12 |
+| award_form.png | Award form (lines, qualification, approval chain) | admin | AWD/2026/00001, Approved | 16 |
+| po_form.png | PO control (readiness checklist, issue lifecycle) | admin | POC/2026/00002 | 18 |
+| approvals_queue.png | Approval Matrix configuration list | admin | seeded matrix rows | 25 |
 
-## Skipped
+## Not captured (page could not be rendered cleanly; no image shipped)
 
-- pr_form.png — page did not render (http://127.0.0.1:8069/web#id=309&model=beast.proc.request&view_type=form)
+my_requests list (styled header failed to load), My Notifications, receipts
+list, Role Configuration, Workflow Designer (client error dialog on load),
+vendor portal home (route returned 404 for the demo vendor login). A future
+capture pass can retry these; the guides describe those screens in text.

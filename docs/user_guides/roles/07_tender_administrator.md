@@ -64,6 +64,15 @@ How work reaches you:
 3. **From the request:** the request form links to the tender once it exists. The **Open Bidding** / **Close Bidding** buttons on the request belong to the Buyer and Head of Procurement — your controls live on the tender form itself.
 4. **Finding a record:** Tender Monitor lists tenders (references look like TND/2026/…). Filter by status (Draft, Approved for Release, Released, …) or by sourcing case or request.
 
+
+### What it looks like
+
+![A tender — the stage bar and the release controls](published/assets/screens/tender_form.png)
+
+*Screenshot — A tender — the stage bar and the release controls.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |

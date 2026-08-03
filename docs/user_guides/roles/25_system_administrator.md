@@ -58,6 +58,15 @@ For you specifically: BEAST PROC treats configuration like a transaction. Policy
 3. **"Audit Center"**, **"Fast Track & Oversight"**, all operational trees — visible to you for support, not for operating.
 4. **Finding work:** defect and change tasks in **"My Role Workspace"**; escalations arrive as activities (unacknowledged guardian alerts escalate to administrators automatically).
 
+
+### What it looks like
+
+![The approval table — the configuration rows that decide who approves at which value, per stage and department](published/assets/screens/approvals_queue.png)
+
+*Screenshot — The approval table — the configuration rows that decide who approves at which value, per stage and department.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 You own no lifecycle stage; the table maps each stage to the configuration you own behind it, and the failure signature that reaches you.

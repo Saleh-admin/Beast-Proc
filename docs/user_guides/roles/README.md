@@ -9,6 +9,10 @@ BEAST PROC is MDLBEAST's procurement platform. It runs procurement as one govern
 
 *Figure — the journey every guide is written against.*
 
+![The Command Center — the home page tiles that take each role to its work](published/assets/screens/zhome_command_center.png)
+
+*Screenshot — the Command Center home page. All screenshots in this pack come from a demonstration system: names, numbers and records are sample data.*
+
 
 ## How to use this pack
 

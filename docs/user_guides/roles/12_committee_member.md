@@ -63,6 +63,15 @@ How work reaches you depends on your member kind:
 
 Finding a record: from the notification link, or Committee Reviews filtered by the tender reference number. Remember: seeing a menu is not permission — voting and scoring rights are checked on the server against your membership and assignments.
 
+
+### What it looks like
+
+![A committee — members, conflict declarations, votes and the decision](published/assets/screens/committee_form.png)
+
+*Screenshot — A committee — members, conflict declarations, votes and the decision.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |

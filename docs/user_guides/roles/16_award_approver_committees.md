@@ -76,6 +76,15 @@ Finding a record: search the Award Center by award reference or PR reference. A 
 
 > **Control note:** there is no separate "award approval inbox" beyond the standard approval screens. If you expect an award and see nothing, ask whether an approval rule for the Award stage is switched on. With none active, the stage itself fails with the APR-001 message.
 
+
+### What it looks like
+
+![An award decision — the recommendation, its basis, and the approval chain](published/assets/screens/award_form.png)
+
+*Screenshot — An award decision — the recommendation, its basis, and the approval chain.*
+
+*All screenshots come from a demonstration system — names, numbers and records are sample data; your screen will show your own.*
+
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |
