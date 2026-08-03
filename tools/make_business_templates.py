@@ -348,26 +348,37 @@ for col, (key, values) in enumerate(sorted(LISTS.items())):
     RANGES[key] = '=Config!$%s$2:$%s$%d' % (
         letter, letter, max(len(values) + 1, 2))
 
-# Links sheet: one (label, system id) column pair per linked table.
-# Dropdowns read the label column; the companion "System ID" columns on
-# each sheet VLOOKUP the picked label to its external id.
+# Links sheet: per linked table, three columns — (label, system id) for
+# the VLOOKUP that resolves a pick to its external id, plus a "choices"
+# column the dropdowns actually read. The choices column carries the
+# system labels AND a reserved block of formulas fed by this workbook's
+# own sheets, so a person added on sheet 01, a pool on sheet 03 or a
+# committee on sheet 08 becomes selectable on every later sheet.
 lnk = wb.add_worksheet('Links')
 lnk.hide()
-LINK_SRC = {}           # dropdown source (label column only)
+LINK_SRC = {}           # dropdown source (choices column)
 LINK_TABLE = {}         # VLOOKUP table (label -> system id)
+LINK_CHOICE_SLOT = {}   # key -> (choices col, first reserved 0-based row)
 for i, (key, pairs) in enumerate(sorted(LINKS.items())):
-    c0, c1 = 2 * i, 2 * i + 1
+    c0, c1, c2 = 3 * i, 3 * i + 1, 3 * i + 2
     lnk.write(0, c0, key)
     lnk.write(0, c1, 'system id')
+    lnk.write(0, c2, 'choices (system + this workbook)')
     if not pairs:
         pairs = [('(none in the system yet)', '')]
     for row, (label, xid) in enumerate(pairs, start=1):
         lnk.write(row, c0, label)
         lnk.write(row, c1, xid)
-    a, b = xl_col_to_name(c0), xl_col_to_name(c1)
+        lnk.write(row, c2, label)
+    a, b, c = (xl_col_to_name(c0), xl_col_to_name(c1),
+               xl_col_to_name(c2))
     last_row = len(pairs) + 1
-    LINK_SRC[key] = '=Links!$%s$2:$%s$%d' % (a, a, last_row)
+    LINK_SRC[key] = '=Links!$%s$2:$%s$%d' % (
+        c, c, last_row + DATA_ROWS)
     LINK_TABLE[key] = 'Links!$%s$2:$%s$%d' % (a, b, last_row)
+    LINK_CHOICE_SLOT[key] = (c2, len(pairs) + 1)
+
+SHEET_SPANS = {}        # sheet name -> (first, last) 1-based blank rows
 
 
 AUTO_HELP = ('AUTO — fills itself when you pick a value from the dropdown '
@@ -452,11 +463,13 @@ def sheet(name, title, subtitle, explanation, columns, examples,
                 'error_type': 'warning',
                 'input_title': col['h'][:32],
                 'input_message': (col.get('help') or '')[:255],
-                'error_title': 'Not an existing record',
-                'error_message': 'Pick an existing entry to link it (its '
-                                 'System ID then fills itself), or keep '
-                                 'your text if you are defining it on '
-                                 'another sheet of this workbook.'})
+                'error_title': 'Not a known entry',
+                'error_message': 'Pick from the dropdown — it lists the '
+                                 'system\'s records AND what this workbook '
+                                 'adds (a person on sheet 01, a pool on '
+                                 '03, a committee on 08 appear here once '
+                                 'typed there). Free text stays possible '
+                                 'as a last resort, with this warning.'})
         elif col.get('kind') in ('num', 'int'):
             ws.data_validation(first, idx, end, idx, {
                 'validate': 'decimal', 'criteria': '>=', 'value': 0,
@@ -484,6 +497,7 @@ def sheet(name, title, subtitle, explanation, columns, examples,
                 f_auto)
     ws.freeze_panes(hrow + 1, 0)
     ws.set_default_row(18)
+    SHEET_SPANS[name] = (blank + 1, end + 1)   # 1-based, for formulas
     return ws
 
 
@@ -515,8 +529,10 @@ rows = [
           'Later sheets refer to codes you create in earlier ones.'),
     ('s', '2.  Delete the grey EXAMPLE rows on each sheet before sending '
           'the file back. They are there to show the shape of an answer.'),
-    ('s', '3.  Columns with * are mandatory. Dropdown columns only accept '
-          'values from their list — that list comes from the live system.'),
+    ('s', '3.  Columns with * are mandatory. Dropdowns list the live '
+          'system\'s records PLUS what you add in this workbook — a '
+          'person added on sheet 01 becomes selectable for committees '
+          'and approvals, a pool from sheet 03 for coding and catalogue.'),
     ('s', '4.  Hover a column header for a short note on what it means.'),
     ('s', '5.  If you cannot answer something, leave it blank and add a '
           'comment — do not invent a value. Blanks are safer than guesses.'),
@@ -1217,6 +1233,37 @@ sheet(
          '', 3500000, 'SAR', '2026-01-01', '2026-12-31', 'Layla Al-Harbi'],
     ],
     existing=EXISTING.get('15'))
+
+# ======================================================================
+# Workbook-aware choices: what you type on one sheet becomes selectable
+# on the others (people -> committees & approvers, pools -> coding &
+# catalogue, committees -> members, events, vendors, GL codes).
+# ======================================================================
+def feed_choices(key, sheet_name, code_col, name_col=None):
+    """Mirror the sheet's NEW (blank-section) rows into the reserved part
+    of the Links choices column. code+name pairs render "CODE — Name"
+    exactly like the system entries, so one dropdown carries both."""
+    col, row0 = LINK_CHOICE_SLOT[key]
+    first, last = SHEET_SPANS[sheet_name]
+    code_l = xl_col_to_name(code_col)
+    for i in range(min(DATA_ROWS, last - first + 1)):
+        src = "'%s'!%s%d" % (sheet_name, code_l, first + i)
+        if name_col is None:
+            formula = '=IF(%s="","",%s)' % (src, src)
+        else:
+            nm = "'%s'!%s%d" % (sheet_name, xl_col_to_name(name_col),
+                                first + i)
+            formula = ('=IF(%s="","",IF(%s="",%s,%s&" — "&%s))'
+                       % (src, nm, src, src, nm))
+        lnk.write_formula(row0 + i, col, formula)
+
+
+feed_choices('User', '01 People & Roles', 0)
+feed_choices('Event', '02 Events', 0, 1)
+feed_choices('Spend pool', '03 Spend Pools', 0, 1)
+feed_choices('GL account', '04 Financial Coding', 1)
+feed_choices('Vendor', '06 Vendors', 0)
+feed_choices('Committee', '08 Committees', 0)
 
 # ======================================================================
 # Reference sheet — label → technical code
