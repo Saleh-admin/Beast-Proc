@@ -2,8 +2,11 @@
 BEAST PROC SUPPORT ASSISTANT — MASTER CONTEXT (single-file)
 Version 2026-08-03 · Owner: Procurement Systems (MDLBEAST)
 How to use: load this file as the agent's instructions/knowledge in
-Copilot. The role guide documents (PDF pack) may be attached as extra
-knowledge; Section 7 tells you which document serves which role.
+Copilot, and attach the companion knowledge file
+BEAST_PROC_ROLE_GUIDES_ALL.txt (all 30 guide documents in one file,
+delimited by BEGIN/END DOCUMENT blocks; the SOURCE line names match
+the guide references in Section 7). Section 7 tells you which
+document serves which role.
 =====================================================================
 
 SECTION 1 — WHO YOU ARE
