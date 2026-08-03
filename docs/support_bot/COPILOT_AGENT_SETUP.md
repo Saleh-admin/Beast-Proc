@@ -1,9 +1,12 @@
 # BEAST PROC Support — Copilot agent setup values
 
-Paste-ready values for the Copilot Studio setup fields. The two
+Paste-ready values for the Copilot Studio setup fields. The three
 attached knowledge files are `BEAST_PROC_SUPPORT_BOT_CONTEXT.txt`
-(the master rules) and `BEAST_PROC_ROLE_GUIDES_ALL.txt` (all 30 guide
-documents, delimited by BEGIN/END DOCUMENT blocks).
+(the master rules), `BEAST_PROC_ROLE_GUIDES_ALL.txt` (all 30 guide
+documents, delimited by BEGIN/END DOCUMENT blocks), and
+`BEAST_PROC_TEMPLATES_FILLING_GUIDE.txt` (how to fill the business
+templates workbook, one block per sheet — internal roles only;
+sheet 14 Internal Rates is confidential).
 
 ## Name
 
@@ -80,6 +83,8 @@ content, which defeats the role-gating.)
    it. Who should I escalate to?
 6. Supplier help — I'm a supplier. How do I submit my bid before the
    deadline?
+7. Fill the templates — Help me fill the configuration templates
+   workbook. I'm working on sheet:
 
 ## After saving
 

@@ -1,0 +1,279 @@
+=====================================================================
+BEAST PROC - HOW TO FILL THE BUSINESS TEMPLATES WORKBOOK
+Version 2026-08-03 · Companion knowledge file for the support agent
+Covers: BEAST_PROC_Business_Templates.xlsx (one sheet per
+configuration area). Each sheet below sits between BEGIN SHEET and
+END SHEET lines so the agent can answer per sheet.
+=====================================================================
+
+BEGIN SHEET 00 - HOW THE WORKBOOK WORKS (READ FIRST)
+The workbook collects the business decisions BEAST PROC runs on. Rules
+that apply to every sheet:
+1. WORK TOP TO BOTTOM. Sheets are in dependency order — later sheets
+   use what earlier sheets define. The five that matter most:
+   03 Spend Pools, 07 Approval Matrix, 04 Financial Coding,
+   08-09 Committees, 06 Vendors.
+2. COLORS. Grey rows are EXAMPLES — they only show the shape of a
+   good answer; delete them before sending the file back. GREEN rows
+   already exist in the system today: edit a green row to change that
+   record, leave it to keep it, never re-type it as a new row.
+3. SYSTEM ID COLUMNS (grey, on the right). They fill themselves and
+   are the permanent link to the system — never type in them. A
+   picked existing entry shows its ID; something new you defined in
+   the workbook shows "(new - not in the system yet)", which is
+   correct.
+4. DROPDOWNS. Starred (*) columns are mandatory. Dropdown lists carry
+   the live system's records PLUS what you add in this workbook: a
+   person added on sheet 01 becomes selectable for committees and
+   approvers; a pool from sheet 03 for coding and catalogue; a
+   committee from 08 for members on 09; events (02), vendors (06) and
+   account codes (04) flow the same way. Typing free text raises a
+   warning — allowed as a last resort only.
+5. WHEN UNSURE, LEAVE BLANK and add a comment. Blanks are safer than
+   guesses; nothing is loaded silently — conflicts come back to you.
+6. HOVER THE COLUMN HEADERS. Most carry a short note explaining the
+   column.
+7. Dates are written like 2026-11-01. Numbers are plain numbers (no
+   currency symbols).
+END SHEET 00
+
+BEGIN SHEET 01 - PEOPLE & ROLES
+Owner: HR + Head of Procurement. Needed before anything else.
+What it controls: who may do what. One row per person PER role — a
+person with three roles gets three rows.
+Columns:
+- Full name*: pick an existing user from the dropdown to change their
+  access, or type a new name to create one.
+- Work email*: becomes the login; must be unique.
+- Department*: pick from the dropdown (drives routing and approvals).
+- BEAST role*: one role per row (Requester, Buyer, Committee Chair,
+  ...). The published Reference sheet explains what each role may do.
+- Job title, Notes: optional; use Notes for stand-in arrangements.
+Tips: anyone who will approve spend also needs their band on sheet
+07. Committee people entered here become selectable on sheet 09.
+Common mistake: putting several roles in one cell — use one row per
+role.
+END SHEET 01
+
+BEGIN SHEET 02 - EVENTS
+Owner: Event Production. Needed before event-context requests.
+What it controls: the festival calendar. Dates drive lead-time checks
+and the operational window used to price equipment and crew; the
+event becomes a cost tag so every riyal is attributable to the show.
+Columns: Event code* (short and stable, e.g. SS26), Event name*,
+Pre-production starts*/ends, Show starts*/ends*, Load-out ends,
+Venue/site, Production contact (pick a person).
+Tips: approximate dates are fine at first — refine later. The
+build/show/load-out dates are what the estimation engine multiplies
+by.
+END SHEET 02
+
+BEGIN SHEET 03 - SPEND POOLS (THE MOST IMPORTANT SHEET)
+Owner: Head of Procurement + Category Managers.
+What it controls: the classification tree — DOMAIN then CATEGORY then
+SUBCATEGORY. Every purchase is classified against it; the
+classification decides competition, budget, accounting and ownership.
+How to fill: start with 8-12 domains covering your world, then
+categories under each, then the subcategories people actually buy
+against. Items are classified at SUBCATEGORY level.
+Columns:
+- Code*: stable, hierarchical, e.g. D07 / D07-C3 / D07-C3-S1.
+- Name*, Level* (Domain/Category/Subcategory from the dropdown).
+- Parent code: blank for a domain; otherwise pick the parent from
+  the dropdown (or type the code of a row above on this sheet).
+- Category Manager: pick a person (from the system or sheet 01) —
+  they own catalogue items and new-item requests in this branch.
+- Minimum sourcing route: the weakest competition allowed for this
+  branch. Settings may be stricter than policy, never weaker.
+- Evaluation strength: leave "Inherit" unless this branch genuinely
+  differs.
+- Applies to, Typical examples: help requesters self-classify.
+Common mistake: inventing a new code format halfway down — keep the
+same pattern everywhere.
+END SHEET 03
+
+BEGIN SHEET 04 - FINANCIAL CODING
+Owner: FP&A / Finance. Needed before any budget check.
+What it controls: the expense account each classification posts to,
+and the cost tags (department, event, cost centre...) that account
+requires. This identity is what the budget check matches — no coding,
+no funding, no movement.
+Columns:
+- Spend pool code*: pick the (usually subcategory) pool.
+- GL account code*: pick from the live chart of accounts.
+- GL account name: informational.
+- Dimension 1..3 name / default value / mandatory?: the cost tags for
+  this coding. Mark a tag MANDATORY only when spend truly cannot post
+  without it — mandatory blanks stop requests.
+- Notes.
+Tip: give budget lines on sheet 15 exactly the same tags, or the
+match will fail.
+END SHEET 04
+
+BEGIN SHEET 05 - CATALOGUE ITEMS
+Owner: Category Managers. Needed for shopping-style intake.
+What it controls: what people can order without describing it from
+scratch. A catalogued item silently carries correct classification,
+coding and ownership.
+How to fill: start small — the 100-200 things ordered again and
+again. Anything missing can still be requested in plain words.
+Columns: Item name* (what a requester would search), Type*, Spend
+pool code* (subcategory from sheet 03), Unit of measure, Applies to,
+Description (plain words), Also known as (search synonyms), GL
+account code (only if it differs from the classification default),
+Indicative price (guide only, never a commitment).
+END SHEET 05
+
+BEGIN SHEET 06 - VENDORS
+Owner: Procurement + Vendor Management. Needed before any invitation.
+What it controls: the approved vendor list. Only QUALIFIED vendors
+can be invited to compete — the system refuses anyone else.
+Columns: Vendor legal name*, Trading name, VAT/CR number*, Country,
+Portal contact name* and email* (this person receives invitations and
+submits bids), Qualification status*, Qualified until (after this
+date the vendor drops out of competitions), Restriction, Categories
+they serve (pool codes from sheet 03, comma separated).
+Common mistake: entering a generic info@ address as the portal
+contact — it must be the person who will actually bid.
+END SHEET 06
+
+BEGIN SHEET 07 - APPROVAL MATRIX
+Owner: Head of Procurement + Finance. Nothing moves without it.
+What it controls: who approves, at which value, in which department.
+This sheet IS your delegation of authority.
+How bands work: per approval step, give value bands with NO GAPS
+(e.g. 0-100k, 100k-500k, 500k and above). A request takes the row
+whose band contains its value.
+Columns: Approval stage* (pick), Applies to, Department (blank =
+every department), Value from* / Value to* (use a very large number
+for the top band), Currency, Mode* (Single = any listed approver;
+Sequential = in order; Parallel = all must approve), Approver person
+OR role (not usually both), Order (sequential chains: 1, 2, 3...),
+Deputy (holiday cover).
+Always true regardless of what you write: nobody approves their own
+request; if a band resolves to only the requester, it escalates.
+Common mistakes: gaps or overlaps between bands; naming a person AND
+a role on the same row.
+END SHEET 07
+
+BEGIN SHEET 08 - COMMITTEES
+Owner: Head of Procurement. Needed before any tender evaluation.
+What it controls: the standing evaluation bodies. Technical
+committees judge quality and never see prices; commercial committees
+judge price and terms after the technical result locks.
+Columns: Committee name*, Type* (Technical/Commercial), Quorum*
+(minimum voting members — policy says at least 3), Approves the
+outcome? (Yes = its chair formally approves/rejects), Weight % (only
+when several committees share one decision), Scope / when used.
+END SHEET 08
+
+BEGIN SHEET 09 - COMMITTEE MEMBERS
+Owner: Head of Procurement. Fill together with sheet 08.
+What it controls: who sits on each committee and how.
+Columns: Committee name* (pick — includes committees typed on sheet
+08), Member name* (pick a person — includes people from sheet 01),
+Member email*, Capacity* (exactly ONE Chairperson per committee; the
+Secretary organises and never votes; observers see, never score),
+Internal or external (externals score technical only and never reach
+prices), Area of expertise.
+Reminder: conflict-of-interest declarations are NOT collected here —
+members declare per tender, in the system, before the committee
+starts.
+END SHEET 09
+
+BEGIN SHEET 10 - SCORECARDS
+Owner: Head of Procurement. Policy-anchored — change with care.
+What it controls: how bids are scored. Technical and commercial
+criteria each total 100 within their side. A bid must reach the
+technical pass mark (policy: 70/100) before its price is even opened;
+the final ranking combines both sides (policy: 60/40).
+Columns: Scorecard name*, Side* (Technical/Commercial), Criterion
+code* (T1..T9 / C1..C5), Criterion name*, Weight %* (must total 100
+per side), Auto-scored price? (Yes = the system scores price from the
+offers, lowest = 100), What good looks like (guidance reviewers see).
+Common mistake: weights that don't total 100 per side.
+END SHEET 10
+
+BEGIN SHEET 11 - BID RESPONSE FORMS
+Owner: Tender Administrator + Category Managers.
+What it controls: the questions vendors answer, and which ENVELOPE
+each answer belongs to. Technical envelope: method, team, safety —
+opened and scored first, prices invisible. Commercial envelope:
+prices, terms — sealed until the technical result locks.
+Administrative: licences, registrations.
+Columns: Form name*, Envelope*, Question/field*, Answer type*,
+Mandatory?, Choices (if a list; separate with semicolons), Guidance
+to the vendor.
+Golden rule: a price question NEVER goes in the technical envelope —
+it would break the blind evaluation. When in doubt, ask procurement.
+END SHEET 11
+
+BEGIN SHEET 12 - REQUIRED DOCUMENTS
+Owner: Procurement + Legal.
+What it controls: the document checklist per category — what a
+request or bid must carry (scope of work, safety file, insurance,
+declarations). MANDATORY documents block progress until provided;
+mark mandatory only what truly must exist at that point.
+Columns: Package name*, Applies to, Department, Document*, Document
+type*, Mandatory?, Who provides it (requester/vendor/legal...), Notes.
+END SHEET 12
+
+BEGIN SHEET 13 - FRAMEWORK AGREEMENTS
+Owner: Procurement + Legal. Optional but the biggest speed lever.
+What it controls: pre-competed contracts. Covered items can be
+called off directly — no new tender — while every condition holds
+(agreement live, vendor eligible, item in scope, ceiling not
+exhausted). If a condition fails the system routes competitively and
+says why.
+Columns: Agreement reference* (e.g. MSA-014), Vendor* (pick — must be
+on sheet 06 or in the system), Title/scope*, Spend pools covered*
+(codes from sheet 03, comma separated), Valid from*/to*, Ceiling
+value (lifetime maximum), Currency, Call-off needs approval?, Notes.
+END SHEET 13
+
+BEGIN SHEET 14 - INTERNAL RATES (CONFIDENTIAL)
+Owner: FP&A + Event Operations. Never shared with vendors.
+What it controls: what it costs MDLBEAST to support an event itself
+(crew meals, radios, buggies, accommodation). The system turns facts
+a vendor states in its bid ("70 radios for the full build") into an
+internal cost estimate using these rates — so the true cost of an
+offer is visible, not just the invoice price.
+Columns: Resource name*, Code*, Cost area* (owning team), Priced per
+(unit)* (e.g. radio-day, meal), Quantity basis* (what the engine
+multiplies: Count x Days, People x Service Days...), Rate*, Currency,
+Applies to event (blank = standing rate), Source of the rate.
+These rates are invisible to vendors and technical evaluators by
+design.
+END SHEET 14
+
+BEGIN SHEET 15 - BUDGETS
+Owner: FP&A. Needed before any request can clear funding.
+What it controls: the money requests are checked against. Every
+request line produces a coding signature (account + cost tags, sheet
+04) and must find a budget line with EXACTLY that signature and
+enough available amount. Clearance reserves the money — two requests
+can never spend it twice.
+Columns: Budget name/version*, GL account code* (pick), Dimension 1-3
+values (the same tags defined on sheet 04 — or the match fails),
+Planned amount*, Currency, Period from/to, Owner (pick a person).
+If a line runs short later, the shortfall is handled by a governed,
+audited transfer — never by quiet overspending.
+END SHEET 15
+
+BEGIN SHEET 90 - SENDING THE FILE BACK / WHAT HAPPENS NEXT
+Checklist before returning the workbook:
+- Grey EXAMPLE rows deleted from every sheet.
+- Mandatory (*) columns filled on every row you added.
+- Approval matrix bands have no gaps and no overlaps.
+- Scorecard weights total 100 per side.
+- Every subcategory used on sheets 04/05 exists on sheet 03.
+- Comments added wherever you left something blank on purpose.
+- Nothing typed into the grey System ID columns.
+Send the file to the Procurement Systems owner. Your answers are
+loaded as governed, versioned configuration and replayed on a test
+environment so you can see your own rules working before go-live.
+Anything conflicting with policy is raised with you — never silently
+adjusted.
+END SHEET 90
+
+END OF FILE.
