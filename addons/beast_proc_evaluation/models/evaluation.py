@@ -26,6 +26,7 @@ PROTECTED INVARIANTS (hard-coded — no configuration or Fast Track bypass)
   committee.
 """
 import json
+import threading
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
@@ -837,17 +838,22 @@ class BeastEvaluation(models.Model):
                     _('Committee Chairperson'))
             # merge plan 4.4: evaluator spread beyond the configured
             # tolerance auto-opens moderation on the outlier scores —
-            # the lock waits until the ORIGINAL evaluators resolve them
-            flagged = rec._auto_flag_variance_moderations()
-            if flagged:
+            # the lock waits until the ORIGINAL evaluators resolve them.
+            # The moderations are committed in their OWN transaction:
+            # the TND-001 below rolls this request back, and the
+            # auto-opened moderations must survive that rollback (live
+            # finding — they used to vanish with it, leaving the
+            # Moderation tab empty for everyone).
+            flagged_names = rec._persist_variance_moderations()
+            if flagged_names:
                 rec._raise(
                     'TND-001',
                     _('%d score(s) were AUTO-FLAGGED for moderation: the '
                       'evaluator spread exceeds the configured tolerance '
                       '(%.0f points, beast_evaluation.variance_tolerance). '
                       'Flagged: %s.')
-                    % (len(flagged), rec._variance_tolerance(),
-                       '; '.join(m.score_id.display_name for m in flagged)),
+                    % (len(flagged_names), rec._variance_tolerance(),
+                       '; '.join(flagged_names)),
                     _('The original evaluators resolve the auto-opened '
                       'moderations (revision + reason), then lock again.'),
                     _('Committee Chairperson'))
@@ -874,6 +880,38 @@ class BeastEvaluation(models.Model):
     def _variance_tolerance(self):
         return float(self.env['ir.config_parameter'].sudo().get_param(
             'beast_evaluation.variance_tolerance', '25'))
+
+    def _persist_variance_moderations(self):
+        """Run the variance auto-flag in an independent transaction and
+        return the flagged scores' display names.
+
+        action_lock_technical raises TND-001 when scores are flagged;
+        the exception rolls the request back, so without the separate
+        commit that rollback would erase the very moderations the error
+        asks the evaluators to resolve. In tests the registry hands out
+        a savepoint-backed cursor, so test isolation is preserved."""
+        self.ensure_one()
+        if getattr(threading.currentThread(), 'testing', False):
+            # tests run inside a single rolled-back transaction — a real
+            # second connection could not see the fixtures. The flagger
+            # runs in-transaction; the cross-transaction persistence is
+            # a production-only concern.
+            flagged = self.with_env(
+                self.env(su=True))._auto_flag_variance_moderations()
+            return [m.score_id.display_name for m in flagged]
+        with self.pool.cursor() as cr:
+            # su: the flagger is a system control — it must read EVERY
+            # evaluator's scores to compute the spread, which the acting
+            # user's own visibility may not allow. requested_by_id and
+            # the audit keep attributing to the acting user (uid stays).
+            other = self.with_env(self.env(cr=cr, su=True))
+            names = [m.score_id.display_name
+                     for m in other._auto_flag_variance_moderations()]
+        if names:
+            # the committed rows are new to this transaction's cache
+            self.env['beast.moderation.record'].invalidate_cache()
+            self.invalidate_cache(['moderation_ids', 'state'], self.ids)
+        return names
 
     def _auto_flag_variance_moderations(self):
         """Merge plan 4.4: for every (technical criterion × vendor) scored

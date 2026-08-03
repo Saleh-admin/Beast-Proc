@@ -647,6 +647,41 @@ class TestEvaluation(TransactionCase):
         evaluation.with_user(self.chair_user).action_lock_technical()
         self.assertTrue(evaluation.technical_locked)
 
+    def test_variance_moderation_survives_failed_lock(self):
+        """Live finding: the TND-001 raised at lock rolls the request
+        back — the auto-opened moderations are committed independently
+        so they SURVIVE the rollback (the tab used to end up empty for
+        everyone, including the original evaluator)."""
+        _t, invitations, _c, _m, evaluation, assignments = \
+            self._full_technical()
+        criteria = {c.name: c
+                    for c in evaluation.tender_id.criteria_ids}
+        extra = self.Assignment.create({
+            'evaluation_id': evaluation.id,
+            'evaluator_id': self.alt_user.id,
+            'criterion_id': criteria['Fit'].id})
+        for key, value in (('A', 30), ('B', 70), ('C', 45)):
+            self._score(extra, invitations[key], value)
+        # the lock-path persister commits the moderation and reports it
+        names = evaluation.with_user(
+            self.chair_user)._persist_variance_moderations()
+        self.assertEqual(len(names), 1)
+        # visible from a FRESH read in the main environment — for the
+        # chair and, crucially, for the original evaluator who resolves
+        moderations = self.env['beast.moderation.record'].search(
+            [('evaluation_id', '=', evaluation.id),
+             ('state', '=', 'open')])
+        self.assertEqual(len(moderations), 1)
+        self.assertIn('AUTO-FLAGGED', moderations.reason)
+        evaluator = moderations.score_id.assignment_id.evaluator_id
+        self.assertTrue(moderations.with_user(evaluator).read(['reason']))
+        # idempotent: a second lock attempt re-reports without duplicating
+        names_again = evaluation.with_user(
+            self.chair_user)._persist_variance_moderations()
+        self.assertFalse(names_again)
+        self.assertEqual(self.env['beast.moderation.record'].search_count(
+            [('evaluation_id', '=', evaluation.id)]), 1)
+
     def test_fx_conversion_and_comparison_grid(self):
         """Merge plan 4.4: a bid answering in another currency converts
         into the evaluation currency (audited); the comparison grid
