@@ -921,6 +921,52 @@ class TestEvaluation(TransactionCase):
     # ------------------------------------------------------------------
     # Committee voting
     # ------------------------------------------------------------------
+    def test_vote_tiebreak_only_waives_voting_without_tie(self):
+        """Config beast_evaluation.vote_tiebreak_only: the members'
+        judgement lives in their scores — with a clear ranking leader,
+        voting closure is waived (audited) and endorsement proceeds."""
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_evaluation.vote_tiebreak_only', '1')
+        _t, _inv, committee, _m, evaluation, _a = self._full_technical()
+        self.assertFalse(committee.vote_ids)
+        committee.with_user(self.chair_user).action_close_voting()
+        self.assertTrue(committee.voting_closed)
+        self.assertFalse(committee.vote_ids)
+        self.assertTrue(self._audit(committee, 'COM-VOTE-WAIVED'))
+        committee.with_user(self.chair_user).action_endorse(
+            endorsement='Outcome endorsed; the scores decide.')
+        self.assertEqual(committee.state, 'closed')
+
+    def test_vote_tiebreak_only_demands_votes_on_tie(self):
+        """Config beast_evaluation.vote_tiebreak_only: a tie at the top of
+        the qualified ranking demands the tie-breaking votes — the waiver
+        never silences a decision the scores cannot make."""
+        self.env['ir.config_parameter'].sudo().set_param(
+            'beast_evaluation.vote_tiebreak_only', '1')
+        _t, invitations, committee, _m, evaluation, _a = \
+            self._full_technical()
+        Line = self.env['beast.ranking.line'].sudo()
+        for key in ('A', 'B'):
+            Line.create({
+                'evaluation_id': evaluation.id,
+                'invitation_id': invitations[key].id,
+                'qualified': True, 'rank': 1,
+                'combined_score': 88.0})
+        with self.assertRaises(BeastProcError) as ctx:
+            committee.with_user(self.chair_user).action_close_voting()
+        self.assertEqual(ctx.exception.beast_code, 'ATT-001')
+        self.assertIn('TIE-BREAKER', str(ctx.exception))
+        # the tie-breaking votes unblock the closure (su casts for the
+        # fixture members; live, each member votes from their own login)
+        for member in committee.voting_members():
+            self.env['beast.committee.vote'].sudo().create({
+                'committee_id': committee.id,
+                'member_id': member.id,
+                'decision': 'approve',
+                'reason': 'Tie-break: prefer vendor A on delivery risk.'})
+        committee.with_user(self.chair_user).action_close_voting()
+        self.assertTrue(committee.voting_closed)
+
     def test_votes_reasons_membership_and_quorum(self):
         tender, _inv = self._make_tender(released=False)
         committee, members = self._make_committee(tender)

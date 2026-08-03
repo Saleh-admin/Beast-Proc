@@ -169,6 +169,42 @@ class BeastCommittee(models.Model):
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
+    def _vote_tiebreak_only(self):
+        """Config beast_evaluation.vote_tiebreak_only: committee voting is
+        demanded only as a TIE-BREAKER. The members' judgement already
+        lives in their scores — every vendor is fully scored by closure
+        time — so when the ranking has a clear leader, voting is waived
+        (audited). Chair endorsement stays mandatory either way."""
+        return (self.env['ir.config_parameter'].sudo().get_param(
+            'beast_evaluation.vote_tiebreak_only', '0').strip().lower()
+            in ('1', 'true', 'yes'))
+
+    def _tied_top_vendors(self):
+        """Vendor names tied at the top of the qualified ranking — empty
+        when the scores decide. With no ranking yet (or fewer than two
+        qualified lines) there is nothing a vote could break."""
+        self.ensure_one()
+        evaluation = self.evaluation_id or self.env[
+            'beast.evaluation'].sudo().search(
+            [('tender_id', '=', self.tender_id.id)], limit=1)
+        if not evaluation:
+            return []
+        # search, not the one2many: closure may run right after the
+        # ranking is (re)computed and the o2many cache can lag
+        lines = self.env['beast.ranking.line'].sudo().search([
+            ('evaluation_id', '=', evaluation.id),
+            ('qualified', '=', True)])
+        if len(lines) < 2:
+            return []
+        ordered = lines.sorted(key=lambda l: -l.combined_score)
+        top = ordered[0].combined_score
+        tied = ordered.filtered(
+            lambda l: abs(l.combined_score - top) < 0.005)
+        if len(tied) < 2:
+            return []
+        return [l.vendor_name or l.invitation_id.display_name
+                for l in tied]
+
     def voting_members(self):
         """Active chair + voting members (the secretary never votes).
         Fetched via search so replaced (deactivated) members are always
@@ -359,9 +395,39 @@ class BeastCommittee(models.Model):
                       '(state: %s, voting closed: %s).')
                     % (rec.state, rec.voting_closed),
                     _('No action needed.'), _('Committee Chairperson'))
+            tiebreak = rec._vote_tiebreak_only()
+            tied = rec._tied_top_vendors() if tiebreak else []
+            if tiebreak and not tied:
+                # scores decide — voting waived, endorsement still due
+                rec.sudo().beast_audit(
+                    'COM-VOTE-WAIVED',
+                    new_value='%d voluntary vote(s)' % len(rec.vote_ids),
+                    reason=_('No tie at the top of the ranking — the '
+                             'members\' scores decide; committee voting '
+                             'waived per configuration '
+                             '(beast_evaluation.vote_tiebreak_only). '
+                             'Chair endorsement remains mandatory.'))
+                rec.write({'voting_closed': True})
+                rec.beast_audit(
+                    'COM-VOTE-CLOSE',
+                    reason=_('Voting closed: %s vote(s); requirement '
+                             'waived — scores decide (no tie).')
+                    % len(rec.vote_ids))
+                continue
             voting = rec.voting_members()
             voted_members = rec.vote_ids.mapped('member_id')
             missing = voting.filtered(lambda m: m not in voted_members)
+            if missing and tied:
+                rec._raise(
+                    'ATT-001',
+                    _('TIE-BREAKER vote required: %s are tied at the top '
+                      'of the ranking — the scores alone cannot decide. '
+                      'Missing votes: %s.')
+                    % (', '.join(tied),
+                       ', '.join(missing.mapped('user_id.name'))),
+                    _('Each voting member casts a tie-breaking vote '
+                      '(mandatory reason), then close the voting again.'),
+                    _('Committee Chairperson'))
             if missing:
                 rec._raise(
                     'ATT-001',
