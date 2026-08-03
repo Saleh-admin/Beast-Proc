@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 972 162" role="img" aria-label="BEAST PROC sourcing routes">
+<title>BEAST PROC sourcing routes</title>
+<rect width="972" height="162" fill="#FFFFFF"/>
+<text x="24" y="20" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#141418" font-weight="600">Six sourcing routes - competition rises to the right; your settings may be stricter than policy, never weaker</text>
+<rect x="24" y="40" width="138" height="64" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="93" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">Framework call-off</text>
+<text x="93" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">competition already held</text>
+<text x="93" y="122" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">floor: none</text>
+<line x1="164" y1="72" x2="176" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 176 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="178" y="40" width="138" height="64" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="247" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">Direct - low value</text>
+<text x="247" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">configured low band</text>
+<text x="247" y="122" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">floor: none</text>
+<line x1="318" y1="72" x2="330" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 330 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="332" y="40" width="138" height="64" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="401" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">Direct - urgent</text>
+<text x="401" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">justified urgency</text>
+<text x="401" y="122" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">floor: none</text>
+<line x1="472" y1="72" x2="484" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 484 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="486" y="40" width="138" height="64" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="555" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">RFQ</text>
+<text x="555" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">price-led quotes</text>
+<text x="555" y="122" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">floor: pass/fail floor</text>
+<line x1="626" y1="72" x2="638" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 638 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="640" y="40" width="138" height="64" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="709" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">RFP</text>
+<text x="709" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">quality + price</text>
+<text x="709" y="122" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">floor: full evaluation</text>
+<line x1="780" y1="72" x2="792" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 792 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="794" y="40" width="138" height="64" rx="7" fill="#952DEA" stroke="#6219A6" stroke-width="1.4"/>
+<text x="863" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#FFFFFF" font-weight="600">Formal tender</text>
+<text x="863" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#FFFFFF" font-weight="600">high value / high risk</text>
+<text x="863" y="122" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">floor: full evaluation</text>
+<text x="24" y="148" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">The route floor is policy: released tenders re-check it (evaluation strength can never drop below the floor).</text>
+</svg>

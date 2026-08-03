@@ -33,75 +33,77 @@
 <td>Procurement Buyer</td>
 </tr>
 <tr>
-<td><strong>System group</strong></td>
-<td><code>beast_proc_core.group_role_buyer</code> (implies <code>beast_proc_core.group_beast_user</code>)</td>
+<td><strong>Your access role</strong></td>
+<td>The system calls it <strong>Procurement Buyer</strong>. An administrator assigns it. It includes basic staff access.</td>
 </tr>
 <tr>
-<td><strong>Implied by</strong></td>
-<td><code>beast_proc_core.group_role_head_procurement</code> and <code>beast_proc_core.group_role_po_issuer</code> both imply the Buyer group — Heads of Procurement and PO Issuers can do everything in this guide</td>
+<td><strong>Who else holds it</strong></td>
+<td>Heads of Procurement and PO Issuers automatically hold Buyer access too — they can do everything in this guide.</td>
 </tr>
 <tr>
 <td><strong>Audience</strong></td>
-<td>Procurement staff who execute sourcing: route assessment, sourcing strategy, framework call-offs, RFQ/RFP/Tender preparation hand-offs, award recommendation, PO readiness</td>
+<td>Procurement staff who run sourcing: route assessment, sourcing strategy, framework call-offs, preparing RFQ/RFP/Tender hand-offs, award recommendation, purchase-order readiness</td>
 </tr>
 <tr>
 <td><strong>Purpose</strong></td>
-<td>Explain exactly what the Buyer does at each lifecycle stage, which buttons to press, which controls apply, and where the Buyer's authority stops</td>
+<td>Explain what the Buyer does at each stage, which buttons to press, which controls apply, and where the Buyer's authority stops</td>
 </tr>
 <tr>
 <td><strong>Current-state as of</strong></td>
-<td>2026-08-02, branch <code>additional-changes</code> (not yet merged to main/staging) <strong>[Current]</strong></td>
+<td>2026-08-02. This guide describes the newest build, not yet released to the live system.</td>
 </tr>
 <tr>
 <td><strong>Related roles</strong></td>
-<td><a href="06_head_of_procurement.html">Head of Procurement</a> (implies Buyer), <a href="18_po_issuer.html">PO Issuer</a> (implies Buyer), <a href="05_category_manager.html">Category Manager</a>, <a href="07_tender_administrator.html">Tender Administrator</a>, <a href="16_award_approver_committees.html">Award Approver</a></td>
+<td><a href="06_head_of_procurement.html">Head of Procurement</a> (includes Buyer), <a href="18_po_issuer.html">PO Issuer</a> (includes Buyer), <a href="05_category_manager.html">Category Manager</a>, <a href="07_tender_administrator.html">Tender Administrator</a>, <a href="16_award_approver_committees.html">Award Approver</a></td>
 </tr>
 <tr>
 <td><strong>Aliases</strong></td>
-<td>"Buyer", "Procurement Officer", the assignee of a "Procurement case"</td>
+<td>"Buyer", "Procurement Officer", the person assigned to a procurement case</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement control platform built on Odoo. It carries every purchase from the first business need to final closure as <strong>one controlled record</strong>: a Purchase Request (PR) that is submitted, reviewed, funded, sourced, tendered, evaluated, awarded, contracted, ordered, delivered and closed — with every step audited and every authority resolved from configuration, never from personal preference.</p>
-<p>The platform is deliberately <strong>config-driven</strong>. The workflow engine is the only thing that moves a request between stages; the Approval Matrix decides <em>who</em> approves at each approval stage by value band, department and context; Delegation of Authority (DoA) is resolved at approval time (it is not a stage of its own); Segregation-of-Duties (SoD) rules block conflicting actions such as approving your own request; tasks and SLAs route work to role pools; documents, comments and an append-only audit trail travel with the record. If a screen lets you see something, that is presentation only — the real controls are server-side access rights, record rules and Python constraints.</p>
-<p>Know the objects and you know the system. A <strong>PR</strong> is the requester's need (one per business need, one shared justification, many requirement lines). A <strong>procurement case</strong> (<code>beast.sourcing.case</code>) is the Buyer-side execution record spawned per compatible package of PR lines. A <strong>Tender</strong> (<code>beast.tender.event</code> — the RFQ/RFP/Tender exercise) is the sourcing event with sealed vendor envelopes; do not confuse it with a business <strong>Event</strong> (<code>beast.event</code>, e.g. SoundStorm — the festival itself, carrying the Event financial dimension). An <strong>award</strong> records the winner decision; a <strong>contract</strong> covers it where policy requires; a <strong>PO</strong> commits money; <strong>receipts</strong> prove delivery; <strong>closeout</strong> ends the file. Requests run in one of two contexts: <strong>corporate / Business Unit (BU)</strong> or <strong>Event</strong> — the context changes required documents, dimensions and addenda.</p>
-<p>The canonical corporate PR journey is:</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>with loop states <code>returned</code>, <code>rejected</code>, <code>cancelled</code>. The <code>approved</code> stage auto-advances into <code>sourcing</code> (it is a recorded milestone, not a waiting room), and direct/framework routes pass through the tendering/bidding/evaluation stages ungated <strong>[Current]</strong>. Event-context PRs may run a different configured workflow with fewer stages, so never promise an identical stage bar for every request <strong>[Configuration-dependent]</strong>.</p>
-<p>For the Buyer specifically: BEAST PROC turns "how do we buy this?" into a governed decision. The route engine <em>recommends</em> one of six sourcing routes from published configuration; you confirm or deviate with documented reason and the configured deviation authority; your strategy approval either executes a framework call-off or spawns the tender that the Tender Administrator runs. Acting in-system — never by email or side-channel — is what makes your decision defensible: every route, deviation, recommendation and PO carries its reason, its approver and its audit trail.</p>
+<p>BEAST PROC is MDLBEAST's procurement control platform. It carries every purchase from the first business need to final closure as <strong>one controlled record</strong>: a Purchase Request (PR) that is submitted, reviewed, funded, sourced, tendered, evaluated, awarded, contracted, ordered, delivered and closed. Every step is audited. Every authority comes from configuration, never from personal preference.</p>
+<p>The platform is deliberately <strong>configuration-driven</strong>. Only the workflow engine moves a request between stages. The Approval Matrix decides <em>who</em> approves at each approval stage, by value band, department and context. Approval authority — who may approve at a given value — is worked out at the moment of approval; it is not a stage of its own. No-conflict rules — the system never lets one person hold both sides of a sensitive step — block actions such as approving your own request. Tasks and deadlines route work to role pools. Documents, comments and a permanent, unchangeable audit trail travel with the record. What a screen shows you is presentation only — the real controls sit inside the system and cannot be bypassed from the screen.</p>
+<p>Know the records and you know the system. A <strong>request</strong> (PR) is the requester's need: one per business need, one shared justification, many requirement lines. A <strong>procurement case</strong> is the Buyer-side execution record, created for each compatible package of request lines. A <strong>tender</strong> is the sourcing exercise (RFQ, RFP or full tender) with sealed vendor envelopes. Do not confuse it with a business <strong>event</strong> (a festival such as SoundStorm), which carries its own Event financial dimension. An <strong>award</strong> records the winner. A <strong>contract</strong> covers it where policy requires one. A <strong>purchase order (PO)</strong> commits money. <strong>Receipts</strong> prove delivery. <strong>Closeout</strong> ends the file. Requests run in one of two contexts — <strong>corporate / Business Unit (BU)</strong> or <strong>Event</strong> — and the context changes the required documents, financial coding and addenda.</p>
+<p>The standard corporate journey is:</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the Procurement Buyer acts across the BEAST PROC journey" src="assets/figures/lifecycle_04.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>Loop states: Returned, Rejected, Cancelled. Approved is a recorded milestone, not a waiting room — the request moves straight on into Sourcing. Direct and framework routes pass through Tendering, Bidding and Evaluation without stopping. Event requests may follow a shorter configured workflow, so never promise the same stage bar for every request — your site's settings decide this.</p>
+<p>For you, BEAST PROC turns "how do we buy this?" into a governed decision. The route engine <em>recommends</em> one of six sourcing routes from published rules. You confirm the recommendation, or deviate with a documented reason and the configured deviation approver. Your strategy approval either executes a framework call-off or creates the tender the Tender Administrator runs. Work in the system — never by email or side-channel. Every route, deviation, recommendation and PO then carries its reason, its approver and its audit trail. That is what makes your decision defensible.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
-<p><strong>Mission.</strong> Convert approved requirement lines into the right sourcing execution — framework call-off, direct purchase or competitive exercise — at the best defensible outcome, and carry the result through award recommendation to a ready purchase order.</p>
-<p><strong>Authority / decision rights</strong> <strong>[Current]</strong>:
-- Own and work <code>beast.sourcing.case</code> records: <strong>Assess Route</strong>, <strong>Confirm Route</strong> (deviation requires reason + deviation authority), <strong>Approve Strategy</strong>.
-- Execute framework call-offs under valid MSA coverage (<strong>Confirm</strong> on the call-off; ceiling headroom is row-locked at confirmation).
+<p><strong>Mission.</strong> Turn approved requirement lines into the right sourcing execution — framework call-off, direct purchase or competitive exercise — at the best defensible outcome. Then carry the result through award recommendation to a ready purchase order.</p>
+<p><strong>Authority / decision rights:</strong>
+- Own and work procurement cases: <strong>Assess Route</strong>, <strong>Confirm Route</strong> (deviating needs a reason plus the deviation approver), <strong>Approve Strategy</strong>.
+- Execute framework call-offs under a valid framework agreement (MSA): press <strong>Confirm</strong> on the call-off. The system re-checks the remaining ceiling at that exact moment, so two call-offs can never spend the same money.
 - Confirm the evaluation template proposed for a competitive exercise (<strong>Confirm Template</strong>).
-- Drive the award record: <strong>Propose Basis</strong>, <strong>Propose (Lowest Compliant)</strong>, <strong>Recommend</strong>, <strong>Open BAFO Round</strong>, <strong>Re-Award</strong>, <strong>Submit for DoA Approval</strong>.
-- Vendor lifecycle support: <strong>Start Qualification</strong> / <strong>Mark Qualified</strong> on vendor profiles; recommend/invite vendors.
-- PO preparation: <strong>Run Readiness Checklist</strong>, <strong>Create PO</strong> (issuing the PO is the <a href="18_po_issuer.html">PO Issuer</a>'s exclusive act).
-- Delivery support: activate delivery plans; <strong>Certify</strong> receipts (shared with the Goods Receiver, subject to receiver ≠ certifier SoD).</p>
-<p><strong>Required inputs.</strong> An approved, budget-cleared PR with lines classified to spend pools; published <code>SOURCING.ROUTES</code> configuration; qualified-vendor data; MSA coverage records where applicable.</p>
-<p><strong>Outputs / evidence.</strong> Confirmed route with recorded basis (<code>SRC-ROUTE-CONFIRM</code> / <code>SRC-ROUTE-SET</code> audits), documented deviations (<code>SRC-ROUTE-DEVIATION</code>), completed sourcing strategy, spawned draft tender (competitive routes), executed call-offs, award recommendation with non-lowest justification where applicable, PO control records.</p>
-<p><strong>Visibility.</strong> Buyers see all PRs (staff-wide record rule), sourcing cases, tenders including both envelopes (full-envelope record rule — the sealed-scoring blackout applies to evaluators, not Buyers), awards, vendor profiles, PO controls, delivery records <strong>[Current]</strong>. Event Operational Pricelists are readable server-side for buyers but the "Event Pricelists (Confidential)" menu excludes the Buyer group — treat internal rates as confidential and never share them with vendors or technical evaluators <strong>[Current]</strong>.</p>
-<p><strong>Restricted information.</strong> Never expose internal operational cost rates, other vendors' bid content, or evaluation scores to any vendor. Clarification answers go to all bidders equally via the Tender Administrator.</p>
+- Drive the award record: <strong>Propose Basis</strong>, <strong>Propose (Lowest Compliant)</strong>, <strong>Recommend</strong>, <strong>Open BAFO Round</strong>, <strong>Re-Award</strong>, <strong>Submit for DoA Approval</strong> (send for approval-authority sign-off).
+- Support the vendor lifecycle: <strong>Start Qualification</strong> and <strong>Mark Qualified</strong> on vendor profiles; recommend and invite vendors.
+- Prepare purchase orders: <strong>Run Readiness Checklist</strong>, <strong>Create PO</strong>. Issuing the PO is the <a href="18_po_issuer.html">PO Issuer</a>'s exclusive act.
+- Support delivery: activate delivery plans; <strong>Certify</strong> receipts (shared with the Goods Receiver — a no-conflict rule stops the person who received the goods also certifying them).</p>
+<p><strong>Required inputs.</strong> An approved, budget-cleared request with lines classified to spend pools. Published routing rules. Qualified-vendor data. Framework coverage records where they apply.</p>
+<p><strong>Outputs / evidence.</strong> A confirmed route with its recorded basis. Documented deviations. A completed sourcing strategy. A draft tender (competitive routes) or executed call-offs. An award recommendation, with written justification whenever the winner is not the lowest bidder. PO records. The system writes each of these to the audit trail automatically.</p>
+<p><strong>Visibility.</strong> Buyers see all requests, procurement cases, tenders — including both envelopes (the sealed-scoring blackout applies to evaluators, not to Buyers) — awards, vendor profiles, PO records and delivery records. You can technically read event operational pricelists, but the confidential Event Pricelists menu is not shown to Buyers. Treat internal rates as confidential. Never share them with vendors or technical evaluators.</p>
+<p><strong>Restricted information.</strong> Never expose internal operational cost rates, other vendors' bid content, or evaluation scores to any vendor. Clarification answers go to all bidders equally, through the Tender Administrator.</p>
 <p><strong>Never-do actions.</strong>
-- Never act as the <strong>sole final award approver</strong> — SoD rule SOD-05 blocks a Buyer being the only approver of the final award <strong>[Current]</strong>.
+- Never act as the <strong>only final award approver</strong> — a built-in no-conflict rule blocks a Buyer being the sole approver of the final award.
 - Never open sealed bids — bid opening is the <a href="08_bid_opener.html">Bid Opener</a>'s dual-controlled ceremony.
-- Never edit a PR's state directly — the workflow engine is the sole state writer; any direct write raises error APR-001.
-- Never split a requirement to dodge a value band — anti-splitting detection audits same-org-unit, shared-category purchases within a 30-day window (<code>SRC-ANTISPLIT</code>); shipped behavior warns, and a site parameter can make it block <strong>[Configuration-dependent]</strong>.
+- Never edit a request's stage directly — only the workflow engine moves stages; the system refuses any direct change (it shows a message mentioning APR-001).
+- Never split a requirement to slip under a value band. The system watches for related purchases from the same unit and category within a 30-day window. As shipped it warns; your site can set it to block instead.
 - Never instruct a vendor outside the tender record while a tender is live.</p>
-<p><strong>SoD boundaries.</strong> SOD-05 (buyer sole final award approver — block); receiver ≠ certifier when certifying receipts; the deviation flow's <em>intent</em> is independent approval — see the honesty note in F2.</p>
-<p><strong>Handoffs.</strong> Upstream: FP&amp;A hands over a budget-cleared PR (the <code>approved</code> stage auto-advances to <code>sourcing</code> and notification NTF-106 "PR reached Sourcing — buyer worklist intake" fires to the Buyer role). Downstream: competitive routes hand a draft tender to the <a href="07_tender_administrator.html">Tender Administrator</a>; awards hand to the <a href="13_committee_chair.html">Committee Chair</a> for endorsement, then to the award approval chain; ready POs hand to the <a href="18_po_issuer.html">PO Issuer</a>; contracts to <a href="17_legal_contract_manager.html">Legal</a>.</p>
-<p><strong>Delegation / backup.</strong> Case assignment is automatic: category affinity first, then fewest open cases <strong>[Current]</strong>. There is no buyer-specific delegation record; role membership itself is managed through effective-dated <code>beast.role.assignment</code> records (delegated assignments require a reason). Approval-side delegation (DoA delegates) is managed by the <a href="06_head_of_procurement.html">Head of Procurement</a>.</p>
+<p><strong>No-conflict boundaries.</strong> You cannot be the sole final award approver. You cannot certify a receipt you received yourself. A route deviation is meant to be approved independently of the person who wrote it — see the honesty note in F2.</p>
+<p><strong>Handoffs.</strong> Upstream: FP&amp;A hands over a budget-cleared request; Approved moves straight into Sourcing, and an automatic notification puts it on the Buyer worklist. Downstream: competitive routes hand a draft tender to the <a href="07_tender_administrator.html">Tender Administrator</a>; awards go to the <a href="13_committee_chair.html">Committee Chair</a> for endorsement, then to the award approval chain; ready POs go to the <a href="18_po_issuer.html">PO Issuer</a>; contracts go to <a href="17_legal_contract_manager.html">Legal</a>.</p>
+<p><strong>Delegation / backup.</strong> Cases are assigned automatically: category familiarity first, then whoever has the fewest open cases. There is no Buyer-specific delegation record. Role membership itself is managed through dated access assignments; a delegated assignment needs a reason. Approval-side delegation is managed by the <a href="06_head_of_procurement.html">Head of Procurement</a>.</p>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
-<p>How work reaches you <strong>[Current]</strong>:
-1. <strong>Notification</strong> — "My Notifications": NTF-106 fires when a PR reaches Sourcing.
-2. <strong>Tasks</strong> — "My Role Workspace" (ZMYW01): the workflow engine creates a stage task for the owning role group with an SLA on a Sunday–Thursday calendar; claim with <strong>Claim</strong>, finish with <strong>Complete</strong>.
-3. <strong>Worklists</strong> — menu <strong>Sourcing ▸ Sourcing Workbench</strong> is your case queue; <strong>Sourcing ▸ Framework Coverage</strong> and <strong>Sourcing ▸ Framework Call-offs</strong> for MSA work.
-4. <strong>Command Center</strong> — the "Command Center (ZHOME)" page shows workspace tiles; the <strong>"Procurement Cases"</strong> tile opens the Sourcing Workbench. KPI buttons: "My Open Requests", "Waiting for My Approval", "My Open Tasks", "Open POs", "Oldest PO (days)".</p>
-<p>Buyer-visible menus (effective gating per the navigation-gating layer) <strong>[Current]</strong>: "Purchase Requests" incl. <strong>PR Monitoring (ZPR05)</strong>; "Sourcing"; "Tendering" ("Tender Monitor", "Bid Management"); "Evaluation" is <em>not</em> in the buyer's gate list — buyers reach evaluation records from the tender's <strong>Open Evaluation Workspace</strong> button and via PR stat buttons; "Award ▸ Award Center (ZAWD01)"; "Purchase Orders (BEAST) ▸ PO Readiness &amp; Issuance (ZPO01)"; "Delivery &amp; Closure"; "Vendors"; "Estimation" (root visible; "Event Pricelists (Confidential)" excluded); "Contracts ▸ Contract Register" (read); "Reporting ▸ Reporting Center (ZREP01)", "Report Builder (ZRPTB01)"; "Configuration ▸ Procurement Setup" (Spend Classification, Procurement Playbooks — read-only at ACL level for playbooks unless also holding a governance role).</p>
-<p><strong>Finding a record.</strong> PRs by reference under "Purchase Requests (ZPR04)"; cases by PR reference in the Sourcing Workbench; tenders under "Tender Monitor" (sequence <code>TND/&lt;year&gt;/</code>); awards in the Award Center; POs in ZPO01. The Command Center search box (<strong>Search</strong>) performs a global lookup.</p>
-<p>Menu visibility is not authorization — server-side ACLs and record rules decide what you can actually read or write.</p>
+<p>How work reaches you:
+1. <strong>Notification</strong> — "My Notifications" tells you when a request reaches Sourcing.
+2. <strong>Tasks</strong> — "My Role Workspace": the workflow engine creates a stage task for your role group, with a deadline on a Sunday–Thursday calendar. <strong>Claim</strong> it, finish with <strong>Complete</strong>.
+3. <strong>Worklists</strong> — menu <strong>Sourcing ▸ Sourcing Workbench</strong> is your case queue; <strong>Sourcing ▸ Framework Coverage</strong> and <strong>Sourcing ▸ Framework Call-offs</strong> for framework-agreement work.
+4. <strong>Command Center</strong> — the home page shows workspace tiles; the <strong>"Procurement Cases"</strong> tile opens the Sourcing Workbench. KPI buttons: "My Open Requests", "Waiting for My Approval", "My Open Tasks", "Open POs", "Oldest PO (days)".</p>
+<p>Menus a Buyer can see: "Purchase Requests" including PR Monitoring; "Sourcing"; "Tendering" (Tender Monitor, Bid Management); "Evaluation" is <em>not</em> a Buyer menu — reach evaluation records from the tender's <strong>Open Evaluation Workspace</strong> button or from the request's shortcut buttons; "Award ▸ Award Center"; "Purchase Orders (BEAST) ▸ PO Readiness &amp; Issuance"; "Delivery &amp; Closure"; "Vendors"; "Estimation" (the confidential Event Pricelists entry is hidden); "Contracts ▸ Contract Register" (read); "Reporting"; "Configuration ▸ Procurement Setup" (Spend Classification; Procurement Playbooks are read-only unless you also hold a governance role).</p>
+<p><strong>Finding a record.</strong> Requests by reference under "Purchase Requests"; cases by request reference in the Sourcing Workbench; tenders under "Tender Monitor" (references start with TND/ and the year); awards in the Award Center; POs under PO Readiness &amp; Issuance. The Command Center <strong>Search</strong> box looks everywhere.</p>
+<p>Seeing a menu is not permission to act — the system checks your real access on every read and write.</p>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -118,59 +120,59 @@
 </thead>
 <tbody>
 <tr>
-<td><code>approved</code> (auto-advance)</td>
+<td>Approved (auto-advance)</td>
 <td>Nominal owner; milestone only</td>
-<td>None — engine passes straight to sourcing</td>
+<td>None — the engine passes straight to Sourcing</td>
 <td>—</td>
-<td>Timeline + audit entry</td>
-<td>Buyer (sourcing)</td>
+<td>Timeline and audit entry</td>
+<td>Buyer (Sourcing)</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>sourcing</code></td>
-<td>NTF-106 + stage task; cases auto-created per compatible line package</td>
+<td>Sourcing</td>
+<td>Notification plus stage task; cases created automatically per compatible line package</td>
 <td>Assess route, confirm route, approve strategy per case</td>
-<td>Published SOURCING.ROUTES; deviation reason + authority; anti-splitting; vendor floor</td>
-<td>Confirmed route, completed case, spawned tender or executed call-off</td>
+<td>Published routing rules; deviation reason plus approver; anti-splitting; vendor floor</td>
+<td>Confirmed route, completed case, new tender or executed call-off</td>
 <td>Tender Administrator (competitive) / PO flow (call-off)</td>
-<td>Case <strong>Cancel Case</strong> is Head of Procurement; PR return via approvers</td>
-<td>Stage SLA as configured <strong>[Configuration-dependent]</strong></td>
+<td><strong>Cancel Case</strong> belongs to the Head of Procurement; request returns go via approvers</td>
+<td>Stage deadline as configured — check with your administrator</td>
 </tr>
 <tr>
-<td><code>tendering</code> / <code>bidding</code></td>
-<td>Observation + support (vendor invitations, cost structures)</td>
-<td>Support Tender Admin; confirm evaluation template (<strong>Confirm Template</strong>)</td>
-<td>Policy floor satisfied at release (checked automatically)</td>
-<td>Template confirmation audit</td>
+<td>Tendering / Bidding</td>
+<td>Observation and support (vendor invitations, cost structures)</td>
+<td>Support the Tender Administrator; confirm the evaluation template (<strong>Confirm Template</strong>)</td>
+<td>The policy floor is checked automatically at release</td>
+<td>Template confirmation is audited</td>
 <td>Tender Administrator</td>
-<td>Tender cancel/retender is Head of Procurement</td>
+<td>Tender cancel/retender is the Head of Procurement's</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>evaluation</code></td>
+<td>Evaluation</td>
 <td>Observation; prepare award inputs</td>
-<td>Wait for locked evaluation + closed committee</td>
-<td>Ruling committee verdict not <code>rejected</code></td>
+<td>Wait for the locked evaluation and closed committee</td>
+<td>The ruling committee verdict must not be Rejected</td>
 <td>—</td>
 <td>Committee Chair / Bid Opener</td>
-<td>Evaluation-stage exit blocks on verdict <code>rejected</code></td>
+<td>The request cannot leave Evaluation while the verdict is Rejected</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>awarded</code> (approval stage)</td>
-<td>I build the award before the stage; approval belongs to others</td>
+<td>Award (approval stage)</td>
+<td>I build the award before the stage; approving it belongs to others</td>
 <td><strong>Propose</strong> → <strong>Recommend</strong> → (chair <strong>Endorse</strong>) → <strong>Submit for DoA Approval</strong></td>
-<td>Allocations 100%; lines ⊆ qualified vendors; budget + FD signatures valid; non-lowest justification; no open committee condition tasks</td>
-<td>Award record <code>recommended</code>/<code>endorsed</code>; audits</td>
-<td>Award approval chain (matrix)</td>
-<td>Chair <strong>Return to Buyer</strong> (mandatory note) → award back to draft</td>
-<td>NTF-132 (non-lowest) to Guardian</td>
+<td>Allocations total 100%; every awarded line within the qualified vendor set; budget and financial coding valid; non-lowest justification; no open committee condition tasks</td>
+<td>Award recommended/endorsed; audit entries</td>
+<td>Award approval chain (from the matrix)</td>
+<td>Chair <strong>Return to Buyer</strong> (note required) → award back to Draft</td>
+<td>Non-lowest choices are flagged to the Guardian automatically</td>
 </tr>
 <tr>
-<td><code>contracted</code></td>
+<td>Contract</td>
 <td>Observation</td>
-<td>None (Legal owns)</td>
+<td>None (Legal owns it)</td>
 <td>—</td>
 <td>—</td>
 <td>Legal / Contract Manager</td>
@@ -178,27 +180,27 @@
 <td>—</td>
 </tr>
 <tr>
-<td><code>po_issued</code></td>
+<td>Purchase Order</td>
 <td>PO preparation</td>
 <td><strong>Run Readiness Checklist</strong>, <strong>Create PO</strong></td>
-<td>Readiness checklist all-pass (award, contract gate, budget, vendor, dimensions, price drift, dates, tax, CAPEX, blockers, subcontract)</td>
-<td>PO control <code>po_created</code></td>
+<td>Every readiness check must pass (award, contract gate, budget, vendor, financial coding, price drift, dates, tax, CAPEX, blockers, subcontract)</td>
+<td>PO record created</td>
 <td>PO Issuer (<strong>Issue PO</strong>)</td>
-<td>Cancel via <strong>Cancel</strong> (buyer/po_issuer/admin)</td>
-<td>Vendor exception keeps <code>issued</code> + 16h buyer task</td>
+<td>Cancel via <strong>Cancel</strong> (Buyer, PO Issuer or admin)</td>
+<td>A vendor exception keeps the PO issued and gives you a 16-hour task</td>
 </tr>
 <tr>
-<td><code>delivered</code></td>
+<td>Delivery</td>
 <td>Certification support</td>
 <td>Optionally <strong>Certify</strong> receipts</td>
-<td>Receiver ≠ certifier SoD; inspection evidence when flagged</td>
-<td>Certified receipts, SCC</td>
+<td>Receiver and certifier must be different people; inspection evidence when flagged</td>
+<td>Certified receipts</td>
 <td>Goods Receiver / Closeout</td>
-<td>NCR loop</td>
+<td>Non-conformance loop</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>closed</code></td>
+<td>Closed</td>
 <td>Observation</td>
 <td>None</td>
 <td>—</td>
@@ -209,90 +211,93 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>Not applicable to this role:</strong> <code>draft</code>/<code>submitted</code> (Requester), <code>business_review</code> (Business Approver), <code>budget_check</code> (FP&amp;A). The Buyer never approves those stages; SOD rules would block approving a request you raised yourself in any case.</p>
+<p><strong>Not applicable to this role:</strong> Draft and Submitted (Requester), Business Review (Business Approver), Budget Check (FP&amp;A). The Buyer never approves those stages — and the no-conflict rules would block approving a request you raised yourself in any case.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
-<h3 id="f1-case-intake-and-route-assessment-stage-sourcing">F1. Case intake and route assessment (stage: sourcing)</h3>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="The six sourcing routes and their evaluation floors" src="assets/figures/fig_routes.svg"></p>
+<p><em>Figure — The six sourcing routes and their evaluation floors.</em></p>
+<h3 id="f1-case-intake-and-route-assessment-stage-sourcing">F1. Case intake and route assessment (stage: Sourcing)</h3>
 <ol>
-<li><strong>Trigger:</strong> PR enters <code>sourcing</code>; execution packages (cases) are created automatically per group of compatible lines (framework coverage + spend domain + evaluation mode + need date); you are assigned by category affinity, then fewest open cases <strong>[Current]</strong>. Package grouping is switchable by parameter <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>Open:</strong> Sourcing ▸ Sourcing Workbench → the case (state <code>intake</code>).</li>
-<li><strong>Review:</strong> PR lines, spend pools, need date, context (corporate vs Event), any requester vendor recommendations, existing MSA coverage.</li>
-<li>Press <strong>Assess Route</strong> (or <strong>Re-assess Route</strong>). The engine reads the published <code>SOURCING.ROUTES</code> configuration and recommends exactly one of six routes: <code>framework_calloff</code>, <code>direct_low</code>, <code>direct_urgent</code>, <code>rfq</code>, <code>rfp</code>, <code>tender</code> <strong>[Current]</strong>. Precedence: valid framework coverage → call-off; urgency (days-to-need below the configured lead time <em>and</em> at least one qualified vendor) → direct urgent; otherwise the configured value band; then any configured route conditions <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>Control checks:</strong> no published route policy → the assessment itself raises APR-001 (escalate to configuration owners, do not improvise). Anti-splitting analysis runs here (warn-only as shipped) <strong>[Configuration-dependent]</strong>. If qualified vendors are below the configured floor for a competitive route, the case is flagged <code>needs_market_validation</code> and notification THR-BELOW-MIN-VENDORS fires.</li>
-<li><strong>System result:</strong> case moves to <code>route_assessment</code> with <code>recommended_route</code> recorded and the basis auditable.</li>
-<li><strong>Done when:</strong> the case shows a recommended route you can either accept or deviate from with reasons in hand.</li>
+<li><strong>Trigger:</strong> a request enters Sourcing. Cases are created automatically, one per group of compatible lines (same framework coverage, spend domain, evaluation mode and need date). You are assigned by category familiarity, then by fewest open cases. Your site can change how lines are grouped.</li>
+<li><strong>Open:</strong> Sourcing ▸ Sourcing Workbench → the case (state Intake).</li>
+<li><strong>Review:</strong> request lines, spend pools, need date, context (corporate or event), any requester vendor recommendations, existing framework coverage.</li>
+<li>Press <strong>Assess Route</strong> (or <strong>Re-assess Route</strong>). The engine reads the published routing rules and recommends exactly one of six routes: framework call-off, direct purchase (low value), direct purchase (urgent), RFQ, RFP, or full tender. Precedence: valid framework coverage wins first; then urgency (need date closer than the configured lead time, with at least one qualified vendor); otherwise the configured value band; then any extra configured conditions.</li>
+<li><strong>Control checks:</strong> if no routing rules are published, the assessment refuses (a message mentioning APR-001) — escalate to the configuration owners, do not improvise. The anti-splitting check runs here (it warns as shipped; your site can make it block). If qualified vendors are below the configured floor for a competitive route, the case is flagged for market validation and an automatic alert goes out.</li>
+<li><strong>System result:</strong> the case moves to Route Assessment with the recommended route recorded and its basis auditable.</li>
+<li><strong>Done when:</strong> the case shows a recommended route you can accept — or deviate from, with your reasons ready.</li>
 </ol>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> The value bands (per policy: below SAR 100k direct/low-value; 100k–500k RFQ; 500k–1M RFP; above 1M full tender) are governed configuration under <code>SOURCING.ROUTES</code>, not code — quote the configured bands, and note the shipped seed bands differ from the policy bands until the Policy Pack values are applied <strong>[Configuration-dependent]</strong>.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> the value bands (per policy: below SAR 100k direct/low-value; 100k–500k RFQ; 500k–1M RFP; above 1M full tender) are governed configuration, not code. Quote your site's configured bands — the shipped starter bands differ from the policy bands until the Policy Pack values are applied.</p>
 </blockquote>
-<h3 id="f2-route-confirmation-and-deviation-stage-sourcing">F2. Route confirmation and deviation (stage: sourcing)</h3>
+<h3 id="f2-route-confirmation-and-deviation-stage-sourcing">F2. Route confirmation and deviation (stage: Sourcing)</h3>
 <ol>
-<li><strong>Trigger:</strong> case in <code>route_assessment</code>.</li>
-<li><strong>Review:</strong> recommended route vs business reality (urgency, market depth, MSA coverage, event constraints).</li>
-<li>To accept the recommendation, press <strong>Confirm Route</strong>. The case moves to <code>strategy_approval</code>; the confirmed route is written to the PR (<code>sourcing_route</code>) and audited (<code>SRC-ROUTE-CONFIRM</code>/<code>SRC-ROUTE-SET</code>).</li>
-<li>To deviate (choose a different route than recommended), first enter a <strong>deviation reason</strong> on the case — confirming without one raises THR-001. Then <strong>Confirm Route</strong>: the system requires the confirming user to be a matrix-resolved deviation approver (Approval Matrix rows with stage code <code>route_deviation</code>), or — if no such rows are configured — the configured deviation authority, defaulting to the <a href="06_head_of_procurement.html">Head of Procurement</a> <strong>[Configuration-dependent]</strong>. Approval is recorded (<code>deviation_approved_by_id</code>), audited (<code>SRC-ROUTE-DEVIATION</code>) and notification NTF-130 goes to the Head of Procurement.</li>
-<li><strong>Honesty note on self-approval:</strong> the governed <em>intent</em> is that a deviation is independently approved. The current implementation checks that the confirming user holds the deviation authority, but it does <strong>not</strong> check that the person who documented the deviation is different from the person approving it — so a user who is both Buyer and deviation approver can document and approve their own deviation in one act <strong>[Current — known control gap]</strong>. Do not exploit this: route deviations you author should be confirmed by a different authorized person, and organizations should keep the deviation authority out of ordinary Buyer hands.</li>
-<li>Market-validation cases (below vendor floor) follow the same reason + authority path even without a route change.</li>
-<li><strong>Done when:</strong> the case is in <code>strategy_approval</code> and the PR shows the confirmed route.</li>
+<li><strong>Trigger:</strong> case in Route Assessment.</li>
+<li><strong>Review:</strong> the recommended route against business reality — urgency, market depth, framework coverage, event constraints.</li>
+<li>To accept the recommendation, press <strong>Confirm Route</strong>. The case moves to Strategy Approval; the confirmed route is written to the request and audited.</li>
+<li>To deviate (choose a different route), first write a <strong>deviation reason</strong> on the case — confirming without one is refused (a message mentioning THR-001). Then press <strong>Confirm Route</strong>. The confirming user must be an approver resolved from the Approval Matrix rows set up for route deviations — or, if none are configured, the configured deviation authority, which defaults to the <a href="06_head_of_procurement.html">Head of Procurement</a>. The approval is recorded and audited, and the Head of Procurement is notified automatically.</li>
+<li><strong>Honesty note on self-approval:</strong> the intent is that a deviation is approved independently. Today the system checks that the confirming user holds the deviation authority — but it does <strong>not</strong> check that the person who wrote the deviation is different from the person approving it. Someone who is both Buyer and deviation approver could write and approve their own deviation in one act. This is a known control gap. Do not exploit it: have a different authorized person confirm deviations you wrote, and keep the deviation authority out of ordinary Buyer hands.</li>
+<li>Market-validation cases (below the vendor floor) follow the same reason-plus-authority path even when the route does not change.</li>
+<li><strong>Done when:</strong> the case is in Strategy Approval and the request shows the confirmed route.</li>
 </ol>
-<h3 id="f3-strategy-approval-spawning-the-execution-stage-sourcing">F3. Strategy approval — spawning the execution (stage: sourcing)</h3>
+<h3 id="f3-strategy-approval-starting-the-execution-stage-sourcing">F3. Strategy approval — starting the execution (stage: Sourcing)</h3>
 <ol>
-<li><strong>Trigger:</strong> case in <code>strategy_approval</code>.</li>
-<li>Press <strong>Approve Strategy</strong> (buyer authority, configurable) <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>System result by route</strong> <strong>[Current]</strong>:
-   - <code>framework_calloff</code>: call-offs are executed against the coverage line (see F4).
-   - Competitive routes (<code>rfq</code>, <code>rfp</code>, <code>tender</code>): a <strong>draft Tender</strong> (<code>beast.tender.event</code>) is spawned with a task to the <a href="07_tender_administrator.html">Tender Administrator</a>, and a <code>beast.evaluation</code> record is auto-created with the template resolved from the PR suggestion → playbook → workflow-route allowed set (<code>SRC-EVAL-AUTOGEN</code> audit) <strong>[Configuration-dependent]</strong>.
-   - <code>direct_low</code> / <code>direct_urgent</code>: no tender is generated; the PR passes through the tender/evaluation stages ungated.</li>
-<li>The case becomes <code>completed</code>. The PR leaves <code>sourcing</code> only when <strong>every</strong> sibling case on the PR is completed or cancelled — an APR-001 gate enforces this <strong>[Current]</strong>.</li>
-<li><strong>Done when:</strong> the case is <code>completed</code> and the downstream artifact (tender or call-off) exists.</li>
+<li><strong>Trigger:</strong> case in Strategy Approval.</li>
+<li>Press <strong>Approve Strategy</strong> (a Buyer act by default; your site can change who holds it).</li>
+<li><strong>System result by route:</strong>
+   - Framework call-off: call-offs are executed against the coverage line (see F4).
+   - Competitive routes (RFQ, RFP, full tender): a <strong>draft tender</strong> is created with a task for the <a href="07_tender_administrator.html">Tender Administrator</a>, and an evaluation record is created automatically. Its template comes from the request's suggestion, then the playbook, then the route's allowed set — your site's settings decide the details.
+   - Direct routes: no tender is created; the request passes through the tender and evaluation stages without stopping.</li>
+<li>The case becomes Completed. The request leaves Sourcing only when <strong>every</strong> sibling case on it is completed or cancelled — the system refuses to move it earlier (a message mentioning APR-001).</li>
+<li><strong>Done when:</strong> the case is Completed and the follow-on record (tender or call-off) exists.</li>
 </ol>
-<blockquote class="bp-callout"><p><strong>Control note — evaluation-mode policy floor:</strong> each route carries a minimum evaluation strength: RFP and Tender → <code>full</code> scoring; RFQ → <code>passfail</code>; call-off/direct routes → no floor. A weaker configured evaluation mode on the item/pool cannot survive: release of an RFP/Tender line asserts the floor and blocks with APR-001 if the configured mode conflicts (remedies: split, route change, or authorized deviation) <strong>[Current]</strong>.</p>
+<blockquote class="bp-callout"><p><strong>Control note — evaluation floor:</strong> each route carries a minimum evaluation strength. RFP and full tender need full scoring; RFQ needs at least pass/fail; call-off and direct routes have no floor. A weaker configured evaluation mode cannot survive: releasing an RFP or tender line with a weaker mode is refused (a message mentioning APR-001). Remedies: split the lines, change the route, or get an authorized deviation.</p>
 </blockquote>
-<h3 id="f4-msa-coverage-check-and-framework-call-off">F4. MSA coverage check and framework call-off</h3>
+<h3 id="f4-framework-coverage-check-and-call-off">F4. Framework coverage check and call-off</h3>
 <ol>
-<li><strong>Trigger:</strong> route engine found valid framework coverage, or you check coverage proactively under Sourcing ▸ Framework Coverage.</li>
-<li><strong>Review:</strong> "Under MSA" is a <strong>computed</strong> status from a live coverage line — contracted supplier, covered item/pool, UoM/price, validity dates, company/event applicability, quantity rules, remaining ceiling. It is never a stale checkbox <strong>[Current]</strong>.</li>
-<li>On strategy approval of a <code>framework_calloff</code> case, call-offs are created. Open the call-off (Sourcing ▸ Framework Call-offs) and press <strong>Confirm</strong> — buyer authority; the ceiling headroom is checked under a row lock so two simultaneous call-offs cannot double-spend the ceiling <strong>[Current]</strong>.</li>
-<li>A confirmed call-off auto-creates the draft PO control; the coverage's signed framework contract satisfies the contract gate <strong>[Current]</strong>.</li>
-<li><strong>Refusal path:</strong> invalid/exhausted coverage produces an "MSA coverage exception — Procurement review required" outcome and the need routes through the normal competitive path.</li>
-<li><strong>Done when:</strong> call-off <code>confirmed</code> (then <code>po_created</code>), or the exception is documented and the case re-assessed.</li>
+<li><strong>Trigger:</strong> the route engine found valid framework coverage, or you check coverage proactively under Sourcing ▸ Framework Coverage.</li>
+<li><strong>Review:</strong> "Under MSA" is a <strong>live, computed</strong> status from a real coverage line — contracted supplier, covered item or pool, unit and price, validity dates, company and event applicability, quantity rules, remaining ceiling. It is never a stale checkbox.</li>
+<li>When you approve the strategy of a framework call-off case, the call-offs are created. Open the call-off (Sourcing ▸ Framework Call-offs) and press <strong>Confirm</strong> — a Buyer act. The system re-checks the remaining ceiling at that exact moment, so two simultaneous call-offs cannot spend the same ceiling twice.</li>
+<li>A confirmed call-off automatically creates the draft PO record; the framework's signed contract satisfies the contract requirement.</li>
+<li><strong>Refusal path:</strong> invalid or exhausted coverage produces a coverage-exception outcome ("Procurement review required"), and the need goes through the normal competitive path instead.</li>
+<li><strong>Done when:</strong> the call-off is Confirmed (then PO Created), or the exception is documented and the case re-assessed.</li>
 </ol>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> a call-off skips <em>competition only</em>. It never skips business approval, budget clearance, DoA, vendor eligibility, PO authority or audit. For event PRs, a call-off does <strong>not</strong> suppress a required Event operational addendum.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> a call-off skips <em>competition only</em>. It never skips business approval, budget clearance, approval authority, vendor eligibility, PO authority or audit. For event requests, a call-off does <strong>not</strong> remove a required event operational addendum.</p>
 </blockquote>
-<h3 id="f5-supporting-a-live-rfqrfptender-stages-tendering-bidding-evaluation">F5. Supporting a live RFQ/RFP/Tender (stages: tendering, bidding, evaluation)</h3>
+<h3 id="f5-supporting-a-live-rfqrfptender-stages-tendering-bidding-evaluation">F5. Supporting a live RFQ/RFP/Tender (stages: Tendering, Bidding, Evaluation)</h3>
 <ol>
-<li><strong>Trigger:</strong> draft tender spawned from your case; the Tender Administrator prepares and releases it.</li>
-<li>Your acts: confirm the evaluation template (<strong>Confirm Template</strong> — buyer or tender admin) before evaluation starts; help source invitations (the <strong>Recommend a Vendor</strong> wizard, "Recommend &amp; Invite to Onboard"); monitor under "Tender Monitor".</li>
-<li><strong>Control checks you should watch:</strong> release requires a published template, future deadline, minimum invitations vs the frozen snapshot, criteria weights totalling 100 per kind (technical AND commercial mandatory for RFP/Tender), and at least one controlled document — all enforced automatically on the Tender Administrator's release <strong>[Current]</strong>.</li>
-<li>Stage gates: the PR cannot leave <code>tendering</code>/<code>bidding</code>/<code>evaluation</code> until the tender and evaluation reach the required states (released → submissions closed → evaluation completed/locked, committee closed, ruling verdict not <code>rejected</code>) <strong>[Current]</strong>.</li>
-<li><strong>Never-do:</strong> you can see both envelopes as a Buyer; evaluators cannot. Do not relay commercial content to technical evaluators before the commercial opening — the sealed-envelope separation is a frozen policy invariant.</li>
-<li><strong>Done when:</strong> evaluation is locked and the committee is closed — award work can begin.</li>
+<li><strong>Trigger:</strong> a draft tender created from your case; the Tender Administrator prepares and releases it.</li>
+<li>Your acts: confirm the evaluation template (<strong>Confirm Template</strong> — Buyer or Tender Administrator) before evaluation starts; help source invitations (the <strong>Recommend a Vendor</strong> wizard, "Recommend &amp; Invite to Onboard"); monitor under "Tender Monitor".</li>
+<li><strong>Control checks to watch:</strong> release requires a published template, a future deadline, the minimum number of invitations against the frozen invitation list, criteria weights totalling 100 per kind (technical AND commercial are mandatory for RFP and full tender), and at least one controlled document. The system enforces all of this automatically when the Tender Administrator releases.</li>
+<li>Stage gates: the request cannot leave Tendering, Bidding or Evaluation until the tender and evaluation reach the required states — released, then submissions closed, then evaluation completed and locked, committee closed, and a ruling verdict that is not Rejected.</li>
+<li><strong>Never-do:</strong> as a Buyer you can see both envelopes; evaluators cannot. Do not pass commercial content to technical evaluators before the commercial opening — the sealed-envelope separation has no exceptions.</li>
+<li><strong>Done when:</strong> the evaluation is locked and the committee is closed — award work can begin.</li>
 </ol>
-<h3 id="f6-award-propose-recommend-bafo-beforeat-stage-awarded">F6. Award: propose, recommend, BAFO (before/at stage: awarded)</h3>
+<h3 id="f6-award-propose-recommend-bafo-beforeat-stage-award">F6. Award: propose, recommend, BAFO (before/at stage: Award)</h3>
 <ol>
-<li><strong>Trigger:</strong> evaluation <code>locked</code>, committee <code>closed</code>, ruling verdict not <code>rejected</code>.</li>
-<li>Open Award ▸ Award Center (ZAWD01) → the award record (one live award per tender, enforced by a uniqueness constraint).</li>
-<li>Press <strong>Propose Basis</strong> or <strong>Propose (Lowest Compliant)</strong> — the system fills lines and basis, detects ties and can suggest a BAFO round. <strong>Open BAFO Round</strong> runs a best-and-final round when justified.</li>
-<li>Press <strong>Recommend</strong>. Blockers checked automatically <strong>[Current]</strong>: evaluation locked + committee closed + verdict not rejected; allocations = 100%; awarded lines within the confirmed-qualified vendor set (QUO-001); vendor invitable; budget valid (BUD-001 on failure); financial-dimension signature valid (FD-001); documented justification for any non-lowest choice (THR-001 — and notification NTF-132 flags the exception to the Guardian); no open evidence-required committee condition tasks.</li>
-<li>Hand to the <a href="13_committee_chair.html">Committee Chair</a>: <strong>Endorse</strong> or <strong>Return to Buyer</strong> (mandatory note; award returns to draft).</li>
-<li>After endorsement, press <strong>Submit for DoA Approval</strong> — this advances the PR into the <code>awarded</code> approval stage where the matrix-resolved award chain decides. Award-stage matrix template rows ship inactive, so a deployment must configure them <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>SoD:</strong> SOD-05 blocks a Buyer being the sole final award approver; the requester is barred from endorsing/submitting <strong>[Current]</strong>.</li>
-<li>If no acceptable bid exists, the <strong>No Award</strong> decision belongs to the Head of Procurement; after <code>no_award</code>/<code>cancelled</code> you may <strong>Re-Award</strong> into a new draft.</li>
-<li><strong>Done when:</strong> the award is <code>approved</code> via the approval callback and the PR moves to <code>contracted</code>.</li>
+<li><strong>Trigger:</strong> evaluation locked, committee closed, ruling verdict not Rejected.</li>
+<li>Open Award ▸ Award Center → the award record. Only one live award can exist per tender — the system enforces this.</li>
+<li>Press <strong>Propose Basis</strong> or <strong>Propose (Lowest Compliant)</strong> — the system fills the lines and basis, detects ties, and can suggest a best-and-final round. <strong>Open BAFO Round</strong> runs a best-and-final round when justified.</li>
+<li>Press <strong>Recommend</strong>. The system checks automatically: evaluation locked, committee closed, verdict not Rejected; allocations total 100%; every awarded line within the confirmed qualified vendor set; the vendor can be invited; budget valid; financial coding valid; a written justification for any non-lowest choice (that exception is also flagged to the Guardian automatically); and no open evidence-required committee condition tasks. If a check fails, the on-screen message names the cause.</li>
+<li>Hand to the <a href="13_committee_chair.html">Committee Chair</a>: <strong>Endorse</strong>, or <strong>Return to Buyer</strong> (a note is required; the award goes back to Draft).</li>
+<li>After endorsement, press <strong>Submit for DoA Approval</strong> — this moves the request into the Award approval stage, where the approval chain resolved from the matrix decides. The shipped award-stage matrix rows are switched off, so a deployment must configure them — check with your administrator.</li>
+<li><strong>No-conflict rules:</strong> a Buyer cannot be the sole final award approver, and the requester is barred from endorsing or submitting.</li>
+<li>If no acceptable bid exists, the <strong>No Award</strong> decision belongs to the Head of Procurement. After a No Award or a cancellation you may press <strong>Re-Award</strong> to start a new draft.</li>
+<li><strong>Done when:</strong> the award is Approved through the approval chain and the request moves to Contract.</li>
 </ol>
-<h3 id="f7-po-readiness-and-creation-stage-po_issued-path">F7. PO readiness and creation (stage: po_issued path)</h3>
+<h3 id="f7-po-readiness-and-creation-stage-purchase-order-path">F7. PO readiness and creation (stage: Purchase Order path)</h3>
 <ol>
-<li><strong>Trigger:</strong> award approved; contract gate satisfied (or not required).</li>
-<li>Open Purchase Orders (BEAST) ▸ PO Readiness &amp; Issuance (ZPO01) → the PO control.</li>
-<li>Press <strong>Run Readiness Checklist</strong> — all checks must pass: award approved, contract gate, budget reservation cleared, vendor invitable, live dimension resolution, price drift within tolerance (ships strict 0% <strong>[Configuration-dependent]</strong>), dates, tax, CAPEX, no blockers, subcontract control.</li>
-<li>Press <strong>Create PO</strong> — creates the purchase order from the frozen awarded package (choose detailed awarded items vs consolidated spend-domain lines; both reconcile to the identical award amount; consolidation never crosses GL/dimension signatures; blank prices block — blank never means zero) <strong>[Current]</strong>.</li>
+<li><strong>Trigger:</strong> award approved; contract requirement satisfied (or not required).</li>
+<li>Open Purchase Orders (BEAST) ▸ PO Readiness &amp; Issuance → the PO record.</li>
+<li>Press <strong>Run Readiness Checklist</strong> — every check must pass: award approved, contract gate, budget reservation cleared, vendor can be invited, live financial coding, price drift within tolerance (ships strict at 0%; your site can change it), dates, tax, CAPEX, no blockers, subcontract control.</li>
+<li>Press <strong>Create PO</strong> — this creates the purchase order from the frozen awarded package. Choose detailed awarded items or consolidated spend-domain lines; both reconcile to the identical award amount; consolidation never mixes different account codings; blank prices block the step — blank never means zero.</li>
 <li><strong>Issue PO</strong> is not yours unless you also hold the PO Issuer role — issuing confirms the PO and consumes the budget reservation.</li>
-<li><strong>Done when:</strong> PO control is <code>po_created</code> and handed to the <a href="18_po_issuer.html">PO Issuer</a>.</li>
+<li><strong>Done when:</strong> the PO record shows PO Created and is handed to the <a href="18_po_issuer.html">PO Issuer</a>.</li>
 </ol>
 <h3 id="f8-vendor-qualification-support">F8. Vendor qualification support</h3>
 <ol>
-<li><strong>Trigger:</strong> a needed vendor is unqualified (QUO-001 blocks invitations), or a requester's "recommend a vendor" task lands in the buyer pool.</li>
-<li>Open Vendors ▸ Vendor Master &amp; Qualification → profile → <strong>Start Qualification</strong>, later <strong>Mark Qualified</strong> (buyer) <strong>[Current]</strong>.</li>
+<li><strong>Trigger:</strong> a needed vendor is unqualified (the system blocks inviting them and says so), or a requester's "recommend a vendor" task lands in the Buyer pool.</li>
+<li>Open Vendors ▸ Vendor Master &amp; Qualification → profile → <strong>Start Qualification</strong>, later <strong>Mark Qualified</strong> (a Buyer act).</li>
 <li><strong>Restriction decisions are not yours:</strong> <strong>Restrict / Suspend</strong> and <strong>Lift Restriction</strong> belong to the <a href="06_head_of_procurement.html">Head of Procurement</a>.</li>
-<li><strong>Done when:</strong> the vendor's qualification status permits invitation.</li>
+<li><strong>Done when:</strong> the vendor's qualification status allows the invitation.</li>
 </ol>
 <h2 id="g-decision-guide">G. Decision guide</h2>
 <p><strong>Call-off vs competitive</strong></p>
@@ -305,24 +310,24 @@
 </thead>
 <tbody>
 <tr>
-<td>Live MSA coverage: item covered, supplier contracted, dates valid, ceiling headroom ≥ need</td>
-<td><code>framework_calloff</code> — route engine picks it first; confirm and execute call-off</td>
+<td>Live framework coverage: item covered, supplier contracted, dates valid, ceiling headroom covers the need</td>
+<td>Framework call-off — the route engine picks it first; confirm and execute</td>
 </tr>
 <tr>
-<td>Coverage exists but exhausted/expired/out-of-scope</td>
-<td>MSA coverage exception → re-assess; competitive route per band</td>
+<td>Coverage exists but is exhausted, expired or out of scope</td>
+<td>Coverage exception → re-assess; competitive route per band</td>
 </tr>
 <tr>
-<td>No coverage, need date inside configured lead time, ≥1 qualified vendor</td>
-<td><code>direct_urgent</code> with recorded urgency basis</td>
+<td>No coverage, need date inside the configured lead time, at least one qualified vendor</td>
+<td>Direct purchase (urgent), with the urgency basis recorded</td>
 </tr>
 <tr>
-<td>No coverage, value within configured low band</td>
-<td><code>direct_low</code></td>
+<td>No coverage, value within the configured low band</td>
+<td>Direct purchase (low value)</td>
 </tr>
 <tr>
 <td>Otherwise</td>
-<td>Competitive route per configured value band (RFQ / RFP / Tender) <strong>[Configuration-dependent]</strong></td>
+<td>Competitive route per your site's configured value band (RFQ / RFP / full tender)</td>
 </tr>
 </tbody>
 </table></div>
@@ -336,42 +341,42 @@
 </thead>
 <tbody>
 <tr>
-<td>Recommendation fits</td>
+<td>The recommendation fits</td>
 <td><strong>Confirm Route</strong>, no reason needed</td>
 </tr>
 <tr>
-<td>Business case for a different route</td>
-<td>Document deviation reason, obtain the matrix-resolved deviation approver (default Head of Procurement), then confirm</td>
+<td>A business case for a different route</td>
+<td>Write the deviation reason, get the resolved deviation approver (default: Head of Procurement), then confirm</td>
 </tr>
 <tr>
-<td>Below minimum qualified vendors on a competitive route</td>
-<td>Market-validation reason + deviation authority; expect NTF-131 oversight</td>
+<td>Below the minimum qualified vendors on a competitive route</td>
+<td>Market-validation reason plus deviation authority; expect automatic oversight notification</td>
 </tr>
 <tr>
 <td>Tempted to split lines to fall under a band</td>
-<td>Never — anti-splitting audit; treat as one need</td>
+<td>Never — the anti-splitting check will record it; treat it as one need</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Enough vendors vs exception:</strong> the configured competition floor is 3 qualified invitees <strong>[Configuration-dependent]</strong>; fewer is a formalized exception with documented reason and oversight notification — never a silent proceed.</p>
-<p><strong>Non-lowest award:</strong> lowest compliant needs no extra text; any non-lowest recommendation requires a documented justification (THR-001) and is exception-flagged (NTF-132). Ties → consider <strong>Open BAFO Round</strong>.</p>
-<p><strong>Contract vs direct-to-PO:</strong> the contract requirement is assessed against configured triggers (default: amount &gt; SAR 5,000,000 or duration &gt; 12 months, plus boolean triggers) <strong>[Configuration-dependent]</strong>; the PO readiness GATE check enforces the outcome — you never decide this by judgement alone.</p>
-<p><strong>Corporate vs event:</strong> the requester sets context; for you it changes the workflow shape, required documents (event PRs require an operational addendum — content shaped by the profile × pool matrix), the Event dimension, and coverage applicability filters <strong>[Current]</strong>.</p>
-<p><strong>Technical vs commercial boundary:</strong> you may see both envelopes; evaluators may not. Anything you communicate into the evaluation must respect the blackout.</p>
+<p><strong>Enough vendors vs exception:</strong> the configured competition floor is 3 qualified invitees (your site can change it). Fewer is a formal exception with a documented reason and an oversight notification — never a silent proceed.</p>
+<p><strong>Non-lowest award:</strong> the lowest compliant bid needs no extra text. Any non-lowest recommendation requires a written justification, and the system flags the exception to the Guardian. Ties → consider <strong>Open BAFO Round</strong>.</p>
+<p><strong>Contract vs direct-to-PO:</strong> the contract requirement comes from configured triggers (default: amount above SAR 5,000,000 or duration over 12 months, plus specific yes/no triggers — your site can change these). The PO readiness checklist enforces the outcome — you never decide this by judgement alone.</p>
+<p><strong>Corporate vs event:</strong> the requester sets the context. For you it changes the workflow shape, the required documents (event requests need an operational addendum, shaped by the event profile and spend pool), the Event financial dimension, and which coverage applies.</p>
+<p><strong>Technical vs commercial boundary:</strong> you may see both envelopes; evaluators may not. Anything you pass into the evaluation must respect the blackout.</p>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p>All examples are fictional.</p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> The Facilities BU (corporate context) needs 40 office chairs, estimated SAR 180,000. No MSA coverage. Three qualified furniture vendors exist.</p>
-<p><strong>Starting state:</strong> PR <code>PR/26/00901</code> is budget-cleared; stage <code>approved</code> auto-advances to <code>sourcing</code>; case <code>SRC-…-01</code> created and assigned to Buyer Bassem (fictional).</p>
+<p><strong>Scenario facts:</strong> The Facilities BU (corporate context) needs 40 office chairs, estimated SAR 180,000. No framework coverage. Three qualified furniture vendors exist.</p>
+<p><strong>Starting state:</strong> request PR/26/00901 is budget-cleared; Approved moves straight into Sourcing; a case is created and assigned to Buyer Bassem (fictional).</p>
 <p><strong>Buyer actions:</strong>
-1. Bassem gets NTF-106 and the stage task in My Role Workspace; opens Sourcing Workbench → case.
-2. <strong>Assess Route</strong> → recommended <code>rfq</code> (value inside the configured RFQ band; no coverage; not urgent).
-3. <strong>Confirm Route</strong> (no deviation) → case to <code>strategy_approval</code>.
-4. <strong>Approve Strategy</strong> → draft tender <code>TND/2026/00101</code> spawned + Tender Administrator task; evaluation auto-created (RFQ floor = pass/fail).
-5. Bassem presses <strong>Confirm Template</strong> on the evaluation and monitors release/bidding under Tender Monitor.
-6. After evaluation lock + committee close, Award Center: <strong>Propose (Lowest Compliant)</strong> → <strong>Recommend</strong> → chair endorses → <strong>Submit for DoA Approval</strong>.
-7. After award approval and the contract gate (not required at this value), ZPO01: <strong>Run Readiness Checklist</strong> → <strong>Create PO</strong> (detailed lines).</p>
-<p><strong>Route + why:</strong> <code>rfq</code> — configured value band, no coverage, no urgency.</p>
+1. Bassem gets the notification and the stage task in My Role Workspace; opens Sourcing Workbench → the case.
+2. <strong>Assess Route</strong> → recommends RFQ (value inside the configured RFQ band; no coverage; not urgent).
+3. <strong>Confirm Route</strong> (no deviation) → case moves to Strategy Approval.
+4. <strong>Approve Strategy</strong> → draft tender TND/2026/00101 created, with a Tender Administrator task; the evaluation is created automatically (RFQ floor = pass/fail).
+5. Bassem presses <strong>Confirm Template</strong> on the evaluation and monitors release and bidding under Tender Monitor.
+6. After evaluation lock and committee close, Award Center: <strong>Propose (Lowest Compliant)</strong> → <strong>Recommend</strong> → the chair endorses → <strong>Submit for DoA Approval</strong>.
+7. After award approval (no contract needed at this value), PO Readiness &amp; Issuance: <strong>Run Readiness Checklist</strong> → <strong>Create PO</strong> (detailed lines).</p>
+<p><strong>Route + why:</strong> RFQ — the configured value band, no coverage, no urgency.</p>
 <p><strong>Handoffs:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -385,56 +390,56 @@
 <tbody>
 <tr>
 <td>FP&amp;A</td>
-<td>Budget cleared; PR auto-advances</td>
+<td>Budget cleared; request moves on automatically</td>
 <td>Buyer</td>
-<td>PR <code>sourcing</code>; case <code>intake</code></td>
+<td>Request in Sourcing; case in Intake</td>
 </tr>
 <tr>
 <td>Buyer</td>
-<td>Confirmed route + approved strategy</td>
+<td>Confirmed route and approved strategy</td>
 <td>Tender Administrator</td>
-<td>Draft tender; case <code>completed</code></td>
+<td>Draft tender; case Completed</td>
 </tr>
 <tr>
 <td>Tender Administrator</td>
 <td>Released tender, sealed bids</td>
 <td>Committee / Bid Opener</td>
-<td>PR <code>evaluation</code></td>
+<td>Request in Evaluation</td>
 </tr>
 <tr>
 <td>Buyer</td>
 <td><strong>Recommend</strong> with lowest compliant</td>
 <td>Committee Chair</td>
-<td>Award <code>recommended</code></td>
+<td>Award Recommended</td>
 </tr>
 <tr>
 <td>Chair</td>
 <td><strong>Endorse</strong></td>
 <td>Award approval chain</td>
-<td>Award <code>endorsed</code> → PR <code>awarded</code></td>
+<td>Award Endorsed → request in Award</td>
 </tr>
 <tr>
 <td>Buyer</td>
 <td><strong>Create PO</strong></td>
 <td>PO Issuer</td>
-<td>PO control <code>po_created</code></td>
+<td>PO record shows PO Created</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> one vendor's bid arrives after the deadline — it is stored, flagged late, never sealed and excluded automatically; Bassem does nothing manual.</p>
-<p><strong>Confidentiality &amp; SoD:</strong> Bassem never relays prices to the technical evaluators; SOD-05 means Bassem cannot be the sole award approver — the matrix chain decides.</p>
-<p><strong>Final result:</strong> PO created against the awarded package; PR proceeds to <code>po_issued</code> after issuance.</p>
-<p><strong>Common mistake + recovery:</strong> pressing <strong>Approve Strategy</strong> while a second case on the same PR is still open, then wondering why the PR stays in <code>sourcing</code>. Recovery: the PR-level gate requires <em>all</em> sibling cases completed/cancelled — finish or (via Head of Procurement) cancel the other case; never ask an admin to force the state.</p>
+<p><strong>Exception loop:</strong> one vendor's bid arrives after the deadline — it is stored, flagged late, never sealed, and excluded automatically. Bassem does nothing manual.</p>
+<p><strong>Confidentiality &amp; no-conflict rules:</strong> Bassem never passes prices to the technical evaluators. Bassem cannot be the sole award approver — the approval chain from the matrix decides.</p>
+<p><strong>Final result:</strong> PO created against the awarded package; the request proceeds to Purchase Order after issuance.</p>
+<p><strong>Common mistake + recovery:</strong> pressing <strong>Approve Strategy</strong> while a second case on the same request is still open, then wondering why the request stays in Sourcing. Recovery: the request only moves when <em>all</em> its cases are completed or cancelled — finish the other case, or ask the Head of Procurement to cancel it. Never ask an admin to force the stage.</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> Event "Nightfall 26" (fictional) needs site cleaning services for 10 days, SAR 320,000. An active MSA with CleanCo (fictional) covers "event site cleaning — crew-day" with SAR 900,000 remaining ceiling and event applicability. PR raised in Event context; Event dimension set; operational addendum required because it is an event PR (the spend pool shapes the addendum's content only) <strong>[Current]</strong>.</p>
-<p><strong>Starting state:</strong> PR <code>PR/26/00912</code> budget-cleared, at <code>sourcing</code>; one case created with framework coverage matched.</p>
+<p><strong>Scenario facts:</strong> Event "Nightfall 26" (fictional) needs site cleaning services for 10 days, SAR 320,000. An active framework agreement with CleanCo (fictional) covers "event site cleaning — crew-day", with SAR 900,000 remaining ceiling and event applicability. The request is raised in Event context, with the Event dimension set. An operational addendum is required because it is an event request (the spend pool shapes only the addendum's content).</p>
+<p><strong>Starting state:</strong> request PR/26/00912 budget-cleared, in Sourcing; one case created with the framework coverage matched.</p>
 <p><strong>Buyer actions:</strong>
-1. <strong>Assess Route</strong> → <code>framework_calloff</code> (coverage precedence beats everything else).
-2. <strong>Confirm Route</strong> → <strong>Approve Strategy</strong> → call-off <code>CALL/2026/00031</code> created against the coverage line.
-3. Open the call-off → verify item, UoM, contracted price, dates, ceiling headroom → <strong>Confirm</strong> (headroom re-checked under lock).
-4. Draft PO control auto-created; readiness GATE passes using the framework's signed contract; <strong>Run Readiness Checklist</strong> → <strong>Create PO</strong>.
-5. Confirm the Event dimension carries through to the PO lines (dimension check is part of readiness).</p>
-<p><strong>Route + why:</strong> <code>framework_calloff</code> — live coverage; competition already earned at framework award time.</p>
+1. <strong>Assess Route</strong> → framework call-off (coverage wins over everything else).
+2. <strong>Confirm Route</strong> → <strong>Approve Strategy</strong> → call-off CALL/2026/00031 created against the coverage line.
+3. Open the call-off → check item, unit, contracted price, dates, ceiling headroom → <strong>Confirm</strong> (the system re-checks the headroom at that moment).
+4. The draft PO record is created automatically; readiness passes using the framework's signed contract; <strong>Run Readiness Checklist</strong> → <strong>Create PO</strong>.
+5. Confirm the Event dimension carries through to the PO lines (the readiness checklist covers this).</p>
+<p><strong>Route + why:</strong> framework call-off — live coverage; the competition was already won at framework award time.</p>
 <p><strong>Handoffs:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -450,45 +455,45 @@
 <td>FP&amp;A</td>
 <td>Cleared per-line reservations</td>
 <td>Buyer</td>
-<td>PR <code>sourcing</code></td>
+<td>Request in Sourcing</td>
 </tr>
 <tr>
 <td>Buyer</td>
 <td>Route confirmed; strategy approved; call-off <strong>Confirm</strong></td>
 <td>PO flow</td>
-<td>Call-off <code>confirmed</code> → <code>po_created</code></td>
+<td>Call-off Confirmed → PO Created</td>
 </tr>
 <tr>
 <td>Buyer</td>
 <td><strong>Run Readiness Checklist</strong>, <strong>Create PO</strong></td>
 <td>PO Issuer</td>
-<td>PO control <code>po_created</code></td>
+<td>PO record shows PO Created</td>
 </tr>
 <tr>
 <td>PO Issuer</td>
 <td><strong>Issue PO</strong></td>
 <td>Vendor (portal)</td>
-<td>PO <code>issued</code>; reservation consumed</td>
+<td>PO Issued; reservation consumed</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> headroom check fails because a parallel call-off consumed the ceiling first. The confirm blocks; Bassem documents the shortfall — the need routes back through re-assessment to a competitive route (or the framework is renegotiated by Legal/HoP). No override exists at the buyer level.</p>
-<p><strong>Confidentiality &amp; SoD:</strong> contracted MSA rates are internal; the vendor sees only its own PO. The call-off skipped competition, not budget/DoA/PO authority.</p>
-<p><strong>Final result:</strong> cleaning ordered under the MSA in days, fully audited, event addendum satisfied on the PR side.</p>
-<p><strong>Common mistake + recovery:</strong> treating "Under MSA" as a checkbox and promising the requester a call-off before validating coverage. Recovery: coverage is computed live — always open Framework Coverage and check validity/ceiling before committing; if invalid, record the coverage exception and run the normal route.</p>
+<p><strong>Exception loop:</strong> the headroom check fails because a parallel call-off consumed the ceiling first. The confirm blocks; Bassem documents the shortfall — the need goes back through re-assessment to a competitive route (or Legal and the Head of Procurement renegotiate the framework). There is no Buyer-level override.</p>
+<p><strong>Confidentiality &amp; no-conflict rules:</strong> contracted framework rates are internal; the vendor sees only its own PO. The call-off skipped competition — not budget, approval authority or PO authority.</p>
+<p><strong>Final result:</strong> cleaning ordered under the framework in days, fully audited, with the event addendum satisfied on the request side.</p>
+<p><strong>Common mistake + recovery:</strong> treating "Under MSA" as a checkbox and promising the requester a call-off before checking coverage. Recovery: coverage is computed live — always open Framework Coverage and check validity and ceiling before committing. If it is invalid, record the coverage exception and run the normal route.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> Corporate IT infrastructure refresh, initially estimated SAR 450,000 (RFQ band). Scoping doubles the estimate to SAR 1.6M across two packages (hardware; installation services). High risk → committees, sealed envelopes, full award chain.</p>
-<p><strong>Starting state:</strong> PR <code>PR/26/00925</code> at <code>sourcing</code>; two cases created (different spend domains / need dates).</p>
+<p><strong>Scenario facts:</strong> Corporate IT infrastructure refresh, first estimated at SAR 450,000 (RFQ band). Scoping doubles the estimate to SAR 1.6M across two packages (hardware; installation services). High risk → committees, sealed envelopes, the full award chain.</p>
+<p><strong>Starting state:</strong> request PR/26/00925 in Sourcing; two cases created (different spend domains and need dates).</p>
 <p><strong>Buyer actions:</strong>
-1. <strong>Assess Route</strong> on case 1 → recommendation lands in the RFP/Tender band per configured bands <strong>[Configuration-dependent]</strong>. Case 2 (services) recommends <code>rfp</code>.
-2. Bassem believes hardware needs full tender rigor although the band says RFP: enters a deviation reason ("market concentration; sealed two-envelope competition required") and routes confirmation to the matrix-resolved deviation approver (Head of Procurement confirms) — audit <code>SRC-ROUTE-DEVIATION</code>, NTF-130 fires.
-3. <strong>Approve Strategy</strong> per case → two draft tenders spawn with Tender Administrator tasks; evaluations auto-created with <code>full</code> policy floor (RFP/Tender).
-4. During tender prep Bassem checks vendor depth: only 2 qualified vendors for installation → market-validation exception documented with deviation authority; NTF-131 notifies HoP; qualification of a third vendor started (<strong>Start Qualification</strong> → <strong>Mark Qualified</strong>).
-5. Tenders release (Tender Admin), bids seal, technical evaluation runs to lock, Tender Admin records <strong>Confirm Qualified</strong>, Bid Openers run the dual-control commercial opening, ranking computes, committees vote and close.
-6. Award Center per tender: hardware ties within 1% → <strong>Open BAFO Round</strong>; after BAFO close, <strong>Propose Basis</strong> documents the basis; the recommended installation vendor is not the lowest (stronger HSE record scored higher) → non-lowest justification recorded (THR-001 satisfied; NTF-132 to Guardian).
-7. <strong>Recommend</strong> → chair <strong>Endorse</strong> → <strong>Submit for DoA Approval</strong>; matrix chain approves; contract triggered? Hardware engagement is below the SAR 5M default trigger and under 12 months → PO-only mode; readiness GATE passes accordingly <strong>[Configuration-dependent]</strong>.
-8. <strong>Run Readiness Checklist</strong> → <strong>Create PO</strong> per package (consolidated lines for hardware; detailed for services — never crossing GL signatures).</p>
-<p><strong>BU/event context:</strong> corporate; no operational addendum; corporate dimensions.</p>
+1. <strong>Assess Route</strong> on case 1 → the recommendation lands in the RFP/tender band per your site's configured bands. Case 2 (services) recommends RFP.
+2. Bassem believes the hardware needs full-tender rigor although the band says RFP: he writes a deviation reason ("market concentration; sealed two-envelope competition required") and routes the confirmation to the resolved deviation approver — the Head of Procurement confirms. The deviation is audited and the oversight notification fires.
+3. <strong>Approve Strategy</strong> per case → two draft tenders created with Tender Administrator tasks; evaluations created automatically with the full-scoring floor (RFP/tender).
+4. During tender preparation Bassem checks vendor depth: only 2 qualified vendors for installation → a market-validation exception is documented with the deviation authority; the Head of Procurement is notified; qualification of a third vendor starts (<strong>Start Qualification</strong> → <strong>Mark Qualified</strong>).
+5. The tenders release (Tender Administrator), bids seal, the technical evaluation runs to lock, the Tender Administrator records <strong>Confirm Qualified</strong>, the Bid Openers run the dual-control commercial opening, the ranking computes, the committees vote and close.
+6. Award Center per tender: the hardware bids tie within 1% → <strong>Open BAFO Round</strong>; after it closes, <strong>Propose Basis</strong> documents the basis. The recommended installation vendor is not the lowest (a stronger safety record scored higher) → the non-lowest justification is written, and the system flags the exception to the Guardian.
+7. <strong>Recommend</strong> → chair <strong>Endorse</strong> → <strong>Submit for DoA Approval</strong>; the approval chain approves. Contract needed? The hardware engagement is below the SAR 5M default trigger and under 12 months → PO-only mode; readiness passes accordingly (your site's triggers decide).
+8. <strong>Run Readiness Checklist</strong> → <strong>Create PO</strong> per package (consolidated lines for hardware; detailed for services — never mixing account codings).</p>
+<p><strong>BU/event context:</strong> corporate; no operational addendum; corporate financial coding.</p>
 <p><strong>Handoffs:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -502,9 +507,9 @@
 <tbody>
 <tr>
 <td>Buyer</td>
-<td>Deviation documented; HoP approved</td>
+<td>Deviation documented; Head of Procurement approved</td>
 <td>Head of Procurement</td>
-<td>Case route <code>tender</code> confirmed</td>
+<td>Case route confirmed as full tender</td>
 </tr>
 <tr>
 <td>Buyer</td>
@@ -514,7 +519,7 @@
 </tr>
 <tr>
 <td>Tender Administrator</td>
-<td>Release; <strong>Confirm Qualified</strong> after tech lock</td>
+<td>Release; <strong>Confirm Qualified</strong> after technical lock</td>
 <td>Bid Opener</td>
 <td>Ceremony authorized</td>
 </tr>
@@ -528,26 +533,26 @@
 <td>Committee Chair</td>
 <td>Voting closed, <strong>Endorse &amp; Close</strong>; award <strong>Endorse</strong></td>
 <td>Buyer → award chain</td>
-<td>Award <code>endorsed</code></td>
+<td>Award Endorsed</td>
 </tr>
 <tr>
 <td>Award chain (matrix)</td>
 <td>Approval decision</td>
 <td>Legal / Buyer</td>
-<td>Award <code>approved</code>; PR <code>contracted</code></td>
+<td>Award Approved; request in Contract</td>
 </tr>
 <tr>
 <td>Buyer</td>
 <td><strong>Create PO</strong> ×2</td>
 <td>PO Issuer</td>
-<td>PO controls <code>po_created</code></td>
+<td>PO records show PO Created</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> a committee vote is "approve with conditions" — the condition spawns an evidence-required task that <strong>blocks Recommend</strong> until closed with evidence. Bassem chases the owner rather than trying to bypass.</p>
-<p><strong>Confidentiality &amp; SoD:</strong> SOD-02 keeps the tender preparer out of the opening; Bassem (full-envelope visibility) shares nothing with technical evaluators pre-opening; SOD-05 bars Bassem from being sole award approver; the deviation was approved by HoP, not self-approved.</p>
-<p><strong>Final result:</strong> two POs on frozen awarded packages, complete audit chain from deviation to award exception.</p>
-<p><strong>Common mistake + recovery:</strong> confirming a route deviation yourself because you happen to hold the authority. Recovery: the system may allow it (see F2 honesty note), but the governed intent is independent approval — re-route the confirmation to another authorized person and record it; if it already happened, disclose it to the Head of Procurement and the Guardian rather than leaving it silent.</p>
+<p><strong>Exception loop:</strong> a committee vote is "approve with conditions" — the condition creates an evidence-required task that <strong>blocks Recommend</strong> until it is closed with evidence. Bassem chases the owner rather than trying to get around it.</p>
+<p><strong>Confidentiality &amp; no-conflict rules:</strong> the tender preparer is kept out of the opening by a no-conflict rule. Bassem (who can see both envelopes) shares nothing with technical evaluators before the opening. Bassem cannot be the sole award approver. The deviation was approved by the Head of Procurement, not self-approved.</p>
+<p><strong>Final result:</strong> two POs on frozen awarded packages, with a complete audit chain from deviation to award exception.</p>
+<p><strong>Common mistake + recovery:</strong> confirming a route deviation yourself because you happen to hold the authority. Recovery: the system may allow it (see the honesty note in F2), but the intent is independent approval — route the confirmation to another authorized person and record it. If it already happened, tell the Head of Procurement and the Guardian rather than leaving it silent.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -561,106 +566,106 @@
 </thead>
 <tbody>
 <tr>
-<td><strong>Assess Route</strong> raises APR-001 "no published route policy"</td>
-<td><code>SOURCING.ROUTES</code> config version missing/unpublished</td>
-<td>Escalate to configuration owners (Governance) to publish; do not hand-pick a route</td>
+<td><strong>Assess Route</strong> refuses: no published route policy (message mentions APR-001)</td>
+<td>The routing rules are missing or unpublished</td>
+<td>Escalate to the configuration owners to publish; do not hand-pick a route</td>
 <td>Head of Procurement / Admin</td>
 <td>Route engine</td>
 </tr>
 <tr>
-<td><strong>Confirm Route</strong> raises THR-001</td>
-<td>Deviation or market validation without documented reason</td>
+<td><strong>Confirm Route</strong> refuses (message mentions THR-001)</td>
+<td>Deviation or market validation without a written reason</td>
 <td>Write the reason on the case, re-confirm with the authorized approver</td>
 <td>Buyer + deviation approver</td>
-<td>Reason + authority requirement</td>
+<td>Reason and authority requirement</td>
 </tr>
 <tr>
-<td><strong>Confirm Route</strong> raises APR-001 naming approvers</td>
-<td>You are not a matrix-resolved deviation approver</td>
-<td>Route the confirmation to a listed approver / HoP</td>
+<td><strong>Confirm Route</strong> refuses and names approvers</td>
+<td>You are not a resolved deviation approver</td>
+<td>Route the confirmation to a listed approver / Head of Procurement</td>
 <td>Deviation approver</td>
 <td>Approval authority</td>
 </tr>
 <tr>
-<td>PR stuck in <code>sourcing</code> (APR-001 on advance)</td>
-<td>A sibling case still open (or zero cases exist)</td>
-<td>Complete or (HoP) <strong>Cancel Case</strong> the remaining case</td>
-<td>Buyer / HoP</td>
-<td>All-cases-done gate</td>
+<td>Request stuck in Sourcing</td>
+<td>A sibling case is still open (or no cases exist)</td>
+<td>Complete the remaining case, or the Head of Procurement presses <strong>Cancel Case</strong></td>
+<td>Buyer / Head of Procurement</td>
+<td>All-cases-done rule</td>
 </tr>
 <tr>
-<td>Tender release blocked (APR-001, evaluation-mode conflict)</td>
-<td>Item/pool evaluation mode weaker than the route's policy floor</td>
-<td>Split lines, change route (governed), or obtain an authorized deviation</td>
-<td>Buyer + Tender Admin</td>
+<td>Tender release blocked: evaluation-mode conflict</td>
+<td>The item or pool evaluation mode is weaker than the route's floor</td>
+<td>Split lines, change route (governed), or get an authorized deviation</td>
+<td>Buyer + Tender Administrator</td>
 <td>Policy floor (can be raised, never lowered)</td>
 </tr>
 <tr>
-<td>Vendor cannot be invited (QUO-001)</td>
-<td>Vendor unqualified/restricted</td>
-<td><strong>Start Qualification</strong> → <strong>Mark Qualified</strong>; restrictions need HoP</td>
-<td>Buyer / HoP</td>
-<td>Qualification gate</td>
+<td>Vendor cannot be invited</td>
+<td>Vendor unqualified or restricted</td>
+<td><strong>Start Qualification</strong> → <strong>Mark Qualified</strong>; restrictions need the Head of Procurement</td>
+<td>Buyer / Head of Procurement</td>
+<td>Qualification requirement</td>
 </tr>
 <tr>
 <td><strong>Recommend</strong> blocked</td>
-<td>Verdict rejected; allocations ≠ 100%; line outside qualified set; BUD-001/FD-001 signature failure; open committee condition task; missing non-lowest justification</td>
-<td>Fix the named cause — the error names reason, required action and owner</td>
-<td>As named by the error</td>
-<td>Award recommend blockers</td>
+<td>Verdict Rejected; allocations not 100%; a line outside the qualified set; budget or financial-coding failure; an open committee condition task; missing non-lowest justification</td>
+<td>Fix the named cause — the message names the reason, the required action and the owner</td>
+<td>As named by the message</td>
+<td>Award recommend checks</td>
 </tr>
 <tr>
-<td>PO readiness row fails (e.g. PRICE drift, DIMENSIONS)</td>
-<td>Price moved vs award baseline (default tolerance 0%); dimension signature invalid</td>
-<td>Correct at source (award/PO change control, governed GL/dimension correction) then <strong>Run Readiness Checklist</strong> again</td>
+<td>A PO readiness row fails (for example price drift or financial coding)</td>
+<td>Price moved against the award baseline (default tolerance 0%); coding invalid</td>
+<td>Correct at the source (award/PO change control, or a governed coding correction), then <strong>Run Readiness Checklist</strong> again</td>
 <td>Buyer / FP&amp;A</td>
 <td>Readiness checklist</td>
 </tr>
 <tr>
-<td>Call-off <strong>Confirm</strong> fails on ceiling</td>
+<td>Call-off <strong>Confirm</strong> fails on the ceiling</td>
 <td>Headroom exhausted (possibly by a parallel call-off)</td>
-<td>Document coverage exception; re-assess route; framework amendment via Legal</td>
-<td>Buyer / Legal / HoP</td>
+<td>Document the coverage exception; re-assess the route; framework amendment via Legal</td>
+<td>Buyer / Legal / Head of Procurement</td>
 <td>Ceiling check</td>
 </tr>
 <tr>
-<td><code>SRC-ANTISPLIT</code> audit / warning</td>
-<td>Band jump across related purchases in 30 days</td>
-<td>Consolidate the need into one case/PR; explain to the Guardian if flagged</td>
+<td>Anti-splitting warning</td>
+<td>A band jump across related purchases within 30 days</td>
+<td>Consolidate the need into one case or request; explain to the Guardian if flagged</td>
 <td>Buyer</td>
 <td>Anti-splitting control</td>
 </tr>
 </tbody>
 </table></div>
-<p>Every block names its error code (APR-001, THR-001, QUO-001, BUD-001, FD-001, TND-001…), reason, required action and owner — read the message before escalating <strong>[Current]</strong>.</p>
+<p>Every refusal message on screen names its code (such as APR-001, THR-001, QUO-001, BUD-001, FD-001), the reason, the required action and the owner — read the message before escalating.</p>
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <p><strong>Start-of-task (new case)</strong>
-- NTF-106 / stage task claimed in My Role Workspace
-- PR lines, spend pools, context (corporate/Event) and need date reviewed
-- MSA coverage checked live (never assume)
+- Notification / stage task claimed in My Role Workspace
+- Request lines, spend pools, context (corporate/event) and need date reviewed
+- Framework coverage checked live (never assume)
 - Qualified-vendor depth checked against the configured floor</p>
 <p><strong>Before Confirm Route</strong>
 - Recommendation understood (band / urgency / coverage basis)
-- Deviation? Reason written, authorized approver confirming (not the documenter)
-- No splitting of a single need across cases/PRs to dodge a band</p>
+- Deviating? Reason written; an authorized approver confirms (not the person who wrote it)
+- No splitting of a single need across cases or requests to dodge a band</p>
 <p><strong>Before Recommend (award)</strong>
-- Evaluation locked; committee closed; ruling verdict not rejected
-- Allocations 100%; lines within confirmed-qualified set
-- Budget + dimension signatures valid
+- Evaluation locked; committee closed; ruling verdict not Rejected
+- Allocations total 100%; lines within the confirmed qualified set
+- Budget and financial coding valid
 - Non-lowest justification written (if applicable)
 - No open evidence-required committee tasks</p>
 <p><strong>Handoff checklist</strong>
-- Competitive route: draft tender + Tender Admin task exists
-- Call-off: coverage validated, <strong>Confirm</strong> done, PO control created
+- Competitive route: draft tender and Tender Administrator task exist
+- Call-off: coverage checked, <strong>Confirm</strong> done, PO record created
 - Award endorsed before <strong>Submit for DoA Approval</strong>
-- PO control <code>po_created</code> handed to PO Issuer (never issue yourself without the role)</p>
-<p><strong>Confidentiality / SoD</strong>
-- No commercial content to technical evaluators pre-opening
+- PO record handed to the PO Issuer (never issue it yourself without the role)</p>
+<p><strong>Confidentiality / no-conflict rules</strong>
+- No commercial content to technical evaluators before the opening
 - No internal rates or other vendors' content to any vendor
-- Not sole final award approver (SOD-05)
+- Not the sole final award approver
 - Not certifying a receipt I received</p>
-<p><strong>Status glossary (buyer subset):</strong> case <code>intake → route_assessment → strategy_approval → completed/cancelled</code>; tender <code>draft → approved_release → released → (clarification) → submission_closed → evaluation → awarded</code> (+<code>superseded</code>/<code>cancelled</code>); award <code>draft → recommended → endorsed → approved</code> (+<code>no_award</code>/<code>cancelled</code>); call-off <code>draft → confirmed → po_created</code>; PO control <code>draft → ready → po_created → issued → acknowledged → closed</code>.</p>
-<p><strong>Escalation contacts (by role):</strong> route deviation / no-award / restriction / tender cancel → Head of Procurement; budget blocks → Budget Approver (FP&amp;A); tender content → Tender Administrator; evaluation/committee → Committee Chair; contract gate → Legal / Contract Manager; exceptions &amp; flags → Guardian.</p>
+<p><strong>Status glossary (Buyer subset):</strong> case Intake → Route Assessment → Strategy Approval → Completed/Cancelled; tender Draft → Approved for Release → Released → (Clarification) → Submission Closed → Evaluation → Awarded (plus Superseded/Cancelled); award Draft → Recommended → Endorsed → Approved (plus No Award/Cancelled); call-off Draft → Confirmed → PO Created; PO record Draft → Ready → PO Created → Issued → Acknowledged → Closed.</p>
+<p><strong>Escalation contacts (by role):</strong> route deviation / no-award / vendor restriction / tender cancel → Head of Procurement; budget blocks → Budget Approver (FP&amp;A); tender content → Tender Administrator; evaluation and committee → Committee Chair; contract questions → Legal / Contract Manager; exceptions and flags → Guardian.</p>
 <p><strong>Links:</strong> <a href="06_head_of_procurement.html">Head of Procurement</a> · <a href="05_category_manager.html">Category Manager</a> · <a href="07_tender_administrator.html">Tender Administrator</a> · <a href="08_bid_opener.html">Bid Opener</a> · <a href="16_award_approver_committees.html">Award Approver &amp; Committees</a> · <a href="18_po_issuer.html">PO Issuer</a> · <a href="17_legal_contract_manager.html">Legal / Contract Manager</a></p>
 <hr>
 <p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>

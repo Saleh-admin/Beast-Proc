@@ -21,53 +21,55 @@
   <main class="bp-card">
 <h2 id="a-guide-identity">A. Guide identity</h2>
 <ul>
-<li><strong>Role:</strong> Bid Opener — the ceremony officer who receives the closed tender, starts the evaluation, and (in a two-person dual-control ceremony) opens the sealed commercial envelopes of qualified bidders.</li>
-<li><strong>System group:</strong> <code>beast_proc_core.group_role_bid_opener</code> (implies <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong></li>
+<li><strong>Role:</strong> Bid Opener — the ceremony officer. You receive the closed tender, start the evaluation, and — in a two-person ceremony — open the sealed commercial envelopes of qualified bidders.</li>
+<li><strong>System group:</strong> your access role in the system is called <strong>Bid Opener</strong>. An administrator assigns it. It includes the standard staff access everyone gets.</li>
 <li><strong>Audience:</strong> staff appointed as Bid Openers, their backups, and auditors reviewing an opening.</li>
 <li><strong>Purpose:</strong> exactly what a Bid Opener may do, in what order, with whom, and what the system records — including why at least two Bid Openers are always needed.</li>
-<li><strong>Current-state as-of 2026-08-02</strong> (branch <code>additional-changes</code>).</li>
-<li><strong>Related roles:</strong> <a href="07_tender_administrator.html">Tender Administrator</a> (prepares and releases — and is therefore SoD-barred from opening), <a href="13_committee_chair.html">Committee Chair</a> (locks the technical phase), <a href="10_technical_evaluator.html">Technical Evaluator</a> / <a href="11_commercial_evaluator.html">Commercial Evaluator</a> (score), <a href="06_head_of_procurement.html">Head of Procurement</a> (cancel/retender). No aliases; policy documents may say "opening officer".</li>
+<li><strong>Current-state as of 2026-08-02.</strong> This guide describes the system as it works today.</li>
+<li><strong>Related roles:</strong> <a href="07_tender_administrator.html">Tender Administrator</a> (prepares and releases — and is therefore barred from opening by a no-conflict rule), <a href="13_committee_chair.html">Committee Chair</a> (locks the technical phase), <a href="10_technical_evaluator.html">Technical Evaluator</a> / <a href="11_commercial_evaluator.html">Commercial Evaluator</a> (score), <a href="06_head_of_procurement.html">Head of Procurement</a> (cancel or retender). Policy documents may say "opening officer" — same role.</li>
 </ul>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement platform: one controlled Purchase Request (PR) record carries a business need from intake to closure, and every approval, route decision, sealed bid, award and payment-side document hangs off it with a full audit trail. Who approves, which stages run and which sourcing route applies are configuration — workflow definitions, the Approval Matrix, Delegation of Authority (DoA) resolution and route policy — never personal preference. <strong>[Configuration-dependent]</strong></p>
-<p>The spine: a Requester raises a PR (one business justification, one or more requirement lines); business and budget approvals run as configured stages (DoA resolves at approval time, not as a stage); the Buyer's sourcing case assigns each execution package a route — Framework Call-off, Direct Low-Value, Direct Urgent, RFQ, RFP or Tender. Competitive routes produce a tender: the Tender Administrator releases hash-frozen content, vendors submit <strong>sealed multi-envelope bids</strong> (technical, commercial, administrative — each hashed with SHA-256 at submission and sealed at close), committees evaluate, an award is recommended and approved, contracts are gated where required, the PO Issuer issues the purchase order, goods are received and the file closes.</p>
-<p>The canonical corporate PR journey:</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>plus <code>returned</code> / <code>rejected</code> / <code>cancelled</code> loops. Route-dependent stages are skipped for non-competitive packages, and event-context PRs can run a different configured workflow. <strong>[Configuration-dependent]</strong></p>
-<p>Your slice of that journey is short and heavily controlled. Between "submissions closed" and "prices on the table" sits the most sensitive moment in any tender: the point where a bidder's commercial envelope becomes readable. BEAST PROC splits that moment into structural safeguards no configuration can remove: the technical phase must be fully scored and <strong>locked</strong> first; Procurement must have <strong>recorded</strong> the qualified set; one Bid Opener must <strong>authorize</strong> the opening and a <strong>different</strong> Bid Opener must execute it; the person who released the tender can do neither (SoD rule SOD-02); each envelope's seal is re-verified against its submission hash before anything is shown; and every opening is written to an immutable audit trail. Eliminated bidders' commercial envelopes are never opened — not later, not by anyone. <strong>[Current]</strong> Acting in-system is the whole point of the role: the audit chain IS the opening record.</p>
+<p>BEAST PROC is MDLBEAST's procurement platform. One controlled Purchase Request (PR) record carries a business need from intake to closure. Every approval, route decision, sealed bid, award and payment-side document hangs off it, with a full audit trail. Who approves, which stages run and which sourcing route applies are settings your administrators configure — never personal preference.</p>
+<p>The spine: a Requester raises a request (one business justification, one or more requirement lines). Business and budget approvals run as configured stages; approval authority is worked out at approval time, not as a separate stage. The Buyer's sourcing case gives each execution package a route — framework call-off, direct low-value, direct urgent, RFQ, RFP or tender. Competitive routes produce a tender: the Tender Administrator releases frozen content, vendors submit <strong>sealed multi-envelope bids</strong> (technical, commercial, administrative — each given a digital fingerprint at submission and sealed at close), committees evaluate, an award is recommended and approved, contracts are required where policy says so, the purchase order is issued, goods are received and the file closes.</p>
+<p>The full journey of a corporate request:</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the Bid Opener acts across the BEAST PROC journey" src="assets/figures/lifecycle_08.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>Returned, Rejected and Cancelled are the loop and exit states. Non-competitive packages skip the competition stages, and event requests can run a different configured workflow — your site's settings decide.</p>
+<p>Your slice of that journey is short and heavily controlled. Between "submissions closed" and "prices on the table" sits the most sensitive moment in any tender: the point where a bidder's commercial envelope becomes readable. BEAST PROC splits that moment into safeguards no site setting can remove. The technical phase must be fully scored and <strong>locked</strong> first. Procurement must have <strong>recorded</strong> the qualified bidders. One Bid Opener must <strong>authorize</strong> the opening and a <strong>different</strong> Bid Opener must perform it. The person who released the tender can do neither — a built-in no-conflict rule (the system never lets one person hold both sides of a sensitive step). Each envelope's seal is re-checked against its submission fingerprint before anything is shown. Every opening is written to an audit trail that cannot be edited. Eliminated bidders' commercial envelopes are never opened — not later, not by anyone. Working in-system is the whole point of the role: the audit chain IS the opening record.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <ul>
-<li><strong>Mission:</strong> guarantee that sealed bids are opened only in the mandated order, only for qualified bidders, only under dual control, and that the record proves it.</li>
-<li><strong>Authority / decision rights (server-side):</strong></li>
-<li><strong>Start Evaluation</strong> on a closed tender (<code>submission_closed → evaluation</code>) — the tender-side hand-off from bidding into evaluation is a Bid Opener act, not the Tender Administrator's. <strong>[Current]</strong></li>
-<li><strong>Authorize Opening</strong> (dual-control step 1) and <strong>Open Commercial Envelopes</strong> (step 2) — always two different Bid Openers. <strong>[Current]</strong></li>
-<li>Write access to tender events, bid submissions, evaluations and ranking lines exists solely to run the ceremony; everywhere else the role is read-only. <strong>[Current]</strong></li>
-<li><strong>Required inputs:</strong> tender in <code>submission_closed</code>; technical phase locked; <strong>Confirm Qualified</strong> recorded by the Tender Administrator; a second Bid Opener available.</li>
-<li><strong>Outputs / evidence:</strong> <code>EVA-OPEN-AUTH</code> (authorization), per-submission immutable <code>OPEN-BID</code> audit events carrying the sealed payload hash, <code>EVA-COMM-OPEN</code> ceremony summary, <code>OPEN-COSTSHEET</code> stamps on cost sheets, <code>opened / opened at / opened by</code> markers on each submission. <strong>[Current]</strong></li>
-<li><strong>Visibility:</strong> full-envelope visibility on bid submissions (the technical-evaluator commercial blackout rule does not apply to Bid Openers). <strong>[Current]</strong> You can reach the <strong>Evaluation Center</strong> menus and read moderation records. <strong>[Current]</strong></li>
-<li><strong>Restricted info:</strong> everything you see in a commercial envelope is confidential to the evaluation; eliminated bidders' commercial content stays sealed and unseen forever.</li>
+<li><strong>Mission:</strong> guarantee that sealed bids are opened only in the mandated order, only for qualified bidders, only under two-person control — and that the record proves it.</li>
+<li><strong>Authority / decision rights (enforced by the system):</strong></li>
+<li><strong>Start Evaluation</strong> on a closed tender — the hand-off from bidding into evaluation is your act, not the Tender Administrator's.</li>
+<li><strong>Authorize Opening</strong> (two-person step 1) and <strong>Open Commercial Envelopes</strong> (step 2) — always two different Bid Openers.</li>
+<li>You can edit tender, bid and evaluation records only as far as the ceremony needs; everywhere else the role is read-only.</li>
+<li><strong>Required inputs:</strong> a tender with submissions closed; the technical phase locked; <strong>Confirm Qualified</strong> recorded by the Tender Administrator; and a second Bid Opener available.</li>
+<li><strong>Outputs / evidence:</strong> the authorization stamp; an unchangeable audit record for each opened bid, carrying its sealed-content fingerprint; a ceremony summary; opening stamps on the cost sheets; and "opened / opened at / opened by" markers on each submission.</li>
+<li><strong>Visibility:</strong> you can see all envelopes of every bid — the rule that blinds technical evaluators to commercial content does not apply to you. You can also reach the <strong>Evaluation Center</strong> and read moderation records.</li>
+<li><strong>Restricted info:</strong> everything you see in a commercial envelope is confidential to the evaluation. Eliminated bidders' commercial content stays sealed and unseen forever.</li>
 <li><strong>Never do:</strong></li>
-<li>Never open (or authorize opening) a tender you released — SOD-02 blocks the <code>TND-RELEASE</code> author from <code>OPEN-BID</code>, and the system also asserts you are a different user from the recorded releaser. <strong>[Current]</strong></li>
-<li>Never both authorize AND execute the same ceremony — the executor must differ from the authorizer. <strong>[Current]</strong></li>
-<li>Never touch a sealed submission outside the ceremony — sealed rows refuse writes, and envelope-access attempts are guardian-audited (<code>SEC-ENVELOPE-ATTEMPT</code>). <strong>[Current]</strong></li>
-<li>Never open before technical lock + recorded qualification confirmation, and never open a non-qualified bidder's commercial envelope (the system refuses both). <strong>[Current]</strong></li>
+<li>Never open (or authorize opening of) a tender you released. The system blocks the recorded releaser from every opening act, and also checks that you are a different person from the releaser.</li>
+<li>Never both authorize AND perform the same ceremony — the performer must be a different person from the authorizer.</li>
+<li>Never touch a sealed submission outside the ceremony. Sealed records refuse changes, and any attempt to reach envelope content is flagged to the compliance Guardian.</li>
+<li>Never open before the technical lock and the recorded qualification confirmation, and never open a non-qualified bidder's commercial envelope. The system refuses both.</li>
 <li>Never relay commercial content to technical evaluators or anyone outside the evaluation.</li>
-<li><strong>SoD boundaries:</strong> SOD-02 (preparer ≠ opener, blocking); ceremony dual control (authorizer ≠ executor); the checks run against the audit trail and recorded user IDs, not job titles. Administrators are technically exempt from role asserts but the opening controls and audit remain — never ask an admin to stand in. <strong>[Current]</strong></li>
-<li><strong>Handoffs:</strong> upstream from the Tender Administrator (closed tender, confirmed qualified set); downstream to the Committee Chair / Commercial Evaluators (ranking computation and completion) and the Buyer (award proposal).</li>
-<li><strong>Delegation/backup:</strong> appoint at least TWO Bid Openers via role assignment (<code>beast.role.assignment</code>); one person can never complete a ceremony alone. <strong>[Current]</strong></li>
+<li><strong>SoD boundaries:</strong> the guides call these <strong>no-conflict rules</strong> — the system never lets one person hold both sides of a sensitive step. Here: preparer cannot be opener (blocking), and the ceremony's authorizer cannot be its performer. The checks run against the audit trail and the recorded users, not job titles. Administrators can technically bypass role checks, but the opening controls and the audit remain — never ask an admin to stand in.</li>
+<li><strong>Handoffs:</strong> upstream from the Tender Administrator (closed tender, confirmed qualified set); downstream to the Committee Chair and Commercial Evaluators (ranking and completion) and the Buyer (award proposal).</li>
+<li><strong>Delegation/backup:</strong> appoint at least TWO Bid Openers through role assignments. One person can never complete a ceremony alone.</li>
 </ul>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
 <ol>
-<li><strong>Menus you see</strong> (effective visibility from navigation gating; menu visibility is presentation — authorization is server-side):
+<li><strong>Menus you see</strong> (menus only control what you see — the real permissions sit behind them):
    - <strong>Tendering</strong> ▸ <strong>Tender Monitor</strong>, <strong>Bid Management</strong> — find the closed tender.
-   - <strong>Evaluation</strong> ▸ <strong>Evaluation Center</strong> — the evaluation record where the ceremony buttons live. (<strong>Committee Reviews</strong> is not in your menu set. <strong>[Current]</strong>)
+   - <strong>Evaluation</strong> ▸ <strong>Evaluation Center</strong> — the evaluation record where the ceremony buttons live. (<strong>Committee Reviews</strong> is not in your menu set.)
    - <strong>My Role Workspace</strong>, <strong>My Notifications</strong>, <strong>My Launchpad</strong> — tasks and alerts.</li>
-<li><strong>How work arrives:</strong> the tender closes (deadline cron or the Tender Administrator's early close) and the evaluation team expects the hand-off; coordinate with the Tender Administrator and Chair — there is no dedicated Bid-Opener queue beyond tasks/notifications. <strong>[Current]</strong></li>
+<li><strong>How work arrives:</strong> the tender closes (automatically at the deadline, or by the Tender Administrator's early close) and the evaluation team expects the hand-off. Coordinate with the Tender Administrator and the Chair — there is no dedicated Bid Opener queue beyond tasks and notifications.</li>
 <li><strong>Where the buttons are:</strong>
-   - Tender form (<strong>Tender Monitor</strong>): <strong>Start Evaluation</strong> (visible on your role), <strong>Open Evaluation Workspace</strong>.
-   - Evaluation form (<strong>Evaluation Center</strong>): <strong>Start Evaluation</strong>, <strong>Authorize Opening</strong>, <strong>Open Commercial Envelopes</strong>. <strong>[Current]</strong>
-   - Bid submission form: <strong>Open Envelope Content</strong> (viewing envelope content of an opened/permitted submission). <strong>[Current]</strong></li>
-<li><strong>Finding a record:</strong> filter Tender Monitor by state <code>submission_closed</code>; the evaluation record is reachable from the tender via <strong>Open Evaluation Workspace</strong>.</li>
+   - Tender form (<strong>Tender Monitor</strong>): <strong>Start Evaluation</strong> (visible for your role), <strong>Open Evaluation Workspace</strong>.
+   - Evaluation form (<strong>Evaluation Center</strong>): <strong>Start Evaluation</strong>, <strong>Authorize Opening</strong>, <strong>Open Commercial Envelopes</strong>.
+   - Bid submission form: <strong>Open Envelope Content</strong> (to view the envelope content of an opened, permitted submission).</li>
+<li><strong>Finding a record:</strong> filter Tender Monitor by the Submissions Closed status; reach the evaluation record from the tender via <strong>Open Evaluation Workspace</strong>.</li>
 </ol>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
 <div class="bp-tablewrap"><table>
@@ -85,8 +87,8 @@
 </thead>
 <tbody>
 <tr>
-<td><code>bidding</code> (observe)</td>
-<td>Bid window running on a tender I will open</td>
+<td>Bidding (watch)</td>
+<td>The bid window is running on a tender I will open</td>
 <td>None — do not interact with submissions</td>
 <td>—</td>
 <td>—</td>
@@ -95,38 +97,38 @@
 <td>—</td>
 </tr>
 <tr>
-<td><code>bidding → evaluation</code> hand-off (act)</td>
-<td>Tender reached <code>submission_closed</code></td>
+<td>Bidding → Evaluation hand-off (act)</td>
+<td>The tender reached Submissions Closed</td>
 <td><strong>Start Evaluation</strong> (tender or evaluation form)</td>
 <td>Committee constituted; I am not the releaser</td>
-<td>Tender <code>evaluation</code>; evaluation <code>in_progress</code>; assignments generated</td>
+<td>Tender in Evaluation; evaluation in progress; scoring assignments generated</td>
 <td>Evaluators / Chair</td>
-<td>HoP <strong>Cancel</strong>/<strong>Retender</strong> if the file is unsound</td>
+<td>Head of Procurement can <strong>Cancel</strong> / <strong>Retender</strong> if the file is unsound</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>evaluation</code> — technical phase (observe)</td>
+<td>Evaluation — technical phase (watch)</td>
 <td>Scoring in progress</td>
 <td>None (read-only; moderation records readable)</td>
 <td>—</td>
 <td>—</td>
 <td>Chair (<strong>Lock Technical</strong>)</td>
-<td>Chair may <strong>Reopen Technical (Approved Correction)</strong> — impossible once opening is authorized <strong>[Current]</strong></td>
+<td>The Chair may reopen the technical phase as an approved correction — impossible once opening is authorized</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>evaluation</code> — ceremony (act)</td>
-<td>Technical locked + qualified set confirmed</td>
-<td><strong>Authorize Opening</strong> (Opener A), then <strong>Open Commercial Envelopes</strong> (Opener B ≠ A)</td>
-<td>SOD-02 vs releaser; prior authorization; confirmed-set match; per-envelope seal verification</td>
-<td><code>EVA-OPEN-AUTH</code>, per-submission <code>OPEN-BID</code> + hash, <code>EVA-COMM-OPEN</code></td>
+<td>Evaluation — ceremony (act)</td>
+<td>Technical locked and qualified set confirmed</td>
+<td><strong>Authorize Opening</strong> (Opener A), then <strong>Open Commercial Envelopes</strong> (Opener B, a different person)</td>
+<td>Not the releaser; prior authorization; confirmed set unchanged; every seal re-checked</td>
+<td>Authorization stamp, per-bid opening records with fingerprints, ceremony summary</td>
 <td>Chair / Commercial Evaluators (ranking)</td>
-<td>Seal mismatch aborts (guardian <code>SUB-SEAL-MISMATCH</code>); divergence blocks (guardian <code>EVA-QUAL-DIVERGENCE</code>)</td>
-<td>Escalate blocks to Guardian/HoP</td>
+<td>A seal mismatch aborts the ceremony; a changed qualified set blocks it — both alert the Guardian</td>
+<td>Escalate blocks to the Guardian / Head of Procurement</td>
 </tr>
 <tr>
-<td><code>awarded</code> → <code>closed</code> (observe)</td>
-<td>Outcome of the opened tender</td>
+<td>Award → Closed (watch)</td>
+<td>The outcome of the opened tender</td>
 <td>None</td>
 <td>—</td>
 <td>—</td>
@@ -136,50 +138,53 @@
 </tr>
 </tbody>
 </table></div>
-<p>Not applicable to this role: <code>draft</code> through <code>sourcing</code> and <code>tendering</code> (nothing exists for you before a released tender), and everything after evaluation except observation.</p>
+<p>Not applicable to this role: Draft through Sourcing and Tendering (nothing exists for you before a released tender), and everything after Evaluation except watching.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
-<h3 id="f1-start-the-evaluation-tender-submission_closed-evaluation">F1. Start the evaluation (tender <code>submission_closed</code> → <code>evaluation</code>)</h3>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="Sealed envelopes: technical is judged blind; commercial opens only after the technical lock, under dual control" src="assets/figures/fig_envelopes.svg"></p>
+<p><em>Figure — Sealed envelopes: technical is judged blind; commercial opens only after the technical lock, under dual control.</em></p>
+<h3 id="f1-start-the-evaluation-tender-submissions-closed-evaluation">F1. Start the evaluation (tender: Submissions Closed → Evaluation)</h3>
 <ol>
 <li><strong>Trigger:</strong> the tender closed (deadline or early close); the Tender Administrator confirms the file is complete.</li>
 <li><strong>Open:</strong> <strong>Tendering ▸ Tender Monitor</strong> → the tender, or the evaluation record via <strong>Open Evaluation Workspace</strong>.</li>
-<li><strong>Review:</strong> all timely bids sealed; late bids flagged (never sealed); withdrawals recorded; committee <code>constituted</code> (quorum ≥ 3, all COI declared — evaluation start requires it). <strong>[Current]</strong></li>
-<li><strong>Control check:</strong> you must hold the Bid Opener role; if you released this tender, hand this to another Bid Opener now.</li>
-<li><strong>Action:</strong> press <strong>Start Evaluation</strong> (on the evaluation form, or the tender-side button — either accepts the hand-off; the evaluation start also drives the tender into <code>evaluation</code>). <strong>[Current]</strong></li>
-<li><strong>System result:</strong> evaluation <code>not_started → in_progress</code>; scoring assignments auto-generate (every voting member × criterion of their committee's kind × bidder); tender state <code>evaluation</code>; audited. This is the moment technical envelopes become workable by assigned evaluators — commercial envelopes remain sealed. <strong>[Current]</strong></li>
-<li><strong>Next owner:</strong> evaluators score; the Chair locks the technical phase.</li>
-<li><strong>Done when:</strong> evaluation shows <code>in_progress</code> and assignments exist.</li>
+<li><strong>Review:</strong> all on-time bids sealed; late bids flagged (never sealed); withdrawals recorded; the committee constituted — at least 3 voting members, all conflict-of-interest declarations in. Evaluation cannot start without that.</li>
+<li><strong>Control check:</strong> you must hold the Bid Opener role. If you released this tender, hand this to another Bid Opener now.</li>
+<li><strong>Action:</strong> press <strong>Start Evaluation</strong> — on the evaluation form or the tender form; either accepts the hand-off and moves the tender into Evaluation.</li>
+<li><strong>What the system does:</strong> the evaluation moves to in progress; scoring assignments are generated automatically (every voting member × each criterion of their committee's kind × each bidder); the tender shows Evaluation; everything is audited. From this moment, assigned evaluators can work the technical envelopes — commercial envelopes stay sealed.</li>
+<li><strong>Next owner:</strong> the evaluators score; the Chair locks the technical phase.</li>
+<li><strong>Done when:</strong> the evaluation shows in progress and the assignments exist.</li>
 </ol>
-<h3 id="f2-authorize-the-opening-dual-control-step-1">F2. Authorize the opening (dual-control step 1)</h3>
+<h3 id="f2-authorize-the-opening-two-person-step-1">F2. Authorize the opening (two-person step 1)</h3>
 <ol>
-<li><strong>Trigger:</strong> the Chair has pressed <strong>Lock Technical</strong> (all technical scores in, variance moderation clean) and the Tender Administrator has pressed <strong>Confirm Qualified</strong> (the recorded qualified set). Both are hard preconditions of the ceremony. <strong>[Current]</strong></li>
+<li><strong>Trigger:</strong> the Chair has pressed <strong>Lock Technical</strong> (all technical scores in, score-variance moderation clean) and the Tender Administrator has pressed <strong>Confirm Qualified</strong> (recording the qualified bidders). Both are hard preconditions of the ceremony.</li>
 <li><strong>Open:</strong> the evaluation form (<strong>Evaluation Center</strong>).</li>
-<li><strong>Control checks (system-enforced, know them anyway):</strong>
-   - You hold the Bid Opener role (error APR-001 otherwise).
-   - SoD vs the releaser: you are not the tender's recorded releaser (<code>SOD-02</code>). <strong>[Current]</strong>
-   - Not already authorized — a second authorization is refused. <strong>[Current]</strong></li>
-<li><strong>Action:</strong> <strong>Authorize Opening</strong>.</li>
-<li><strong>System result:</strong> <code>opening authorized by / at</code> stamped; audit <code>EVA-OPEN-AUTH</code>. From this point the technical phase can no longer be reopened. <strong>[Current]</strong></li>
-<li><strong>Next owner:</strong> a DIFFERENT Bid Opener executes.</li>
+<li><strong>Control checks (the system enforces them — know them anyway):</strong>
+   - You hold the Bid Opener role. If not, the system shows a message (it mentions APR-001) refusing you.
+   - You are not this tender's recorded releaser — the no-conflict rule.
+   - The ceremony is not already authorized — a second authorization is refused.</li>
+<li><strong>Action:</strong> press <strong>Authorize Opening</strong>.</li>
+<li><strong>What the system does:</strong> stamps who authorized and when, and writes the audit record. From this point the technical phase can no longer be reopened.</li>
+<li><strong>Next owner:</strong> a DIFFERENT Bid Opener performs the opening.</li>
 <li><strong>Done when:</strong> the authorization stamp shows your name and time.</li>
 </ol>
-<h3 id="f3-open-the-commercial-envelopes-dual-control-step-2">F3. Open the commercial envelopes (dual-control step 2)</h3>
+<h3 id="f3-open-the-commercial-envelopes-two-person-step-2">F3. Open the commercial envelopes (two-person step 2)</h3>
 <ol>
-<li><strong>Trigger:</strong> a colleague Bid Opener authorized the ceremony (F2). You are the executor.</li>
+<li><strong>Trigger:</strong> a colleague Bid Opener authorized the ceremony (F2). You are the performer.</li>
 <li><strong>Open:</strong> the same evaluation form.</li>
-<li><strong>Control checks (all server-enforced, in order):</strong>
-   - Technical locked; you hold the Bid Opener role.
-   - SOD-02 audit check: the user who performed <code>TND-RELEASE</code> on this tender is blocked from <code>OPEN-BID</code>; additionally you must differ from the recorded releaser. <strong>[Current]</strong>
-   - <strong>Prior authorization required</strong> — no authorization on record, no opening; and the <strong>authorizer cannot execute</strong>: if you authorized, the system refuses you here. <strong>[Current]</strong>
-   - <strong>Confirmed-set check:</strong> the currently qualified set must match the set recorded at <strong>Confirm Qualified</strong>; any divergence blocks with a guardian-flagged <code>EVA-QUAL-DIVERGENCE</code> audit. <strong>[Current]</strong>
-   - <strong>Seal verification:</strong> each qualified submission's seal is recomputed (SHA-256) and compared to the submission-time hash; a mismatch aborts the ceremony with a guardian-flagged <code>SUB-SEAL-MISMATCH</code>. <strong>[Current]</strong></li>
-<li><strong>Action:</strong> <strong>Open Commercial Envelopes</strong>.</li>
-<li><strong>System result:</strong> each qualified submission is marked <code>opened / opened at / opened by</code> under the controlled opening context — <strong>the submission's state remains <code>sealed</code></strong>; "opened" is a marker, and the evaluation carries the ceremony record. Each opening writes an immutable <code>OPEN-BID</code> audit event carrying the sealed payload hash; a ceremony summary <code>EVA-COMM-OPEN</code> is written; commercial cost sheets are stamped <code>OPEN-COSTSHEET</code>. Non-qualified bidders' commercial envelopes stay sealed forever. <strong>[Current]</strong></li>
-<li><strong>Required evidence:</strong> nothing manual — the audit chain is the opening record; there is no separate opening-minutes document. <strong>[Current]</strong> (The committee's closure pack is generated later by the Secretary/Chair; it summarizes committee activity.)</li>
-<li><strong>Next owner:</strong> Chair / Commercial Evaluators — <strong>Compute Ranking</strong> (not a Bid Opener button), commercial scoring, completion and lock.</li>
-<li><strong>Correction/refusal path:</strong> any blocked check ends the ceremony — do not retry with different people to "get around" a block; report to the Guardian and Head of Procurement.</li>
-<li><strong>Done when:</strong> every qualified submission shows opened markers and the <code>EVA-COMM-OPEN</code> summary exists.</li>
+<li><strong>Control checks (all enforced by the system, in order):</strong>
+   - The technical phase is locked, and you hold the Bid Opener role.
+   - You are not the person who released this tender — the no-conflict rule, checked against the audit trail.
+   - <strong>Prior authorization is required</strong> — no authorization on record, no opening. And the <strong>authorizer cannot perform</strong>: if you authorized, the system refuses you here.
+   - <strong>Confirmed-set check:</strong> the qualified bidders right now must match the set recorded at <strong>Confirm Qualified</strong>. Any difference blocks the ceremony and alerts the Guardian.
+   - <strong>Seal check:</strong> the system recomputes each qualified bid's fingerprint and compares it to the one taken at submission. A mismatch aborts the whole ceremony and alerts the Guardian.</li>
+<li><strong>Action:</strong> press <strong>Open Commercial Envelopes</strong>.</li>
+<li><strong>What the system does:</strong> each qualified submission is marked "opened / opened at / opened by" under the controlled opening — <strong>the submission itself stays sealed</strong>; "opened" is a marker, and the evaluation carries the ceremony record. Each opening writes an unchangeable audit record carrying the sealed-content fingerprint; a ceremony summary is written; the commercial cost sheets are stamped as opened. Non-qualified bidders' commercial envelopes stay sealed forever.</li>
+<li><strong>Required evidence:</strong> nothing manual — the audit chain is the opening record; there is no separate opening-minutes document. (The committee's closure pack comes later, from the Secretary or Chair; it summarizes committee activity.)</li>
+<li><strong>Next owner:</strong> the Chair and Commercial Evaluators — <strong>Compute Ranking</strong> (not your button), commercial scoring, completion and lock.</li>
+<li><strong>Correction / refusal path:</strong> any blocked check ends the ceremony. Do not retry with different people to get around a block; report it to the Guardian and the Head of Procurement.</li>
+<li><strong>Done when:</strong> every qualified submission shows opened markers and the ceremony summary exists.</li>
 </ol>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> the ceremony is deliberately three-person-minimum across the file: preparer (Tender Administrator) ≠ authorizer (Bid Opener A) ≠ executor (Bid Opener B). Frozen policy states it as: dual control on opening — authorizer ≠ executor ≠ preparer. <strong>[Current]</strong></p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> the ceremony deliberately needs at least three people across the file: the preparer (Tender Administrator), the authorizer (Bid Opener A) and the performer (Bid Opener B) must all be different. Policy states it as: two-person control on opening — authorizer, performer and preparer are three different people.</p>
 </blockquote>
 <h2 id="g-decision-guide">G. Decision guide</h2>
 <p><strong>Proceed vs refuse to start evaluation</strong></p>
@@ -192,24 +197,24 @@
 </thead>
 <tbody>
 <tr>
-<td>Tender <code>submission_closed</code>, committee constituted</td>
+<td>Tender Submissions Closed, committee constituted</td>
 <td><strong>Start Evaluation</strong></td>
 </tr>
 <tr>
-<td>Committee not constituted / COI incomplete</td>
-<td>Refuse; return to Chair/Tender Administrator</td>
+<td>Committee not constituted / conflict-of-interest declarations incomplete</td>
+<td>Refuse; return to the Chair / Tender Administrator</td>
 </tr>
 <tr>
 <td>You released this tender</td>
-<td>Hand to another Bid Opener — SOD-02 will block you</td>
+<td>Hand to another Bid Opener — the system will block you anyway</td>
 </tr>
 <tr>
-<td>File looks unsound (e.g., all bids late)</td>
-<td>Do not start; escalate to Head of Procurement (cancel/retender authority)</td>
+<td>The file looks unsound (e.g., all bids late)</td>
+<td>Do not start; escalate to the Head of Procurement (cancel/retender authority)</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Authorize vs execute</strong></p>
+<p><strong>Authorize vs perform</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -219,20 +224,20 @@
 </thead>
 <tbody>
 <tr>
-<td>Ceremony not yet authorized, you did not release the tender</td>
+<td>Ceremony not yet authorized, and you did not release the tender</td>
 <td>You may <strong>Authorize Opening</strong></td>
 </tr>
 <tr>
 <td>Ceremony authorized by you</td>
-<td>You must NOT execute — a different Bid Opener presses <strong>Open Commercial Envelopes</strong></td>
+<td>You must NOT perform it — a different Bid Opener presses <strong>Open Commercial Envelopes</strong></td>
 </tr>
 <tr>
 <td>Ceremony authorized by a colleague</td>
-<td>You may execute (if you are not the releaser)</td>
+<td>You may perform it (if you are not the releaser)</td>
 </tr>
 <tr>
 <td>Only one Bid Opener available</td>
-<td>Stop; request a second Bid Opener appointment (role assignment) — never an admin stand-in</td>
+<td>Stop; ask for a second Bid Opener to be appointed — never an admin stand-in</td>
 </tr>
 </tbody>
 </table></div>
@@ -247,41 +252,41 @@
 </thead>
 <tbody>
 <tr>
-<td>SoD/role error (APR-001 / SOD hit)</td>
+<td>Role or no-conflict refusal (the message may mention APR-001)</td>
 <td>Wrong person for this act</td>
-<td>Correct person acts; report if it was attempted knowingly</td>
+<td>The correct person acts; report it if it was attempted knowingly</td>
 </tr>
 <tr>
-<td><code>EVA-QUAL-DIVERGENCE</code></td>
-<td>Qualified set changed after confirmation</td>
-<td>Tender Administrator re-confirms the set deliberately; guardian already alerted</td>
+<td>Qualified set changed since confirmation</td>
+<td>Someone adjusted qualification after it was recorded</td>
+<td>The Tender Administrator deliberately re-confirms the set; the Guardian is already alerted</td>
 </tr>
 <tr>
-<td><code>SUB-SEAL-MISMATCH</code></td>
-<td>An envelope's content no longer matches its submission hash</td>
-<td>ABORT stands; treat as potential tampering — Guardian + HoP investigate; never open the remaining set casually</td>
+<td>Seal mismatch</td>
+<td>An envelope's content no longer matches its submission fingerprint</td>
+<td>The abort stands; treat it as possible tampering — Guardian and Head of Procurement investigate; never open the remaining set casually</td>
 </tr>
 <tr>
-<td>"prior authorization" missing</td>
-<td>Step 1 skipped</td>
+<td>"Prior authorization" missing</td>
+<td>Step 1 was skipped</td>
 <td>Another Bid Opener authorizes first</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Technical vs commercial boundary:</strong> the technical phase (start evaluation → lock) never exposes prices — technical evaluators are record-rule-blind to commercial rows, and ranking lines stay hidden until technical lock. Your commercial opening is the single sanctioned crossing of that boundary. <strong>[Current]</strong></p>
+<p><strong>Technical vs commercial boundary:</strong> the technical phase (start evaluation → lock) never exposes prices. The system hides commercial content from technical evaluators, and ranking stays hidden until the technical lock. Your commercial opening is the single sanctioned crossing of that boundary.</p>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p><em>All names, values and records below are fictional examples.</em></p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> corporate RFQ for 40 office chairs (SAR ~180k), tender TND/2026/00101 released by Tender Administrator T. Three sealed bids at close. Two Bid Openers on site: you (Opener A) and a colleague (Opener B).</p>
-<p><strong>Starting state:</strong> tender <code>submission_closed</code>; PR <code>evaluation</code>-bound; committee constituted.</p>
+<p><strong>Scenario facts:</strong> a corporate RFQ for 40 office chairs (about SAR 180k), tender TND/2026/00101 released by Tender Administrator T. Three sealed bids at close. Two Bid Openers on site: you (Opener A) and a colleague (Opener B).</p>
+<p><strong>Starting state:</strong> tender Submissions Closed; the request heading into Evaluation; committee constituted.</p>
 <p><strong>Actions (Bid Opener):</strong>
-1. Open TND/2026/00101 from <strong>Tender Monitor</strong>; verify 3 sealed bids, none late.
-2. Press <strong>Start Evaluation</strong> — tender moves to <code>evaluation</code>, assignments generate, evaluators score the technical/pass-fail phase.
-3. After the Chair's <strong>Lock Technical</strong> and T's <strong>Confirm Qualified</strong> (all 3 pass), you press <strong>Authorize Opening</strong> (<code>EVA-OPEN-AUTH</code>).
-4. Opener B presses <strong>Open Commercial Envelopes</strong>: seals verified, 3 <code>OPEN-BID</code> audits with payload hashes, <code>EVA-COMM-OPEN</code> summary; submissions show opened markers while their state remains <code>sealed</code>. <strong>[Current]</strong>
+1. Open TND/2026/00101 from <strong>Tender Monitor</strong>; check 3 sealed bids, none late.
+2. Press <strong>Start Evaluation</strong> — the tender moves to Evaluation, assignments generate, evaluators score the technical / pass-fail phase.
+3. After the Chair's <strong>Lock Technical</strong> and T's <strong>Confirm Qualified</strong> (all 3 pass), you press <strong>Authorize Opening</strong>.
+4. Opener B presses <strong>Open Commercial Envelopes</strong>: seals re-checked, three opening records written with fingerprints, ceremony summary written. The submissions show opened markers while staying sealed as records.
 5. Hand off to the Chair for <strong>Compute Ranking</strong>.</p>
-<p><strong>Context &amp; route:</strong> corporate BU purchase, <code>rfq</code> route — pass/fail technical strength, ceremony identical in discipline. <strong>[Current]</strong></p>
-<p><strong>Artifacts:</strong> authorization stamp, 3 <code>OPEN-BID</code> events, ceremony summary.</p>
+<p><strong>Context &amp; route:</strong> corporate BU purchase, RFQ route — pass/fail technical strength, but the ceremony discipline is identical.</p>
+<p><strong>Artifacts:</strong> the authorization stamp, three opening records, the ceremony summary.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -296,13 +301,13 @@
 <td>Tender Administrator</td>
 <td>Close submissions (bids sealed)</td>
 <td>Bid Opener A</td>
-<td>Tender <code>submission_closed</code></td>
+<td>Tender Submissions Closed</td>
 </tr>
 <tr>
 <td>Bid Opener A</td>
 <td><strong>Start Evaluation</strong></td>
 <td>Evaluators</td>
-<td>Tender <code>evaluation</code>, evaluation <code>in_progress</code></td>
+<td>Tender in Evaluation; evaluation in progress</td>
 </tr>
 <tr>
 <td>Chair + Tender Admin</td>
@@ -312,33 +317,33 @@
 </tr>
 <tr>
 <td>Bid Opener A</td>
-<td><strong>Authorize Opening</strong> (<code>EVA-OPEN-AUTH</code>)</td>
+<td><strong>Authorize Opening</strong></td>
 <td>Bid Opener B</td>
 <td>Authorized</td>
 </tr>
 <tr>
 <td>Bid Opener B</td>
-<td><strong>Open Commercial Envelopes</strong> (<code>OPEN-BID</code> ×3)</td>
+<td><strong>Open Commercial Envelopes</strong> (3 opening records)</td>
 <td>Chair</td>
-<td>Commercial opened; states stay <code>sealed</code></td>
+<td>Commercial opened; records stay sealed</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> you accidentally try to execute the opening yourself after authorizing — the system refuses ("dual control: you authorized the ceremony and cannot execute"). Opener B executes. <strong>[Current]</strong></p>
-<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> T (releaser) touched nothing in the ceremony; you and Opener B were different people; prices reached only the commercial evaluation.</p>
+<p><strong>Exception loop:</strong> you accidentally try to perform the opening yourself after authorizing — the system refuses ("dual control: you authorized the ceremony and cannot execute"). Opener B performs it.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; no-conflict:</strong> T (the releaser) touched nothing in the ceremony; you and Opener B were different people; prices reached only the commercial evaluation.</p>
 </blockquote>
-<p><strong>Final result:</strong> ranked RFQ feeding a lowest-compliant award proposal.</p>
-<p><strong>Common mistake + recovery:</strong> treating <strong>Start Evaluation</strong> as the Tender Administrator's job. It is yours; if T attempts it the system blocks the role. Recovery: you press it.</p>
+<p><strong>Final result:</strong> a ranked RFQ feeding a lowest-compliant award proposal.</p>
+<p><strong>Common mistake + recovery:</strong> treating <strong>Start Evaluation</strong> as the Tender Administrator's job. It is yours; if T attempts it, the system blocks the role. Recovery: you press it.</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> event PR split into package 1 (Framework Call-off — cleaning under an active MSA) and package 2 (<code>rfq</code> for uncovered VIP scope, tender TND/2026/00102 with an event Operational Addendum). Fictional event "Desert Lights 2026".</p>
+<p><strong>Scenario facts:</strong> an event request split into package 1 (framework call-off — cleaning under an active framework agreement) and package 2 (RFQ for uncovered VIP scope, tender TND/2026/00102 with an event Operational Addendum). Fictional event "Desert Lights 2026".</p>
 <p><strong>Starting state:</strong> package 1 completes with <strong>no tender, no sealed bids, and no Bid Opener involvement</strong> — call-offs skip competition only. Package 2 closed with 3 sealed bids.</p>
 <p><strong>Actions (Bid Opener):</strong>
-1. Recognize your scope: only TND/2026/00102 concerns you. The call-off's controls (budget, DoA, PO authority) run without a ceremony because nothing was sealed.
+1. Recognize your scope: only TND/2026/00102 concerns you. The call-off's controls (budget, approval authority, purchase-order authority) run without a ceremony because nothing was sealed.
 2. <strong>Start Evaluation</strong> on TND/2026/00102.
-3. Technical phase scores the typed Operational Addendum facts and technical envelope; internal event rates (Event Operational Pricelist) stay confidential — they feed the internal estimate, and neither vendors nor technical evaluators can read them. <strong>[Current]</strong>
-4. After lock + Confirm Qualified (2 of 3 qualify), Opener B authorizes; you execute <strong>Open Commercial Envelopes</strong>: 2 envelopes opened; the eliminated bidder's commercial envelope stays sealed forever. <strong>[Current]</strong></p>
-<p><strong>Context &amp; route:</strong> event context; ceremony behavior is identical — context changes content (addendum, event dimensions), never opening discipline.</p>
-<p><strong>Artifacts:</strong> <code>EVA-OPEN-AUTH</code>, 2 <code>OPEN-BID</code> events, 1 permanently sealed envelope.</p>
+3. The technical phase scores the typed Operational Addendum facts and the technical envelope. Internal event rates stay confidential — they feed the internal estimate, and neither vendors nor technical evaluators can read them.
+4. After the lock and Confirm Qualified (2 of 3 qualify), Opener B authorizes; you perform <strong>Open Commercial Envelopes</strong>: 2 envelopes opened; the eliminated bidder's commercial envelope stays sealed forever.</p>
+<p><strong>Context &amp; route:</strong> event context; the ceremony behaves identically — context changes the content (addendum, event codes), never the opening discipline.</p>
+<p><strong>Artifacts:</strong> the authorization stamp, two opening records, one permanently sealed envelope.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -375,24 +380,24 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> between confirmation and opening, the Tender Administrator adjusts the qualified set after a moderation outcome — your opening attempt blocks with guardian-flagged <code>EVA-QUAL-DIVERGENCE</code>. Recovery: the Tender Administrator deliberately re-confirms the corrected set; you re-run the ceremony. <strong>[Current]</strong></p>
-<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> the eliminated vendor's price is unknown and must stay unknown — never speculate about it in committee discussions. Dual control held: authorizer ≠ executor ≠ releaser.</p>
+<p><strong>Exception loop:</strong> between the confirmation and the opening, the Tender Administrator adjusts the qualified set after a moderation outcome. Your opening attempt blocks, and the Guardian is alerted. Recovery: the Tender Administrator deliberately re-confirms the corrected set; you re-run the ceremony.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; no-conflict:</strong> the eliminated vendor's price is unknown and must stay unknown — never speculate about it in committee discussions. The rule held: authorizer, performer and releaser were three different people.</p>
 </blockquote>
-<p><strong>Final result:</strong> event package awarded on opened, verified prices; call-off package needed no ceremony.</p>
+<p><strong>Final result:</strong> the event package awarded on opened, verified prices; the call-off package needed no ceremony.</p>
 <p><strong>Common mistake + recovery:</strong> assuming an event tender needs a different opening procedure. It does not — if you find yourself improvising steps, stop and follow F2–F3 exactly.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> SAR 3.4M stage production RFP, TND/2026/00103, 4 sealed bids, technical + commercial committees, high scrutiny. You are Opener B (executor); Opener A authorizes. The Tender Administrator R released the tender.</p>
-<p><strong>Starting state:</strong> tender <code>submission_closed</code>; 27 technical scores expected across the committee.</p>
+<p><strong>Scenario facts:</strong> a SAR 3.4M stage production RFP, TND/2026/00103, 4 sealed bids, technical and commercial committees, high scrutiny. You are Opener B (the performer); Opener A authorizes. Tender Administrator R released the tender.</p>
+<p><strong>Starting state:</strong> tender Submissions Closed; 27 technical scores expected across the committee.</p>
 <p><strong>Actions (Bid Opener):</strong>
-1. <strong>Start Evaluation</strong> (Opener A does it, having verified committee constitution). Assignments generate for every voting member × technical criterion × bidder.
-2. During scoring you have read visibility of moderation records but take no part in scores. <strong>[Current]</strong>
-3. Chair presses <strong>Lock Technical</strong>: 3 of 4 bidders ≥ the frozen technical threshold (snapshot 70). Tender Administrator R presses <strong>Confirm Qualified</strong> for those 3.
-4. Opener A presses <strong>Authorize Opening</strong>. SOD-02 verified: A is not R.
-5. You press <strong>Open Commercial Envelopes</strong>. The system re-verifies every seal against the submission hash. One envelope FAILS (<code>SUB-SEAL-MISMATCH</code>, guardian-flagged) — the ceremony aborts before anything is shown. <strong>[Current]</strong>
-6. Investigation (Guardian + HoP) finds a storage-layer fault, restores the verified document, and re-verification passes; the ceremony re-runs cleanly: 3 <code>OPEN-BID</code> audits with payload hashes, <code>EVA-COMM-OPEN</code>, cost sheets stamped <code>OPEN-COSTSHEET</code>.
-7. Hand off: Chair computes ranking (60/40 combined weighting from the tender's frozen snapshot). The 4th bidder's commercial envelope remains sealed forever.</p>
-<p><strong>Context &amp; route:</strong> corporate, high value, <code>rfp</code> — full evaluation mode is the route's policy floor.</p>
-<p><strong>Artifacts:</strong> two ceremony attempts fully audited (including the abort), authorization stamps, hashes, seals.</p>
+1. <strong>Start Evaluation</strong> (Opener A does it, having verified the committee is constituted). Assignments generate for every voting member × technical criterion × bidder.
+2. During scoring, you can read the moderation records but take no part in the scores.
+3. The Chair presses <strong>Lock Technical</strong>: 3 of 4 bidders reach the frozen technical pass mark (70). Tender Administrator R presses <strong>Confirm Qualified</strong> for those 3.
+4. Opener A presses <strong>Authorize Opening</strong>. The no-conflict check passes: A is not R.
+5. You press <strong>Open Commercial Envelopes</strong>. The system re-checks every seal against its submission fingerprint. One envelope FAILS — the ceremony aborts before anything is shown, and the Guardian is alerted.
+6. The investigation (Guardian and Head of Procurement) finds a storage fault, restores the verified document, and the re-check passes. The ceremony re-runs cleanly: three opening records with fingerprints, the ceremony summary, and opening stamps on the cost sheets.
+7. Hand off: the Chair computes the ranking (the 60/40 combined weighting frozen at release). The 4th bidder's commercial envelope remains sealed forever.</p>
+<p><strong>Context &amp; route:</strong> corporate, high value, RFP — full evaluation is the route's policy floor.</p>
+<p><strong>Artifacts:</strong> two ceremony attempts fully audited (including the abort), authorization stamps, fingerprints, seals.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -407,7 +412,7 @@
 <td>Bid Opener A</td>
 <td>Start Evaluation</td>
 <td>Committee</td>
-<td>Evaluation <code>in_progress</code></td>
+<td>Evaluation in progress</td>
 </tr>
 <tr>
 <td>Chair</td>
@@ -429,23 +434,23 @@
 </tr>
 <tr>
 <td>Bid Opener B</td>
-<td>Open attempt → <code>SUB-SEAL-MISMATCH</code> abort</td>
-<td>Guardian / HoP</td>
+<td>Open attempt → seal mismatch abort</td>
+<td>Guardian / Head of Procurement</td>
 <td>Ceremony aborted, all sealed</td>
 </tr>
 <tr>
 <td>Bid Opener B</td>
-<td>Re-run after resolution → <code>OPEN-BID</code> ×3</td>
+<td>Re-run after resolution → 3 opening records</td>
 <td>Chair</td>
 <td>Opened; ranking next</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> the seal-mismatch abort above — the system aborts the WHOLE ceremony on one bad envelope; you never "open the good ones first".</p>
-<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> three distinct people (R, A, you) satisfied preparer ≠ authorizer ≠ executor; the abort proved the seals are checked, not assumed; nothing commercial was visible until verification passed.</p>
+<p><strong>Exception loop:</strong> the seal-mismatch abort above — one bad envelope aborts the WHOLE ceremony; you never "open the good ones first".</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; no-conflict:</strong> three distinct people (R, A, you) kept preparer, authorizer and performer separate. The abort proved the seals are checked, not assumed. Nothing commercial was visible until the check passed.</p>
 </blockquote>
-<p><strong>Final result:</strong> defensible high-value opening with a documented integrity incident and clean recovery.</p>
-<p><strong>Common mistake + recovery:</strong> on an abort, retrying immediately "to see if it clears". Never — a mismatch means possible tampering; recovery goes through Guardian/HoP investigation first, then a fresh, fully-checked ceremony.</p>
+<p><strong>Final result:</strong> a defensible high-value opening with a documented integrity incident and a clean recovery.</p>
+<p><strong>Common mistake + recovery:</strong> on an abort, retrying immediately "to see if it clears". Never — a mismatch means possible tampering. Recovery goes through the Guardian and Head of Procurement investigation first, then a fresh, fully-checked ceremony.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -460,64 +465,64 @@
 <tbody>
 <tr>
 <td><strong>Start Evaluation</strong> refused</td>
-<td>Committee not constituted / COI incomplete, or tender not closed</td>
-<td>Chair constitutes (quorum ≥ 3, COI all declared); wait for close</td>
+<td>Committee not constituted / conflict-of-interest declarations incomplete, or the tender is not closed</td>
+<td>The Chair constitutes the committee (at least 3 voting members, all declarations in); wait for close</td>
 <td>Chair / Tender Administrator</td>
-<td>Constitution + COI gate</td>
+<td>The constitution and conflict-of-interest checks</td>
 </tr>
 <tr>
-<td>Role error (APR-001) on a ceremony button</td>
-<td>You do not hold the Bid Opener role (or assignment lapsed)</td>
-<td>Role assignment via governance (effective-dated); retry</td>
+<td>Role refusal on a ceremony button (the message mentions APR-001)</td>
+<td>You do not hold the Bid Opener role, or your assignment lapsed</td>
+<td>Role assignment through governance (dated); retry</td>
 <td>Head of Procurement / Admin (governance)</td>
 <td>Never borrow another user's session</td>
 </tr>
 <tr>
-<td>SoD block on authorize/execute</td>
-<td>You released this tender (SOD-02)</td>
+<td>No-conflict block on authorize or perform</td>
+<td>You released this tender</td>
 <td>A different Bid Opener acts</td>
 <td>Another Bid Opener</td>
-<td>SOD-02</td>
+<td>The no-conflict rule</td>
 </tr>
 <tr>
-<td>"prior authorization" error</td>
-<td>Executing without step 1</td>
+<td>"Prior authorization" error</td>
+<td>Performing without step 1</td>
 <td>Another Bid Opener presses <strong>Authorize Opening</strong> first</td>
 <td>Bid Opener A</td>
-<td>Dual control</td>
+<td>Two-person control</td>
 </tr>
 <tr>
-<td>"authorizer cannot execute"</td>
-<td>Same person for both steps</td>
-<td>Second Bid Opener executes</td>
+<td>"Authorizer cannot execute"</td>
+<td>The same person tried both steps</td>
+<td>A second Bid Opener performs the opening</td>
 <td>Bid Opener B</td>
-<td>Dual control</td>
+<td>Two-person control</td>
 </tr>
 <tr>
-<td><code>EVA-QUAL-DIVERGENCE</code> block</td>
-<td>Qualified set changed after confirmation</td>
-<td>Tender Administrator deliberately re-confirms; guardian already alerted</td>
+<td>Opening blocked — qualified set changed</td>
+<td>Qualification changed after the confirmation was recorded</td>
+<td>The Tender Administrator deliberately re-confirms; the Guardian is already alerted</td>
 <td>Tender Administrator</td>
 <td>Confirmed-set integrity</td>
 </tr>
 <tr>
-<td><code>SUB-SEAL-MISMATCH</code> abort</td>
-<td>Envelope content differs from submission hash</td>
-<td>Stop; Guardian + HoP investigate; re-run only after resolution</td>
-<td>Guardian / HoP</td>
-<td>Seal verification</td>
+<td>Seal-mismatch abort</td>
+<td>An envelope's content differs from its submission fingerprint</td>
+<td>Stop; Guardian and Head of Procurement investigate; re-run only after resolution</td>
+<td>Guardian / Head of Procurement</td>
+<td>The seal check</td>
 </tr>
 <tr>
-<td>Chair asks to reopen technical after authorization</td>
-<td>Reopen is impossible once opening is authorized/opened</td>
-<td>If truly required, governance path (HoP cancel/retender) — not a reopen</td>
-<td>HoP</td>
-<td>Irreversibility of authorization</td>
+<td>The Chair asks to reopen the technical phase after authorization</td>
+<td>Reopening is impossible once opening is authorized or done</td>
+<td>If truly required, the governance path is the Head of Procurement's cancel or retender — not a reopen</td>
+<td>Head of Procurement</td>
+<td>Authorization is irreversible</td>
 </tr>
 <tr>
 <td>A late bid "should be included"</td>
 <td>Late bids are never sealed and are excluded per policy</td>
-<td>Vendor is notified automatically; do not open late content</td>
+<td>The vendor is notified automatically; do not open late content</td>
 <td>—</td>
 <td>Late-bid exclusion</td>
 </tr>
@@ -526,31 +531,31 @@
 <td>Non-qualified commercial envelopes are sealed forever</td>
 <td>Refuse; report the request to the Guardian</td>
 <td>Guardian</td>
-<td>Sealed-forever rule</td>
+<td>The sealed-forever rule</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <p><strong>Before Start Evaluation</strong>
-- Tender is <code>submission_closed</code>; timely bids sealed; late/withdrawn flagged
-- Committee <code>constituted</code>, COI complete
+- Tender shows Submissions Closed; on-time bids sealed; late and withdrawn bids flagged
+- Committee constituted, conflict-of-interest declarations complete
 - I am not this tender's releaser</p>
 <p><strong>Before the ceremony</strong>
 - Technical locked (Chair) and <strong>Confirm Qualified</strong> recorded (Tender Administrator)
 - Two different Bid Openers identified (neither is the releaser)
-- No pending moderation / reopen discussion — authorization is irreversible</p>
+- No pending moderation or reopen discussion — authorization is irreversible</p>
 <p><strong>During/after the ceremony</strong>
-- Authorization stamped (<code>EVA-OPEN-AUTH</code>) by Opener A
-- Execution by Opener B; per-submission <code>OPEN-BID</code> + hash; <code>EVA-COMM-OPEN</code> summary
+- Authorization stamped by Opener A
+- Opening performed by Opener B; per-bid opening records with fingerprints; ceremony summary written
 - Any block treated as a stop, not an obstacle
-- Hand-off to Chair for ranking noted</p>
-<p><strong>Confidentiality / SoD</strong>
-- Preparer ≠ authorizer ≠ executor
+- Hand-off to the Chair for ranking noted</p>
+<p><strong>Confidentiality / no-conflict</strong>
+- Preparer, authorizer and performer are three different people
 - No commercial content shared with technical evaluators
 - Eliminated bidders' envelopes untouched, forever
 - No admin stand-ins, ever</p>
-<p><strong>Status glossary:</strong> tender <code>submission_closed</code> → sealed, awaiting hand-off · <code>evaluation</code> → with the committee · evaluation <code>in_progress</code> → scoring · <code>technical_locked</code> (flag) → prices may be authorized · submission <code>sealed</code> → the permanent state; "opened" is a marker + audit, not a state change <strong>[Current]</strong> · <code>late</code> → stored, flagged, excluded · <code>withdrawn</code> → never sealed or opened.</p>
-<p><strong>Escalation (by role):</strong> integrity incidents (seal mismatch, envelope-access attempts) → Guardian, then Head of Procurement · qualified-set questions → Tender Administrator · scoring/moderation → Committee Chair · missing second Bid Opener → Head of Procurement (role assignment) · structural tender failure → Head of Procurement (cancel/retender).</p>
+<p><strong>Status glossary:</strong> tender Submissions Closed → sealed, awaiting hand-off · Evaluation → with the committee · evaluation in progress → scoring · technical locked → prices may be authorized · submission Sealed → the permanent state; "opened" is a marker plus an audit record, not a state change · Late → stored, flagged, excluded · Withdrawn → never sealed or opened.</p>
+<p><strong>Escalation (by role):</strong> integrity incidents (seal mismatch, attempts to reach envelope content) → Guardian, then Head of Procurement · qualified-set questions → Tender Administrator · scoring and moderation → Committee Chair · missing second Bid Opener → Head of Procurement (role assignment) · structural tender failure → Head of Procurement (cancel/retender).</p>
 <hr>
 <p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
 <em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>

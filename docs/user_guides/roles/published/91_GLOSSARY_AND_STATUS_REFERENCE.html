@@ -19,733 +19,733 @@
     </div>
   </header>
   <main class="bp-card">
-<p><strong>Purpose:</strong> the shared vocabulary and status dictionary for the whole guide pack — terms A–Z, every state machine with meaning and next actor, the six sourcing routes, and the error/verdict codes users actually see. Current-state as of <strong>2026-08-02</strong>.</p>
-<p><strong>Tags:</strong> <strong>[Current]</strong> = live behavior · <strong>[Configuration-dependent]</strong> = driven by seeded configuration a site administrator can change · <strong>[Planned]</strong> = target state, not built · <strong>[Not evidenced]</strong> = could not be confirmed.</p>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> internal state <strong>codes</strong> (e.g. <code>submission_closed</code>) are quoted for precision; the on-screen labels are the corresponding plain-English names on the status bar. Never edit a state directly — states are written only by the owning engine or governed action.</p>
+<p><strong>Purpose:</strong> the shared vocabulary and status dictionary for the whole guide pack — terms A–Z, every status flow with its meaning and next actor, the six sourcing routes, and the error messages users actually see. Current-state as of <strong>2026-08-02</strong>.</p>
+<p>Where behavior depends on your site's settings, is planned but not built, or could not be confirmed, the text says so plainly.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> statuses below use the names you see on screen. Never edit a status directly — the system moves records itself, through the governed actions described in the guides.</p>
 </blockquote>
 <hr>
 <h2 id="1-terms-az">1. Terms A–Z</h2>
 <h3 id="a">A</h3>
 <ul>
-<li><strong>Addendum (formal / tender addendum)</strong> — the ONLY change path for released tender content. Issued by the <a href="07_tender_administrator.html">Tender Administrator</a>, notified to all invited vendors equally, with <strong>mandatory acknowledgement</strong> before a vendor can submit a bid. May extend the submission deadline (the single permitted change to a frozen field) <strong>[Current]</strong>. Distinct from the <em>Operational Addendum</em> (see O).</li>
-<li><strong>Anticipated True Cost (ATC)</strong> — Total Quoted Cost (vendor's price) + MDLBEAST Operational Cost (internal estimate). Feeds the C1 Price Competitiveness score (<code>lowest true cost / this true cost × 100</code>). It informs ranking — it never replaces the committee's decision <strong>[Current]</strong>.</li>
-<li><strong>Approval Matrix</strong> (<code>beast.approval.matrix</code>) — configuration rows keyed by stage code × company × value band × context × org unit × category × risk × department that resolve WHO approves. Rows resolve a role pool, a named approver + windowed alternate, or the department head. <strong>All shipped template rows are inactive</strong> — approvals only work after a deployment activates rows <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>Audit trail</strong> (<code>beast.audit.event</code>) — append-only record of every significant action. Immutable <strong>even for the System Administrator</strong> <strong>[Current]</strong>. The <a href="24_auditor.html">Auditor</a> reads it via the Audit Center.</li>
-<li><strong>Award</strong> (<code>beast.award</code>) — the decision record produced from a locked evaluation: propose → recommend (Buyer) → endorse (Chair) → <strong>Submit for DoA Approval</strong> → approved (immutable). One live award per tender <strong>[Current]</strong>.</li>
-<li><strong>Award recommendation / override / confirmation</strong> — <em>recommendation</em> = the Buyer's justified proposal (non-lowest choice requires a documented justification, THR-001, and raises exception notification NTF-132); <em>override of the recommendation</em> = there is <strong>no dedicated award-override wizard</strong> — deviating from the computed basis is done via <strong>Propose Basis</strong> plus the non-lowest justification <strong>[Current]</strong>; <em>confirmation</em> = the matrix-resolved DoA approval that locks the award <strong>[Configuration-dependent]</strong> (award matrix rows ship inactive).</li>
+<li><strong>Addendum (formal / tender addendum)</strong> — the ONLY change path for released tender content. Issued by the <a href="07_tender_administrator.html">Tender Administrator</a>, notified to all invited vendors equally, with <strong>mandatory acknowledgement</strong> before a vendor can submit a bid. It may extend the submission deadline — the single permitted change to frozen content. Distinct from the <em>Operational Addendum</em> (see O).</li>
+<li><strong>Anticipated True Cost (ATC)</strong> — the vendor's Total Quoted Cost plus MDLBEAST's internal Operational Cost estimate. It feeds the price-competitiveness score (lowest true cost ÷ this true cost × 100). It informs the ranking — it never replaces the committee's decision.</li>
+<li><strong>Approval Matrix (approval chart)</strong> — configuration rows that decide WHO approves at each approval point, by company, value band, context, organization unit, category, risk and department. A row can resolve to a role pool, a named approver with a windowed alternate, or the department head. <strong>All shipped template rows are switched off</strong> — approvals only work after your administrator switches rows on.</li>
+<li><strong>Audit trail</strong> — the append-only record of every significant action. It cannot be changed — <strong>not even by the System Administrator</strong>. The <a href="24_auditor.html">Auditor</a> reads it through the Audit Center.</li>
+<li><strong>Award</strong> — the decision record produced from a locked evaluation: proposed → recommended (by the Buyer) → endorsed (by the Chair) → <strong>Submit for DoA Approval</strong> → approved, at which point it can never change. One live award per tender.</li>
+<li><strong>Award recommendation / override / confirmation</strong> — <em>recommendation</em> = the Buyer's justified proposal (a non-lowest choice requires a documented justification and alerts oversight automatically); <em>override of the recommendation</em> = there is <strong>no dedicated override wizard</strong> — deviating from the computed basis is done via <strong>Propose Basis</strong> plus the non-lowest justification; <em>confirmation</em> = the chart-resolved authority approval that locks the award (the shipped chart rows for awards are off until your site activates them).</li>
 </ul>
 <h3 id="b">B</h3>
 <ul>
-<li><strong>BAFO (Best and Final Offer)</strong> — a governed re-pricing round the Buyer may open on an award when ties/close results are detected (<code>beast.bafo.round</code>, open → closed) <strong>[Current]</strong>.</li>
-<li><strong>Band</strong> — a value range (in SAR, ex-VAT) used by configuration: <em>approval bands</em> on matrix rows decide who approves at a stage; <em>route bands</em> under SOURCING.ROUTES decide the recommended sourcing route. Never quote a threshold from memory — say "the configured approval/sourcing threshold, resolved by the Approval Matrix / route policy" <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>Bid opening ceremony</strong> — the dual-control commercial opening: one <a href="08_bid_opener.html">Bid Opener</a> records <strong>Authorize Opening</strong>, a <strong>different</strong> Bid Opener runs <strong>Open Commercial Envelopes</strong>; the tender preparer/releaser is barred (SOD-02); every opened envelope's seal hash is re-verified; only the recorded qualified set is opened; non-qualified envelopes stay sealed forever <strong>[Current]</strong>.</li>
-<li><strong>Bid submission</strong> (<code>beast.bid.submission</code>) — a vendor's sealed envelope response. Sealed with a SHA-256 hash at close; sealed rows are immutable except to the opening ceremony <strong>[Current]</strong>.</li>
-<li><strong>Budget clearance</strong> — the FP&amp;A act of matching every PR line to exactly ONE budget line (exact signature match) and creating a reservation, all-or-nothing across the request. Requesters never pick among budget candidates <strong>[Current]</strong>.</li>
-<li><strong>Budget reservation</strong> (<code>beast.budget.reservation</code>) — an earmark against a budget line: <code>cleared</code> holds budget, <code>consumed</code> on PO confirm, <code>released</code> on reject/cancel/closure. Kinds: <code>official</code> (internal budget) vs <code>provisional</code> (external mode) <strong>[Current]</strong>.</li>
-<li><strong>Budget transfer</strong> (<code>beast.budget.transfer</code>) — moves budget authority between lines. Two classes: <strong>standard</strong> (same GL, FP&amp;A authority) and <strong>cross-GL</strong> (a separately governed class: elevated authority key <code>budget.transfer.cross_gl</code>, mandatory evidence reference, guardian-flagged <code>BUD-TRANSFER-XGL</code>) <strong>[Current]</strong>. Transfers are <strong>string-to-string</strong> — execution never polices either side's dimensions; hygiene is enforced where budget-line signatures are born (materialization) or changed (reclassification) <strong>[Current]</strong>.</li>
-<li><strong>Budget verdict</strong> — see §4. The clearance workspace shows per-row verdicts ("covers", "SHORT …", "no exact budget line…"); the Budget Validation Engine returns <code>pass / info / warning / rebudget / fail</code> — only <code>rebudget</code>/<code>fail</code> block <strong>[Current]</strong>.</li>
-<li><strong>Business Line</strong> — the PR field choosing <strong>corporate</strong> or <strong>event</strong> context (<code>context_type</code>). Exactly one per request; event context makes the Event mandatory and activates event controls <strong>[Current]</strong>.</li>
-<li><strong>Business Unit (BU)</strong> — the requesting organization unit; corporate PRs carry department/org keys, and matrix rows can be scoped by org unit/department <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>Buy Something</strong> — the requester intake surface: catalogue-first browse/search with a persistent cart, plus the free-text fallback ("Can't find it? Apply for a new item"). Reached from the Command Center tile <strong>"Buy Something"</strong> <strong>[Current]</strong>.</li>
+<li><strong>BAFO (Best and Final Offer)</strong> — a governed re-pricing round the Buyer may open on an award when ties or very close results are detected.</li>
+<li><strong>Band</strong> — a value range (in SAR, excluding VAT) used by configuration: <em>approval bands</em> decide who approves at a stage; <em>route bands</em> decide the recommended sourcing route. Never quote a threshold from memory — say "the configured threshold" and check the live settings.</li>
+<li><strong>Bid opening ceremony</strong> — the dual-control commercial opening: one <a href="08_bid_opener.html">Bid Opener</a> records <strong>Authorize Opening</strong>, a <strong>different</strong> Bid Opener runs <strong>Open Commercial Envelopes</strong>; the person who prepared or released the tender is barred (a no-conflict rule); every opened envelope's seal fingerprint is re-verified; only the recorded qualified set is opened; non-qualified envelopes stay sealed forever.</li>
+<li><strong>Bid submission</strong> — a vendor's sealed envelope response. Sealed with a tamper-evident digital fingerprint when submissions close; once sealed it cannot be changed, and only the opening ceremony may read it.</li>
+<li><strong>Budget clearance</strong> — the FP&amp;A act of matching every request line to exactly ONE budget line (an exact signature match) and creating a reservation — all-or-nothing across the request. Requesters never pick among budget candidates.</li>
+<li><strong>Budget reservation</strong> — an earmark against a budget line: <em>cleared</em> holds the budget, <em>consumed</em> when the PO is confirmed, <em>released</em> on rejection, cancellation or closure. Reservations are either official (internal budget) or provisional (external budget mode).</li>
+<li><strong>Budget transfer</strong> — moves budget authority between lines. Two classes: <strong>standard</strong> (same GL account; FP&amp;A authority) and <strong>cross-GL</strong> (a separately governed class with elevated authority, a mandatory evidence reference, and an automatic alert to the Guardian). Transfers move money line-to-line — execution never polices either side's dimensions; hygiene is enforced where budget-line signatures are created or changed.</li>
+<li><strong>Budget verdict</strong> — see §4. The clearance workspace shows per-row verdicts ("covers", "SHORT …", "no exact budget line…"); the deeper validation engine returns pass / info / warning / rebudget / fail — only rebudget and fail block.</li>
+<li><strong>Business Line</strong> — the request field choosing <strong>corporate</strong> or <strong>event</strong> context. Exactly one per request; event context makes the Event mandatory and activates the event controls.</li>
+<li><strong>Business Unit (BU)</strong> — the requesting organization unit; corporate requests carry department and organization keys, and approval-chart rows can be scoped by them.</li>
+<li><strong>Buy Something</strong> — the requester intake screen: catalogue-first browse and search with a persistent cart, plus the free-text fallback ("Can't find it? Apply for a new item"). Reached from the Command Center tile <strong>"Buy Something"</strong>.</li>
 </ul>
 <h3 id="c">C</h3>
 <ul>
-<li><strong>Call-off</strong> — streamlined execution under valid framework/MSA coverage (<code>beast.framework.calloff</code>). Skips competition, invitations, evaluation and award recommendation ONLY — never business approval, budget, DoA, vendor eligibility, PO authority or audit <strong>[Current]</strong>.</li>
-<li><strong>Catalogue item</strong> (<code>beast.catalogue.item</code>) — an approved reusable purchasable specification under exactly one spend pool. Optional on a PR line (free-text lines are first-class). Classes: <strong>standard</strong> (reusable) vs <strong>one-time</strong> (buttons "Add as Standard / Reclassify", "Mark One-Time") <strong>[Current]</strong>; availability can be scoped corporate/event/both <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>Catalogue request</strong> (<code>beast.catalogue.request</code>) — the governed "new item" application (from free-text intake, vendor-added bid items, or workbook proposals), reviewed by the <a href="05_category_manager.html">Category Manager</a> with an FP&amp;A financial-mapping step <strong>[Current]</strong>.</li>
-<li><strong>Clarification (tender Q&amp;A)</strong> (<code>beast.tender.clarification</code>) — vendor questions during bidding; answers published to all invited vendors; the asker's identity is never exposed <strong>[Current]</strong>.</li>
-<li><strong>Closure Pack</strong> — the frozen narrative document generated at procurement closure (and the committee closure pack at evaluation close), distributed by the <a href="14_committee_secretary.html">Committee Secretary</a> / generated at <strong>Close Procurement File</strong> <strong>[Current]</strong>.</li>
-<li><strong>COI (Conflict of Interest)</strong> — mandatory personal declaration by EVERY committee member before evaluation access; conflicted members are replaced by declared alternates and deactivated (membership is append-only). Only the member (or admin) can declare their own COI <strong>[Current]</strong>.</li>
-<li><strong>Command Center</strong> — the role-aware landing page (<code>Command Center (ZHOME)</code>): search, workspace tiles (<strong>Buy Something</strong>, <strong>My Work</strong>, <strong>My Requests</strong>, <strong>Procurement Cases</strong>, <strong>Suppliers &amp; Contracts</strong>) and KPI counters. The full five-workspace redesign beyond this pilot slice is <strong>[Planned]</strong>.</li>
-<li><strong>Committee (evaluation committee)</strong> (<code>beast.committee</code>) — the constituted body that scores and/or approves an evaluation. Multiple weighted committees per tender are supported; <code>weight = 0</code> marks a non-scoring engagement committee. Roles: chair, secretary (non-voting), voting, observer <strong>[Current]</strong>.</li>
-<li><strong>Committee constitution</strong> — <strong>Constitute</strong> validates: quorum ≥ 3 (hard THR-001), exactly one chair + one secretary, COI declared by all, PR requester excluded (SoD), external reviewers barred from any commercial committee <strong>[Current]</strong>. Composition can load from governed committee templates <strong>[Configuration-dependent]</strong>.</li>
+<li><strong>Call-off</strong> — streamlined execution under valid framework/MSA coverage. It skips competition, invitations, evaluation and the award recommendation ONLY — never business approval, budget, approval authority, vendor eligibility, PO authority or audit.</li>
+<li><strong>Catalogue item</strong> — an approved, reusable purchasable specification under exactly one spend pool. Optional on a request line (free-text lines are first-class). Items are <strong>standard</strong> (reusable) or <strong>one-time</strong> (buttons "Add as Standard / Reclassify", "Mark One-Time"); availability can be scoped corporate, event or both — your site's settings decide.</li>
+<li><strong>Catalogue request</strong> — the governed "new item" application (raised from free-text intake, vendor-added bid items, or workbook proposals), reviewed by the <a href="05_category_manager.html">Category Manager</a> with a financial-mapping step done by FP&amp;A.</li>
+<li><strong>Clarification (tender Q&amp;A)</strong> — vendor questions during bidding; answers are published to all invited vendors; the asker's identity is never exposed.</li>
+<li><strong>Closure Pack</strong> — the frozen narrative document generated at procurement closure (and the committee's closure pack at evaluation close), distributed by the <a href="14_committee_secretary.html">Committee Secretary</a> / generated at <strong>Close Procurement File</strong>.</li>
+<li><strong>COI (Conflict of Interest)</strong> — the mandatory personal declaration by EVERY committee member before evaluation access; conflicted members are replaced by declared alternates and deactivated (membership history is never erased). Only the member themselves (or an administrator) can declare their conflict.</li>
+<li><strong>Command Center</strong> — the role-aware landing page: search, workspace tiles (<strong>Buy Something</strong>, <strong>My Work</strong>, <strong>My Requests</strong>, <strong>Procurement Cases</strong>, <strong>Suppliers &amp; Contracts</strong>) and KPI counters. The full five-workspace redesign beyond this pilot slice is planned but not available yet.</li>
+<li><strong>Committee (evaluation committee)</strong> — the constituted body that scores and/or approves an evaluation. Multiple weighted committees per tender are supported; a zero-weight committee is a non-scoring engagement committee. Roles: chair, secretary (non-voting), voting member, observer.</li>
+<li><strong>Committee constitution</strong> — <strong>Constitute</strong> validates: at least 3 members (a hard rule), exactly one chair and one secretary, conflict-of-interest declared by all, the requester excluded (a no-conflict rule), and external reviewers barred from any commercial committee. Composition can load from governed committee templates where your site provides them.</li>
 <li><strong>Cross-GL transfer</strong> — see <em>Budget transfer</em>.</li>
 </ul>
 <h3 id="d">D</h3>
 <ul>
-<li><strong>Decision method</strong> — evaluation configuration axis <code>weighted_auto / weighted_manual / manual</code>: changes how the committee records its conclusion, never which controls apply <strong>[Current]</strong>.</li>
-<li><strong>Delegation</strong> — three distinct mechanisms: (1) <strong>standing DoA delegate</strong> (<code>beast.doa.delegate</code>): windowed, optionally department-scoped substitution for a resolved department head, managed by <a href="06_head_of_procurement.html">Head of Procurement</a>/admin; self-delegation blocked; (2) <strong>per-decision delegate wizard</strong> ("Delegate this decision") on a single approval; (3) <strong>delegated role assignment</strong> (<code>beast.role.assignment</code>): requires a reason and end date <strong>[Current]</strong>.</li>
-<li><strong>DoA (Delegation of Authority)</strong> — an approval-time <strong>authority-resolution service</strong>, NOT a workflow stage: the matrix resolves the principal (including department-head derivation up the parent chain), standing delegates substitute, and the requester is excluded from the resolved approver set (SoD). If exclusion empties the set, the decision escalates to configured pools (deadlock escalation) <strong>[Current]</strong>. <code>doa_approval</code> survives only as a band code <strong>[Configuration-dependent]</strong>.</li>
+<li><strong>Decision method</strong> — an evaluation setting (weighted automatic / weighted manual / manual) that changes how the committee records its conclusion — never which controls apply.</li>
+<li><strong>Delegation</strong> — three distinct mechanisms: (1) a <strong>standing authority delegate</strong>: a windowed, optionally department-scoped substitute for a resolved department head, managed by the <a href="06_head_of_procurement.html">Head of Procurement</a> or an administrator; delegating to yourself is blocked; (2) the <strong>per-decision delegate wizard</strong> ("Delegate this decision") on a single approval; (3) a <strong>delegated role assignment</strong>, which requires a reason and an end date.</li>
+<li><strong>DoA (Delegation of Authority / approval authority)</strong> — who is allowed to approve at this value. It is an approval-time service, NOT a workflow stage: the chart resolves the principal (including deriving the department head up the management chain), standing delegates substitute, and the requester is excluded from the resolved approver set. If that exclusion empties the set, the decision escalates to the configured escalation pools. The old "DoA Approval" stage survives only as a band name inside Budget Check.</li>
 </ul>
 <h3 id="e">E</h3>
 <ul>
-<li><strong>Envelope</strong> — the compartment of a bid: <strong>technical</strong> (no prices allowed — published templates reject price tokens in technical fields), <strong>commercial</strong> (prices), <strong>administrative</strong>. Technical evaluators can never see commercial rows (record rules), and ranking lines stay hidden until technical lock <strong>[Current]</strong>.</li>
-<li><strong>ERR (Emergency Recovery Review)</strong> (<code>beast.err</code>) — the post-event ratification review, opened automatically at event close for every event whose PRs carried emergency authorities; one reason line per EPA with a mandatory ex-post "why it happened". Closed only by the <a href="23_guardian_compliance.html">Guardian</a>; an EPA cannot close while its ERR is open <strong>[Current]</strong>. Note: ERR is <em>not</em> the emergency request itself (that is the EPA).</li>
-<li><strong>Evaluation</strong> (<code>beast.evaluation</code>) — the scoring container per tender: assignments, scores, moderation, technical lock, qualified confirmation, commercial opening, ranking, completion, final lock <strong>[Current]</strong>.</li>
-<li><strong>Evaluation assignment</strong> (<code>beast.evaluation.assignment</code>) — one evaluator × criterion × bidder scoring slot, auto-generated at evaluation start (every voting member scores every non-price criterion of their committee's kind); frozen once technical is locked <strong>[Current]</strong>.</li>
-<li><strong>Evaluation mode (policy strength)</strong> — <code>full / passfail / commercial / none</code> (+ <code>inherit</code> as an instruction), resolved catalogue item → leaf pool → ancestor → L1, and bounded by the route policy floor (floors can raise rigor, never lower it) <strong>[Current]</strong>.</li>
-<li><strong>Event (festival event, <code>beast.event</code>)</strong> vs <strong>Tender</strong> — <code>beast.event</code> is the business/festival event (name, venue, dates, Event dimension, Event Operational Pricelist); <code>beast.tender.event</code> is the sourcing exercise (invitations, sealed bids, deadlines). In user-facing text: say <strong>Event</strong> for the festival and <strong>Tender / RFQ / RFP</strong> for the sourcing exercise. Avoid the ambiguous term "sourcing event".</li>
-<li><strong>Event profile</strong> — configuration describing an event's shape; with the spend pool it selects Operational-Addendum CONTENT (never whether one applies) <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>Execution package</strong> — a group of COMPATIBLE PR lines executed together (same company/event/route/currency/evaluation mode/addendum requirement…). One PR can yield an MSA call-off + an RFQ + a Tender package while the requester keeps one view with per-package progress <strong>[Current]</strong>. This is the live meaning of "package" — see <em>Supplier package</em> for the reserved term.</li>
-<li><strong>External budget confirmation</strong> (<code>beast.external.budget.confirmation</code>) — in external budget mode, clearance produces a <em>provisional</em> reservation backed by an external reference + attestation; where evidence is required, an approver confirms (<code>pending → approved/rejected</code>) and the provisional amount is later reconciled in full <strong>[Configuration-dependent]</strong> (mode ships <code>external</code>).</li>
-<li><strong>External Reviewer</strong> — an outside specialist with a login carrying only the reviewer group; works exclusively at the <code>/reviewer/beast</code> portal on own assignments, technical content only, never commercial data <strong>[Current]</strong>.</li>
+<li><strong>Envelope</strong> — a compartment of a bid: <strong>technical</strong> (no prices allowed — published templates reject price content in technical fields), <strong>commercial</strong> (prices), <strong>administrative</strong>. Technical evaluators can never see commercial rows — the system withholds them — and ranking lines stay hidden until the technical lock.</li>
+<li><strong>ERR (Emergency Recovery Review)</strong> — the post-event ratification review, opened automatically at event close for every event whose requests used emergency authorities; one reason line per emergency use with a mandatory after-the-fact "why it happened". Closed only by the <a href="23_guardian_compliance.html">Guardian</a>; an emergency record cannot close while its review is open. Note: the review is <em>not</em> the emergency request itself (see <em>Fast-track</em>).</li>
+<li><strong>Evaluation</strong> — the scoring container per tender: assignments, scores, moderation, the technical lock, the qualified confirmation, the commercial opening, ranking, completion, and the final lock.</li>
+<li><strong>Evaluation assignment</strong> — one evaluator × criterion × bidder scoring slot, generated automatically at evaluation start (every voting member scores every non-price criterion of their committee's kind); frozen once the technical scores lock.</li>
+<li><strong>Evaluation mode (policy strength)</strong> — full / pass-fail / commercial / none (plus "inherit" as an instruction), resolved from the catalogue item, then the spend pool and its ancestors, and bounded by the route's policy floor — floors can raise rigor, never lower it.</li>
+<li><strong>Event (festival event) vs Tender</strong> — the <em>Event</em> is the business/festival event (name, venue, dates, event dimension, Event Operational Pricelist); the <em>Tender</em> is the sourcing exercise (invitations, sealed bids, deadlines). In user-facing text: say <strong>Event</strong> for the festival and <strong>Tender / RFQ / RFP</strong> for the sourcing exercise. Avoid the ambiguous phrase "sourcing event".</li>
+<li><strong>Event profile</strong> — configuration describing an event's shape; together with the spend pool it selects the Operational Addendum's CONTENT — never whether one applies.</li>
+<li><strong>Execution package</strong> — a group of COMPATIBLE request lines executed together (same company, event, route, currency, evaluation mode, addendum requirement…). One request can yield an MSA call-off + an RFQ + a tender package while the requester keeps one view with per-package progress. This is the live meaning of "package" — see <em>Supplier package</em> for the reserved term.</li>
+<li><strong>External budget confirmation</strong> — where an entity runs its budget outside the system, clearance produces a <em>provisional</em> reservation backed by an external reference and a signed attestation; where evidence is required, an approver confirms it, and the provisional amount is later reconciled in full. Your site's settings decide the mode (it ships set to external).</li>
+<li><strong>External Reviewer</strong> — an outside specialist with a login that carries only reviewer access; works exclusively on the reviewer portal, on their own assignments, technical content only, never commercial data.</li>
 </ul>
 <h3 id="f">F</h3>
 <ul>
-<li><strong>Fast-track / EPA (Emergency Procurement Authority)</strong> (<code>beast.fasttrack</code>) — the governed emergency exception (never a sourcing route): requester justification + declaration + evidence → <a href="06_head_of_procurement.html">Head of Procurement</a> decision against a stamped deadline (late decision proceeds but is a guardian-flagged breach) → controlled stage-skips (<code>protected</code> stages can never be skipped) → post-use review closed by the named Guardian <strong>[Current]</strong>.</li>
-<li><strong>Financial dimensions (L1–L10)</strong> — the dimension registry (<code>beast.fd.dimension</code>): one row per level 1–10 with stable codes (COST_CENTRE … EVENT/SUB_EVENT). The seed enables <strong>L1–L3 plus L9 EVENT</strong> (L9/L10 are the event-context dimensions) <strong>[Configuration-dependent]</strong>. Per-GL curated rows (GL Account Defaults + L2 layer) are "the GL's law" and override tree enablement; genuine deviations log <code>FD-L2-DEVIATION</code> (log-only) <strong>[Current]</strong>.</li>
-<li><strong>Formal tender</strong> — the most rigorous competitive route (<code>tender</code>), with sealed envelopes, committees and the full award chain; see §3.</li>
-<li><strong>Framework / framework coverage</strong> — an MSA-type agreement whose signed/active contract index upserts <strong>coverage lines</strong> (<code>beast.framework.coverage</code>). "Under MSA" is a <strong>computed</strong> status from a live coverage line (item, contracted supplier, UoM/price, validity, company/event applicability, quantity rules, remaining ceiling) — never a stale checkbox <strong>[Current]</strong>.</li>
+<li><strong>Fast-track / EPA (Emergency Procurement Authority)</strong> — the governed emergency exception (never a sourcing route): the requester's justification, declaration and evidence → the <a href="06_head_of_procurement.html">Head of Procurement</a> decides against a stamped deadline (a late decision proceeds but is recorded as a breach and alerts the Guardian) → controlled stage-skips (protected stages can never be skipped) → a post-use review closed by the named Guardian.</li>
+<li><strong>Financial dimensions (L1–L10)</strong> — the ten-level dimension registry with stable codes (cost centre … event / sub-event). As shipped, levels 1–3 plus the event dimension are enabled — your site's settings decide. Per-GL curated rows ("the GL's law") override the general tree; genuine deviations are logged for review without blocking.</li>
+<li><strong>Formal tender</strong> — the most rigorous competitive route, with sealed envelopes, committees and the full award chain; see §3.</li>
+<li><strong>Framework / framework coverage</strong> — an MSA-type agreement whose signed, active contract feeds <strong>coverage lines</strong>. "Under MSA" is a status the system <strong>computes live</strong> from a coverage line (item, contracted supplier, unit and price, validity, company and event applicability, quantity rules, remaining ceiling) — never a stale checkbox.</li>
 </ul>
 <h3 id="g">G</h3>
 <ul>
-<li><strong>GL / Effective GL</strong> — the general-ledger account anchoring a line's financial signature. Effective GL resolves: explicit line GL → catalogue item GL → spend-pool L1 domain default GL. Changing it is governed (<strong>Correct GL</strong>, mandatory reason, audited) <strong>[Current]</strong>.</li>
-<li><strong>Guardian</strong> — compliance oversight: the Guardian <strong>group</strong> grants access, but operational guardianship is per <code>beast.guardian.rule</code> (1–3 named users, all holding the group). Guardians are alerted on every fast-track and override; alerts escalate hourly if unacknowledged <strong>[Current]</strong>.</li>
+<li><strong>GL / Effective GL</strong> — the general-ledger account anchoring a line's financial signature. The effective GL resolves in order: the line's own GL → the catalogue item's GL → the spend domain's default GL. Changing it is governed (<strong>Correct GL</strong>, mandatory reason, audited).</li>
+<li><strong>Guardian</strong> — compliance oversight. The Guardian access role grants the screens, but operational guardianship is assigned per guardian rule to one to three named people. Guardians are alerted on every fast-track and override; alerts escalate hourly if unacknowledged.</li>
 </ul>
 <h3 id="mn">M–N</h3>
 <ul>
 <li><strong>MSA (Master Service Agreement)</strong> — see <em>Framework</em>.</li>
-<li><strong>NCR (Non-Conformance Report)</strong> (<code>beast.nonconformance</code>) — the rejection/defect loop on receipts; closing a major/critical NCR spawns a <code>serious_ncr</code> vendor scorecard. The system never auto-restricts a vendor — restriction is always a decided action (design D10) <strong>[Current]</strong>.</li>
-<li><strong>Notification rules</strong> (<code>beast.notification.rule</code>) — the in-app notification catalogue (40 seeded rules, NTF-1xx; channel <code>inapp</code>, switchable to email per rule). Users read them under <strong>"My Notifications"</strong> <strong>[Configuration-dependent]</strong>.</li>
+<li><strong>NCR / Non-conformance</strong> — the rejection and defect loop on receipts; closing a major or critical non-conformance automatically spawns a vendor scorecard. The system never auto-restricts a vendor — restriction is always a decided action.</li>
+<li><strong>Notifications</strong> — the in-app notification catalogue (40 shipped rules; in-app by default, switchable to email per rule — your site's settings decide). Users read them under <strong>"My Notifications"</strong>.</li>
 </ul>
 <h3 id="o">O</h3>
 <ul>
-<li><strong>Operational Addendum</strong> (<code>beast.operational.addendum</code> + typed responses) — the typed, versioned, event-context vendor form capturing operational FACTS (shipping, storage, crew, transport, catering, onsite, plant, insurance, HSE) across a 13-section navigator. It is <strong>not</strong> the commercial cost sheet; vendors never see internal rates. <strong>Every event PR's tender requires one</strong> — the event mandates it; the Event-Profile × Spend-Pool matrix and governed default (<code>OA-STD</code>) only pick the CONTENT <strong>[Current]</strong>. Submitting a typed response auto-creates the internal operational estimate <strong>[Current]</strong>.</li>
-<li><strong>Override log / governed override</strong> (<code>beast.override.log</code>) — overriding a system-derived value (e.g. a derived financial dimension) requires the <a href="22_exception_authority_overrider.html">Exception Authority</a> role + a documented reason, and writes an append-only, guardian-flagged OVERRIDE audit. Ordinary draft data entry is NOT an override <strong>[Current]</strong>.</li>
+<li><strong>Operational Addendum</strong> — the typed, versioned, event-context vendor form capturing operational FACTS (shipping, storage, crew, transport, catering, onsite, plant, insurance, HSE) across a 13-section navigator. It is <strong>not</strong> the commercial cost sheet; vendors never see internal rates. <strong>Every event request's tender requires one</strong> — the event mandates it; the event profile, the spend pool and a governed default template only pick the CONTENT. Submitting a typed response automatically creates the internal operational estimate.</li>
+<li><strong>Override log / governed override</strong> — overriding a system-derived value (for example a derived financial dimension) requires the <a href="22_exception_authority_overrider.html">Exception Authority</a> role plus a documented reason, and writes an append-only audit entry that alerts the Guardian. Ordinary draft data entry is NOT an override.</li>
 </ul>
 <h3 id="pq">P–Q</h3>
 <ul>
-<li><strong>Playbook (procurement playbook)</strong> — closest-match configuration supplying evaluation/response template codes, committee flag, minimum qualified vendors and document types per context/category/amount band. Deliberately carries <strong>no route</strong> <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>PO / PO control</strong> (<code>beast.po.control</code> + <code>purchase.order</code>) — the order lane: readiness checklist → Create PO → <strong>Issue PO</strong>. There is <strong>no PO approval cycle</strong> (D9); the control is the readiness + contract gate + sole <a href="18_po_issuer.html">PO Issuer</a> confirm authority <strong>[Current]</strong>.</li>
-<li><strong>PR (Procurement/Purchase Request)</strong> (<code>beast.proc.request</code>) — the requester-facing hub document: ONE PR per business need, one shared business justification, multiple independently controlled requirement lines (each with mandatory spend pool, own financial signature, one budget line + one active reservation, one route). Requesters see "request" — model names and T-codes are for staff <strong>[Current]</strong>.</li>
-<li><strong>Procurement case</strong> — the buyer-side sourcing record (<code>beast.sourcing.case</code>, "Sourcing Workbench") and the umbrella term for the buyer's execution view. Use only in buyer-facing material; requesters see their PR + packages.</li>
-<li><strong>Quorum</strong> — minimum 3 committee members; enforced at constitution and again at vote close (non-abstaining votes ≥ quorum) <strong>[Current]</strong>.</li>
+<li><strong>Playbook (procurement playbook)</strong> — closest-match configuration supplying the evaluation and response templates, the committee flag, the minimum qualified vendors and the document types per context, category and amount band. It deliberately carries <strong>no route</strong>.</li>
+<li><strong>PO / PO control</strong> — the order lane: readiness checklist → Create PO → <strong>Issue PO</strong>. There is <strong>no PO approval cycle</strong>; the controls are the readiness checklist, the contract gate, and the <a href="18_po_issuer.html">PO Issuer</a> as the only confirm authority.</li>
+<li><strong>PR (Procurement/Purchase Request)</strong> — the requester-facing hub document: ONE request per business need, one shared business justification, and multiple independently controlled requirement lines (each with a mandatory spend pool, its own financial signature, one budget line with one active reservation, and one route). On screen, requesters simply see "request".</li>
+<li><strong>Procurement case</strong> — the buyer-side sourcing record (the "Sourcing Workbench") and the umbrella term for the buyer's execution view. Use it only in buyer-facing material; requesters see their request and its packages.</li>
+<li><strong>Quorum</strong> — a minimum of 3 committee members; enforced at constitution and again when voting closes (non-abstaining votes must still reach it).</li>
 </ul>
 <h3 id="rs">R–S</h3>
 <ul>
-<li><strong>RFQ (Request for Quotation)</strong> — the lighter competitive route; policy floor <code>passfail</code> evaluation. See §3.</li>
-<li><strong>RFP (Request for Proposal)</strong> — the structured competitive route with sealed envelopes and full evaluation; policy floor <code>full</code>. See §3.</li>
-<li><strong>Ruling vote (weight-leader)</strong> — the engagement verdict of an evaluation is the decision of the <strong>highest-weight approving committee</strong> (ties → lead committee). Always in force, not tie-triggered; lower-weight decisions are advisory; heavier score-only committees never rule. A <code>rejected</code> verdict blocks award recommendation and stage exit <strong>[Current]</strong>.</li>
-<li><strong>Sealed bid</strong> — a submitted bid envelope locked with a SHA-256 hash at submissions close; immutable; the hash is re-verified at opening (mismatch aborts with a guardian alert) <strong>[Current]</strong>.</li>
-<li><strong>SoD (Segregation of Duties)</strong> — the rule engine (<code>beast.sod.rule</code>) that consults the audit trail before allowing a second action (e.g. tender releaser cannot open bids) plus direct different-user guards (receiver ≠ certifier; requester never approves own PR; authorizer ≠ executor at opening). Blocks raise an error and log <code>SEC-SOD-HIT</code> <strong>[Current]</strong>; rules can be tuned but the engine always runs.</li>
+<li><strong>RFQ (Request for Quotation)</strong> — the lighter competitive route; its evaluation floor is pass-fail. See §3.</li>
+<li><strong>RFP (Request for Proposal)</strong> — the structured competitive route with sealed envelopes and full evaluation; its evaluation floor is full evaluation. See §3.</li>
+<li><strong>Ruling vote (weight-leader)</strong> — the verdict of an evaluation is the decision of the <strong>highest-weight approving committee</strong> (ties go to the lead committee). Always in force, not just for ties; lower-weight decisions are advisory; heavier score-only committees never rule. A "rejected" verdict blocks the award recommendation and the stage exit.</li>
+<li><strong>Sealed bid</strong> — a submitted bid envelope locked with a tamper-evident digital fingerprint when submissions close; it cannot be changed; the fingerprint is re-verified at opening (a mismatch aborts the opening and alerts the Guardian).</li>
+<li><strong>SoD (Segregation of Duties) — the no-conflict rules</strong> — the system never lets one person hold both sides of a sensitive step. It checks the history before allowing a second action (for example, the person who released a tender cannot open its bids) and enforces direct different-person guards (the receiver never certifies their own receipt; a requester never approves their own request; the opening authorizer and executor differ). Blocked attempts show an error and are recorded; serious ones alert the Guardian. Your site can tune the rules, but the engine always runs.</li>
 <li><strong>Sourcing case</strong> — see <em>Procurement case</em>.</li>
-<li><strong>Sourcing route</strong> — one of six execution methods (see §3), recommended by the route engine and confirmed by the Buyer; deviations need a reason + approval. Distinct from the <strong>workflow route</strong> (see W).</li>
-<li><strong>Spend pool / L1 spend domain</strong> — the business classification tree. The <strong>L1 spend domain</strong> is the control anchor (default GL, hidden fallback product, category manager, sourcing/evaluation profiles); child <strong>spend pools</strong> are the mandatory classification on every PR line (they are not purchasable products). Budget-keyed levels default to L1–L3 <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>Supplier package</strong> — RESERVED term for the unbuilt "Requester Supplier-Package Headers" workstream <strong>[Planned]</strong>. Do not use it for execution packages.</li>
+<li><strong>Sourcing route</strong> — one of six execution methods (see §3), recommended by the system and confirmed by the Buyer; deviations need a reason and an approval. Distinct from the <strong>workflow route</strong> (see W).</li>
+<li><strong>Spend pool / spend domain</strong> — the business classification tree. The <strong>top-level spend domain</strong> is the control anchor (default GL account, a hidden fallback product, the category manager, the sourcing and evaluation profiles); its child <strong>spend pools</strong> are the mandatory classification on every request line (they are not purchasable products). Which levels key the budget is configured — the default is the top three.</li>
+<li><strong>Supplier package</strong> — a RESERVED term for the "Requester Supplier-Package Headers" workstream, which is planned but not available yet. Do not use it for execution packages.</li>
 </ul>
 <h3 id="tw">T–W</h3>
 <ul>
-<li><strong>T-code</strong> — transaction shortcut codes on menu/action names (ZPR01 Create PR, ZFUND01 FP&amp;A Funding Clearance, ZHOME Command Center, ZWFD01 Workflow Designer, …), launchable from <strong>"My Launchpad"</strong> <strong>[Current]</strong>.</li>
-<li><strong>Tender (<code>beast.tender.event</code>)</strong> — the sourcing exercise record: criteria, invitations, controlled documents, addenda, sealed submissions, deadlines, release hash. See <em>Event vs Tender</em> under E.</li>
-<li><strong>Vendor qualification / restriction</strong> — profile lifecycle: qualification <code>unqualified → in_progress → qualified → expired</code> (QUO-001 gates invitations and awards); restriction <code>none / restricted / suspended</code> — imposed and lifted only by a <a href="06_head_of_procurement.html">Head of Procurement</a> decision via the restriction wizard; never automatic <strong>[Current]</strong>.</li>
-<li><strong>Workflow route</strong> (<code>beast.workflow.route</code>) — a submit-time precondition config choosing the workflow definition (e.g. BEAST.PR vs BEAST.PR-EVENT), required document types and dimension-override permission by department/context. Unrelated to the sourcing route <strong>[Configuration-dependent]</strong>.</li>
+<li><strong>T-code</strong> — the shortcut codes shown on menu and screen names (ZPR01 Create Request, ZFUND01 Funding Clearance, ZHOME Command Center, ZWFD01 Workflow Designer, …), launchable from <strong>"My Launchpad"</strong>.</li>
+<li><strong>Tender</strong> — the sourcing exercise record: criteria, invitations, controlled documents, addenda, sealed submissions, deadlines and the release fingerprint. See <em>Event vs Tender</em> under E.</li>
+<li><strong>Vendor qualification / restriction</strong> — the supplier profile lifecycle: qualification runs Unqualified → In Progress → Qualified → Expired (the QUO-001 gate blocks invitations and awards for unqualified vendors); restriction is None / Restricted / Suspended — imposed and lifted only by a <a href="06_head_of_procurement.html">Head of Procurement</a> decision through the restriction wizard; never automatic.</li>
+<li><strong>Workflow route</strong> — a submit-time configuration choosing which workflow a request runs (corporate or event), the required document types, and dimension-override permission by department and context. Unrelated to the sourcing route.</li>
 </ul>
 <hr>
-<h2 id="2-status-reference-every-state-machine">2. Status reference — every state machine</h2>
-<p>Columns: internal code · meaning · who acts next (linked to guides). Status-bar labels follow these codes in plain English; codes are quoted so support and audit conversations are unambiguous.</p>
-<h3 id="21-purchase-request-beastprocrequest-18-states">2.1 Purchase Request (<code>beast.proc.request</code>) — 18 states</h3>
+<h2 id="2-status-reference-every-status-flow">2. Status reference — every status flow</h2>
+<p>Columns: status (as shown on screen) · meaning · who acts next (linked to guides).</p>
+<h3 id="21-the-request-18-statuses">2.1 The request — 18 statuses</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Code</th>
+<th>Status</th>
 <th>Meaning</th>
 <th>Who acts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>draft</code></td>
-<td>Being built; header editable; deletable by its requester</td>
+<td>Draft</td>
+<td>Being built; the header is editable; its requester can delete it</td>
 <td><a href="01_requester.html">Requester</a></td>
 </tr>
 <tr>
-<td><code>submitted</code></td>
-<td>Workflow started; receipt confirmed</td>
-<td><a href="02_business_approver_department_head.html">Business Approver</a> (task); Buyer/HoP hold the advance button</td>
+<td>Submitted</td>
+<td>The journey has started; receipt confirmed</td>
+<td><a href="02_business_approver_department_head.html">Business Approver</a> (task); the Buyer or Head of Procurement holds the advance button</td>
 </tr>
 <tr>
-<td><code>business_review</code></td>
-<td>Business approval open (matrix-resolved)</td>
+<td>Business Review</td>
+<td>The business approval is open (resolved by the approval chart)</td>
 <td><a href="02_business_approver_department_head.html">Business Approver / Dept Head</a></td>
 </tr>
 <tr>
-<td><code>budget_check</code></td>
-<td>Funding clearance + FP&amp;A approval (+ DoA band follow-on)</td>
+<td>Budget Check</td>
+<td>Funding clearance + the FP&amp;A approval (+ the authority-band follow-on)</td>
 <td><a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a></td>
 </tr>
 <tr>
-<td><code>doa_approval</code></td>
-<td>Retired stage — survives as an approval <strong>band code</strong> only; live records are repointed to <code>budget_check</code> <strong>[Configuration-dependent]</strong></td>
+<td>DoA Approval (retired)</td>
+<td>A retired stage — it survives only as an approval band name; older records were repointed to Budget Check</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>approved</code></td>
-<td>Recorded milestone; auto-advances to sourcing</td>
+<td>Approved</td>
+<td>A recorded milestone; passes to Sourcing automatically</td>
 <td>Automatic</td>
 </tr>
 <tr>
-<td><code>sourcing</code></td>
+<td>Sourcing</td>
 <td>Execution packages / sourcing cases in progress</td>
 <td><a href="04_procurement_buyer.html">Buyer</a></td>
 </tr>
 <tr>
-<td><code>tendering</code></td>
-<td>Tender being authored/released (competitive routes)</td>
+<td>Tendering</td>
+<td>The tender is being authored and released (competitive routes)</td>
 <td><a href="07_tender_administrator.html">Tender Administrator</a></td>
 </tr>
 <tr>
-<td><code>bidding</code></td>
-<td>Vendors submitting sealed bids</td>
+<td>Bidding</td>
+<td>Vendors are submitting sealed bids</td>
 <td><a href="21_vendor_portal_user.html">Vendor</a> / <a href="07_tender_administrator.html">Tender Admin</a></td>
 </tr>
 <tr>
-<td><code>evaluation</code></td>
-<td>Scoring, ceremony, committee decision</td>
+<td>Evaluation</td>
+<td>Scoring, the opening ceremony, the committee decision</td>
 <td><a href="13_committee_chair.html">Committee Chair</a> + evaluation roles</td>
 </tr>
 <tr>
-<td><code>awarded</code></td>
-<td>Award approval stage open</td>
+<td>Award</td>
+<td>The award approval stage is open</td>
 <td><a href="16_award_approver_committees.html">Award Approver</a></td>
 </tr>
 <tr>
-<td><code>contracted</code></td>
-<td>Contract lane active; PO gate forming</td>
+<td>Contract</td>
+<td>The contract lane is active; the PO gate is forming</td>
 <td><a href="17_legal_contract_manager.html">Legal / Contract Manager</a></td>
 </tr>
 <tr>
-<td><code>po_issued</code></td>
-<td>PO readiness/issue lane</td>
+<td>Purchase Order</td>
+<td>The PO readiness and issue lane</td>
 <td><a href="18_po_issuer.html">PO Issuer</a> / <a href="04_procurement_buyer.html">Buyer</a></td>
 </tr>
 <tr>
-<td><code>delivered</code></td>
-<td>Receipts, certification, NCR loop</td>
+<td>Delivery</td>
+<td>Receipts, certification, the non-conformance loop</td>
 <td><a href="19_goods_receiver_closeout.html">Goods Receiver</a></td>
 </tr>
 <tr>
-<td><code>closed</code></td>
-<td>Terminal; closure pack frozen; reservations released</td>
+<td>Closed</td>
+<td>Final; closure pack frozen; reservations released</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>returned</code></td>
-<td>Sent back with flagged lines + instruction; same instance resumes on re-<strong>Submit</strong></td>
+<td>Returned</td>
+<td>Sent back with flagged lines and an instruction; the same journey resumes on re-<strong>Submit</strong></td>
 <td><a href="01_requester.html">Requester</a></td>
 </tr>
 <tr>
-<td><code>rejected</code></td>
-<td>Refused with reason (also where in-flight admin cancel lands); reservations released</td>
-<td><a href="01_requester.html">Requester</a> (new PR if needed)</td>
+<td>Rejected</td>
+<td>Refused with a reason (also where an in-flight administrator cancel lands); reservations released</td>
+<td><a href="01_requester.html">Requester</a> (a new request if needed)</td>
 </tr>
 <tr>
-<td><code>cancelled</code></td>
-<td>Withdrawn before workflow start (draft only)</td>
+<td>Cancelled</td>
+<td>Withdrawn before the journey started (Draft only)</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<h3 id="22-sourcing-case-beastsourcingcase">2.2 Sourcing case (<code>beast.sourcing.case</code>)</h3>
+<h3 id="22-sourcing-case">2.2 Sourcing case</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Code</th>
+<th>Status</th>
 <th>Meaning</th>
 <th>Who acts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>intake</code></td>
-<td>Package created; buyer assigned by category affinity</td>
+<td>Intake</td>
+<td>The package is created; a buyer is assigned by category affinity</td>
 <td><a href="04_procurement_buyer.html">Buyer</a></td>
 </tr>
 <tr>
-<td><code>route_assessment</code></td>
-<td>Route engine ran; route to confirm (deviation needs reason + approver)</td>
-<td><a href="04_procurement_buyer.html">Buyer</a>; deviation → matrix/<a href="06_head_of_procurement.html">HoP</a></td>
+<td>Route Assessment</td>
+<td>The route engine ran; the route awaits confirmation (a deviation needs a reason and an approver)</td>
+<td><a href="04_procurement_buyer.html">Buyer</a>; deviation → the configured approver, default <a href="06_head_of_procurement.html">Head of Procurement</a></td>
 </tr>
 <tr>
-<td><code>strategy_approval</code></td>
-<td>Route confirmed; strategy to complete (spawns tender for competitive routes; executes call-offs)</td>
+<td>Strategy Approval</td>
+<td>The route is confirmed; the strategy is completed here (this spawns the tender for competitive routes and executes call-offs)</td>
 <td><a href="04_procurement_buyer.html">Buyer</a></td>
 </tr>
 <tr>
-<td><code>completed</code></td>
-<td>Done; PR advances when no sibling package is open</td>
+<td>Completed</td>
+<td>Done; the request advances when no sibling package is still open</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>cancelled</code></td>
+<td>Cancelled</td>
 <td>Withdrawn</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<p>Framework coverage: <code>draft, active, expired, exhausted</code>. Call-off: <code>draft, confirmed, po_created, cancelled</code> (confirm = buyer authority, row-locked ceiling; cancel refused once <code>po_created</code>) <strong>[Current]</strong>.</p>
-<h3 id="23-tender-beasttenderevent-9-states">2.3 Tender (<code>beast.tender.event</code>) — 9 states</h3>
+<p>Framework coverage: Draft, Active, Expired, Exhausted. Call-off: Draft, Confirmed, PO Created, Cancelled (confirming is a buyer authority with the ceiling checked safely; cancelling is refused once the PO exists).</p>
+<h3 id="23-tender-9-statuses">2.3 Tender — 9 statuses</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Code</th>
+<th>Status</th>
 <th>Meaning</th>
 <th>Who acts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>draft</code></td>
+<td>Draft</td>
 <td>Authoring: criteria, invitations, documents</td>
 <td><a href="07_tender_administrator.html">Tender Administrator</a></td>
 </tr>
 <tr>
-<td><code>approved_release</code></td>
-<td>Release approved; goalposts snapshotted (min invitations, technical threshold, combined weights)</td>
+<td>Release Approved</td>
+<td>Release approved; the goalposts snapshot freezes (minimum invitations, the technical pass mark, the combined weights)</td>
 <td><a href="07_tender_administrator.html">Tender Administrator</a></td>
 </tr>
 <tr>
-<td><code>released</code></td>
-<td>Live to vendors; content hash frozen; SOD-02 anchor (<code>TND-RELEASE</code>)</td>
+<td>Released</td>
+<td>Live to vendors; the content fingerprint is frozen and the releaser recorded (they can never open the bids)</td>
 <td><a href="21_vendor_portal_user.html">Vendor</a></td>
 </tr>
 <tr>
-<td><code>clarification</code></td>
-<td>Q&amp;A window; <strong>submissions refused</strong> during this state</td>
+<td>Clarification</td>
+<td>The Q&amp;A window; <strong>submissions are refused</strong> in this status</td>
 <td><a href="07_tender_administrator.html">Tender Admin</a> (resume bidding)</td>
 </tr>
 <tr>
-<td><code>submission_closed</code></td>
-<td>Deadline passed (cron) or early close; bids sealed</td>
+<td>Submissions Closed</td>
+<td>The deadline passed (automatic) or an early close; bids sealed</td>
 <td><a href="08_bid_opener.html">Bid Opener</a> (<strong>Start Evaluation</strong>)</td>
 </tr>
 <tr>
-<td><code>evaluation</code></td>
-<td>Evaluation running</td>
+<td>Evaluation</td>
+<td>The evaluation is running</td>
 <td>Evaluation roles</td>
 </tr>
 <tr>
-<td><code>awarded</code></td>
-<td>Marked awarded (HoP authority)</td>
+<td>Awarded</td>
+<td>Marked awarded (Head-of-Procurement authority)</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>superseded</code></td>
+<td>Superseded</td>
 <td>Replaced by a governed <strong>Retender</strong> successor</td>
 <td><a href="06_head_of_procurement.html">Head of Procurement</a></td>
 </tr>
 <tr>
-<td><code>cancelled</code></td>
-<td>Cancelled with reason (guardian-flagged)</td>
+<td>Cancelled</td>
+<td>Cancelled with a reason (alerts the Guardian)</td>
 <td><a href="06_head_of_procurement.html">Head of Procurement</a></td>
 </tr>
 </tbody>
 </table></div>
-<p>No path back from <code>submission_closed</code>/<code>evaluation</code> to <code>released</code> — reopen = addendum deadline extension (pre-close) or governed retender <strong>[Current]</strong>.</p>
+<p>There is no path back from Submissions Closed or Evaluation to Released — reopening means an addendum deadline extension (before close) or a governed retender.</p>
 <h3 id="24-vendor-invitation-bid-submission">2.4 Vendor invitation &amp; bid submission</h3>
-<p>Invitation: <code>draft → invited → acknowledged / declined / cancelled</code>; qualification gate QUO-001 before invite; pre-bid vetting decisions <code>pending / approved / rejected</code> <strong>[Current]</strong>.</p>
+<p>Invitation: Draft → Invited → Acknowledged / Declined / Cancelled. The qualification gate (QUO-001) runs before any invite; pre-bid vetting decisions are Pending / Approved / Rejected.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Bid code</th>
+<th>Bid status</th>
 <th>Meaning</th>
 <th>Who acts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>draft</code></td>
+<td>Draft</td>
 <td>Being prepared on the portal</td>
 <td><a href="21_vendor_portal_user.html">Vendor</a></td>
 </tr>
 <tr>
-<td><code>submitted</code></td>
-<td>Received; payload validated; supersedes prior version per envelope</td>
-<td>System (seals at close)</td>
+<td>Submitted</td>
+<td>Received; the content validated; each new version supersedes the last per envelope</td>
+<td>The system (seals at close)</td>
 </tr>
 <tr>
-<td><code>validated</code></td>
-<td>Declared but <strong>no writer in code</strong> — treat as reserved <strong>[Not evidenced]</strong></td>
+<td>Validated</td>
+<td>Exists in the list, but we could not confirm anything currently sets it — treat as reserved</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>sealed</code></td>
-<td>Locked with SHA-256 hash; immutable; only the opening ceremony reads it</td>
+<td>Sealed</td>
+<td>Locked with a tamper-evident fingerprint; unchangeable; only the opening ceremony reads it</td>
 <td><a href="08_bid_opener.html">Bid Opener</a></td>
 </tr>
 <tr>
-<td><code>late</code></td>
-<td>Received after deadline; flagged; never sealed/opened</td>
+<td>Late</td>
+<td>Received after the deadline; flagged; never sealed or opened</td>
 <td><a href="07_tender_administrator.html">Tender Admin</a> (per policy)</td>
 </tr>
 <tr>
-<td><code>rejected</code></td>
-<td>Declared but <strong>no writer in code</strong> — treat as reserved <strong>[Not evidenced]</strong></td>
+<td>Rejected</td>
+<td>Exists in the list, but we could not confirm anything currently sets it — treat as reserved</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>withdrawn</code></td>
-<td>Vendor withdrew with mandatory reason before close; never seals</td>
+<td>Withdrawn</td>
+<td>The vendor withdrew, with a mandatory reason, before close; it never seals</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<h3 id="25-evaluation-beastevaluation-5-states">2.5 Evaluation (<code>beast.evaluation</code>) — 5 states</h3>
+<h3 id="25-evaluation-5-statuses">2.5 Evaluation — 5 statuses</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Code</th>
+<th>Status</th>
 <th>Meaning</th>
 <th>Who acts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>not_started</code></td>
-<td>Auto-created at strategy completion (competitive routes); template confirm pending</td>
+<td>Not Started</td>
+<td>Created automatically when the strategy completes (competitive routes); the template confirmation is pending</td>
 <td><a href="04_procurement_buyer.html">Buyer</a> (Confirm Template), <a href="08_bid_opener.html">Bid Opener</a> (Start)</td>
 </tr>
 <tr>
-<td><code>in_progress</code></td>
-<td>Assignments generated; scoring open; then technical lock → Confirm Qualified → ceremony → ranking</td>
+<td>In Progress</td>
+<td>Assignments generated; scoring open; then the technical lock → Confirm Qualified → the ceremony → ranking</td>
 <td>Evaluators, <a href="13_committee_chair.html">Chair</a>, <a href="07_tender_administrator.html">Tender Admin</a>, <a href="08_bid_opener.html">Bid Opener</a></td>
 </tr>
 <tr>
-<td><code>moderation</code></td>
-<td>A chair-requested moderation is open; resolved only by the ORIGINAL evaluator (append revision)</td>
+<td>Moderation</td>
+<td>A chair-requested moderation is open; resolved only by the ORIGINAL evaluator (they append a revision)</td>
 <td>The original evaluator</td>
 </tr>
 <tr>
-<td><code>completed</code></td>
-<td>Ranking exists; evaluators' score blackout lifts</td>
+<td>Completed</td>
+<td>The ranking exists; evaluators can now see each other's scores</td>
 <td><a href="13_committee_chair.html">Chair</a> (Lock)</td>
 </tr>
 <tr>
-<td><code>locked</code></td>
+<td>Locked</td>
 <td>Final; feeds the award</td>
 <td><a href="04_procurement_buyer.html">Buyer</a></td>
 </tr>
 </tbody>
 </table></div>
-<p>Committee: <code>draft → constituted → closed</code>. Vote decisions: <code>approve, approve_conditions, return, reject, abstain_conflict</code> — one per member, immutable, mandatory reason; conditions/returns spawn evidence-required tasks that block award recommendation until done <strong>[Current]</strong>.</p>
-<h3 id="26-award-beastaward-6-states">2.6 Award (<code>beast.award</code>) — 6 states</h3>
+<p>Committee: Draft → Constituted → Closed. Vote choices: approve, approve with conditions, return, reject, abstain on conflict — one vote per member, unchangeable, with a mandatory reason; conditions and returns spawn evidence-required tasks that block the award recommendation until done.</p>
+<h3 id="26-award-6-statuses">2.6 Award — 6 statuses</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Code</th>
+<th>Status</th>
 <th>Meaning</th>
 <th>Who acts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>draft</code></td>
-<td>Basis proposed (lowest-compliant or justified alternative); ties may suggest BAFO</td>
+<td>Draft</td>
+<td>The basis is proposed (lowest compliant, or a justified alternative); ties may suggest a re-pricing round</td>
 <td><a href="04_procurement_buyer.html">Buyer</a></td>
 </tr>
 <tr>
-<td><code>recommended</code></td>
-<td>Buyer recommendation with blockers passed (budget, FD, qualification, allocations, verdict, subcontract gate)</td>
+<td>Recommended</td>
+<td>The Buyer's recommendation, with the blockers passed (budget, dimensions, qualification, allocations, verdict, subcontracting gate)</td>
 <td><a href="13_committee_chair.html">Committee Chair</a></td>
 </tr>
 <tr>
-<td><code>endorsed</code></td>
-<td>Chair endorsement (or return to draft with note)</td>
+<td>Endorsed</td>
+<td>The Chair's endorsement (or a return to draft with a note)</td>
 <td><a href="04_procurement_buyer.html">Buyer</a>/Chair — <strong>Submit for DoA Approval</strong></td>
 </tr>
 <tr>
-<td><code>approved</code></td>
-<td>Matrix approval locked it; record immutable</td>
+<td>Approved</td>
+<td>The authority approval locked it; the record can never change</td>
 <td><a href="17_legal_contract_manager.html">Legal</a> (contract lane)</td>
 </tr>
 <tr>
-<td><code>no_award</code></td>
-<td>Reasoned no-award (HoP authority; guardian-flagged)</td>
-<td><a href="04_procurement_buyer.html">Buyer</a> (Re-Award possible)</td>
+<td>No Award</td>
+<td>A reasoned no-award (Head-of-Procurement authority; alerts the Guardian)</td>
+<td><a href="04_procurement_buyer.html">Buyer</a> (re-award is possible)</td>
 </tr>
 <tr>
-<td><code>cancelled</code></td>
-<td>Admin cancel with mandatory reason (guardian-flagged)</td>
+<td>Cancelled</td>
+<td>An administrator cancel with a mandatory reason (alerts the Guardian)</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<h3 id="27-contract-beastcontractindex-9-states">2.7 Contract (<code>beast.contract.index</code>) — 9 states</h3>
+<h3 id="27-contract-9-statuses">2.7 Contract — 9 statuses</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Code</th>
+<th>Status</th>
 <th>Meaning</th>
 <th>Who acts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>assessment</code></td>
-<td>Formal-contract requirement assessed (configured triggers, default SAR 5M / 12 months)</td>
+<td>Assessment</td>
+<td>Whether a formal contract is required is assessed (configured triggers; shipped default SAR 5,000,000 or 12 months)</td>
 <td><a href="17_legal_contract_manager.html">Legal</a></td>
 </tr>
 <tr>
-<td><code>drafting</code> / <code>negotiation</code> / <code>internal_approval</code></td>
-<td>Drafting cycle; review work items (legal/insurance/finance/tax/HSE/infosec) must complete before signature (CTR-001)</td>
+<td>Drafting / Negotiation / Internal Approval</td>
+<td>The drafting cycle; every raised review work item (legal, insurance, finance, tax, HSE, information security) must complete before signature (the CTR-001 message otherwise)</td>
 <td><a href="17_legal_contract_manager.html">Legal</a></td>
 </tr>
 <tr>
-<td><code>signature</code></td>
-<td>Out for signature (Juro sync or external)</td>
+<td>Signature</td>
+<td>Out for signature (e-signature sync or external)</td>
 <td><a href="17_legal_contract_manager.html">Legal</a> / <a href="21_vendor_portal_user.html">Vendor</a></td>
 </tr>
 <tr>
-<td><code>signed</code> / <code>active</code></td>
-<td>Executed; PO gate passable; framework indexes upsert coverage</td>
+<td>Signed / Active</td>
+<td>Executed; the PO gate becomes passable; framework contracts feed coverage</td>
 <td><a href="18_po_issuer.html">PO Issuer</a>/<a href="04_procurement_buyer.html">Buyer</a></td>
 </tr>
 <tr>
-<td><code>expired</code></td>
-<td>Lifecycle cron expiry; renewal tasks opened</td>
+<td>Expired</td>
+<td>Expired automatically at end of life; renewal tasks open</td>
 <td><a href="17_legal_contract_manager.html">Legal</a></td>
 </tr>
 <tr>
-<td><code>terminated</code></td>
-<td>Legal-only, guardian-flagged</td>
+<td>Terminated</td>
+<td>Legal-only; alerts the Guardian</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<p>Operating modes <code>juro / internal / external / po_only</code> <strong>[Configuration-dependent]</strong> — note <code>beast_contract.juro_simulation</code> ships <strong>True</strong> and must be off in production.</p>
-<h3 id="28-po-control-beastpocontrol-7-states">2.8 PO control (<code>beast.po.control</code>) — 7 states</h3>
+<p>Contract operating modes (e-signature, internal, external, PO-only) are your site's settings. Note: the e-signature <strong>simulation</strong> setting ships switched on and must be switched off in production — ask your administrator to confirm.</p>
+<h3 id="28-po-control-7-statuses">2.8 PO control — 7 statuses</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Code</th>
+<th>Status</th>
 <th>Meaning</th>
 <th>Who acts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>draft</code></td>
-<td>Created from award/call-off flow</td>
+<td>Draft</td>
+<td>Created from the award or call-off flow</td>
 <td><a href="04_procurement_buyer.html">Buyer</a> (<strong>Run Readiness Checklist</strong>)</td>
 </tr>
 <tr>
-<td><code>ready</code></td>
-<td>All readiness rows pass (award, contract gate, budget, vendor, dimensions, price drift, dates, tax, CAPEX, subcontract, blockers)</td>
+<td>Ready</td>
+<td>All readiness rows pass (award, contract gate, budget, vendor, dimensions, price drift, dates, tax, capital spend, subcontracting, blockers)</td>
 <td><a href="04_procurement_buyer.html">Buyer</a> (<strong>Create PO</strong>)</td>
 </tr>
 <tr>
-<td><code>po_created</code></td>
-<td>purchase.order exists; cleared reservations consumed at confirm</td>
+<td>PO Created</td>
+<td>The purchase order exists; cleared reservations are consumed at confirmation</td>
 <td><a href="18_po_issuer.html">PO Issuer</a> (<strong>Issue PO</strong>)</td>
 </tr>
 <tr>
-<td><code>issued</code></td>
-<td>Confirmed + transmitted (<code>PO-ISSUED</code>); exceptions (clarify/reject) keep <code>issued</code> + a 16h buyer task</td>
+<td>Issued</td>
+<td>Confirmed and transmitted; a vendor exception (clarify or reject) keeps this status and opens a 16-hour buyer task</td>
 <td><a href="21_vendor_portal_user.html">Vendor</a> (acknowledge)</td>
 </tr>
 <tr>
-<td><code>acknowledged</code></td>
-<td>Vendor acknowledged (NTF-112)</td>
+<td>Acknowledged</td>
+<td>The vendor acknowledged</td>
 <td>Delivery lane</td>
 </tr>
 <tr>
-<td><code>closed</code></td>
-<td>Completion confirmed (requester or business approver) then closed</td>
+<td>Closed</td>
+<td>Completion confirmed (by the requester or business approver), then closed</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>cancelled</code></td>
+<td>Cancelled</td>
 <td>Cancelled</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<p>PO change: <code>draft → assessed → executed / rejected</code>; a material executed change returns the PR to <code>business_review</code> <strong>[Current]</strong>.</p>
-<h3 id="29-receipt-ncr-closure">2.9 Receipt, NCR, closure</h3>
-<p>Receipt (<code>beast.receipt</code>): <code>pending</code> (submit only from here; corrections = new receipt) → outcome <code>partial / accepted / rejected / conditional</code>; certify by receiver or buyer, <strong>never the same person as the receiver</strong> (<code>SOD-REC</code>); CAPEX lines need an asset reference <strong>[Current]</strong>.</p>
-<p>NCR: <code>open → vendor_responded → correction_in_progress → ready_reinspection → accepted / rejected / escalated → closed</code> (close needs evidence; major/critical spawns a <code>serious_ncr</code> scorecard).</p>
-<p>Closure (<code>beast.procurement.closure</code>): <code>draft → blocked / ready → closed</code> — checklist: deliveries complete, no open NCR, approved closure scorecard <strong>[Configuration-dependent]</strong> switch, invoice rule (default <code>fully_invoiced_or_none</code>) <strong>[Configuration-dependent]</strong>, contract obligations, no open tasks or PO changes. Close = <a href="19_goods_receiver_closeout.html">Closeout Approver</a>; releases remaining reservations.</p>
-<h3 id="210-fast-track-epa-beastfasttrack-8-states-and-err">2.10 Fast-track EPA (<code>beast.fasttrack</code>) — 8 states — and ERR</h3>
+<p>PO changes: Draft → Assessed → Executed / Rejected; a material executed change returns the request to Business Review.</p>
+<h3 id="29-receipt-non-conformance-closure">2.9 Receipt, non-conformance, closure</h3>
+<p>Receipt: Pending (submit only from here; corrections arrive as a new receipt) → an outcome of Partial / Accepted / Rejected / Conditional. Certification is by the receiver's colleague or the buyer — <strong>never the same person who received</strong>. Capital-spend lines need an asset reference.</p>
+<p>Non-conformance: Open → Vendor Responded → Correction In Progress → Ready for Reinspection → Accepted / Rejected / Escalated → Closed (closing needs evidence; a major or critical case spawns a vendor scorecard).</p>
+<p>Closure: Draft → Blocked / Ready → Closed — the checklist: deliveries complete, no open non-conformance, an approved closure scorecard (your site can switch this off), the invoicing rule (shipped default: fully invoiced or not invoiced at all — your site can change it), contract obligations, and no open tasks or PO changes. Closing is the <a href="19_goods_receiver_closeout.html">Closeout Approver</a>'s authority and releases the remaining reservations.</p>
+<h3 id="210-emergency-fast-track-8-statuses-and-the-post-event-review">2.10 Emergency fast-track — 8 statuses — and the post-event review</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Code</th>
+<th>Status</th>
 <th>Meaning</th>
 <th>Who acts</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>draft</code></td>
-<td>Justification, declaration, evidence, guardian rule, expiry being assembled</td>
+<td>Draft</td>
+<td>The justification, declaration, evidence, guardian rule and expiry are being assembled</td>
 <td><a href="09_fasttrack_user.html">Fast-Track User</a>/<a href="01_requester.html">Requester</a></td>
 </tr>
 <tr>
-<td><code>pending_approval</code></td>
-<td>HoP task open against a stamped SLA deadline</td>
+<td>Pending Approval</td>
+<td>The Head of Procurement's task is open against a stamped deadline</td>
 <td><a href="06_head_of_procurement.html">Head of Procurement</a></td>
 </tr>
 <tr>
-<td><code>approved</code></td>
-<td>Transient hop — immediately becomes <code>active</code></td>
+<td>Approved</td>
+<td>A momentary hop — it immediately becomes Active</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>active</code></td>
-<td>Skips executable (<code>protected</code> stages never skippable; vendor identified when skipping selection stages)</td>
+<td>Active</td>
+<td>Skips can be executed (protected stages are never skippable; a vendor must be identified when skipping selection stages)</td>
 <td><a href="09_fasttrack_user.html">Fast-Track User</a></td>
 </tr>
 <tr>
-<td><code>expired</code></td>
-<td>Hourly cron or synchronous check at skip</td>
+<td>Expired</td>
+<td>Expired — checked hourly and again at the moment of any skip</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>post_use_review</code></td>
-<td>Ex-post review open</td>
-<td>Named <a href="23_guardian_compliance.html">Guardian</a></td>
+<td>Post-Use Review</td>
+<td>The after-the-fact review is open</td>
+<td>The named <a href="23_guardian_compliance.html">Guardian</a></td>
 </tr>
 <tr>
-<td><code>closed</code></td>
-<td>Review closed (all residual actions done; the event's ERR must not be open)</td>
+<td>Closed</td>
+<td>The review closed (all residual actions done; the event's post-event review must not be open)</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>rejected</code></td>
-<td>HoP refusal with reason</td>
+<td>Rejected</td>
+<td>The Head of Procurement refused, with a reason</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<p>ERR: <code>open → closed</code> (Guardian; every "why it happened" filled; terminal, no reopen) <strong>[Current]</strong>.</p>
-<h3 id="211-budget-objects">2.11 Budget objects</h3>
+<p>Post-event review: Open → Closed (the Guardian closes it once every "why it happened" is filled; it is final and cannot reopen).</p>
+<h3 id="211-budget-records">2.11 Budget records</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Object</th>
-<th>States</th>
+<th>Record</th>
+<th>Statuses</th>
 <th>Notes</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Budget version</td>
-<td><code>draft, active, superseded, closed</code></td>
-<td>FP&amp;A activates/closes</td>
+<td>Draft, Active, Superseded, Closed</td>
+<td>FP&amp;A activates and closes</td>
 </tr>
 <tr>
 <td>Reservation</td>
-<td><code>draft, cleared, released, consumed</code></td>
-<td><code>cleared</code>+<code>consumed</code> hold budget; expiry configurable</td>
+<td>Draft, Cleared, Released, Consumed</td>
+<td>Cleared and Consumed hold budget; expiry is configurable</td>
 </tr>
 <tr>
 <td>Transfer</td>
-<td><code>draft, done, cancelled</code></td>
-<td><code>done</code> is frozen — reversal = opposite transfer</td>
+<td>Draft, Done, Cancelled</td>
+<td>Done is frozen — reversing means an opposite transfer</td>
 </tr>
 <tr>
 <td>External confirmation</td>
-<td><code>pending, approved, rejected</code></td>
-<td>External mode evidence chain</td>
+<td>Pending, Approved, Rejected</td>
+<td>The evidence chain in external budget mode</td>
 </tr>
 </tbody>
 </table></div>
-<h3 id="212-vendor-catalogue-objects">2.12 Vendor &amp; catalogue objects</h3>
+<h3 id="212-vendor-catalogue-records">2.12 Vendor &amp; catalogue records</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Object</th>
-<th>States</th>
+<th>Record</th>
+<th>Statuses</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>Vendor scorecard</td>
-<td><code>draft, submitted, approved</code> (approve = Performance Owner, no self-score SoD)</td>
+<td>Draft, Submitted, Approved (approval is the Performance Owner's; nobody approves their own scoring)</td>
 </tr>
 <tr>
 <td>Improvement plan</td>
-<td><code>draft, active, review, completed, failed</code> (outcomes only ever PROPOSE restriction)</td>
+<td>Draft, Active, Review, Completed, Failed (outcomes only ever PROPOSE restriction)</td>
 </tr>
 <tr>
-<td>Qualification status</td>
-<td><code>unqualified, in_progress, qualified, expired</code></td>
+<td>Qualification</td>
+<td>Unqualified, In Progress, Qualified, Expired</td>
 </tr>
 <tr>
 <td>Restriction</td>
-<td><code>none, restricted, suspended</code> (HoP decision only)</td>
+<td>None, Restricted, Suspended (a Head-of-Procurement decision only)</td>
 </tr>
 <tr>
 <td>Catalogue item</td>
-<td><code>draft, published</code> (+ archive)</td>
+<td>Draft, Published (plus archive)</td>
 </tr>
 <tr>
 <td>Catalogue request</td>
-<td><code>new, in_review, financial_mapping, approved</code> (+ <strong>Reject</strong> action)</td>
+<td>New, In Review, Financial Mapping, Approved (plus a <strong>Reject</strong> action)</td>
 </tr>
 <tr>
 <td>Vendor import batch</td>
-<td><code>uploaded, validated, imported</code> (atomic)</td>
+<td>Uploaded, Validated, Imported (all-or-nothing)</td>
 </tr>
 <tr>
 <td>Operational addendum</td>
-<td><code>draft, published, archived</code> (versioned, append-only)</td>
+<td>Draft, Published, Archived (versioned; history never erased)</td>
 </tr>
 <tr>
 <td>Formal (tender) addendum</td>
-<td><code>draft, issued</code> (+ mandatory vendor acknowledgement)</td>
+<td>Draft, Issued (plus mandatory vendor acknowledgement)</td>
 </tr>
 <tr>
 <td>Response template</td>
-<td><code>draft, published</code> (published = immutable; legacy as bid driver)</td>
+<td>Draft, Published (published means unchangeable)</td>
 </tr>
 </tbody>
 </table></div>
 <hr>
 <h2 id="3-route-reference-the-six-sourcing-routes">3. Route reference — the six sourcing routes</h2>
-<p>Route codes are canonical (<code>beast.sourcing.case</code>); there is <strong>no "catalogue" route</strong> — catalogue items are an input, never a route. Bands and floors live in the published <strong>SOURCING.ROUTES</strong> configuration <strong>[Configuration-dependent]</strong> — quote the policy bands as the governed intent and inspect the live config before certifying a boundary.</p>
+<p>There is <strong>no "catalogue" route</strong> — catalogue items are an input, never a route. The value bands and floors live in the published sourcing-route settings — quote the policy bands as the governed intent and check the live settings before certifying a boundary.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>Route code</th>
+<th>Route</th>
 <th>When it applies (precedence order: framework → urgency → value band → condition rules)</th>
-<th>Evaluation-policy floor</th>
+<th>Evaluation floor</th>
 <th>Key gates</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>framework_calloff</code></td>
+<td>Framework call-off</td>
 <td>Active framework/MSA coverage validly covers the line — always wins first</td>
-<td><code>none</code></td>
-<td>Coverage validity + ceiling headroom; call-off confirm authority; never suppresses a required event addendum</td>
+<td>None</td>
+<td>Coverage validity + ceiling headroom; the call-off confirm authority; it never suppresses a required event addendum</td>
 </tr>
 <tr>
-<td><code>direct_low</code></td>
-<td>Low value (policy band: below the configured low-value threshold)</td>
-<td><code>none</code></td>
-<td>Anti-splitting watch (30-day window, band-jump audit; warn-only unless configured to block <strong>[Configuration-dependent]</strong>)</td>
+<td>Direct (low value)</td>
+<td>Low value — below the configured low-value threshold</td>
+<td>None</td>
+<td>The anti-splitting watch (a 30-day window with band-jump auditing; it warns unless your site configures it to block)</td>
 </tr>
 <tr>
-<td><code>direct_urgent</code></td>
-<td>Days-to-need below the configured lead time AND ≥1 qualified vendor</td>
-<td><code>none</code></td>
-<td>Justification; qualified vendor exists</td>
+<td>Direct (urgent)</td>
+<td>Days-to-need below the configured lead time AND at least one qualified vendor</td>
+<td>None</td>
+<td>A justification; a qualified vendor exists</td>
 </tr>
 <tr>
-<td><code>rfq</code></td>
-<td>Mid value band; simpler competitive quotes</td>
-<td><code>passfail</code></td>
-<td>≥3 qualified invitees (below floor = formalized exception + notification); release gates</td>
+<td>RFQ</td>
+<td>The middle value band; simpler competitive quotes</td>
+<td>Pass-fail</td>
+<td>At least 3 qualified invitees (fewer is a formalized, notified exception); the release gates</td>
 </tr>
 <tr>
-<td><code>rfp</code></td>
-<td>Higher value band; structured proposals</td>
-<td><code>full</code></td>
-<td>Sealed envelopes; both technical AND commercial criteria mandatory; committee per playbook</td>
+<td>RFP</td>
+<td>The higher value band; structured proposals</td>
+<td>Full</td>
+<td>Sealed envelopes; both technical AND commercial criteria mandatory; a committee per the playbook</td>
 </tr>
 <tr>
-<td><code>tender</code></td>
-<td>Top band / by deviation per policy (&gt;1M RFP with tender only by deviation) <strong>[Configuration-dependent]</strong></td>
-<td><code>full</code></td>
-<td>Full ceremony chain: release hash, sealed bids, 70 floor, dual-control opening, award chain</td>
+<td>Formal tender</td>
+<td>The top band — or by deviation per policy (above the RFP band, a tender is a documented deviation)</td>
+<td>Full</td>
+<td>The full ceremony chain: release fingerprint, sealed bids, the 70-point floor, dual-control opening, the award chain</td>
 </tr>
 </tbody>
 </table></div>
-<p>Cross-route floors: <strong>minimum qualified vendors = 3</strong> (competition floor; fewer is a formalized exception); <strong>technical pass floor = 70/100</strong> (raisable per template, never lowerable); <strong>combined weighting = Technical 60% / Commercial 40%</strong> (governed default; frozen per tender at release). Route deviation (selected ≠ recommended) requires a documented reason and the configured deviation approver (default <a href="06_head_of_procurement.html">Head of Procurement</a>) <strong>[Configuration-dependent]</strong>.</p>
+<p>Cross-route floors: <strong>minimum qualified vendors = 3</strong> (the competition floor; fewer is a formalized exception); <strong>technical pass mark = 70/100</strong> (it can be raised per template, never lowered); <strong>combined weighting = Technical 60% / Commercial 40%</strong> (the governed default; frozen per tender at release). A route deviation (choosing a route other than the recommended one) requires a documented reason and the configured deviation approver — default the <a href="06_head_of_procurement.html">Head of Procurement</a>.</p>
 <hr>
-<h2 id="4-error-verdict-reference">4. Error &amp; verdict reference</h2>
-<p>Every hard block names a seeded error code with reason, required action and owner ("BEAST PROC Error <code> — <Title> / Reason / Required Action / Owner") <strong>[Current]</strong>.</p>
-<h3 id="41-error-codes-seeded-beasterrorcode">4.1 Error codes (seeded <code>beast.error.code</code>)</h3>
+<h2 id="4-error-message-reference">4. Error &amp; message reference</h2>
+<p>Every hard block shows a message naming an error code, with the reason, the required action and the owner ("BEAST PROC Error <code> — <Title> / Reason / Required Action / Owner").</p>
+<h3 id="41-error-codes-you-may-see-on-screen">4.1 Error codes you may see on screen</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -757,73 +757,73 @@
 </thead>
 <tbody>
 <tr>
-<td><code>FD-001</code></td>
-<td>"Mandatory financial dimension missing" at submit/readiness/award/PO/transfer</td>
-<td>A required dimension is empty, out of domain, or the FD configuration is inconsistent (also reused for coverage/config conflicts)</td>
-<td><a href="01_requester.html">Requester</a> (data) / FP&amp;A-admin (config)</td>
+<td>FD-001</td>
+<td>"Mandatory financial dimension missing" at submit, readiness, award, PO or transfer</td>
+<td>A required dimension is empty or out of bounds, or the dimension setup is inconsistent (also used for coverage and setup conflicts)</td>
+<td><a href="01_requester.html">Requester</a> (data) / the finance administrator (setup)</td>
 </tr>
 <tr>
-<td><code>BUD-001</code></td>
-<td>Budget block at clearance, validation, reconciliation or PO</td>
-<td>The single budget error code — the call-site reason explains which check failed</td>
+<td>BUD-001</td>
+<td>A budget block at clearance, validation, reconciliation or PO</td>
+<td>The single budget error code — the message's reason explains which check failed</td>
 <td><a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a></td>
 </tr>
 <tr>
-<td><code>APR-001</code></td>
-<td>"No active matrix row", unresolvable department head, state write refused, delegation without reason</td>
-<td>Approval/authority/workflow-engine guard</td>
-<td>Admin / <a href="06_head_of_procurement.html">Head of Procurement</a> (configuration)</td>
+<td>APR-001</td>
+<td>"No active matrix row", an unresolvable department head, a refused stage change, or a delegation without a reason</td>
+<td>The approval and authority guard</td>
+<td>The administrator / <a href="06_head_of_procurement.html">Head of Procurement</a> (configuration)</td>
 </tr>
 <tr>
-<td><code>TND-001</code></td>
-<td>Release blocked; sealed-row write refused; template/deadline/weights invalid</td>
-<td>Tender lifecycle guard</td>
+<td>TND-001</td>
+<td>Release blocked; a sealed row refused an edit; an invalid template, deadline or weights</td>
+<td>The tender lifecycle guard</td>
 <td><a href="07_tender_administrator.html">Tender Administrator</a></td>
 </tr>
 <tr>
-<td><code>QUO-001</code></td>
-<td>Vendor cannot be invited / awarded</td>
-<td>Vendor qualification gate</td>
+<td>QUO-001</td>
+<td>A vendor cannot be invited or awarded</td>
+<td>The vendor qualification gate</td>
 <td><a href="04_procurement_buyer.html">Buyer</a> / vendor onboarding</td>
 </tr>
 <tr>
-<td><code>THR-001</code></td>
-<td>Quorum, score bounds, non-lowest without justification, missing mandatory reason</td>
-<td>Threshold/justification guard</td>
-<td>Acting role</td>
+<td>THR-001</td>
+<td>Quorum, score bounds, a non-lowest choice without justification, a missing mandatory reason</td>
+<td>The threshold and justification guard</td>
+<td>The acting role</td>
 </tr>
 <tr>
-<td><code>ATT-001</code></td>
-<td>Submission payload invalid; attestation/evidence missing; ERR reasons unfilled</td>
-<td>Attachment/attestation guard</td>
-<td>Acting role</td>
+<td>ATT-001</td>
+<td>An invalid submission; missing attestation or evidence; unfilled review reasons</td>
+<td>The attachment and attestation guard</td>
+<td>The acting role</td>
 </tr>
 <tr>
-<td><code>CTR-001</code></td>
-<td>PO confirm refused; signature blocked by open review items</td>
-<td>Contract gate</td>
+<td>CTR-001</td>
+<td>PO confirmation refused; signature blocked by open review items</td>
+<td>The contract gate</td>
 <td><a href="17_legal_contract_manager.html">Legal / Contract Manager</a></td>
 </tr>
 <tr>
-<td><code>COST-001</code></td>
-<td>Mandatory dimension enforcement at line snapshot</td>
-<td>Cost-string/dimension enforcement</td>
+<td>COST-001</td>
+<td>Mandatory dimension enforcement when a line is snapshotted</td>
+<td>Cost-string and dimension enforcement</td>
 <td><a href="01_requester.html">Requester</a></td>
 </tr>
 <tr>
-<td><code>AA-001</code> / <code>DEPT-001</code> / <code>BP-SEC-001</code></td>
-<td>Analytic, department-context, security guards</td>
-<td>Context/security validation</td>
-<td>Acting role / admin</td>
+<td>AA-001 / DEPT-001 / BP-SEC-001</td>
+<td>Analytic, department-context and security guards</td>
+<td>Context and security validation</td>
+<td>The acting role / the administrator</td>
 </tr>
 </tbody>
 </table></div>
 <h3 id="42-budget-verdicts">4.2 Budget verdicts</h3>
 <ul>
-<li><strong>Validation engine</strong> (persisted on the PR as budget validation status/summary): <code>pass / info / warning / rebudget / fail</code> with reason labels <code>BVE-&lt;CHECK&gt;</code> over 9 checks (context completeness, mapping legality, budget line, availability, period, funding source, CAPEX/OPEX, duplicate reservation, reservation status). <strong>Only <code>rebudget</code> and <code>fail</code> block</strong> <strong>[Current]</strong>. Severities/tolerances are seeded policy <strong>[Configuration-dependent]</strong>.</li>
-<li><strong>Clearance workspace row verdicts</strong> (exact strings): <code>already reserved</code> · <code>no GL — signature incomplete…</code> · <code>no active budget version</code> · <code>no exact budget line — correct dimensions or same-GL transfer</code> · <code>covers</code> · <code>SHORT &lt;amount&gt; — transfer into this line</code>. Five remedy actions per row: <strong>Reserve</strong> / <strong>Correct GL</strong> / <strong>Correct Dims</strong> / <strong>Create Line</strong> / <strong>Transfer</strong> <strong>[Current]</strong>.</li>
+<li><strong>The validation engine</strong> (its result is stored on the request as the budget validation status and summary): pass / info / warning / rebudget / fail, across nine checks (context completeness, mapping legality, budget line, availability, period, funding source, capital versus operating spend, duplicate reservation, reservation status). <strong>Only rebudget and fail block.</strong> The severities and tolerances are shipped policy your site can tune.</li>
+<li><strong>Clearance workspace row verdicts</strong> (the exact wording you see): "already reserved" · "no GL — signature incomplete…" · "no active budget version" · "no exact budget line — correct dimensions or same-GL transfer" · "covers" · "SHORT <amount> — transfer into this line". Five remedy actions per row: <strong>Reserve</strong> / <strong>Correct GL</strong> / <strong>Correct Dims</strong> / <strong>Create Line</strong> / <strong>Transfer</strong>.</li>
 </ul>
-<h3 id="43-sod-escalation-surfaces">4.3 SoD &amp; escalation surfaces</h3>
+<h3 id="43-no-conflict-blocks-escalation-surfaces">4.3 No-conflict blocks &amp; escalation surfaces</h3>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -835,32 +835,32 @@
 </thead>
 <tbody>
 <tr>
-<td><code>SEC-SOD-HIT</code> (audit)</td>
-<td>Action refused with an SoD message</td>
-<td>The SoD engine matched a rule (e.g. SOD-01 requester approving own PR, SOD-02 preparer opening bids, SOD-08 requester clearing own budget) — high severity flags the Guardian</td>
-<td><a href="23_guardian_compliance.html">Guardian</a> reviews; do NOT retry under another login</td>
+<td>No-conflict block</td>
+<td>The action is refused with a message explaining the conflict</td>
+<td>The system matched a no-conflict rule (for example: a requester approving their own request, the tender preparer opening bids, a requester clearing their own budget). The attempt is recorded; serious ones alert the Guardian</td>
+<td>The <a href="23_guardian_compliance.html">Guardian</a> reviews; do NOT retry under another login</td>
 </tr>
 <tr>
-<td>Deadlock escalation (<code>APR-DEADLOCK-ESCALATED</code>, guardian-flagged)</td>
-<td>"Approval escalated" — the SoD exclusion emptied the approver set</td>
-<td>The decision moves to the configured escalation pools (default admin + <a href="06_head_of_procurement.html">Head of Procurement</a>); the requester stays excluded</td>
-<td>Escalation pool</td>
+<td>Deadlock escalation</td>
+<td>"Approval escalated" — excluding the requester emptied the approver set</td>
+<td>The decision moves to the configured escalation pools (default: the administrator plus the <a href="06_head_of_procurement.html">Head of Procurement</a>); the requester stays excluded. The escalation alerts the Guardian</td>
+<td>The escalation pool</td>
 </tr>
 <tr>
-<td>Guardian alert (<code>sent → acknowledged → escalated</code>)</td>
-<td>Guardian to-do; hourly escalation to admins if unacknowledged</td>
-<td>A fast-track, override, or flagged exception needs oversight acknowledgement</td>
-<td>Named <a href="23_guardian_compliance.html">Guardian</a></td>
+<td>Guardian alert (sent → acknowledged → escalated)</td>
+<td>A Guardian to-do; it escalates hourly to administrators if unacknowledged</td>
+<td>A fast-track, override or flagged exception needs oversight acknowledgement</td>
+<td>The named <a href="23_guardian_compliance.html">Guardian</a></td>
 </tr>
 <tr>
-<td><code>SUB-SEAL-MISMATCH</code> / <code>EVA-QUAL-DIVERGENCE</code></td>
-<td>Commercial opening aborts</td>
-<td>Seal hash failed re-verification / opening set diverged from the confirmed qualified set</td>
-<td><a href="08_bid_opener.html">Bid Opener</a> stops; <a href="23_guardian_compliance.html">Guardian</a> reviews</td>
+<td>Seal mismatch / qualified-set divergence</td>
+<td>The commercial opening aborts</td>
+<td>A seal fingerprint failed re-verification, or the set being opened diverged from the confirmed qualified set</td>
+<td>The <a href="08_bid_opener.html">Bid Opener</a> stops; the <a href="23_guardian_compliance.html">Guardian</a> reviews</td>
 </tr>
 </tbody>
 </table></div>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> none of these are bypassable by editing records, approving by email, or using admin access as a workaround. The correct recovery is always the governed path named in the error (correct the data, obtain the configured approval, or escalate to the owning ROLE).</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> none of these can be bypassed by editing records, approving by email, or using administrator access as a workaround. The correct recovery is always the governed path the message names: correct the data, obtain the configured approval, or escalate to the owning ROLE.</p>
 </blockquote>
 <hr>
 <h2 id="5-abbreviations">5. Abbreviations</h2>
@@ -878,7 +878,7 @@
 </tr>
 <tr>
 <td>AVL</td>
-<td>Approved Vendor List (qualification gate)</td>
+<td>Approved Vendor List (the qualification gate)</td>
 </tr>
 <tr>
 <td>BAFO</td>
@@ -898,15 +898,15 @@
 </tr>
 <tr>
 <td>DoA</td>
-<td>Delegation of Authority</td>
+<td>Delegation of Authority — approval authority: who is allowed to approve at this value</td>
 </tr>
 <tr>
 <td>EPA</td>
-<td>Emergency Procurement Authority (fast-track record)</td>
+<td>Emergency Procurement Authority (the fast-track record)</td>
 </tr>
 <tr>
 <td>ERR</td>
-<td>Emergency Recovery Review</td>
+<td>Emergency Recovery Review (the post-event review)</td>
 </tr>
 <tr>
 <td>FD</td>
@@ -914,11 +914,11 @@
 </tr>
 <tr>
 <td>FP&amp;A</td>
-<td>Financial Planning &amp; Analysis (Budget Approver)</td>
+<td>Financial Planning &amp; Analysis (the Budget Approver)</td>
 </tr>
 <tr>
 <td>FX</td>
-<td>Foreign exchange (rates frozen and audited at reservation/ranking)</td>
+<td>Foreign exchange (rates are frozen and audited at reservation and ranking)</td>
 </tr>
 <tr>
 <td>GL</td>
@@ -926,7 +926,7 @@
 </tr>
 <tr>
 <td>GRN</td>
-<td>Goods Receipt Note</td>
+<td>Goods Receipt Note — the goods receipt</td>
 </tr>
 <tr>
 <td>HoP</td>
@@ -938,15 +938,11 @@
 </tr>
 <tr>
 <td>MSA</td>
-<td>Master Service Agreement (framework)</td>
+<td>Master Service Agreement (a framework agreement)</td>
 </tr>
 <tr>
 <td>NCR</td>
-<td>Non-Conformance Report</td>
-</tr>
-<tr>
-<td>NTF-1xx</td>
-<td>Seeded notification rule codes</td>
+<td>Non-Conformance Report — a non-conformance</td>
 </tr>
 <tr>
 <td>PO</td>
@@ -954,7 +950,7 @@
 </tr>
 <tr>
 <td>PR</td>
-<td>Procurement/Purchase Request</td>
+<td>Procurement/Purchase Request — the request</td>
 </tr>
 <tr>
 <td>RFQ / RFP</td>
@@ -962,7 +958,7 @@
 </tr>
 <tr>
 <td>SAR</td>
-<td>Saudi Riyal (all policy thresholds ex-VAT)</td>
+<td>Saudi Riyal (all policy thresholds exclude VAT)</td>
 </tr>
 <tr>
 <td>SCC</td>
@@ -970,11 +966,11 @@
 </tr>
 <tr>
 <td>SLA</td>
-<td>Service Level Agreement (stage timers, Sun–Thu calendar)</td>
+<td>Service Level Agreement (the stage timers; Sunday–Thursday calendar)</td>
 </tr>
 <tr>
 <td>SoD</td>
-<td>Segregation of Duties</td>
+<td>Segregation of Duties — the formal name for the no-conflict rules</td>
 </tr>
 <tr>
 <td>T-code (Zxxx)</td>

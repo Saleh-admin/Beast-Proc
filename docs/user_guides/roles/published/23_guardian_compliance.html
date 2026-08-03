@@ -21,61 +21,63 @@
   <main class="bp-card">
 <h2 id="a-guide-identity">A. Guide identity</h2>
 <ul>
-<li><strong>Role name:</strong> Guardian (Compliance Oversight). System display name: <strong>BEAST PROC Guardian</strong>.</li>
-<li><strong>System group:</strong> <code>beast_proc_core.group_role_guardian</code> (implies <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong></li>
-<li><strong>Operational layer on top of the group:</strong> holding the group is necessary but not sufficient — operational guardianship is assigned per <strong>Guardian Rule</strong> (<code>beast.guardian.rule</code>), each naming <strong>1 to 3 independent users who must already hold the Guardian group</strong> (the system refuses the rule otherwise). All named guardians of a rule are alerted simultaneously and tracked individually. <strong>[Current]</strong></li>
+<li><strong>Role name:</strong> Guardian (Compliance Oversight). The system displays it as <strong>BEAST PROC Guardian</strong>.</li>
+<li><strong>Your access role:</strong> your access role in the system is called <strong>Guardian</strong>. An administrator assigns it.</li>
+<li><strong>Operational layer on top of the role:</strong> holding the role is necessary but not enough. Operational guardianship is assigned per <strong>Guardian Rule</strong>. Each rule names <strong>1 to 3 independent users, who must already hold the Guardian role</strong> — the system refuses the rule otherwise. All named guardians of a rule are alerted at the same time, and each is tracked individually.</li>
 <li><strong>Audience:</strong> the named compliance overseers of exceptional procurement activity — fast tracks, overrides, deviations, security flags.</li>
-<li><strong>Purpose of this guide:</strong> what fires a guardian alert, how to acknowledge and review, how to close Emergency Recovery Reviews and fast-track post-use reviews, and what a Guardian must never do (silently alter a transaction).</li>
+<li><strong>Purpose of this guide:</strong> what raises a guardian alert, how to acknowledge and review, how to close Emergency Recovery Reviews and fast-track post-use reviews, and what a Guardian must never do (silently alter a transaction).</li>
 <li><strong>Current-state as-of 2026-08-02.</strong> Examples are fictional.</li>
 <li><strong>Related roles/aliases:</strong> the <a href="24_auditor.html">Auditor</a> reads everything after the fact; the Guardian is alerted <strong>while it happens</strong> and owes an acknowledgement and a review. The <a href="06_head_of_procurement.html">Head of Procurement</a> approves fast tracks; the Guardian supervises them. "Compliance oversight" and "Guardian" are the same role in this pack.</li>
 </ul>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement platform. It runs every purchase as <strong>one controlled record from need to closure</strong>: a Business Unit (BU) employee raises a Purchase Request (PR); the request is approved on business merit, funded against an exact budget line, sourced by the configured route, competed where policy demands competition, evaluated under sealed-envelope discipline, awarded, contracted where value or duration requires it, turned into a Purchase Order (PO), delivered, receipted and closed. Every decision is taken in-system, attributed to a named person, and written to an append-only audit trail — which is why acting in-system, never by e-mail, is non-negotiable.</p>
-<p>The typical corporate PR journey is:</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> as correction/exit loops. Non-competitive routes (direct purchases, framework call-offs) pass through the tender/evaluation stages without stopping; event-context PRs may run a differently configured workflow <strong>[Configuration-dependent]</strong>.</p>
-<p>Everything that governs the journey is configuration, not code habit: a workflow engine is the sole mover of states; the Approval Matrix decides who approves at each value band (Delegation of Authority is resolved at approval time, not as a stage); a Segregation of Duties (SoD) engine blocks conflicted actions; tasks with SLAs on a Sunday–Thursday calendar route the work; documents and in-app notifications ride with every record.</p>
-<p>Key vocabulary: the <strong>PR</strong> is the requester's hub; a <strong>sourcing case</strong> is the buyer's execution record; a <strong>tender/RFQ/RFP</strong> is the competition; <strong>award, contract, PO, receipt, closeout</strong> complete the chain. Each request is <strong>corporate</strong> or <strong>event</strong> context — exactly one.</p>
-<p>For you specifically: BEAST PROC deliberately allows governed exceptions — emergency fast tracks that skip stages, documented overrides, route deviations, cross-GL budget transfers — because a festival business sometimes cannot wait. The compensating control is <strong>you</strong>. Every one of those exceptions raises a guardian-flagged audit event, and the sharpest of them (fast-track activation) fans out a personal, SLA-tracked alert to every named guardian. You can acknowledge, comment, flag concern and review; you can close the mandatory after-the-fact reviews; you can never silently change the transaction itself. Oversight without interference is the design. <strong>[Current]</strong></p>
+<p>BEAST PROC is MDLBEAST's procurement platform. It runs every purchase as <strong>one controlled record from need to closure</strong>. A Business Unit (BU) employee raises a Purchase Request (PR — a request to buy). The request is approved on business merit and funded against an exact budget line. It is sourced by the configured route, competed where policy demands competition, evaluated under sealed-envelope discipline, awarded, contracted where value or duration requires it, turned into a Purchase Order (PO), delivered, receipted and closed. Every decision is taken in the system, attributed to a named person, and written to an audit trail that can only grow — which is why acting in-system, never by e-mail, is non-negotiable.</p>
+<p>The typical corporate request journey is:</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the Guardian acts across the BEAST PROC journey" src="assets/figures/lifecycle_23.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>Returned, Rejected and Cancelled are the correction and exit loops. Non-competitive routes (direct purchases, framework call-offs) pass through the tender and evaluation stages without stopping. Event-context requests may follow a differently configured journey — your site's settings decide this.</p>
+<p>Everything that governs the journey is configuration, not code habit. Only the workflow engine moves records between stages. The approval matrix decides who approves at each value band; approval authority is resolved at approval time, not as a stage of its own. No-conflict rules — the system never lets one person hold both sides of a sensitive step — block conflicted actions. Tasks with deadlines on a Sunday–Thursday calendar route the work; documents and in-app notifications travel with every record.</p>
+<p>Key vocabulary: the <strong>PR</strong> is the requester's hub; a <strong>sourcing case</strong> is the buyer's execution record; a <strong>tender</strong> (or RFQ/RFP) is the competition; <strong>award, contract, PO, receipt and closeout</strong> complete the chain. Each request is <strong>corporate</strong> or <strong>event</strong> context — exactly one.</p>
+<p>For you specifically: BEAST PROC deliberately allows governed exceptions — emergency fast tracks that skip stages, documented overrides, route deviations, cross-GL budget transfers — because a festival business sometimes cannot wait. The compensating control is <strong>you</strong>. Every one of those exceptions is flagged for guardian review, and the sharpest of them (a fast-track activation) sends a personal, deadline-tracked alert to every named guardian. You can acknowledge, comment, flag concern and review; you can close the mandatory after-the-fact reviews. You can never silently change the transaction itself. Oversight without interference is the design.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <ul>
 <li><strong>Mission:</strong> ensure every exceptional act — fast track, override, deviation, security flag — is seen, acknowledged, questioned where needed, and closed with a recorded review, so speed never quietly becomes impunity.</li>
 <li><strong>Authority / decision rights:</strong></li>
-<li>Acknowledge (or escalate by inaction) guardian alerts — only the alerted guardian may acknowledge their own alert. <strong>[Current]</strong></li>
-<li>Close a fast track's <strong>post-use review</strong> — restricted to a <strong>named guardian of that fast track's rule</strong>; a mandatory outcome is required, all residual actions must be done, and the review cannot close while the event's Emergency Recovery Review (ERR) is still open. <strong>[Current]</strong></li>
-<li>Close an <strong>Emergency Recovery Review</strong> (<code>beast.err</code>): mandatory outcome, and every emergency reason line must carry its ex-post "why it happened" explanation (error ATT-001 otherwise). Terminal — no reopen. <strong>[Current]</strong></li>
-<li>Review and annotate the Exception Register and Breach Register (<strong>"Mark Reviewed"</strong>, <strong>"Close"</strong> buttons). <strong>[Current]</strong></li>
-<li><strong>Required inputs:</strong> the fast track's justification, evidence document and declared residual actions; the flagged audit events; register entries; the ERR reason lines.</li>
-<li><strong>Outputs / evidence:</strong> acknowledgements (<code>GDN-ACK</code> audits), comments/flagged concerns on alerts, closed post-use reviews, closed ERRs (<code>ERR-CLOSE</code> audit), reviewed register entries. Your review consultations are themselves SoD-checked: the guardian review path runs the SoD engine's <code>GDN-REVIEW</code> check — seed rule <strong>SOD-06</strong> warns when a Fast-Track user is also the sole Guardian. <strong>[Current]</strong></li>
-<li><strong>Visibility:</strong> broad read-oversight. The navigation gating gives the Guardian group visibility of most operational trees — Sourcing, Tendering, Evaluation, Award, Budget, Vendors, Contracts, Purchase Orders, Delivery &amp; Closure, Documents, Reporting Center — plus the oversight home: <strong>"Fast Track &amp; Oversight"</strong> with <strong>"Guardian Center"</strong>, <strong>"Guardian Rules"</strong>, <strong>"Emergency Recovery Reviews"</strong>, <strong>"Exception Register"</strong>, <strong>"Breach Register"</strong>. <strong>[Current]</strong></li>
-<li><strong>Restricted info:</strong> menu visibility is not authorisation — record rules still apply (for example, sealed commercial envelopes obey envelope rules regardless of your menus).</li>
-<li><strong>Never-do actions:</strong> never alter the supervised transaction (your access-control profile is deliberately <strong>write-only on the oversight registers — you can annotate and review existing rows but never create them</strong>, and you never author fast tracks); never acknowledge on behalf of another guardian; never suppress or "tidy" a flag; never approve procurement decisions — that is other roles' authority.</li>
-<li><strong>SoD boundaries:</strong> SOD-06 (fast-track user as sole guardian) is a seeded <em>warning</em>; independence of guardians from the emergency actors is the intent. Guardians of a rule must be independent users (1–3 per rule).</li>
-<li><strong>Upstream handoffs:</strong> the system itself is your main upstream — alerts fire automatically on fast-track activation; guardian-flagged audits accumulate from overrides, deviations and security hits. The Head of Procurement hands you approved fast tracks to supervise.</li>
-<li><strong>Downstream handoffs:</strong> unacknowledged alerts escalate to BEAST administrators (hourly cron past the SLA) <strong>[Current]</strong>; concerns you flag go to the Head of Procurement or the System Administrator by subject; everything you close becomes the <a href="24_auditor.html">Auditor</a>'s permanent record.</li>
-<li><strong>Delegation/backup:</strong> built into the model — a rule names up to 3 guardians and its <code>ack_mode</code> decides whose acknowledgement satisfies the obligation: <strong>any one guardian</strong>, the <strong>designated lead</strong>, or <strong>all guardians</strong>. There is no ad-hoc delegation; changing the named users is an administrator act on the Guardian Rule. <strong>[Current]</strong></li>
+<li>Acknowledge (or, by inaction, escalate) guardian alerts — only the alerted guardian may acknowledge their own alert.</li>
+<li>Close a fast track's <strong>post-use review</strong>. Only a <strong>named guardian of that fast track's rule</strong> may do it. A mandatory outcome is required, all catch-up actions must be done, and the review cannot close while the event's Emergency Recovery Review is still open.</li>
+<li>Close an <strong>Emergency Recovery Review</strong>: a mandatory outcome, and every emergency reason line must carry its after-the-fact "why it happened" explanation — the system refuses otherwise (the message mentions ATT-001). Closing is final — there is no reopen.</li>
+<li>Review and annotate the Exception Register and Breach Register (<strong>"Mark Reviewed"</strong>, <strong>"Close"</strong> buttons).</li>
+<li><strong>Required inputs:</strong> the fast track's justification, evidence document and declared catch-up actions; the flagged audit entries; register entries; the recovery review's reason lines.</li>
+<li><strong>Outputs / evidence:</strong> recorded acknowledgements, comments and flagged concerns on alerts, closed post-use reviews, closed recovery reviews, reviewed register entries. Your reviews are themselves checked by the no-conflict engine: a built-in rule warns when a fast-track user is also the sole guardian reviewing it.</li>
+<li><strong>Visibility:</strong> broad read-oversight. The Guardian role can see most operational areas — Sourcing, Tendering, Evaluation, Award, Budget, Vendors, Contracts, Purchase Orders, Delivery &amp; Closure, Documents, Reporting Center — plus the oversight home: <strong>"Fast Track &amp; Oversight"</strong> with <strong>"Guardian Center"</strong>, <strong>"Guardian Rules"</strong>, <strong>"Emergency Recovery Reviews"</strong>, <strong>"Exception Register"</strong> and <strong>"Breach Register"</strong>.</li>
+<li><strong>Restricted info:</strong> seeing a menu is not authorisation — data-level rules still apply. For example, sealed commercial envelopes stay sealed to you regardless of your menus.</li>
+<li><strong>Never-do actions:</strong> never alter the supervised transaction — your access on the oversight registers deliberately lets you annotate and review existing rows but never create them, and you never author fast tracks; never acknowledge on behalf of another guardian; never suppress or "tidy" a flag; never approve procurement decisions — that is other roles' authority.</li>
+<li><strong>No-conflict boundaries:</strong> the built-in "fast-track user as sole guardian" check is a <em>warning</em>, not a block; the intent is that guardians are independent of the emergency actors. Each rule names 1–3 independent users.</li>
+<li><strong>Upstream handoffs:</strong> the system itself is your main upstream — alerts fire automatically when a fast track activates, and flagged entries accumulate from overrides, deviations and security events. The Head of Procurement hands you approved fast tracks to supervise.</li>
+<li><strong>Downstream handoffs:</strong> unacknowledged alerts escalate to administrators automatically (checked every hour once past the deadline); concerns you flag go to the Head of Procurement or the System Administrator by subject; everything you close becomes the <a href="24_auditor.html">Auditor</a>'s permanent record.</li>
+<li><strong>Delegation/backup:</strong> built in — a rule names up to 3 guardians, and its acknowledgement mode decides whose acknowledgement satisfies the obligation: <strong>any one guardian</strong>, the <strong>designated lead</strong>, or <strong>all guardians</strong>. There is no ad-hoc delegation; changing the named users is an administrator act on the Guardian Rule.</li>
 </ul>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> the guardian layer is fail-loud by design. If you do nothing, the alert escalates to administrators with a <code>GDN-ESCALATE</code> audit — silence is recorded, never assumed.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> the guardian layer is fail-loud by design. If you do nothing, the alert escalates to administrators and the escalation is recorded — silence is recorded, never assumed.</p>
 </blockquote>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
 <ol>
-<li><strong>"Fast Track &amp; Oversight"</strong> (root menu) — your home. Children: <strong>"Emergency Fast Track"</strong> (the EPA records), <strong>"Guardian Center"</strong>, <strong>"Guardian Rules"</strong> (both guardian/admin-gated), <strong>"Emergency Recovery Reviews"</strong>, <strong>"Exception Register"</strong>, <strong>"Breach Register"</strong>. <strong>[Current]</strong></li>
-<li><strong>Alerts as activities and tasks</strong> — a fast-track activation creates, for each named guardian: a warning activity, a personal acknowledgement record and an SLA-tracked task ("GUARDIAN: acknowledge Fast Track …") that escalates to administrators. Your tasks surface in <strong>"My Role Workspace"</strong> with <strong>Claim</strong>/<strong>Complete</strong>; alerts carry an <strong>"Acknowledge"</strong> button. <strong>[Current]</strong></li>
-<li><strong>"My Notifications"</strong> — in-app notification rules route guardian-relevant events to the Guardian role, e.g. NTF-108 "Guardian alert raised — notify Guardians" and NTF-132 "EXCEPTION — non-lowest award recommended". <strong>[Current]</strong></li>
-<li><strong>Audit Center</strong> — is auditor/admin-gated; your day-to-day evidence view is the flagged events on each record (the Audit stat button on transaction forms) and the registers. <strong>[Current]</strong></li>
-<li><strong>Filters:</strong> in the registers, filter by state (<code>sent</code> / <code>acknowledged</code> / <code>escalated</code> for alerts) and by the fast-track reference. ERRs list under "Emergency Recovery Reviews" with <code>open</code>/<code>closed</code> states.</li>
+<li><strong>"Fast Track &amp; Oversight"</strong> (root menu) — your home. Children: <strong>"Emergency Fast Track"</strong> (the emergency authorisation records), <strong>"Guardian Center"</strong>, <strong>"Guardian Rules"</strong> (both guardian/admin-only), <strong>"Emergency Recovery Reviews"</strong>, <strong>"Exception Register"</strong>, <strong>"Breach Register"</strong>.</li>
+<li><strong>Alerts as activities and tasks</strong> — a fast-track activation creates, for each named guardian: a warning activity, a personal acknowledgement record, and a deadline-tracked task that escalates to administrators. Your tasks surface in <strong>"My Role Workspace"</strong> with <strong>Claim</strong>/<strong>Complete</strong>; alerts carry an <strong>"Acknowledge"</strong> button.</li>
+<li><strong>"My Notifications"</strong> — the notification rules route guardian-relevant events to you, for example "Guardian alert raised" and the exception notice when a non-lowest bidder is recommended for award.</li>
+<li><strong>Audit Center</strong> — this register is for auditors and administrators; your day-to-day evidence view is the flagged entries on each record (the Audit button on transaction forms) and the registers.</li>
+<li><strong>Filters:</strong> in the registers, filter alerts by state (Sent / Acknowledged / Escalated) and by the fast-track reference. Recovery reviews list under "Emergency Recovery Reviews" as Open or Closed.</li>
 </ol>
-<p>Default acknowledgement SLA is 4 working hours (Sunday–Thursday calendar), overridable per Guardian Rule or by the global parameter. <strong>[Configuration-dependent]</strong></p>
-<h3 id="what-raises-a-guardian-flag-the-alert-catalogue-you-actually-see-current">What raises a guardian flag (the alert catalogue you actually see) <strong>[Current]</strong></h3>
+<p>The standard acknowledgement deadline is 4 working hours (Sunday–Thursday calendar). Your site can change it per Guardian Rule or globally — check with your administrator.</p>
+<h3 id="what-raises-a-guardian-flag-the-alert-catalogue-you-actually-see">What raises a guardian flag (the alert catalogue you actually see)</h3>
 <ul>
-<li><strong>Fast track:</strong> <code>FT-SKIP</code> per skipped stage, <code>FT-APPROVE-LATE</code> (HoP decision after the 24h deadline — proceeds but breach-registered), activation exception-register entries, <code>GDN-ALERT</code>/<code>GDN-ACK</code>/<code>GDN-ESCALATE</code>.</li>
-<li><strong>Overrides:</strong> every governed override writes a guardian-flagged <code>OVERRIDE</code> audit (see the <a href="22_exception_authority_overrider.html">Overrider guide</a>).</li>
-<li><strong>Sourcing:</strong> <code>SRC-ROUTE-DEVIATION</code> (deviated route confirmed), <code>SRC-ANTISPLIT</code> (suspected order-splitting pattern).</li>
-<li><strong>Tender/evaluation:</strong> <code>EVA-WEIGHTS-DEVIATION</code> (release weights differ from the configured 60/40 — note the shipped parameter seed is 70,30, so out of the box this fires on <strong>every</strong> release until an administrator corrects the parameter <strong>[Configuration-dependent]</strong>), minimum-invitation exceptions, <code>SEC-ENVELOPE-ATTEMPT</code> (attempted access to sealed commercial content), <code>SUB-SEAL-MISMATCH</code> (seal verification failure aborts the opening), <code>EVA-QUAL-DIVERGENCE</code> (opening set diverges from the confirmed qualified set), <code>COSTSHEET-OVERRIDE</code>, <code>SEC-COSTSHEET-TAMPER</code>.</li>
-<li><strong>Budget:</strong> <code>BUD-TRANSFER-XGL</code> (cross-GL transfer executed under elevated authority).</li>
-<li><strong>PO:</strong> <code>PO-AMEND-BEYOND-TOLERANCE</code> (amendment beyond tolerance — flagged, never blocked).</li>
-<li><strong>Approvals/SoD:</strong> <code>SEC-SOD-HIT</code> (a blocked SoD violation attempt; guardian-flagged when severity is high), <code>APR-DEADLOCK-ESCALATED</code> (approver set emptied by SoD exclusion).</li>
-<li><strong>Award:</strong> NTF-132 notification when a non-lowest award is recommended.</li>
+<li><strong>Fast track:</strong> an entry for every skipped stage; a breach entry when the Head of Procurement decides after the 24-hour deadline (the fast track proceeds, but the lateness is registered); activation entries in the Exception Register; the alert, acknowledgement and escalation records themselves.</li>
+<li><strong>Overrides:</strong> every governed override raises a guardian flag (see the <a href="22_exception_authority_overrider.html">Overrider guide</a>).</li>
+<li><strong>Sourcing:</strong> a confirmed route deviation; a suspected order-splitting pattern.</li>
+<li><strong>Tender/evaluation:</strong> release weights that differ from the configured 60/40 split — note the platform ships with 70/30 pre-set, so out of the box this fires on <strong>every</strong> release until an administrator corrects the setting; minimum-invitation exceptions; an attempt to reach sealed commercial content; a seal verification failure, which aborts the opening; an opening set that differs from the confirmed qualified list; cost-sheet overrides and tamper signals.</li>
+<li><strong>Budget:</strong> a cross-GL budget transfer executed under elevated authority.</li>
+<li><strong>PO:</strong> an amendment beyond the tolerance — flagged, never blocked.</li>
+<li><strong>Approvals/no-conflict:</strong> a blocked attempt to break a no-conflict rule (flagged when serious); an approval deadlock escalation (the no-conflict exclusions emptied the approver list).</li>
+<li><strong>Award:</strong> a notification when a non-lowest award is recommended.</li>
 </ul>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
 <div class="bp-tablewrap"><table>
@@ -94,155 +96,158 @@
 <tbody>
 <tr>
 <td>Any (fast track active)</td>
-<td>EPA activation fans out personal alerts; stage skips log <code>FT-SKIP</code></td>
-<td><strong>Acknowledge</strong> the alert; comment/flag concern if warranted</td>
-<td>Justification, evidence doc, expiry, vendor identified for sourcing-stage skips</td>
-<td><code>GDN-ACK</code> audit; comment on alert</td>
-<td>Fast-Track user continues; HoP owns approval</td>
-<td>Inaction → <code>GDN-ESCALATE</code> to administrators</td>
-<td>Ack SLA default 4 working hours <strong>[Configuration-dependent]</strong></td>
+<td>Activation sends personal alerts; each skipped stage is logged</td>
+<td><strong>Acknowledge</strong> the alert; comment or flag concern if warranted</td>
+<td>Justification, evidence document, expiry, vendor identified for sourcing-stage skips</td>
+<td>Recorded acknowledgement; comment on the alert</td>
+<td>Fast-Track user continues; Head of Procurement owns approval</td>
+<td>Inaction → automatic escalation to administrators</td>
+<td>Acknowledgement deadline, normally 4 working hours (your site can change it)</td>
 </tr>
 <tr>
-<td>sourcing</td>
+<td>Sourcing</td>
 <td>Route deviation confirmed; anti-splitting pattern</td>
-<td>Review the flagged audit and exception entry</td>
+<td>Review the flagged entry and exception record</td>
 <td>Deviation reason present; approver appropriate</td>
-<td>"Mark Reviewed" on register entry / comment</td>
-<td>Buyer / HoP</td>
-<td>Raise concern to HoP</td>
+<td>"Mark Reviewed" on the register entry / comment</td>
+<td>Buyer / Head of Procurement</td>
+<td>Raise concern to the Head of Procurement</td>
 <td>None fixed</td>
 </tr>
 <tr>
-<td>tendering (release)</td>
-<td><code>EVA-WEIGHTS-DEVIATION</code>, minimum-invitation exception</td>
-<td>Review; if weights deviation is the 70/30 seed artefact, route a parameter fix to the administrator</td>
-<td>Snapshot weights vs policy 60/40</td>
-<td>Comment / config-change request</td>
+<td>Tendering (release)</td>
+<td>Weights deviation flag; minimum-invitation exception</td>
+<td>Review; if the weights flag is the pre-set 70/30 artefact, route a settings fix to the administrator</td>
+<td>Snapshot weights vs the 60/40 policy</td>
+<td>Comment / configuration-change request</td>
 <td>Tender Admin / System Administrator</td>
 <td>—</td>
 <td>None fixed</td>
 </tr>
 <tr>
-<td>bidding</td>
-<td><code>SEC-ENVELOPE-ATTEMPT</code></td>
-<td>Review who attempted access to sealed content and why</td>
+<td>Bidding</td>
+<td>Attempted access to sealed content</td>
+<td>Review who attempted access and why</td>
 <td>Was it a misconfigured dual-role user or a probe?</td>
-<td>Comment; concern to HoP/admin</td>
+<td>Comment; concern to Head of Procurement/administrator</td>
 <td>—</td>
 <td>—</td>
 <td>Promptly — this is a live confidentiality signal</td>
 </tr>
 <tr>
-<td>evaluation / opening</td>
-<td><code>SUB-SEAL-MISMATCH</code>, <code>EVA-QUAL-DIVERGENCE</code></td>
-<td>Review the aborted/blocked ceremony evidence</td>
-<td>Hashes, confirmed-qualified set</td>
-<td>Comment; support investigation</td>
+<td>Evaluation / opening</td>
+<td>Seal verification failure; opening set differs from the qualified list</td>
+<td>Review the aborted or blocked ceremony evidence</td>
+<td>Fingerprints, confirmed qualified list</td>
+<td>Comment; support the investigation</td>
 <td>Bid Opener / Tender Admin</td>
 <td>—</td>
 <td>Promptly</td>
 </tr>
 <tr>
-<td>awarded</td>
-<td>NTF-132 non-lowest award recommended</td>
+<td>Award</td>
+<td>Non-lowest award recommended</td>
 <td>Review the non-lowest justification</td>
-<td>Justification recorded (THR-001 enforced upstream)</td>
+<td>Justification recorded (the system enforced its presence upstream)</td>
 <td>Comment</td>
 <td>Award Approver</td>
 <td>—</td>
 <td>Before award approval where possible</td>
 </tr>
 <tr>
-<td>po_issued</td>
-<td><code>PO-AMEND-BEYOND-TOLERANCE</code></td>
-<td>Review amendment vs award</td>
-<td>Material change record opened?</td>
+<td>Purchase Order</td>
+<td>Amendment beyond tolerance</td>
+<td>Review the amendment against the award</td>
+<td>Was a material-change record opened?</td>
 <td>Comment / register review</td>
 <td>Buyer / PO Issuer</td>
 <td>—</td>
 <td>None fixed</td>
 </tr>
 <tr>
-<td>budget (any)</td>
-<td><code>BUD-TRANSFER-XGL</code></td>
-<td>Review evidence reference on the cross-GL transfer</td>
-<td>Elevated authority + evidence_ref present</td>
+<td>Budget (any)</td>
+<td>Cross-GL transfer executed</td>
+<td>Review the evidence reference on the transfer</td>
+<td>Elevated authority + evidence reference present</td>
 <td>Comment</td>
 <td>FP&amp;A</td>
 <td>—</td>
 <td>None fixed</td>
 </tr>
 <tr>
-<td>post-use review (EPA)</td>
-<td>Fast track expired/active → review opened</td>
-<td><strong>"Close Review"</strong> with outcome</td>
-<td>All residual actions done; event's ERR closed first</td>
-<td>Closed review; audit</td>
+<td>Post-use review (fast track)</td>
+<td>Fast track expired or active → review opened</td>
+<td><strong>"Close Review"</strong> with an outcome</td>
+<td>All catch-up actions done; the event's recovery review closed first</td>
+<td>Closed review; audit entry</td>
 <td>—</td>
-<td>THR-001 blocks premature close</td>
-<td>Until closed, the EPA stays open</td>
+<td>The system blocks a premature close</td>
+<td>Until closed, the fast track stays open</td>
 </tr>
 <tr>
-<td>event close (ERR)</td>
-<td>Event with emergency activity closes → ERR auto-opens (<code>ERR-OPEN</code>)</td>
-<td>Complete every reason line's "why it happened"; <strong>"Close Review"</strong> with outcome</td>
-<td>ATT-001 if any explanation missing</td>
-<td><code>ERR-CLOSE</code> audit; terminal record</td>
+<td>Event close (recovery review)</td>
+<td>An event with emergency activity closes → a recovery review opens automatically</td>
+<td>Complete every reason line's "why it happened"; <strong>"Close Review"</strong> with an outcome</td>
+<td>The system refuses if any explanation is missing (message mentions ATT-001)</td>
+<td>Closed, final record</td>
 <td>—</td>
-<td>No reopen — terminal</td>
-<td>Blocks the EPAs' post-use reviews until closed</td>
+<td>No reopen — final</td>
+<td>Blocks the fast tracks' post-use reviews until closed</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Not applicable stages:</strong> <code>draft</code>, <code>submitted</code>, <code>business_review</code>, <code>contracted</code>, <code>delivered</code>, <code>closed</code> carry no guardian-specific duty unless an exception event lands there — the Guardian follows exceptions, not the lifecycle.</p>
+<p><strong>Not applicable stages:</strong> Draft, Submitted, Business Review, Contract, Delivery and Closed carry no guardian-specific duty unless an exception lands there — the Guardian follows exceptions, not the lifecycle.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="Exceptions are fast but never dark: guardian alerts and an append-only audit trail" src="assets/figures/fig_oversight.svg"></p>
+<p><em>Figure — Exceptions are fast but never dark: guardian alerts and an audit trail that can only grow.</em></p>
 <h3 id="f1-acknowledge-a-fast-track-alert">F.1 Acknowledge a fast-track alert</h3>
 <ol>
-<li><strong>Trigger:</strong> an emergency Fast Track (EPA) is approved and activates. Every named guardian of the applicable Guardian Rule receives: a warning activity, an acknowledgement record, and an SLA task escalating to administrators. <strong>[Current]</strong></li>
+<li><strong>Trigger:</strong> an emergency fast track is approved and activates. Every named guardian of the applicable Guardian Rule receives a warning activity, an acknowledgement record, and a deadline-tracked task that escalates to administrators.</li>
 <li><strong>Where:</strong> <strong>"Fast Track &amp; Oversight" ▸ "Guardian Center"</strong>, or the task in <strong>"My Role Workspace"</strong>, or the activity on the fast-track record.</li>
-<li><strong>What to review before acknowledging:</strong> the EPA's justification and evidence document; its expiry; which stages it intends to skip (protected stages can never be skipped, even here); whether a vendor is identified when sourcing/tender stages are skipped; the D10 declaration.</li>
-<li><strong>Control checks:</strong> only <em>you</em> can acknowledge <em>your</em> alert — attempting to acknowledge a colleague's raises APR-001 "Only the alerted Guardian may acknowledge this alert". Whether one, the lead, or all guardians must acknowledge is the rule's <code>ack_mode</code>. <strong>[Current]</strong></li>
-<li><strong>Exact action:</strong> open the alert → optionally record a <strong>comment / flagged concern</strong> → click <strong>"Acknowledge"</strong>.</li>
-<li><strong>System result + audit:</strong> alert state <code>sent</code> → <code>acknowledged</code>; your acknowledgement task completes; <code>GDN-ACK</code> audit (guardian-flagged) on the fast track.</li>
+<li><strong>What to review before acknowledging:</strong> the justification and evidence document; the expiry; which stages it intends to skip (protected stages can never be skipped, even here); whether a vendor is identified when sourcing or tender stages are skipped; the declaration.</li>
+<li><strong>Control checks:</strong> only <em>you</em> can acknowledge <em>your</em> alert. If you try to acknowledge a colleague's, the system refuses with a message (it mentions APR-001) saying only the alerted guardian may acknowledge. Whether one guardian, the lead, or all guardians must acknowledge is set on the rule.</li>
+<li><strong>Exact action:</strong> open the alert → optionally record a <strong>comment or flagged concern</strong> → click <strong>"Acknowledge"</strong>.</li>
+<li><strong>System result + audit:</strong> the alert moves from Sent to Acknowledged; your acknowledgement task completes; the acknowledgement is recorded on the fast track for the Guardians' file.</li>
 <li><strong>Next owner:</strong> the Fast-Track user proceeds under your watch; the Head of Procurement remains the approval authority.</li>
-<li><strong>Correction/refusal/escalation:</strong> if the justification is inadequate, acknowledge (you saw it) <strong>and</strong> flag the concern in the comment, then escalate to the Head of Procurement. Do not attempt to stop the transaction by editing it — you have no such write path, by design.</li>
-<li><strong>Done when</strong> the alert shows <code>acknowledged</code> and any concern is recorded in the comment.</li>
+<li><strong>Correction/refusal/escalation:</strong> if the justification is inadequate, acknowledge (you saw it) <strong>and</strong> flag the concern in the comment, then escalate to the Head of Procurement. Do not try to stop the transaction by editing it — you have no such write path, by design.</li>
+<li><strong>Done when</strong> the alert shows Acknowledged and any concern is recorded in the comment.</li>
 </ol>
 <h3 id="f2-close-a-fast-tracks-post-use-review">F.2 Close a fast track's post-use review</h3>
 <ol>
-<li><strong>Trigger:</strong> the EPA reaches <code>post_use_review</code> (started from active/expired via <strong>"Start Post-Use Review"</strong> — an ungated button anyone involved can press).</li>
-<li><strong>Where:</strong> the fast-track record, <strong>"Fast Track &amp; Oversight" ▸ "Emergency Fast Track"</strong>.</li>
-<li><strong>What to review:</strong> what was actually skipped (<code>FT-SKIP</code> audit per stage); whether residual actions (the catch-up obligations declared on the EPA) are all done; the outcome of the emergency.</li>
-<li><strong>Control checks:</strong> only a <strong>named guardian of the EPA's rule</strong> may close (APR-001 otherwise); a mandatory outcome is required; open residual actions block with THR-001; and if the related event's ERR is still open, closure is blocked with THR-001 until the ERR closes. <strong>[Current]</strong></li>
+<li><strong>Trigger:</strong> the fast track reaches its post-use review (started from active or expired via <strong>"Start Post-Use Review"</strong> — an open button anyone involved can press).</li>
+<li><strong>Where:</strong> the fast-track record, under <strong>"Fast Track &amp; Oversight" ▸ "Emergency Fast Track"</strong>.</li>
+<li><strong>What to review:</strong> what was actually skipped (each skip is logged per stage); whether the catch-up actions declared on the fast track are all done; the outcome of the emergency.</li>
+<li><strong>Control checks:</strong> only a <strong>named guardian of the fast track's rule</strong> may close (the system refuses others). A mandatory outcome is required. Open catch-up actions block the close, and if the related event's Emergency Recovery Review is still open, closure is blocked until it closes.</li>
 <li><strong>Exact action:</strong> click <strong>"Close Review"</strong>, record the outcome.</li>
-<li><strong>System result + audit:</strong> EPA state → <code>closed</code>; audit trail completed.</li>
+<li><strong>System result + audit:</strong> the fast track moves to Closed; its audit trail is complete.</li>
 <li><strong>Next owner:</strong> none — the exception file is complete.</li>
-<li><strong>Done when</strong> the EPA shows <code>closed</code> with your outcome recorded.</li>
+<li><strong>Done when</strong> the fast track shows Closed with your outcome recorded.</li>
 </ol>
-<h3 id="f3-close-an-emergency-recovery-review-err">F.3 Close an Emergency Recovery Review (ERR)</h3>
+<h3 id="f3-close-an-emergency-recovery-review">F.3 Close an Emergency Recovery Review</h3>
 <ol>
-<li><strong>Trigger:</strong> an event closes while PRs under it carried active-family EPAs — the system automatically opens <strong>one ERR per event</strong> with a reason line per EPA (<code>ERR-OPEN</code>, guardian-flagged). <strong>[Current]</strong></li>
+<li><strong>Trigger:</strong> an event closes while requests under it carried active emergency fast tracks. The system automatically opens <strong>one recovery review per event</strong>, with a reason line per fast track.</li>
 <li><strong>Where:</strong> <strong>"Fast Track &amp; Oversight" ▸ "Emergency Recovery Reviews"</strong>.</li>
-<li><strong>What to review / complete per reason line:</strong> the <em>declared</em> justification (related from the EPA) versus the mandatory ex-post <strong>"why it happened"</strong>; optionally the root cause (planning / scope change / vendor failure / external / safety / other), whether it was preventable, and the corrective action.</li>
-<li><strong>Control checks:</strong> closing requires an outcome and <strong>every</strong> "why it happened" filled — ATT-001 otherwise. The close button is available to Guardian and administrator. Closure is <strong>terminal</strong> — there is no reopen. <strong>[Current]</strong></li>
+<li><strong>What to review and complete per reason line:</strong> the <em>declared</em> justification (carried over from the fast track) versus the mandatory after-the-fact <strong>"why it happened"</strong>; optionally the root cause (planning / scope change / vendor failure / external / safety / other), whether it was preventable, and the corrective action.</li>
+<li><strong>Control checks:</strong> closing requires an outcome and <strong>every</strong> "why it happened" filled — otherwise the system refuses with a message (it mentions ATT-001). The close button is available to Guardians and administrators. Closure is <strong>final</strong> — there is no reopen.</li>
 <li><strong>Exact action:</strong> fill each reason line → click <strong>"Close Review"</strong> → record the outcome.</li>
-<li><strong>System result + audit:</strong> ERR <code>open</code> → <code>closed</code>; <code>ERR-CLOSE</code> audit (guardian-flagged); reviewer stamped; the event's EPAs can now close their post-use reviews.</li>
-<li><strong>Next owner:</strong> corrective actions go to the roles they name (e.g., planning improvements to the BU, vendor issues to the Vendor Performance Owner).</li>
-<li><strong>Done when</strong> the ERR shows <code>closed</code> and each EPA's post-use review is unblocked.</li>
+<li><strong>System result + audit:</strong> the review moves from Open to Closed; the closure is recorded with you as reviewer; the event's fast tracks can now close their post-use reviews.</li>
+<li><strong>Next owner:</strong> corrective actions go to the roles they name (for example, planning improvements to the BU, vendor issues to the Vendor Performance Owner).</li>
+<li><strong>Done when</strong> the review shows Closed and each fast track's post-use review is unblocked.</li>
 </ol>
 <h3 id="f4-review-guardian-flagged-activity-and-the-registers">F.4 Review guardian-flagged activity and the registers</h3>
 <ol>
-<li><strong>Trigger:</strong> flagged audits accumulate (see the catalogue in §D) and register entries are created by the system (activation exceptions are written automatically as high-severity entries; late HoP decisions write breach entries). <strong>[Current]</strong></li>
-<li><strong>Where:</strong> <strong>"Exception Register"</strong> and <strong>"Breach Register"</strong>; the Audit stat button on the affected record.</li>
-<li><strong>What to review:</strong> pattern over time (is the same buyer deviating routes monthly? is <code>EVA-WEIGHTS-DEVIATION</code> firing on every release — a configuration artefact, not misconduct?), reason quality, appropriateness of authority used.</li>
-<li><strong>Exact action:</strong> <strong>"Mark Reviewed"</strong> on entries you have assessed; <strong>"Close"</strong> where the register entry's lifecycle supports it; comments for concerns.</li>
-<li><strong>System result:</strong> your review is recorded; you never created or deleted a register row — the system writes them, you review them. <strong>[Current]</strong></li>
-<li><strong>Escalation:</strong> systemic misconfiguration → System Administrator; behavioural/authority concerns → Head of Procurement; both in writing on the record.</li>
+<li><strong>Trigger:</strong> flagged entries accumulate (see the catalogue in §D) and the system creates register entries itself — activations write high-severity exception entries automatically; late Head of Procurement decisions write breach entries.</li>
+<li><strong>Where:</strong> the <strong>"Exception Register"</strong> and <strong>"Breach Register"</strong>; the Audit button on the affected record.</li>
+<li><strong>What to review:</strong> the pattern over time (is the same buyer deviating routes monthly? is the weights flag firing on every release — a settings artefact, not misconduct?), the quality of reasons, and whether the right authority was used.</li>
+<li><strong>Exact action:</strong> <strong>"Mark Reviewed"</strong> on entries you have assessed; <strong>"Close"</strong> where the entry supports it; comments for concerns.</li>
+<li><strong>System result:</strong> your review is recorded. You never created or deleted a register row — the system writes them, you review them.</li>
+<li><strong>Escalation:</strong> systemic misconfiguration → System Administrator; behavioural or authority concerns → Head of Procurement; both in writing on the record.</li>
 <li><strong>Done when</strong> no unreviewed entries remain in your scope and concerns are routed.</li>
 </ol>
-<h3 id="f5-sod-06-you-are-asked-to-guard-your-own-emergency">F.5 SOD-06: you are asked to guard your own emergency</h3>
+<h3 id="f5-you-are-asked-to-guard-your-own-emergency">F.5 You are asked to guard your own emergency</h3>
 <ol>
-<li><strong>Trigger:</strong> the SoD engine's <code>GDN-REVIEW</code> check fires <strong>SOD-06</strong> ("Fast Track user is also the sole Guardian") — a seeded <em>warning</em>, not a block. <strong>[Current]</strong></li>
+<li><strong>Trigger:</strong> the no-conflict engine warns that the fast-track user is also the sole guardian. This built-in check warns rather than blocks.</li>
 <li><strong>Action:</strong> do not proceed as the sole reviewer of your own fast track. Ask the administrator to add an independent guardian to the rule (rules take up to 3), or hand the review to another named guardian.</li>
 <li><strong>Done when</strong> an independent guardian carries the review.</li>
 </ol>
@@ -257,28 +262,28 @@
 </thead>
 <tbody>
 <tr>
-<td>EPA justified, evidence attached, skips within policy (no protected stages — the engine enforces this anyway)</td>
+<td>Fast track justified, evidence attached, skips within policy (no protected stages — the engine enforces this anyway)</td>
 <td><strong>Acknowledge</strong>, no comment needed</td>
 </tr>
 <tr>
-<td>EPA justified but residual actions look thin</td>
-<td><strong>Acknowledge + comment</strong> naming the missing residuals; check them at post-use review</td>
+<td>Fast track justified but the catch-up actions look thin</td>
+<td><strong>Acknowledge + comment</strong> naming the missing actions; check them at post-use review</td>
 </tr>
 <tr>
 <td>Justification generic ("urgent"), or vendor pre-selected without basis</td>
-<td><strong>Acknowledge + flagged concern</strong>, escalate to Head of Procurement</td>
+<td><strong>Acknowledge + flagged concern</strong>, escalate to the Head of Procurement</td>
 </tr>
 <tr>
 <td>Same requester/BU repeatedly emergency-routing avoidable purchases</td>
-<td>Pattern concern → HoP; suggest planning corrective action in the next ERR</td>
+<td>Pattern concern → Head of Procurement; suggest a planning corrective action in the next recovery review</td>
 </tr>
 <tr>
-<td><code>SEC-SOD-HIT</code> or <code>SEC-ENVELOPE-ATTEMPT</code></td>
-<td>Review immediately; if deliberate probing is plausible, escalate to HoP + System Administrator</td>
+<td>A blocked no-conflict attempt, or an attempt to reach sealed content</td>
+<td>Review immediately; if deliberate probing is plausible, escalate to the Head of Procurement + System Administrator</td>
 </tr>
 <tr>
-<td><code>EVA-WEIGHTS-DEVIATION</code> on every release</td>
-<td>Configuration artefact (70/30 parameter seed vs 60/40 policy) → System Administrator to fix the parameter <strong>[Configuration-dependent]</strong></td>
+<td>The weights flag fires on every release</td>
+<td>Settings artefact (the pre-set 70/30 vs the 60/40 policy) → System Administrator to fix the setting</td>
 </tr>
 </tbody>
 </table></div>
@@ -292,40 +297,40 @@
 </thead>
 <tbody>
 <tr>
-<td>Post-use review: are all residual actions done?</td>
-<td>THR-001 — chase the owners first</td>
+<td>Post-use review: are all catch-up actions done?</td>
+<td>The system blocks the close — chase the owners first</td>
 </tr>
 <tr>
-<td>Post-use review: is the event's ERR closed?</td>
-<td>THR-001 — close the ERR first (F.3)</td>
+<td>Post-use review: is the event's recovery review closed?</td>
+<td>The system blocks the close — close the recovery review first (F.3)</td>
 </tr>
 <tr>
-<td>Am I a <strong>named guardian of this EPA's rule</strong>?</td>
-<td>Hand to one who is</td>
+<td>Am I a <strong>named guardian of this fast track's rule</strong>?</td>
+<td>Hand it to one who is</td>
 </tr>
 <tr>
-<td>ERR: does every reason line carry "why it happened"?</td>
-<td>ATT-001 — complete the lines with the emergency actors</td>
+<td>Recovery review: does every reason line carry "why it happened"?</td>
+<td>The system refuses (message mentions ATT-001) — complete the lines with the emergency actors</td>
 </tr>
 <tr>
-<td>ERR: is the outcome statement written?</td>
-<td>Write it — closure is terminal, the outcome is the permanent record</td>
+<td>Recovery review: is the outcome statement written?</td>
+<td>Write it — closure is final; the outcome is the permanent record</td>
 </tr>
 </tbody>
 </table></div>
 <h3 id="g3-deviation-legitimate-vs-breach">G.3 Deviation legitimate vs breach</h3>
-<p>A deviation with authority + documented reason + flagged audit is the system working as designed — review it, don't fight it. A breach is: action without the authority, a missing/false reason, a late mandatory decision (e.g. <code>FT-APPROVE-LATE</code> writes a high-severity breach entry automatically), or an attempt to touch a never-bypass control. Breaches go to the Breach Register and to the Head of Procurement.</p>
+<p>A deviation with authority, a documented reason and a guardian flag is the system working as designed — review it, don't fight it. A breach is: action without the authority, a missing or false reason, a late mandatory decision (a late fast-track approval writes a high-severity breach entry automatically), or an attempt to touch a never-bypass control. Breaches go to the Breach Register and to the Head of Procurement.</p>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p>All examples are fictional.</p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> a corporate Facilities PR (fictional PR/26/00812) runs a routine RFQ. Two guardian-relevant signals occur: an Overrider records a governed dimension override in draft, and later the buyer recommends a <strong>non-lowest</strong> bidder (better delivery terms), firing notification NTF-132 to the Guardian role.</p>
-<p><strong>Starting state:</strong> PR mid-lifecycle; one <code>OVERRIDE</code> flagged audit; one NTF-132 notification in <strong>"My Notifications"</strong>.</p>
+<p><strong>Scenario facts:</strong> a corporate Facilities request (fictional PR/26/00812) runs a routine RFQ. Two guardian-relevant signals occur: an Overrider records a governed dimension override in Draft, and later the buyer recommends a <strong>non-lowest</strong> bidder (better delivery terms), which sends the exception notification to the Guardian role.</p>
+<p><strong>Starting state:</strong> request mid-lifecycle; one flagged override entry; one notification in <strong>"My Notifications"</strong>.</p>
 <p><strong>Your actions:</strong>
-1. Open the flagged <code>OVERRIDE</code> audit from the PR's Audit stat button; read the reason: derivation defect confirmed by Finance, configuration fix requested. Adequate — note it reviewed, no concern.
-2. On NTF-132: open the award record via the notification; verify the non-lowest justification exists and is substantive (the system enforced its presence with THR-001, you assess its quality).
-3. Justification cites documented delivery-criticality; comment "reviewed, no concern" on the record.</p>
+1. Open the flagged override entry from the request's Audit button; read the reason: a derivation defect confirmed by Finance, with a configuration fix requested. Adequate — note it reviewed, no concern.
+2. On the non-lowest notification: open the award record via the notification; verify the justification exists and is substantive (the system enforced its presence; you assess its quality).
+3. The justification cites documented delivery-criticality; comment "reviewed, no concern" on the record.</p>
 <p><strong>BU/event context:</strong> corporate; no event controls.
-<strong>Route + why:</strong> <code>rfq</code> by value band; competitive but below tender rigour — your oversight is the flag review, not the ceremony.</p>
+<strong>Route + why:</strong> RFQ by value band; competitive but below tender rigour — your oversight is the flag review, not the ceremony.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -344,7 +349,7 @@
 </tr>
 <tr>
 <td>Buyer</td>
-<td><strong>Recommend</strong> non-lowest + justification → NTF-132</td>
+<td><strong>Recommend</strong> non-lowest + justification → guardian notification</td>
 <td>Guardian</td>
 <td>Justification reviewed</td>
 </tr>
@@ -357,21 +362,21 @@
 </tbody>
 </table></div>
 <p><strong>Exception/correction loop:</strong> had the justification been "better vendor" with no substance, you would have flagged concern to the Head of Procurement <strong>before</strong> award approval — commenting, never editing the award.
-<strong>Confidentiality &amp; SoD:</strong> you read decision evidence, not sealed content; you took no procurement decision.
+<strong>Confidentiality &amp; no-conflict:</strong> you read decision evidence, not sealed content; you took no procurement decision.
 <strong>Final result:</strong> two clean flag reviews on the permanent record.
-<strong>Common mistake + recovery:</strong> treating every flag as an incident. Recovery: flags are the system <em>showing</em> you governed exceptions; review quality and pattern — reserve escalation for missing authority or hollow reasons.</p>
+<strong>Common mistake + recovery:</strong> treating every flag as an incident. Recovery: flags are the system <em>showing</em> you governed exceptions. Review quality and pattern; reserve escalation for missing authority or hollow reasons.</p>
 <h3 id="example-2-event-framework-call-off-with-an-emergency">Example 2 — Event framework call-off (with an emergency)</h3>
-<p><strong>Scenario facts:</strong> during a fictional festival's load-in, a generator failure forces an emergency: the requester presses <strong>"Emergency request"</strong> on an event PR, a Fast Track (EPA) is submitted with justification and evidence, and the Head of Procurement clicks <strong>"Approve &amp; Activate"</strong> within the deadline. The EPA skips the sourcing/tendering stages toward an identified framework vendor (a call-off would have been the route anyway). You are one of two named guardians on the "Event Operations" Guardian Rule (<code>ack_mode = any</code>).</p>
-<p><strong>Starting state:</strong> EPA <code>active</code>; your alert <code>sent</code> with a 4-working-hour acknowledgement deadline; activation already wrote a high-severity Exception Register entry. <strong>[Current]</strong></p>
+<p><strong>Scenario facts:</strong> during a fictional festival's load-in, a generator failure forces an emergency. The requester presses <strong>"Emergency request"</strong> on an event request, a fast track is submitted with justification and evidence, and the Head of Procurement clicks <strong>"Approve &amp; Activate"</strong> within the deadline. The fast track skips the sourcing and tendering stages toward an identified framework vendor (a call-off would have been the route anyway). You are one of two named guardians on the "Event Operations" Guardian Rule, whose acknowledgement mode is "any one guardian".</p>
+<p><strong>Starting state:</strong> fast track Active; your alert Sent, with a 4-working-hour acknowledgement deadline; the activation already wrote a high-severity Exception Register entry.</p>
 <p><strong>Your actions:</strong>
-1. Open the alert from <strong>"Guardian Center"</strong> (or the task in "My Role Workspace"). Review: justification (generator failure, safety-adjacent), evidence document attached, expiry set, vendor identified for the skipped sourcing stages — the engine required that. <strong>[Current]</strong>
-2. Click <strong>"Acknowledge"</strong> → <code>GDN-ACK</code>. Because <code>ack_mode = any</code>, the obligation is satisfied; your co-guardian's alert remains individually tracked.
-3. Watch the <code>FT-SKIP</code> audits as the skip executes: sourcing and tendering skipped; <code>budget_check</code> <strong>not</strong> skipped — it is a protected stage and the engine refuses, so FP&amp;A still clears funds.
-4. After the emergency, someone starts the post-use review. You verify residual actions (retrospective documentation, framework coverage confirmation) are complete — one is open, so your <strong>"Close Review"</strong> attempt is blocked with THR-001. You chase the buyer, the residual completes.
-5. Weeks later the event closes → the ERR auto-opens (<code>ERR-OPEN</code>) with one reason line for this EPA. With the requester you complete "why it happened" (generator vendor failure), root cause <code>vendor_failure</code>, preventable = yes (no redundancy planned), corrective action (redundant power in next event's plan). Click <strong>"Close Review"</strong> with the outcome → <code>ERR-CLOSE</code>.
-6. Return to the EPA and now close its post-use review with the outcome.</p>
-<p><strong>BU/event context:</strong> event context — the emergency window derived from the event's schedule made the red button available.
-<strong>Route + why:</strong> emergency is <strong>not a route</strong>; the underlying supply was framework-covered. The EPA skipped competition stages only — budget, approvals and audit all ran.</p>
+1. Open the alert from <strong>"Guardian Center"</strong> (or the task in "My Role Workspace"). Review: justification (generator failure, safety-adjacent), evidence document attached, expiry set, and a vendor identified for the skipped sourcing stages — the engine required that.
+2. Click <strong>"Acknowledge"</strong>. Because the rule's mode is "any one guardian", the obligation is satisfied; your co-guardian's alert remains individually tracked.
+3. Watch the skip entries as the skip executes: Sourcing and Tendering are skipped; Budget Check is <strong>not</strong> — it is a protected stage and the engine refuses, so FP&amp;A still clears the funds.
+4. After the emergency, someone starts the post-use review. You verify the catch-up actions (retrospective documentation, framework coverage confirmation) are complete — one is still open, so your <strong>"Close Review"</strong> attempt is blocked. You chase the buyer; the action completes.
+5. Weeks later the event closes → the recovery review opens automatically, with one reason line for this fast track. With the requester you complete "why it happened" (generator vendor failure), root cause vendor failure, preventable = yes (no redundancy planned), corrective action (redundant power in the next event's plan). Click <strong>"Close Review"</strong> with the outcome.
+6. Return to the fast track and now close its post-use review with the outcome.</p>
+<p><strong>BU/event context:</strong> event context — the emergency window, derived from the event's schedule, made the red button available.
+<strong>Route + why:</strong> emergency is <strong>not a route</strong>; the underlying supply was framework-covered. The fast track skipped competition stages only — budget, approvals and audit all ran.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -386,55 +391,55 @@
 <td>Requester</td>
 <td><strong>"Emergency request"</strong> + justification + evidence</td>
 <td>Head of Procurement</td>
-<td>EPA <code>pending_approval</code></td>
+<td>Fast track pending approval</td>
 </tr>
 <tr>
 <td>Head of Procurement</td>
 <td><strong>"Approve &amp; Activate"</strong> (within 24h)</td>
 <td>Guardians (alert fan-out)</td>
-<td>EPA <code>active</code>, alerts <code>sent</code></td>
+<td>Fast track Active, alerts Sent</td>
 </tr>
 <tr>
 <td>Guardian (you)</td>
-<td><strong>"Acknowledge"</strong> (+<code>GDN-ACK</code>)</td>
+<td><strong>"Acknowledge"</strong> (recorded)</td>
 <td>Fast-Track user</td>
-<td>Obligation satisfied (<code>ack_mode=any</code>)</td>
+<td>Obligation satisfied (any-one mode)</td>
 </tr>
 <tr>
 <td>Engine</td>
-<td><code>skip_to</code> — <code>FT-SKIP</code> audits; protected stages refused</td>
+<td>Skips executed and logged; protected stages refused</td>
 <td>FP&amp;A / approvers</td>
 <td>Competition skipped, controls kept</td>
 </tr>
 <tr>
 <td>Guardian (you)</td>
-<td>ERR reason lines completed → <strong>"Close Review"</strong></td>
+<td>Recovery review reason lines completed → <strong>"Close Review"</strong></td>
 <td>—</td>
-<td>ERR <code>closed</code> (terminal)</td>
+<td>Recovery review Closed (final)</td>
 </tr>
 <tr>
 <td>Guardian (you)</td>
-<td>EPA <strong>"Close Review"</strong> + outcome</td>
+<td>Fast track <strong>"Close Review"</strong> + outcome</td>
 <td>—</td>
-<td>EPA <code>closed</code></td>
+<td>Fast track Closed</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception/correction loop:</strong> the THR-001 block on the premature post-use close is the built-in correction loop — closure waits for residuals and the ERR.
-<strong>Confidentiality &amp; SoD:</strong> you were not the fast-track actor (SOD-06 would have warned if you were the sole guardian); you altered nothing in the transaction.
-<strong>Final result:</strong> a complete, closed exception file: alert → ack → skips → registers → ERR → post-use review.
-<strong>Common mistake + recovery:</strong> acknowledging a colleague's alert "to be helpful" — the system refuses (APR-001), and rightly: each guardian's sight is tracked individually. Recovery: each guardian acts on their own alert; if one is away, the rule's <code>ack_mode</code>/membership is the administrator's lever.</p>
+<p><strong>Exception/correction loop:</strong> the block on the premature post-use close is the built-in correction loop — closure waits for the catch-up actions and the recovery review.
+<strong>Confidentiality &amp; no-conflict:</strong> you were not the fast-track actor (the system would have warned if you were the sole guardian of your own emergency); you altered nothing in the transaction.
+<strong>Final result:</strong> a complete, closed exception file: alert → acknowledgement → skips → registers → recovery review → post-use review.
+<strong>Common mistake + recovery:</strong> acknowledging a colleague's alert "to be helpful" — the system refuses, and rightly: each guardian's sight is tracked individually. Recovery: each guardian acts on their own alert; if one is away, the rule's membership and acknowledgement mode are the administrator's lever.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> a fictional site-infrastructure RFQ re-assesses above the band and escalates to a formal tender with technical and commercial committees. Your oversight file fills up: (a) <code>EVA-WEIGHTS-DEVIATION</code> fires at release; (b) during the bidding blackout a <code>SEC-ENVELOPE-ATTEMPT</code> logs against a dual-role user; (c) at the opening ceremony one submission's seal verification fails — <code>SUB-SEAL-MISMATCH</code> aborts the opening; (d) a <code>SEC-SOD-HIT</code> records a blocked attempt by the tender releaser to run the opening (SOD-02).</p>
-<p><strong>Starting state:</strong> tender <code>evaluation</code> pending a clean re-run of the opening; four guardian-flagged signals to disposition.</p>
+<p><strong>Scenario facts:</strong> a fictional site-infrastructure RFQ re-assesses above the band and escalates to a formal tender with technical and commercial committees. Your oversight file fills up: (a) the weights-deviation flag fires at release; (b) during the bidding blackout, an attempt to reach sealed content is logged against a dual-role user; (c) at the opening ceremony one submission's seal verification fails, and the opening aborts; (d) a blocked no-conflict attempt records the tender releaser trying to run the opening.</p>
+<p><strong>Starting state:</strong> tender in Evaluation, pending a clean re-run of the opening; four guardian-flagged signals to settle.</p>
 <p><strong>Your actions:</strong>
-1. <strong>Weights deviation:</strong> compare the release snapshot to policy 60/40. The tender was released while the parameter seed still said 70,30 — configuration artefact <strong>[Configuration-dependent]</strong>. Route a parameter correction to the System Administrator; note the tender's own frozen snapshot governs it from release (frozen goalposts), so document rather than disturb.
-2. <strong>Envelope attempt:</strong> identify the actor — a user holding both technical-evaluator and buyer roles whose buyer visibility re-opened commercial rows by rule design; the <em>attempt</em> on the evaluator path was blocked and logged. Flag the dual-role configuration to the System Administrator for review; no misconduct evidence.
-3. <strong>Seal mismatch:</strong> the ceremony aborted exactly as designed — no content was exposed. Support the investigation: the vendor resubmitted after a portal timeout and the stale version failed verification. The Bid Opener re-runs against the verified versions. You record the review on the register entry.
-4. <strong>SOD-02 hit:</strong> the releaser tried to execute the opening — blocked, <code>SEC-SOD-HIT</code> (high severity → guardian-flagged). Confirm it was a workflow misunderstanding, comment the review, and remind the tender team of the dual-control roles (authorizer ≠ executor ≠ preparer).
-5. Mark all four register/audit reviews complete; escalate only item 2's configuration question.</p>
-<p><strong>BU/event context:</strong> corporate, multi-package, committees under COI + quorum discipline.
-<strong>Route + why:</strong> escalated <code>tender</code> — the rigour (sealed envelopes, ceremony, committees) is exactly what generates your signal set.</p>
+1. <strong>Weights deviation:</strong> compare the release snapshot to the 60/40 policy. The tender was released while the setting still held the pre-set 70/30 — a settings artefact, not misconduct. Route a correction to the System Administrator. Note that the tender's own frozen snapshot governs it from release, so document rather than disturb.
+2. <strong>Envelope attempt:</strong> identify the actor — a user holding both technical-evaluator and buyer roles, whose buyer visibility legitimately showed commercial rows; the <em>attempt</em> on the evaluator path was blocked and logged. Flag the dual-role setup to the System Administrator for review; no evidence of misconduct.
+3. <strong>Seal mismatch:</strong> the ceremony aborted exactly as designed — no content was exposed. Support the investigation: the vendor resubmitted after a portal timeout, and the stale version failed verification. The Bid Opener re-runs against the verified versions. You record the review on the register entry.
+4. <strong>Blocked opening attempt:</strong> the releaser tried to execute the opening — blocked and flagged (the preparer never opens). Confirm it was a workflow misunderstanding, comment the review, and remind the tender team of the two-person opening roles (authoriser ≠ executor ≠ preparer).
+5. Mark all four reviews complete; escalate only item 2's configuration question.</p>
+<p><strong>BU/event context:</strong> corporate, multi-package, committees under conflict-of-interest and quorum discipline.
+<strong>Route + why:</strong> escalated to a formal tender — the rigour (sealed envelopes, ceremony, committees) is exactly what generates your signal set.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -447,39 +452,39 @@
 <tbody>
 <tr>
 <td>Tender Admin</td>
-<td><strong>Release</strong> → <code>EVA-WEIGHTS-DEVIATION</code> (seed artefact)</td>
+<td><strong>Release</strong> → weights-deviation flag (settings artefact)</td>
 <td>Guardian</td>
-<td>Reviewed; param fix → admin</td>
+<td>Reviewed; settings fix → admin</td>
 </tr>
 <tr>
-<td>Rule engine</td>
-<td><code>SEC-ENVELOPE-ATTEMPT</code> blocked + logged</td>
+<td>Access rules</td>
+<td>Sealed-content attempt blocked + logged</td>
 <td>Guardian</td>
 <td>Reviewed; dual-role query → admin</td>
 </tr>
 <tr>
 <td>Bid Opener</td>
-<td>Opening aborted on <code>SUB-SEAL-MISMATCH</code></td>
+<td>Opening aborted on seal mismatch</td>
 <td>Guardian / Tender Admin</td>
 <td>Re-run on verified seals</td>
 </tr>
 <tr>
-<td>SoD engine</td>
-<td><code>SEC-SOD-HIT</code> blocks releaser from opening (SOD-02)</td>
+<td>No-conflict engine</td>
+<td>Releaser blocked from the opening</td>
 <td>Guardian</td>
 <td>Reviewed; coaching note</td>
 </tr>
 <tr>
 <td>Bid Opener ×2</td>
-<td>Clean dual-control opening (<code>OPEN-BID</code> per submission)</td>
+<td>Clean two-person opening (each envelope logged)</td>
 <td>Committee</td>
 <td>Ranking proceeds</td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Exception/correction loop:</strong> the aborted opening is the loop — the system refused to open on unverifiable seals, and the ceremony re-ran cleanly.
-<strong>Confidentiality &amp; SoD:</strong> at no point did you view envelope content; every disposition happened via comments and register reviews.
-<strong>Final result:</strong> four signals dispositioned — one configuration fix, one configuration query, two "system worked as designed" confirmations.
+<strong>Confidentiality &amp; no-conflict:</strong> at no point did you view envelope content; every disposition happened via comments and register reviews.
+<strong>Final result:</strong> four signals settled — one settings fix, one configuration query, two "system worked as designed" confirmations.
 <strong>Common mistake + recovery:</strong> demanding the ceremony proceed "since everyone is assembled" after a seal mismatch. Recovery: never — the abort protects the tender's integrity; fix the cause, re-verify, re-run.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
@@ -494,58 +499,58 @@
 </thead>
 <tbody>
 <tr>
-<td>APR-001 "Only the alerted Guardian may acknowledge"</td>
+<td>Message (mentions APR-001): only the alerted guardian may acknowledge</td>
 <td>Trying to acknowledge a colleague's alert</td>
-<td>Each guardian acknowledges their own; adjust rule membership/<code>ack_mode</code> via the administrator if coverage is thin</td>
+<td>Each guardian acknowledges their own; if coverage is thin, the administrator adjusts the rule's membership or acknowledgement mode</td>
 <td>Guardian / System Administrator</td>
 <td>Individual acknowledgement tracking</td>
 </tr>
 <tr>
-<td>Alert escalated (<code>GDN-ESCALATE</code>) before you saw it</td>
-<td>Ack SLA (default 4 working hours) passed</td>
+<td>Alert escalated before you saw it</td>
+<td>The acknowledgement deadline (normally 4 working hours) passed</td>
 <td>Acknowledge now; the escalation stays on record — that is correct; review your alert routing</td>
 <td>Guardian</td>
 <td>The escalation record</td>
 </tr>
 <tr>
-<td><strong>"Close Review"</strong> on EPA blocked (THR-001)</td>
-<td>Open residual actions, or the event's ERR is still open</td>
-<td>Complete residuals with their owners; close the ERR first</td>
+<td><strong>"Close Review"</strong> on the fast track blocked</td>
+<td>Open catch-up actions, or the event's recovery review is still open</td>
+<td>Complete the actions with their owners; close the recovery review first</td>
 <td>Guardian + emergency actors</td>
-<td>Residual-actions and ERR-first gates</td>
+<td>Catch-up-actions and recovery-review-first gates</td>
 </tr>
 <tr>
-<td>ERR won't close (ATT-001)</td>
+<td>Recovery review won't close (message mentions ATT-001)</td>
 <td>A reason line's "why it happened" is empty</td>
-<td>Obtain the ex-post explanation from the emergency actors; then close</td>
+<td>Obtain the after-the-fact explanation from the emergency actors, then close</td>
 <td>Guardian</td>
-<td>Mandatory per-EPA explanations</td>
+<td>Mandatory per-fast-track explanations</td>
 </tr>
 <tr>
-<td>ERR closed with a wrong outcome</td>
-<td>Closure is terminal — no reopen</td>
-<td>Record the correction as a comment/audit note on the ERR and in the next governance review; you cannot edit the closed record</td>
+<td>Recovery review closed with a wrong outcome</td>
+<td>Closure is final — no reopen</td>
+<td>Record the correction as a comment on the review and in the next governance review; you cannot edit the closed record</td>
 <td>Guardian</td>
-<td>Terminal closure</td>
+<td>Final closure</td>
 </tr>
 <tr>
-<td>APR-001 creating a Guardian Rule user set</td>
-<td>Named user not in the Guardian group, or count outside 1–3</td>
-<td>Grant the group via role assignment (ZROL01) first, then name the user</td>
+<td>System refuses the Guardian Rule's user list</td>
+<td>A named user does not hold the Guardian role, or the count is outside 1–3</td>
+<td>Grant the role via the role assignment screen first, then name the user</td>
 <td>System Administrator</td>
-<td>Group-membership invariant</td>
+<td>Role-membership requirement</td>
 </tr>
 <tr>
-<td><code>EVA-WEIGHTS-DEVIATION</code> on every release</td>
-<td>Parameter seed 70,30 vs policy 60/40 <strong>[Configuration-dependent]</strong></td>
-<td>Administrator corrects the parameter; historical tenders keep their frozen snapshots</td>
+<td>Weights-deviation flag on every release</td>
+<td>The pre-set 70/30 vs the 60/40 policy — a settings artefact</td>
+<td>The administrator corrects the setting; historical tenders keep their frozen snapshots</td>
 <td>System Administrator</td>
 <td>Frozen release snapshots</td>
 </tr>
 <tr>
-<td>SOD-06 warning on your review</td>
-<td>You are (or would be) the sole guardian of your own fast track</td>
-<td>Independent guardian takes the review; expand rule membership</td>
+<td>Warning: you would guard your own fast track</td>
+<td>You are (or would be) the sole guardian of your own emergency</td>
+<td>An independent guardian takes the review; expand the rule's membership</td>
 <td>Guardian / System Administrator</td>
 <td>Guardian independence</td>
 </tr>
@@ -561,31 +566,31 @@
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <h3 id="start-of-task-checklist">Start-of-task checklist</h3>
 <ul>
-<li>Open alerts in <strong>"Guardian Center"</strong> — any <code>sent</code> past half their SLA?</li>
+<li>Open alerts in <strong>"Guardian Center"</strong> — any still Sent past half their deadline?</li>
 <li>New entries in the Exception / Breach registers?</li>
-<li>Open ERRs under "Emergency Recovery Reviews"?</li>
-<li>Guardian-flagged audits on records you supervise since last review?</li>
+<li>Open reviews under "Emergency Recovery Reviews"?</li>
+<li>Guardian-flagged entries on records you supervise since last review?</li>
 </ul>
 <h3 id="before-acknowledge-checklist">Before-acknowledge checklist</h3>
 <ul>
 <li>Justification read and evidence document opened</li>
-<li>Skip scope understood (protected stages excluded by the engine)</li>
+<li>Skip scope understood (protected stages are excluded by the engine)</li>
 <li>Vendor identified where sourcing-stage skips apply</li>
 <li>Concern (if any) written in the comment <strong>before</strong> acknowledging</li>
 </ul>
-<h3 id="before-close-checklist-post-use-review-err">Before-close checklist (post-use review / ERR)</h3>
+<h3 id="before-close-checklist-post-use-review-recovery-review">Before-close checklist (post-use review / recovery review)</h3>
 <ul>
-<li>All residual actions completed (EPA)</li>
-<li>ERR closed before the EPA review (order matters)</li>
-<li>Every "why it happened" filled; root cause and corrective action captured (ERR)</li>
+<li>All catch-up actions completed (fast track)</li>
+<li>Recovery review closed before the fast-track review (order matters)</li>
+<li>Every "why it happened" filled; root cause and corrective action captured (recovery review)</li>
 <li>Outcome statement written for the permanent record</li>
 </ul>
-<h3 id="confidentiality-sod-checklist">Confidentiality / SoD checklist</h3>
+<h3 id="confidentiality-no-conflict-checklist">Confidentiality / no-conflict checklist</h3>
 <ul>
 <li>No transaction data edited — reviews and comments only</li>
 <li>Own alerts only; never acknowledge for others</li>
-<li>Not guarding your own emergency (SOD-06)</li>
-<li>Sealed/commercial content never requested through oversight visibility</li>
+<li>Not guarding your own emergency</li>
+<li>Sealed or commercial content never requested through oversight visibility</li>
 </ul>
 <h3 id="status-glossary-role-relevant">Status glossary (role-relevant)</h3>
 <div class="bp-tablewrap"><table>
@@ -598,34 +603,34 @@
 <tbody>
 <tr>
 <td>Guardian Rule</td>
-<td>Named 1–3 guardians + <code>ack_mode</code> (any / lead / all) + optional SLA override</td>
+<td>Names 1–3 guardians + an acknowledgement mode (any one / lead / all) + an optional deadline override</td>
 </tr>
 <tr>
 <td>Alert states</td>
-<td><code>sent</code> → <code>acknowledged</code>, or <code>sent</code> → <code>escalated</code> (SLA passed)</td>
+<td>Sent → Acknowledged, or Sent → Escalated (deadline passed)</td>
 </tr>
 <tr>
-<td>EPA (Fast Track)</td>
-<td><code>draft → pending_approval → active → expired/post_use_review → closed</code> (or <code>rejected</code>)</td>
+<td>Fast Track</td>
+<td>Draft → Pending Approval → Active → Expired/Post-Use Review → Closed (or Rejected)</td>
 </tr>
 <tr>
-<td>ERR</td>
-<td>Emergency Recovery Review: <code>open → closed</code> (terminal), auto-opened at event close</td>
+<td>Emergency Recovery Review</td>
+<td>Open → Closed (final); opens automatically when an event with emergency activity closes</td>
 </tr>
 <tr>
-<td><code>GDN-REVIEW</code> / SOD-06</td>
-<td>SoD check on the guardian review path; warns on fast-track-user-as-sole-guardian</td>
+<td>Sole-guardian warning</td>
+<td>The no-conflict engine warns when a fast-track user is also the sole guardian reviewing it</td>
 </tr>
 <tr>
 <td>Exception vs Breach register</td>
-<td>Governed exceptions (activations, deviations) vs control breaches (e.g. late HoP decision)</td>
+<td>Governed exceptions (activations, deviations) vs control breaches (for example a late approval decision)</td>
 </tr>
 </tbody>
 </table></div>
 <h3 id="escalation-contacts-by-role">Escalation contacts (by role)</h3>
 <ul>
 <li>Fast-track authority questions, behavioural concerns, retender → <strong>Head of Procurement</strong></li>
-<li>Configuration artefacts (weights parameter, dual-role grants, rule membership) → <strong>System Administrator</strong></li>
+<li>Settings artefacts (weights setting, dual-role grants, rule membership) → <strong>System Administrator</strong></li>
 <li>Historical trace and assurance queries → <strong>Auditor</strong></li>
 <li>Vendor-caused emergencies / performance follow-up → <strong>Vendor Performance Owner</strong></li>
 </ul>

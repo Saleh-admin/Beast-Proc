@@ -22,51 +22,53 @@
 <h2 id="a-guide-identity">A. Guide identity</h2>
 <ul>
 <li><strong>Role:</strong> Fast-Track User — the person authorized to raise and execute an Emergency Procurement Authorization (EPA) when a genuine emergency cannot wait for the normal competitive process.</li>
-<li><strong>System group:</strong> <code>beast_proc_core.group_role_fasttrack_user</code> ("Emergency Fast Track User", implies <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong></li>
-<li><strong>Audience:</strong> staff granted emergency authority (often senior requesters, buyers or operations leads), their backups, the Head of Procurement and Guardians who govern them.</li>
+<li><strong>System group:</strong> your access role in the system is called <strong>Emergency Fast Track User</strong>. An administrator assigns it. It includes the standard staff access everyone gets.</li>
+<li><strong>Audience:</strong> staff granted emergency authority (often senior requesters, buyers or operations leads), their backups, the Head of Procurement, and the Guardians who oversee them.</li>
 <li><strong>Purpose:</strong> how to request, activate and execute an EPA; what an emergency may skip and what it may NEVER skip; and the oversight (Guardian, registers, post-event Emergency Recovery Review) that follows every use.</li>
-<li><strong>Current-state as-of 2026-08-02</strong> (branch <code>additional-changes</code>).</li>
-<li><strong>Related roles:</strong> <a href="01_requester.html">Requester</a> (raises the underlying PR and can press <strong>Emergency request</strong>), <a href="06_head_of_procurement.html">Head of Procurement</a> (the only default approver of an EPA), <a href="23_guardian_compliance.html">Guardian (Compliance Oversight)</a> (acknowledges alerts, closes reviews), <a href="24_auditor.html">Auditor</a>. The EPA record is <code>beast.fasttrack</code>; the post-event review is <code>beast.err</code> (Emergency Recovery Review — NOT the emergency request itself). <strong>[Current]</strong></li>
+<li><strong>Current-state as of 2026-08-02.</strong> This guide describes the system as it works today.</li>
+<li><strong>Related roles:</strong> <a href="01_requester.html">Requester</a> (raises the underlying request and can press <strong>Emergency request</strong>), <a href="06_head_of_procurement.html">Head of Procurement</a> (by default the only approver of an EPA), <a href="23_guardian_compliance.html">Guardian (Compliance Oversight)</a> (acknowledges alerts, closes reviews), <a href="24_auditor.html">Auditor</a>. The EPA is its own record in the system. The Emergency Recovery Review (ERR) is a separate post-event record — it is NOT the emergency request itself.</li>
 </ul>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement platform. One controlled record — the Purchase Request (PR) — carries every business need from intake to closure: business and budget approvals, Delegation of Authority (DoA) resolved by the Approval Matrix at approval time, sourcing routes, tenders with sealed bids, committee evaluation, award, contract, purchase order, receipt and closeout. Routing and approvals are configuration, not code, and every action leaves an append-only audit trail. <strong>[Configuration-dependent]</strong></p>
-<p>The canonical corporate PR journey:</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>with <code>returned</code> / <code>rejected</code> / <code>cancelled</code> loops. Which stages a given PR really visits depends on its route (call-off and direct packages pass through the competition stages ungated) and on the workflow configured for its context — event PRs can run a different, shorter workflow. <strong>[Configuration-dependent]</strong></p>
-<p>Two contexts matter: <strong>corporate / Business Unit (BU)</strong> procurement and <strong>event</strong> procurement (a PR tied to a <code>beast.event</code>, such as a festival, carrying event financial dimensions and an Operational Addendum requirement).</p>
-<p>For the Fast-Track User, the essential idea is this: <strong>an emergency is a governed exception, never a sourcing route</strong>. <strong>[Current]</strong> BEAST PROC does not have a "skip everything" switch. It has an Emergency Procurement Authorization — a separate record with its own life cycle, its own approver (the Head of Procurement, on a 24-hour decision clock), its own Guardian oversight, an automatic entry in the Exception Register on every activation, and a mandatory Emergency Recovery Review after event close. What the EPA buys you is the right to jump the PR forward over the <em>competition</em> stages (sourcing, tendering, bidding, evaluation) — with an identified vendor and a documented justification. What it never buys you is a way around business approval, budget clearance, award approval, contract gates, PO issuance authority, segregation of duties, or the audit trail: the protected stages physically cannot be skipped, even by Fast Track. <strong>[Current]</strong> Acting in-system is what makes an emergency defensible afterwards; acting outside it is what turns an emergency into a finding.</p>
+<p>BEAST PROC is MDLBEAST's procurement platform. One controlled record — the Purchase Request (PR) — carries every business need from intake to closure: business and budget approvals, approval authority worked out at approval time, sourcing routes, tenders with sealed bids, committee evaluation, award, contract, purchase order, receipt and closeout. Routing and approvals come from your site's settings, not from code changes, and every action lands in an audit trail that can only grow — never be edited.</p>
+<p>The full journey of a corporate request:</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the Fast-Track User acts across the BEAST PROC journey" src="assets/figures/lifecycle_09.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>Returned, Rejected and Cancelled are the loop and exit states. Which stages a given request really visits depends on its route — call-off and direct packages pass straight through the competition stages — and on the workflow your site configured. Event requests can run a different, shorter workflow.</p>
+<p>Two contexts matter: <strong>corporate / Business Unit (BU)</strong> procurement and <strong>event</strong> procurement — a request tied to an event such as a festival, carrying event financial codes and an Operational Addendum requirement.</p>
+<p>For you, the essential idea is this: <strong>an emergency is a governed exception, never a sourcing route</strong>. BEAST PROC has no "skip everything" switch. It has the Emergency Procurement Authorization — a separate record with its own life cycle, its own approver (the Head of Procurement, on a 24-hour decision clock), its own Guardian oversight, an automatic Exception Register entry on every activation, and a mandatory Emergency Recovery Review after the event closes. What the EPA buys you is the right to jump the request forward over the <em>competition</em> stages (Sourcing, Tendering, Bidding, Evaluation) — with an identified vendor and a documented justification. What it never buys you is a way around business approval, budget clearance, award approval, contract requirements, purchase-order authority, the no-conflict rules, or the audit trail. The protected stages simply cannot be skipped, even by Fast Track. Acting in-system is what makes an emergency defensible afterwards; acting outside it is what turns an emergency into a finding.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <ul>
 <li><strong>Mission:</strong> get a genuine emergency moving fast — inside the guardrails — and leave a complete record that survives the post-event review.</li>
-<li><strong>Authority / decision rights (server-side):</strong></li>
-<li>Create and submit <code>beast.fasttrack</code> EPA records; maintain their residual actions. <strong>[Current]</strong></li>
-<li>Execute the approved skip (<strong>Execute Redirect</strong>) on the linked PR while the EPA is <code>active</code> and unexpired. <strong>[Current]</strong></li>
-<li>You do NOT approve EPAs (Head of Procurement, by default authority configuration <strong>[Configuration-dependent]</strong>) and you do NOT close post-use reviews (named Guardian only). <strong>[Current]</strong></li>
-<li><strong>Required inputs (submit-time, enforced):</strong> written justification, a business-continuity declaration, an evidence document, an applicable Guardian rule, a future expiry date. <strong>[Current]</strong></li>
-<li><strong>Outputs / evidence:</strong> the EPA record; guardian-flagged audits (<code>PR-EMERGENCY-INIT</code>, <code>FT-SKIP</code> per skipped stage); a high-severity Exception Register entry per activation; residual actions; the post-use review; reason lines in the event's Emergency Recovery Review (ERR). <strong>[Current]</strong></li>
-<li><strong>Visibility:</strong> the Fast Track &amp; Oversight menus (Emergency Fast Track, Emergency Recovery Reviews, Exception/Breach Registers) plus normal baseline access. <strong>[Current]</strong></li>
-<li><strong>Restricted info:</strong> Guardian rules configuration is read-only oversight data; you cannot edit Guardian membership.</li>
+<li><strong>Authority / decision rights (enforced by the system):</strong></li>
+<li>Create and submit EPA records; keep their follow-up actions up to date.</li>
+<li>Execute the approved skip (<strong>Execute Redirect</strong>) on the linked request while the EPA is active and unexpired.</li>
+<li>You do NOT approve EPAs — the Head of Procurement does, per your site's authority settings. And you do NOT close post-use reviews — only the named Guardian does.</li>
+<li><strong>Required inputs (checked at submission):</strong> a written justification, a business-continuity declaration, an evidence document, an applicable Guardian rule, and a future expiry date.</li>
+<li><strong>Outputs / evidence:</strong> the EPA record; Guardian-flagged audit records when the emergency starts and for each skipped stage; a high-severity Exception Register entry for every activation; follow-up actions; the post-use review; and your reason lines in the event's Emergency Recovery Review (ERR).</li>
+<li><strong>Visibility:</strong> the Fast Track &amp; Oversight menus (Emergency Fast Track, Emergency Recovery Reviews, Exception and Breach Registers) plus your normal baseline access.</li>
+<li><strong>Restricted info:</strong> the Guardian rules are read-only oversight data for you; you cannot edit Guardian membership.</li>
 <li><strong>Never do:</strong></li>
-<li>Never treat Fast Track as a route for "urgent but plannable" work — the Direct Urgent route exists for that and is decided by the sourcing engine. <strong>[Current]</strong></li>
-<li>Never execute a skip without an identified vendor when jumping the vendor-selection stages — the system blocks it. <strong>[Current]</strong></li>
-<li>Never attempt to skip a protected stage (business review, budget check, award approval, contracted) — the engine refuses, even for Fast Track. <strong>[Current]</strong></li>
-<li>Never proceed on an expired EPA (hourly expiry cron plus a synchronous check at skip time). <strong>[Current]</strong></li>
-<li>Never bypass the Guardian: activation requires an applicable Guardian rule and the skip requires the Guardian acknowledgement condition to be satisfied. <strong>[Current]</strong></li>
-<li><strong>SoD boundaries:</strong> SOD-06 — a Fast-Track User who is also the sole Guardian triggers a warning at the guardian review path; keep the roles in different hands. <strong>[Current]</strong> The Head of Procurement's approval runs its own SoD check (<code>FT-APPROVE</code>). <strong>[Current]</strong></li>
-<li><strong>Handoffs:</strong> upstream from the Requester (PR + <strong>Emergency request</strong> button); to the Head of Procurement (approval, 24-hour clock); to the Guardian (alert acknowledgement, post-use review closure, ERR closure); downstream the PR continues through whatever stages remain (award approval, contract, PO, delivery, closure) with their normal owners.</li>
-<li><strong>Delegation/backup:</strong> role membership via effective-dated <code>beast.role.assignment</code>; Guardian rules name 1–3 guardians per rule, and fast-track flows can auto-create guardian role assignments. <strong>[Current]</strong></li>
+<li>Never treat Fast Track as a route for "urgent but plannable" work — the direct urgent route exists for that, and the sourcing engine decides it.</li>
+<li>Never execute a skip over the vendor-selection stages without an identified vendor — the system blocks it.</li>
+<li>Never try to skip a protected stage (Business Review, Budget Check, Award approval, Contract) — the system refuses, even for Fast Track.</li>
+<li>Never act on an expired EPA — the system expires stale EPAs automatically every hour, and checks again at the moment you skip.</li>
+<li>Never bypass the Guardian: activation needs an applicable Guardian rule, and the skip needs the Guardian's acknowledgement first.</li>
+<li><strong>SoD boundaries:</strong> the guides call these <strong>no-conflict rules</strong> — the system never lets one person hold both sides of a sensitive step. Here: if the Fast-Track User is also the only Guardian, the system raises a warning at review time — keep the two duties in different hands. The Head of Procurement's approval runs its own no-conflict check too.</li>
+<li><strong>Handoffs:</strong> upstream from the Requester (the request plus the <strong>Emergency request</strong> button); to the Head of Procurement (approval, 24-hour clock); to the Guardian (alert acknowledgement, review closure, ERR closure); downstream the request continues through whatever stages remain (award approval, contract, purchase order, delivery, closure) with their normal owners.</li>
+<li><strong>Delegation/backup:</strong> an administrator manages role membership through dated role assignments. Guardian rules name 1–3 guardians each, and fast-track flows can create guardian assignments automatically.</li>
 </ul>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
 <ol>
-<li><strong>Menus</strong> (exact labels; visibility per navigation gating — Fast Track menus show for fasttrack_user, head_procurement, guardian, auditor, admin):
-   - <strong>Fast Track &amp; Oversight</strong> ▸ <strong>Emergency Fast Track</strong> (the EPA records), <strong>Emergency Recovery Reviews</strong>, <strong>Exception Register</strong>, <strong>Breach Register</strong>. (<strong>Guardian Center</strong> and <strong>Guardian Rules</strong> are Guardian/admin surfaces.) <strong>[Current]</strong>
-   - <strong>My Role Workspace</strong> / <strong>My Notifications</strong> — tasks and alerts (e.g., the HoP decision task, guardian alerts).</li>
-<li><strong>From the PR:</strong> the <strong>Emergency request</strong> button on the PR form starts everything — it validates eligibility and soft-creates the draft EPA plus the Head-of-Procurement task. <strong>[Current]</strong></li>
-<li><strong>EPA form buttons:</strong> <strong>Submit</strong> · <strong>Approve &amp; Activate</strong> / <strong>Reject</strong> (Head of Procurement) · <strong>Execute Redirect</strong> · <strong>Start Post-Use Review</strong> · <strong>Close Review</strong> (Guardian) · <strong>Simulate Route</strong>. Status bar shows <code>draft → pending_approval → active → post_use_review → closed</code> (the <code>expired</code> and <code>rejected</code> states exist but sit outside the main bar). <strong>[Current]</strong></li>
-<li><strong>Finding a record:</strong> Emergency Fast Track list, filtered by state; ERRs under <strong>Emergency Recovery Reviews</strong> (reference <code>ERR/&lt;year&gt;/…</code>).</li>
+<li><strong>Menus</strong> (exact labels; the Fast Track menus show for Fast-Track Users, the Head of Procurement, Guardians, Auditors and admins):
+   - <strong>Fast Track &amp; Oversight</strong> ▸ <strong>Emergency Fast Track</strong> (the EPA records), <strong>Emergency Recovery Reviews</strong>, <strong>Exception Register</strong>, <strong>Breach Register</strong>. (<strong>Guardian Center</strong> and <strong>Guardian Rules</strong> are Guardian and admin screens.)
+   - <strong>My Role Workspace</strong> / <strong>My Notifications</strong> — tasks and alerts (for example the Head of Procurement's decision task, or guardian alerts).</li>
+<li><strong>From the request:</strong> the <strong>Emergency request</strong> button on the request form starts everything — it checks eligibility and creates the draft EPA plus the Head of Procurement's task.</li>
+<li><strong>EPA form buttons:</strong> <strong>Submit</strong> · <strong>Approve &amp; Activate</strong> / <strong>Reject</strong> (Head of Procurement) · <strong>Execute Redirect</strong> · <strong>Start Post-Use Review</strong> · <strong>Close Review</strong> (Guardian) · <strong>Simulate Route</strong>. The status bar shows Draft → Pending Approval → Active → Post-Use Review → Closed; Expired and Rejected exist but sit outside the main bar.</li>
+<li><strong>Finding a record:</strong> the Emergency Fast Track list, filtered by status; ERRs under <strong>Emergency Recovery Reviews</strong> (references look like ERR/2026/…).</li>
 </ol>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
-<p>The EPA has its own life cycle that runs alongside the PR. PR-stage view first:</p>
+<p>The EPA has its own life cycle that runs alongside the request. Request-stage view first:</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -82,40 +84,40 @@
 </thead>
 <tbody>
 <tr>
-<td>PR <code>draft</code>–<code>submitted</code> (act)</td>
-<td>Emergency identified</td>
-<td><strong>Emergency request</strong> on the PR; complete + <strong>Submit</strong> the EPA</td>
-<td>Eligibility window (event window or lead-days); reason + need date; submit-time requirements</td>
-<td>Draft EPA, <code>PR-EMERGENCY-INIT</code> (guardian-flagged), HoP task</td>
+<td>Draft–Submitted (act)</td>
+<td>An emergency is identified</td>
+<td><strong>Emergency request</strong> on the request; complete and <strong>Submit</strong> the EPA</td>
+<td>Eligibility window (event window or lead days); reason and need date; the submission requirements</td>
+<td>Draft EPA; a Guardian-flagged audit record; the Head of Procurement's task</td>
 <td>Head of Procurement</td>
-<td>HoP <strong>Reject</strong> (mandatory reason)</td>
-<td>HoP decision clock: 24 hours <strong>[Current]</strong>; approval task SLA 8h <strong>[Configuration-dependent]</strong></td>
+<td>The Head of Procurement can <strong>Reject</strong> (reason mandatory)</td>
+<td>Decision clock: 24 hours; the approval task deadline (default 8 hours) is a site setting</td>
 </tr>
 <tr>
-<td>PR <code>business_review</code>, <code>budget_check</code> (observe)</td>
-<td>Protected approval stages — CANNOT be skipped</td>
+<td>Business Review, Budget Check (watch)</td>
+<td>Protected approval stages — they CANNOT be skipped</td>
 <td>None; approvals run normally</td>
-<td>Budget clearance + DoA as usual</td>
+<td>Budget clearance and approval authority as usual</td>
 <td>—</td>
-<td>Business/Budget Approvers</td>
-<td>Normal return/refuse loops</td>
+<td>Business / Budget Approvers</td>
+<td>Normal return and refuse loops</td>
 <td>—</td>
 </tr>
 <tr>
-<td>PR <code>sourcing</code> / <code>tendering</code> / <code>bidding</code> / <code>evaluation</code> (act)</td>
-<td>EPA <code>active</code>: these are the skippable competition stages</td>
+<td>Sourcing / Tendering / Bidding / Evaluation (act)</td>
+<td>EPA active: these are the skippable competition stages</td>
 <td><strong>Execute Redirect</strong> to the target stage</td>
-<td>EPA active + unexpired; guardian ack satisfied; ≥1 identified vendor</td>
-<td><code>FT-SKIP</code> audits per skipped stage; Exception Register entry</td>
-<td>Owner of the landing stage (e.g., Award Approver)</td>
-<td>Engine refuses protected/non-skippable targets; forward-only</td>
-<td>Guardian alert ack SLA (default 4h) then hourly escalation <strong>[Configuration-dependent]</strong></td>
+<td>EPA active and unexpired; Guardian acknowledgement in; at least one identified vendor</td>
+<td>A Guardian-flagged audit record per skipped stage; an Exception Register entry</td>
+<td>The owner of the landing stage (e.g., Award Approver)</td>
+<td>The system refuses protected or non-skippable targets; forward only</td>
+<td>Guardian acknowledgement deadline (default 4 hours), then hourly escalation — a site setting</td>
 </tr>
 <tr>
-<td>PR <code>awarded</code> → <code>closed</code> (observe)</td>
-<td>Post-award — no new EPA possible; remaining controls run normally</td>
-<td>Track residual actions</td>
-<td>Award approval, contract gate, PO issuer, receipt SoD all unchanged</td>
+<td>Award → Closed (watch)</td>
+<td>Post-award — no new EPA possible; the remaining controls run normally</td>
+<td>Track the follow-up actions</td>
+<td>Award approval, contract requirement, purchase-order authority and receipt rules all unchanged</td>
 <td>—</td>
 <td>Award Approver / Legal / PO Issuer / Receiver</td>
 <td>—</td>
@@ -123,67 +125,72 @@
 </tr>
 <tr>
 <td>Post-use (act)</td>
-<td>EPA served its purpose or expired</td>
-<td><strong>Start Post-Use Review</strong>; complete residual actions</td>
-<td>All residuals done; event ERR closed first</td>
-<td>Post-use review record</td>
+<td>The EPA served its purpose or expired</td>
+<td><strong>Start Post-Use Review</strong>; complete the follow-up actions</td>
+<td>All follow-ups done; the event's ERR closed first</td>
+<td>The post-use review record</td>
 <td>Guardian (<strong>Close Review</strong>)</td>
-<td>Guardian refuses closure until conditions met</td>
+<td>The Guardian refuses closure until the conditions are met</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<p>EPA life cycle (8 states): <code>draft → pending_approval → approved → active → expired / post_use_review → closed</code>, with <code>rejected</code> as the refusal exit. <code>approved</code> is a transient hop — approval immediately activates. <strong>[Current]</strong></p>
+<p>EPA life cycle (8 states): Draft → Pending Approval → Approved → Active → Expired or Post-Use Review → Closed, with Rejected as the refusal exit. Approved is a momentary hop — approval activates immediately.</p>
 <p>Not applicable to this role: routine stage duties (sourcing decisions, tender administration, evaluation, receipt) — you touch them only by skipping past them.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
-<h3 id="f1-raise-the-emergency-pr-side">F1. Raise the emergency (PR side)</h3>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="Exceptions are fast but never dark: guardian alerts and an append-only audit trail" src="assets/figures/fig_oversight.svg"></p>
+<p><em>Figure — Exceptions are fast but never dark: guardian alerts and an append-only audit trail.</em></p>
+<p><img alt="Corporate/BU vs event context: same controls, different coding, documents and urgency" src="assets/figures/fig_event_context.svg"></p>
+<p><em>Figure — Corporate/BU vs event context: same controls, different coding, documents and urgency.</em></p>
+<h3 id="f1-raise-the-emergency-request-side">F1. Raise the emergency (request side)</h3>
 <ol>
 <li><strong>Trigger:</strong> a genuine emergency — safety, business continuity, or an unforeseeable failure that the need date proves cannot wait.</li>
-<li><strong>Open:</strong> the PR (create it first if none exists — one business need, one PR).</li>
-<li><strong>Action:</strong> <strong>Emergency request</strong>. Provide the emergency reason and need date.</li>
-<li><strong>Control checks (server-side):</strong>
-   - Blocked in post-award and terminal states — emergencies are pre-award instruments. <strong>[Current]</strong>
-   - <strong>Eligibility window:</strong> for an event PR, the need date must fall inside the event's emergency window (its operational period extended by the event's configured emergency lead days); for a corporate PR, within the configured lead-days horizon (default 7 days from today). <strong>[Configuration-dependent]</strong></li>
-<li><strong>System result:</strong> <code>business_continuity</code> flagged; the Head-of-Procurement decision deadline stamped (default <strong>24 hours</strong> — the frozen policy constant M1 <strong>[Current]</strong>, the exact hours being a parameter <strong>[Configuration-dependent]</strong>); guardian-flagged <code>PR-EMERGENCY-INIT</code> audit; a draft EPA and an HoP task created. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the draft EPA exists and is linked to the PR.</li>
+<li><strong>Open:</strong> the request (create it first if none exists — one business need, one request).</li>
+<li><strong>Action:</strong> press <strong>Emergency request</strong>. Give the emergency reason and the need date.</li>
+<li><strong>Control checks (the system enforces them):</strong>
+   - Blocked once the request is past award or finished — emergencies are pre-award instruments.
+   - <strong>Eligibility window:</strong> for an event request, the need date must fall inside the event's emergency window (its operational period extended by the event's configured emergency lead days). For a corporate request, it must fall within the configured lead-days horizon — 7 days from today by default. Your site's settings hold the exact values.</li>
+<li><strong>What the system does:</strong> flags the request as business continuity; stamps the Head of Procurement's decision deadline (24 hours by policy — the exact hours are a site setting); writes a Guardian-flagged audit record; and creates a draft EPA plus the Head of Procurement's task.</li>
+<li><strong>Done when:</strong> the draft EPA exists and is linked to the request.</li>
 </ol>
 <h3 id="f2-complete-and-submit-the-epa">F2. Complete and submit the EPA</h3>
 <ol>
 <li><strong>Open:</strong> <strong>Fast Track &amp; Oversight ▸ Emergency Fast Track</strong> → your draft EPA.</li>
-<li><strong>Complete:</strong> written justification (what happened, why it could not be foreseen, what breaks if we wait); the business-continuity declaration; attach the evidence document; set a realistic <strong>future expiry</strong>; identify the vendor if you already know who will perform.</li>
-<li><strong>Control check:</strong> an applicable Guardian rule must exist — no guardian coverage, no emergency. <strong>[Current]</strong> Optionally press <strong>Simulate Route</strong> to preview the skip.</li>
-<li><strong>Action:</strong> <strong>Submit</strong> (<code>draft → pending_approval</code>). An HoP approval task opens (SLA default 8 hours). <strong>[Configuration-dependent]</strong></li>
-<li><strong>Next owner:</strong> Head of Procurement — <strong>Approve &amp; Activate</strong> or <strong>Reject</strong> (both SoD-checked, reason mandatory on reject). A decision after the 24-hour deadline still proceeds, but it is recorded as a guardian-flagged breach (<code>FT-APPROVE-LATE</code>) with a high-severity Breach Register entry — the policy design is "breach, not block". <strong>[Current]</strong></li>
-<li><strong>System result on approval:</strong> <code>pending_approval → approved → active</code> (the <code>approved</code> state is momentary); a high-severity <strong>Exception Register</strong> entry is written for the activation; Guardians are alerted. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the EPA shows <code>active</code> with an unexpired window.</li>
+<li><strong>Complete:</strong> the written justification (what happened, why it could not be foreseen, what breaks if we wait); the business-continuity declaration; the attached evidence document; a realistic <strong>future expiry</strong>; and the vendor, if you already know who will perform.</li>
+<li><strong>Control check:</strong> an applicable Guardian rule must exist — no guardian coverage, no emergency. Optionally press <strong>Simulate Route</strong> to preview the skip.</li>
+<li><strong>Action:</strong> press <strong>Submit</strong>. The EPA moves to Pending Approval and an approval task opens for the Head of Procurement (default deadline 8 hours — a site setting).</li>
+<li><strong>Next owner:</strong> the Head of Procurement — <strong>Approve &amp; Activate</strong> or <strong>Reject</strong> (both no-conflict-checked; a rejection needs a reason). A decision after the 24-hour deadline still proceeds, but the system records it as a breach: the Guardian is alerted and a high-severity Breach Register entry is written. The design is "breach, not block".</li>
+<li><strong>What the system does on approval:</strong> the EPA passes through Approved and lands on Active (Approved is momentary); a high-severity <strong>Exception Register</strong> entry is written for the activation; Guardians are alerted.</li>
+<li><strong>Done when:</strong> the EPA shows Active with an unexpired window.</li>
 </ol>
 <h3 id="f3-execute-the-skip-execute-redirect">F3. Execute the skip (Execute Redirect)</h3>
 <ol>
-<li><strong>Trigger:</strong> EPA <code>active</code>; the PR sits in (or has reached) a skippable stretch of its workflow.</li>
+<li><strong>Trigger:</strong> the EPA is Active, and the request sits in (or has reached) a skippable stretch of its workflow.</li>
 <li><strong>Open:</strong> the EPA form.</li>
 <li><strong>Control checks (all enforced):</strong>
-   - EPA <code>active</code> and not expired (checked synchronously at skip; an hourly cron also expires stale EPAs). <strong>[Current]</strong>
-   - Guardian acknowledgement condition satisfied (per the rule's acknowledgement mode; alerts escalate hourly to administrators after the acknowledgement SLA, default 4 hours). <strong>[Configuration-dependent]</strong>
-   - <strong>At least one identified vendor</strong> when the skip crosses any of <code>sourcing</code> / <code>tendering</code> / <code>bidding</code> / <code>evaluation</code>. <strong>[Current]</strong>
-   - Engine invariants: forward-only; refuses to jump <strong>over</strong> a <code>protected</code> stage (business review, budget check, award approval, contracted in the seeded workflow <strong>[Configuration-dependent]</strong> — the protected flag itself cannot be bypassed by Fast Track <strong>[Current]</strong>) and over any stage marked non-skippable.</li>
-<li><strong>Action:</strong> <strong>Execute Redirect</strong> to the target stage.</li>
-<li><strong>System result:</strong> each skipped stage is timelined <code>skipped_fast_track</code> with a guardian-flagged <code>FT-SKIP</code> audit; the PR lands on the target stage and its normal owner takes over. <strong>[Current]</strong></li>
-<li><strong>Next owner:</strong> the landing stage's owner — typically the award approval chain, then Legal (contract gate), then the PO Issuer. None of their controls are weakened: budget signature and contract gates are re-checked at PO confirm, and only the PO Issuer confirms a BEAST PO. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the PR shows the target stage and the skip audits exist.</li>
+   - The EPA is Active and not expired — checked at the moment you skip, and stale EPAs also expire automatically every hour.
+   - The Guardian has acknowledged the alert, per the rule's acknowledgement mode. Unacknowledged alerts escalate to administrators hourly after the deadline (default 4 hours — a site setting).
+   - <strong>At least one identified vendor</strong> when the skip crosses any of Sourcing, Tendering, Bidding or Evaluation.
+   - The engine's fixed rules: forward only; it refuses to jump OVER a protected stage (Business Review, Budget Check, Award approval and Contract in the standard workflow — your site's workflow decides which stages carry the protection, but Fast Track can never bypass the protection itself), and over any stage marked non-skippable.</li>
+<li><strong>Action:</strong> press <strong>Execute Redirect</strong> to the target stage.</li>
+<li><strong>What the system does:</strong> each skipped stage is marked on the request's timeline as skipped by fast track, with a Guardian-flagged audit record. The request lands on the target stage and its normal owner takes over.</li>
+<li><strong>Next owner:</strong> the landing stage's owner — typically the award approval chain, then Legal (contract check), then the PO Issuer. None of their controls are weakened: budget sign-off and contract checks are re-run when the purchase order is confirmed, and only the PO Issuer confirms a purchase order.</li>
+<li><strong>Done when:</strong> the request shows the target stage and the skip records exist.</li>
 </ol>
 <h3 id="f4-post-use-review-and-closure">F4. Post-use review and closure</h3>
 <ol>
 <li><strong>Trigger:</strong> the emergency is resolved, or the EPA expired.</li>
-<li><strong>Action:</strong> <strong>Start Post-Use Review</strong> (<code>active</code>/<code>expired → post_use_review</code>).</li>
-<li><strong>Complete residual actions</strong> on the EPA (the clean-up commitments recorded during the emergency — e.g., regularize documentation, complete a retrospective quotation). Closure is blocked until all are done. <strong>[Current]</strong></li>
-<li><strong>Guardian closes:</strong> <strong>Close Review</strong> is reserved for a <strong>named guardian of the applicable rule</strong> — not you, not any guardian-group member at large. A mandatory outcome is recorded. If the EPA belongs to an event whose Emergency Recovery Review (ERR) is still open, EPA closure is blocked until the ERR closes. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> EPA <code>closed</code>.</li>
+<li><strong>Action:</strong> press <strong>Start Post-Use Review</strong>. The EPA moves from Active (or Expired) to Post-Use Review.</li>
+<li><strong>Complete the follow-up actions</strong> on the EPA — the clean-up commitments recorded during the emergency (for example: regularize the documentation, complete a retrospective quotation). Closure is blocked until all are done.</li>
+<li><strong>The Guardian closes:</strong> <strong>Close Review</strong> is reserved for a <strong>named guardian of the applicable rule</strong> — not you, and not just any guardian-group member. A mandatory outcome is recorded. If the EPA belongs to an event whose Emergency Recovery Review (ERR) is still open, the EPA cannot close until the ERR closes.</li>
+<li><strong>Done when:</strong> the EPA shows Closed.</li>
 </ol>
 <h3 id="f5-the-emergency-recovery-review-err-what-you-owe-it">F5. The Emergency Recovery Review (ERR) — what you owe it</h3>
 <ol>
-<li><strong>Trigger (automatic):</strong> when an event closes and any of its PRs carried EPAs in active-family states, the system opens ONE ERR for the event (<code>ERR-OPEN</code>, guardian-flagged). The ERR has exactly two states: <code>open → closed</code>. <strong>[Current]</strong></li>
-<li><strong>Your part:</strong> each EPA gets a reason line pairing your declared justification with a mandatory ex-post <strong>"why it happened"</strong>, plus root cause (planning / scope change / vendor failure / external / safety / other), whether it was preventable, and the corrective action. Fill yours honestly and promptly — the Guardian cannot close the ERR until every "why it happened" is filled. <strong>[Current]</strong></li>
-<li><strong>Closure:</strong> the Guardian records the outcome and closes (<code>ERR-CLOSE</code>, guardian-flagged). Terminal — no reopen. <strong>[Current]</strong></li>
+<li><strong>Trigger (automatic):</strong> when an event closes and any of its requests carried EPAs in active-family states, the system opens ONE ERR for the event and alerts the Guardian. The ERR has exactly two states: Open → Closed.</li>
+<li><strong>Your part:</strong> each EPA gets a reason line pairing your declared justification with a mandatory after-the-fact <strong>"why it happened"</strong>, plus the root cause (planning / scope change / vendor failure / external / safety / other), whether it was preventable, and the corrective action. Fill yours honestly and promptly — the Guardian cannot close the ERR until every "why it happened" is filled.</li>
+<li><strong>Closure:</strong> the Guardian records the outcome and closes the ERR. Closure is final — there is no reopen.</li>
 </ol>
 <blockquote class="bp-callout"><p><strong>Control note:</strong> the ERR is the post-event ratification-and-learning record, not an approval. It exists so that every emergency is explained after the fact by the people who invoked it.</p>
 </blockquote>
@@ -198,20 +205,20 @@
 </thead>
 <tbody>
 <tr>
-<td>Unforeseeable failure threatening safety, the event, or business continuity; need date inside the emergency window</td>
+<td>An unforeseeable failure threatening safety, the event or business continuity; the need date is inside the emergency window</td>
 <td>EPA — <strong>Emergency request</strong></td>
 </tr>
 <tr>
 <td>Urgent but foreseeable (short lead time, known date)</td>
-<td>Normal PR — the route engine can resolve <strong>Direct Urgent</strong> on its own <strong>[Current]</strong></td>
+<td>Normal request — the route engine can resolve <strong>direct urgent</strong> on its own</td>
 </tr>
 <tr>
-<td>Active MSA/framework covers the need</td>
-<td><strong>Framework call-off</strong> — already fast, no EPA needed <strong>[Current]</strong></td>
+<td>An active framework agreement covers the need</td>
+<td><strong>Framework call-off</strong> — already fast, no EPA needed</td>
 </tr>
 <tr>
-<td>Post-award problem (PO, delivery)</td>
-<td>Not an EPA — use PO change control / NCR paths</td>
+<td>A post-award problem (purchase order, delivery)</td>
+<td>Not an EPA — use purchase-order change control or the non-conformance path</td>
 </tr>
 </tbody>
 </table></div>
@@ -225,27 +232,27 @@
 </thead>
 <tbody>
 <tr>
-<td>Sourcing / tendering / bidding / evaluation stages</td>
-<td>Yes, with an identified vendor + active EPA <strong>[Current]</strong></td>
+<td>Sourcing / Tendering / Bidding / Evaluation stages</td>
+<td>Yes, with an identified vendor and an active EPA</td>
 </tr>
 <tr>
-<td>Business review, budget check (protected approval stages)</td>
-<td><strong>Never</strong> — protected stages resist Fast Track <strong>[Current]</strong></td>
+<td>Business Review, Budget Check (protected approval stages)</td>
+<td><strong>Never</strong> — protected stages resist Fast Track</td>
 </tr>
 <tr>
-<td>Award approval (<code>awarded</code> is_approval stage), contract gate, PO Issuer authority</td>
-<td><strong>Never</strong> — they run when the PR arrives there <strong>[Current]</strong></td>
+<td>Award approval, contract requirement, PO Issuer authority</td>
+<td><strong>Never</strong> — they run when the request arrives there</td>
 </tr>
 <tr>
-<td>Budget clearance / financial-dimension signature</td>
-<td><strong>Never</strong> — re-asserted at award and PO confirm <strong>[Current]</strong></td>
+<td>Budget clearance / financial sign-off</td>
+<td><strong>Never</strong> — re-checked at award and at purchase-order confirmation</td>
 </tr>
 <tr>
 <td>Guardian alert, Exception Register entry, audit trail</td>
-<td><strong>Never</strong> — automatic on every activation <strong>[Current]</strong></td>
+<td><strong>Never</strong> — automatic on every activation</td>
 </tr>
 <tr>
-<td>SoD rules (requester-can't-approve, receiver ≠ certifier, …)</td>
+<td>No-conflict rules (a requester cannot approve, a receiver cannot certify, …)</td>
 <td><strong>Never</strong></td>
 </tr>
 </tbody>
@@ -260,12 +267,12 @@
 </thead>
 <tbody>
 <tr>
-<td>Vendor known and workable</td>
-<td>Record it on the EPA before <strong>Execute Redirect</strong></td>
+<td>A vendor is known and workable</td>
+<td>Record them on the EPA before <strong>Execute Redirect</strong></td>
 </tr>
 <tr>
 <td>No vendor yet</td>
-<td>You cannot skip the vendor-selection stages; either identify one or let sourcing run (possibly Direct Urgent)</td>
+<td>You cannot skip the vendor-selection stages; either identify one or let sourcing run (possibly direct urgent)</td>
 </tr>
 </tbody>
 </table></div>
@@ -279,34 +286,34 @@
 </thead>
 <tbody>
 <tr>
-<td>Event PR, need date inside event window ± emergency lead days</td>
-<td>Eligible <strong>[Configuration-dependent]</strong></td>
+<td>Event request, need date inside the event window plus its emergency lead days</td>
+<td>Eligible — the lead days are a site setting</td>
 </tr>
 <tr>
-<td>Event PR, need date outside that window</td>
+<td>Event request, need date outside that window</td>
 <td>Not eligible as an event emergency — challenge the premise or plan normally</td>
 </tr>
 <tr>
-<td>Corporate PR, need date within the lead-days horizon (default 7)</td>
-<td>Eligible <strong>[Configuration-dependent]</strong></td>
+<td>Corporate request, need date within the lead-days horizon (default 7)</td>
+<td>Eligible — the horizon is a site setting</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p><em>All names, values and records below are fictional examples.</em></p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> Saturday night, the head-office server-room cooling unit fails; replacement needed within 5 days or systems shut down. Corporate context. A normal RFQ would take weeks. A qualified HVAC vendor is known.</p>
-<p><strong>Starting state:</strong> no PR yet.</p>
+<p><strong>Scenario facts:</strong> Saturday night, the head-office server-room cooling unit fails; a replacement is needed within 5 days or systems shut down. Corporate context. A normal RFQ would take weeks. A qualified HVAC vendor is known.</p>
+<p><strong>Starting state:</strong> no request yet.</p>
 <p><strong>Actions (Fast-Track User):</strong>
-1. Create the PR (one line, spend pool set, justification once on the header); press <strong>Emergency request</strong> with reason and need date (+5 days — inside the corporate lead-days horizon). Draft EPA + HoP task created; <code>PR-EMERGENCY-INIT</code> audited. <strong>[Current]</strong>
-2. Complete the EPA: justification, business-continuity declaration, evidence (incident report), vendor identified, expiry +7 days. <strong>Submit</strong>.
-3. HoP presses <strong>Approve &amp; Activate</strong> within the 24-hour deadline → EPA <code>active</code>; Exception Register entry written; Guardian alerted and acknowledges.
-4. The PR passes <code>business_review</code> and <code>budget_check</code> normally — protected stages, no skip possible; FP&amp;A clears the budget as usual. <strong>[Current]</strong>
-5. From <code>sourcing</code>, press <strong>Execute Redirect</strong> targeting the award stage: <code>sourcing</code>, <code>tendering</code>, <code>bidding</code>, <code>evaluation</code> are skipped with <code>FT-SKIP</code> audits; vendor-identified check passes.
-6. Award approval, then PO: the PO Issuer runs readiness and issues; budget commitment happens at PO confirm as always.
-7. After installation: <strong>Start Post-Use Review</strong>; residual action "obtain two retrospective comparative quotes" completed; the named Guardian records the outcome and presses <strong>Close Review</strong>.</p>
-<p><strong>Context &amp; route:</strong> corporate BU; the EPA replaced what would have been an <code>rfq</code> competition — nothing else.</p>
-<p><strong>Artifacts:</strong> EPA record, <code>FT-SKIP</code> ×4, Exception Register entry, post-use review.</p>
+1. Create the request (one line, spend pool set, the justification once on the header); press <strong>Emergency request</strong> with the reason and need date (+5 days — inside the corporate lead-days horizon). The draft EPA and the Head of Procurement's task are created, and the start of the emergency is audited.
+2. Complete the EPA: justification, business-continuity declaration, evidence (the incident report), vendor identified, expiry +7 days. <strong>Submit</strong>.
+3. The Head of Procurement presses <strong>Approve &amp; Activate</strong> within the 24-hour deadline → EPA Active; the Exception Register entry is written; the Guardian is alerted and acknowledges.
+4. The request passes Business Review and Budget Check normally — protected stages, no skip possible; FP&amp;A clears the budget as usual.
+5. From Sourcing, press <strong>Execute Redirect</strong> targeting the award stage: Sourcing, Tendering, Bidding and Evaluation are skipped, each with its own audit record; the identified-vendor check passes.
+6. Award approval, then the purchase order: the PO Issuer runs the readiness checks and issues; the budget is committed at purchase-order confirmation as always.
+7. After the installation: <strong>Start Post-Use Review</strong>; the follow-up action "obtain two retrospective comparative quotes" is completed; the named Guardian records the outcome and presses <strong>Close Review</strong>.</p>
+<p><strong>Context &amp; route:</strong> corporate BU; the EPA replaced what would have been an RFQ competition — nothing else.</p>
+<p><strong>Artifacts:</strong> the EPA record, four skip audit records, the Exception Register entry, the post-use review.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -321,19 +328,19 @@
 <td>Fast-Track User</td>
 <td><strong>Emergency request</strong> + EPA <strong>Submit</strong></td>
 <td>Head of Procurement</td>
-<td>EPA <code>pending_approval</code></td>
+<td>EPA Pending Approval</td>
 </tr>
 <tr>
 <td>Head of Procurement</td>
 <td><strong>Approve &amp; Activate</strong> (within 24h)</td>
 <td>Fast-Track User / Guardian</td>
-<td>EPA <code>active</code>; exception registered</td>
+<td>EPA Active; exception registered</td>
 </tr>
 <tr>
 <td>Fast-Track User</td>
 <td><strong>Execute Redirect</strong> (vendor identified)</td>
 <td>Award Approver</td>
-<td>PR jumps to award; <code>FT-SKIP</code> audits</td>
+<td>Request jumps to award; skips audited</td>
 </tr>
 <tr>
 <td>PO Issuer</td>
@@ -345,28 +352,28 @@
 <td>Guardian (named)</td>
 <td><strong>Close Review</strong></td>
 <td>—</td>
-<td>EPA <code>closed</code></td>
+<td>EPA Closed</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> first skip attempt fails — the Guardian had not yet acknowledged the alert. Wait for acknowledgement (alerts escalate hourly past the SLA), then re-run. <strong>[Current]</strong></p>
-<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> the HoP approval is SoD-checked; you never approve your own EPA; the Guardian who closes the review is a named guardian, and if you were the sole guardian yourself SOD-06 would flag it. <strong>[Current]</strong></p>
+<p><strong>Exception loop:</strong> the first skip attempt fails — the Guardian had not yet acknowledged the alert. Wait for the acknowledgement (alerts escalate hourly past the deadline), then re-run.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; no-conflict:</strong> the Head of Procurement's approval is no-conflict-checked; you never approve your own EPA; the Guardian who closes the review is a named guardian — and if you were the sole guardian yourself, the system would flag it.</p>
 </blockquote>
 <p><strong>Final result:</strong> cooling restored in 4 days with a complete, defensible record.</p>
-<p><strong>Common mistake + recovery:</strong> trying to <strong>Execute Redirect</strong> past <code>budget_check</code> before FP&amp;A clearance. The engine refuses protected stages; recovery is simply to let the approval stages finish — they are hours, not weeks — then skip the competition stretch.</p>
+<p><strong>Common mistake + recovery:</strong> trying to <strong>Execute Redirect</strong> past Budget Check before FP&amp;A clearance. The system refuses protected stages. Recovery: let the approval stages finish — they take hours, not weeks — then skip the competition stretch.</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> fictional festival "Desert Lights 2026", three days before gates open (inside the event's emergency window). A storm damages a generator compound. Power distribution is covered by an active MSA (call-off — no EPA needed); the replacement heavy-lift crane scope is NOT covered by any framework.</p>
-<p><strong>Starting state:</strong> event PR raised with two lines: covered power scope, uncovered crane scope. Execution splits: package 1 = Framework Call-off, package 2 would be competitive.</p>
+<p><strong>Scenario facts:</strong> fictional festival "Desert Lights 2026", three days before gates open (inside the event's emergency window). A storm damages a generator compound. Power distribution is covered by an active framework agreement (call-off — no EPA needed); the replacement heavy-lift crane scope is NOT covered by any framework.</p>
+<p><strong>Starting state:</strong> an event request raised with two lines: the covered power scope and the uncovered crane scope. Execution splits: package 1 = framework call-off, package 2 would be competitive.</p>
 <p><strong>Actions (Fast-Track User):</strong>
-1. Recognize what needs the EPA: <strong>only package 2</strong>. The call-off is already the fast lane for covered scope — competition is skipped by coverage, while budget, DoA and PO authority still run. <strong>[Current]</strong>
-2. Press <strong>Emergency request</strong> on the PR: need date is inside the event window (event operational period ± its configured emergency lead days). <strong>[Configuration-dependent]</strong>
-3. Complete + <strong>Submit</strong> the EPA with an identified crane vendor (qualified, known from a prior event); evidence = storm damage report.
-4. HoP approves within the deadline; Guardian acknowledges; <strong>Execute Redirect</strong> jumps package 2's competition stages; <code>FT-SKIP</code> audits written.
-5. Award approval, contract check and PO issuance run normally for both packages; the event Operational Addendum requirement is unaffected by the emergency.
-6. Weeks later the event closes → the system opens <strong>ERR/2026/00003</strong> for Desert Lights because EPAs were used. Your reason line: declared justification vs "why it happened" (external weather event), preventable = no, corrective action = pre-event standby crane framework for future editions. <strong>[Current]</strong>
-7. The named Guardian closes the ERR; only then can the EPA's post-use review close. <strong>[Current]</strong></p>
-<p><strong>Context &amp; route:</strong> event context; framework call-off + emergency skip side by side — coverage and emergency are different instruments.</p>
-<p><strong>Artifacts:</strong> call-off record (package 1), EPA + skips (package 2), ERR reason line.</p>
+1. Recognize what needs the EPA: <strong>only package 2</strong>. The call-off is already the fast lane for covered scope — competition is skipped by coverage, while budget, approval authority and purchase-order authority still run.
+2. Press <strong>Emergency request</strong> on the request: the need date is inside the event window (the event's operational period plus its configured emergency lead days — a site setting).
+3. Complete and <strong>Submit</strong> the EPA with an identified crane vendor (qualified, known from a prior event); evidence = the storm damage report.
+4. The Head of Procurement approves within the deadline; the Guardian acknowledges; <strong>Execute Redirect</strong> jumps package 2's competition stages, each skip audited.
+5. Award approval, the contract check and purchase-order issuance run normally for both packages; the event's Operational Addendum requirement is unaffected by the emergency.
+6. Weeks later the event closes → the system opens <strong>ERR/2026/00003</strong> for Desert Lights because EPAs were used. Your reason line: the declared justification versus "why it happened" (external weather event), preventable = no, corrective action = a pre-event standby crane framework for future editions.
+7. The named Guardian closes the ERR; only then can the EPA's post-use review close.</p>
+<p><strong>Context &amp; route:</strong> event context; a framework call-off and an emergency skip side by side — coverage and emergency are different instruments.</p>
+<p><strong>Artifacts:</strong> the call-off record (package 1), the EPA and its skips (package 2), the ERR reason line.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -379,15 +386,15 @@
 <tbody>
 <tr>
 <td>Fast-Track User</td>
-<td>EPA submit (event window eligibility)</td>
+<td>EPA submit (event-window eligibility)</td>
 <td>Head of Procurement</td>
-<td><code>pending_approval</code></td>
+<td>Pending Approval</td>
 </tr>
 <tr>
 <td>Head of Procurement</td>
 <td>Approve &amp; Activate</td>
 <td>Fast-Track User</td>
-<td><code>active</code>; exception registered</td>
+<td>Active; exception registered</td>
 </tr>
 <tr>
 <td>Fast-Track User</td>
@@ -397,9 +404,9 @@
 </tr>
 <tr>
 <td>System (event close)</td>
-<td>ERR opened (<code>ERR-OPEN</code>)</td>
+<td>ERR opened</td>
 <td>Guardian + Fast-Track User</td>
-<td>ERR <code>open</code></td>
+<td>ERR Open</td>
 </tr>
 <tr>
 <td>Fast-Track User</td>
@@ -409,30 +416,30 @@
 </tr>
 <tr>
 <td>Guardian (named)</td>
-<td>ERR <strong>Close Review</strong>, then EPA <strong>Close Review</strong></td>
+<td>ERR closed, then EPA <strong>Close Review</strong></td>
 <td>—</td>
-<td>ERR <code>closed</code>, EPA <code>closed</code></td>
+<td>ERR Closed, EPA Closed</td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Exception loop:</strong> you initially raised the EPA for BOTH lines; the covered power line did not need one — the call-off path handled it. Recovery: scope the EPA narrative to the uncovered scope; the Guardian's review notes the over-broad initial request.</p>
-<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> guardian oversight is per named rule (1–3 named guardians); keep Fast-Track and Guardian duties in separate hands — SOD-06 warns when the fast-track user is the sole guardian. <strong>[Current]</strong></p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; no-conflict:</strong> guardian oversight runs per named rule (1–3 named guardians). Keep Fast-Track and Guardian duties in separate hands — the system warns when the Fast-Track User is the sole guardian.</p>
 </blockquote>
-<p><strong>Final result:</strong> event opened on time; both the shortcut and its justification are on the record.</p>
-<p><strong>Common mistake + recovery:</strong> using an EPA where MSA coverage exists. Coverage is computed, not assumed — check the covered-item status first; if coverage is valid, call off instead.</p>
+<p><strong>Final result:</strong> the event opened on time; both the shortcut and its justification are on the record.</p>
+<p><strong>Common mistake + recovery:</strong> using an EPA where framework coverage exists. Coverage is computed by the system, not assumed — check the covered-item status first; if coverage is valid, call off instead.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> SAR 3.4M stage-production RFP for "Desert Lights 2026" is in <code>evaluation</code> when, ten days before load-in, the leading bidder withdraws and the second-ranked bid lapses. Re-tendering would miss the event. The committee's evaluation record identifies a compliant, qualified vendor able to mobilize.</p>
-<p><strong>Starting state:</strong> PR in <code>evaluation</code>; tender opened and scored; award chain not yet started; event emergency window open.</p>
+<p><strong>Scenario facts:</strong> a SAR 3.4M stage-production RFP for "Desert Lights 2026" is in Evaluation when, ten days before load-in, the leading bidder withdraws and the second-ranked bid lapses. Re-tendering would miss the event. The committee's evaluation record identifies a compliant, qualified vendor able to mobilize.</p>
+<p><strong>Starting state:</strong> the request in Evaluation; the tender opened and scored; the award chain not yet started; the event's emergency window open.</p>
 <p><strong>Actions (Fast-Track User):</strong>
-1. <strong>Emergency request</strong> on the PR (need date inside the event window); complete the EPA citing the withdrawal evidence and identifying the mobilizable vendor; <strong>Submit</strong>. HoP task opens with the stamped 24-hour deadline.
-2. The HoP is traveling and decides at hour 30 — the approval still proceeds, but the system writes a guardian-flagged <code>FT-APPROVE-LATE</code> audit and a high-severity <strong>Breach Register</strong> entry. This is the designed behavior: a late decision is a recorded breach, never a silent pass. <strong>[Current]</strong>
-3. Guardian acknowledges (after one hourly escalation to administrators — the ack SLA had lapsed). <strong>[Configuration-dependent]</strong>
-4. <strong>Execute Redirect</strong> from <code>evaluation</code> to the award stage: only <code>evaluation</code> is skipped; <code>FT-SKIP</code> audited; vendor-identified check passes.
-5. Downstream controls run at full strength: award approval per the matrix (the requester is excluded from approving), the SAR 5M/12-month contract trigger is assessed, the PO Issuer alone confirms the PO. <strong>[Current]</strong>
-6. Residual actions recorded on the EPA: complete a retrospective evaluation memo; brief the committee; feed lessons into the ERR.
-7. Event closes → ERR opens; your reason line records root cause <code>vendor_failure</code>, preventable = partially, corrective action = bid-validity extensions on event-critical tenders. Guardian closes the ERR, then the EPA review.</p>
-<p><strong>Context &amp; route:</strong> event, high value, formal RFP interrupted — the EPA rescued the timeline without touching award, contract or PO controls.</p>
-<p><strong>Artifacts:</strong> EPA, <code>FT-APPROVE-LATE</code> breach entry, <code>FT-SKIP</code> audit, Exception Register entry, ERR reason line.</p>
+1. <strong>Emergency request</strong> on the request (need date inside the event window); complete the EPA citing the withdrawal evidence and identifying the mobilizable vendor; <strong>Submit</strong>. The Head of Procurement's task opens with the stamped 24-hour deadline.
+2. The Head of Procurement is traveling and decides at hour 30 — the approval still proceeds, but the system records it as a breach: the Guardian is alerted and a high-severity <strong>Breach Register</strong> entry is written. This is the designed behavior: a late decision is a recorded breach, never a silent pass.
+3. The Guardian acknowledges (after one hourly escalation to administrators — the acknowledgement deadline had lapsed; the deadline is a site setting).
+4. <strong>Execute Redirect</strong> from Evaluation to the award stage: only Evaluation is skipped, and the skip is audited; the identified-vendor check passes.
+5. The downstream controls run at full strength: award approval per the approval settings (the requester is excluded from approving), the SAR 5,000,000 / 12-month contract trigger is assessed, and the PO Issuer alone confirms the purchase order.
+6. Follow-up actions recorded on the EPA: complete a retrospective evaluation memo; brief the committee; feed the lessons into the ERR.
+7. The event closes → the ERR opens. Your reason line records the root cause (vendor failure), preventable = partially, corrective action = bid-validity extensions on event-critical tenders. The Guardian closes the ERR, then the EPA review.</p>
+<p><strong>Context &amp; route:</strong> event, high value, a formal RFP interrupted — the EPA rescued the timeline without touching the award, contract or purchase-order controls.</p>
+<p><strong>Artifacts:</strong> the EPA, the late-approval breach entry, the skip audit record, the Exception Register entry, the ERR reason line.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -447,23 +454,23 @@
 <td>Fast-Track User</td>
 <td>EPA submit (withdrawal evidence)</td>
 <td>Head of Procurement</td>
-<td><code>pending_approval</code>, 24h clock</td>
+<td>Pending Approval, 24h clock</td>
 </tr>
 <tr>
 <td>Head of Procurement</td>
-<td>Approve at hour 30 → <code>FT-APPROVE-LATE</code> + Breach Register</td>
+<td>Approve at hour 30 → breach recorded in the Breach Register</td>
 <td>Guardian</td>
-<td>EPA <code>active</code>; breach recorded</td>
+<td>EPA Active; breach recorded</td>
 </tr>
 <tr>
 <td>Fast-Track User</td>
-<td>Execute Redirect (evaluation skipped)</td>
+<td>Execute Redirect (Evaluation skipped)</td>
 <td>Award Approver</td>
-<td>PR at award stage</td>
+<td>Request at the award stage</td>
 </tr>
 <tr>
 <td>Award Approver / Legal / PO Issuer</td>
-<td>Normal award, contract, PO controls</td>
+<td>Normal award, contract and PO controls</td>
 <td>Vendor</td>
 <td>Contracted, PO issued</td>
 </tr>
@@ -471,15 +478,15 @@
 <td>Guardian (named)</td>
 <td>ERR close, then EPA close</td>
 <td>—</td>
-<td>Both <code>closed</code></td>
+<td>Both Closed</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> the late HoP approval above — nothing for you to "fix", but everything to disclose: the breach entry is part of the file and the ERR narrative must address it.</p>
-<blockquote class="bp-callout"><p><strong>Confidentiality &amp; SoD:</strong> the sealed-bid record of the interrupted tender remains intact — the EPA never reopens envelopes or alters evaluation data; the withdrawn and lapsed bids stay exactly as audited.</p>
+<p><strong>Exception loop:</strong> the late approval above — nothing for you to "fix", but everything to disclose: the breach entry is part of the file, and the ERR narrative must address it.</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality &amp; no-conflict:</strong> the sealed-bid record of the interrupted tender stays intact — the EPA never reopens envelopes or alters evaluation data; the withdrawn and lapsed bids stay exactly as audited.</p>
 </blockquote>
-<p><strong>Final result:</strong> the event was staged; the emergency, the late decision, and the lessons are all on the permanent record.</p>
-<p><strong>Common mistake + recovery:</strong> expecting the EPA to shorten the award approval. It cannot — <code>awarded</code> is a protected approval stage. Recovery: prepare the award file in parallel so the approvers can decide quickly on complete information.</p>
+<p><strong>Final result:</strong> the event was staged; the emergency, the late decision and the lessons are all on the permanent record.</p>
+<p><strong>Common mistake + recovery:</strong> expecting the EPA to shorten the award approval. It cannot — the award is a protected approval stage. Recovery: prepare the award file in parallel so the approvers can decide quickly on complete information.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -494,71 +501,71 @@
 <tbody>
 <tr>
 <td><strong>Emergency request</strong> refused</td>
-<td>PR post-award/terminal, or need date outside the emergency window</td>
-<td>Use post-award instruments (PO change/NCR); or challenge the timeline — if it fits normal lead days, it is not an emergency</td>
+<td>The request is past award or finished, or the need date is outside the emergency window</td>
+<td>Use post-award instruments (purchase-order change / non-conformance); or challenge the timeline — if it fits normal lead days, it is not an emergency</td>
 <td>Fast-Track User</td>
-<td>Eligibility window</td>
+<td>The eligibility window</td>
 </tr>
 <tr>
 <td>EPA <strong>Submit</strong> blocked</td>
-<td>Missing justification / declaration / evidence doc / future expiry / no applicable Guardian rule</td>
+<td>Missing justification / declaration / evidence document / future expiry / no applicable Guardian rule</td>
 <td>Supply the missing element; if no Guardian rule covers the scope, escalate to the Guardian owner — do not proceed uncovered</td>
 <td>Fast-Track User / Guardian</td>
 <td>Guardian coverage</td>
 </tr>
 <tr>
 <td><strong>Execute Redirect</strong> blocked — vendor</td>
-<td>Skip crosses sourcing/tendering/bidding/evaluation without an identified vendor</td>
+<td>The skip crosses Sourcing / Tendering / Bidding / Evaluation without an identified vendor</td>
 <td>Identify the vendor on the EPA, or let sourcing run</td>
 <td>Fast-Track User</td>
-<td>Vendor-identification gate</td>
+<td>The identified-vendor check</td>
 </tr>
 <tr>
 <td><strong>Execute Redirect</strong> blocked — protected stage</td>
-<td>Target requires jumping business review / budget check / award / contracted</td>
+<td>The target requires jumping Business Review / Budget Check / Award / Contract</td>
 <td>Let the protected stage complete; skip only the competition stretch</td>
 <td>Stage owners</td>
-<td>Protected-stage invariant</td>
+<td>The protected-stage rule</td>
 </tr>
 <tr>
-<td><strong>Execute Redirect</strong> blocked — guardian ack</td>
-<td>Alert not yet acknowledged per the rule's mode</td>
-<td>Wait; alerts escalate hourly past the SLA</td>
+<td><strong>Execute Redirect</strong> blocked — guardian acknowledgement</td>
+<td>The alert has not been acknowledged per the rule's mode</td>
+<td>Wait; alerts escalate hourly past the deadline</td>
 <td>Guardian</td>
-<td>Acknowledgement condition</td>
+<td>The acknowledgement condition</td>
 </tr>
 <tr>
-<td>EPA shows <code>expired</code></td>
-<td>Expiry passed (hourly cron or synchronous check)</td>
-<td>Do not act on it; if the emergency persists, a fresh EPA with fresh justification</td>
-<td>Fast-Track User → HoP</td>
+<td>The EPA shows Expired</td>
+<td>The expiry passed (hourly automatic check, plus a check at skip time)</td>
+<td>Do not act on it; if the emergency persists, raise a fresh EPA with fresh justification</td>
+<td>Fast-Track User → Head of Procurement</td>
 <td>Expiry</td>
 </tr>
 <tr>
-<td>HoP decision late</td>
-<td>24-hour deadline passed</td>
-<td>Decision still proceeds; <code>FT-APPROVE-LATE</code> + Breach Register entry are automatic — disclose it in the review, never dispute the record</td>
-<td>HoP / Guardian</td>
+<td>The Head of Procurement's decision is late</td>
+<td>The 24-hour deadline passed</td>
+<td>The decision still proceeds; the breach record and Breach Register entry are automatic — disclose it in the review, never dispute the record</td>
+<td>Head of Procurement / Guardian</td>
 <td>Breach recording</td>
 </tr>
 <tr>
 <td>Cannot close the post-use review</td>
-<td>Residual actions open, or the event's ERR is still open, or you are not the named guardian</td>
-<td>Finish residuals; Guardian closes the ERR first; only the named guardian closes</td>
+<td>Follow-up actions open, or the event's ERR is still open, or you are not the named guardian</td>
+<td>Finish the follow-ups; the Guardian closes the ERR first; only the named guardian closes the review</td>
 <td>Fast-Track User / Guardian</td>
 <td>Named-guardian closure</td>
 </tr>
 <tr>
-<td>ERR won't close</td>
-<td>A reason line's "why it happened" is empty (error ATT-001)</td>
-<td>Every EPA holder fills their line</td>
+<td>The ERR won't close</td>
+<td>A reason line's "why it happened" is empty — the system shows a message (it mentions ATT-001)</td>
+<td>Every EPA holder fills in their line</td>
 <td>Fast-Track Users / Guardian</td>
-<td>Mandatory ex-post reasons</td>
+<td>Mandatory after-the-fact reasons</td>
 </tr>
 <tr>
-<td>Emergency ratification by committee</td>
-<td>Policy constant M2 (Procurement Committee ratification)</td>
-<td><strong>[Not evidenced]</strong> — no ratification step is implemented in the system today; do not describe or rely on one</td>
+<td>Someone expects a committee ratification of the emergency</td>
+<td>The procurement policy mentions a Procurement Committee ratification step</td>
+<td>We could not confirm this in the current system — do not describe or rely on one</td>
 <td>—</td>
 <td>—</td>
 </tr>
@@ -567,26 +574,26 @@
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <p><strong>Before requesting an emergency</strong>
 - Genuinely unforeseeable, and the need date proves normal routes cannot serve
-- Not covered by an active MSA/framework (coverage is computed — check)
+- Not covered by an active framework agreement (coverage is computed — check)
 - Inside the eligibility window (event window or corporate lead days)
 - Evidence document in hand</p>
 <p><strong>Before Execute Redirect</strong>
-- EPA <code>active</code>, expiry in the future
-- Guardian acknowledgement satisfied
+- EPA Active, expiry in the future
+- Guardian acknowledgement in
 - Vendor identified (if skipping vendor-selection stages)
-- Target stage is forward and does not jump a protected stage</p>
+- The target stage is forward and does not jump a protected stage</p>
 <p><strong>Handoff / aftermath</strong>
 - Landing-stage owner informed (award chain, Legal, PO Issuer)
-- Residual actions recorded and tracked to completion
-- Post-use review started; named Guardian engaged
+- Follow-up actions recorded and tracked to completion
+- Post-use review started; the named Guardian engaged
 - ERR reason line filled at event close ("why it happened", root cause, corrective action)</p>
-<p><strong>Confidentiality / SoD</strong>
-- I never approve my own EPA (HoP approves, SoD-checked)
-- Fast-Track and sole-Guardian duties not combined (SOD-06 warns)
+<p><strong>Confidentiality / no-conflict</strong>
+- I never approve my own EPA (the Head of Procurement approves, no-conflict-checked)
+- Fast-Track and sole-Guardian duties not combined (the system warns)
 - Only the named Guardian closes reviews; only Guardians close ERRs
 - Every skip, breach and exception stays on the record — no tidying up</p>
-<p><strong>Status glossary (EPA):</strong> <code>draft</code> → being prepared · <code>pending_approval</code> → with HoP (24h clock) · <code>approved</code> → momentary hop on approval · <code>active</code> → skips executable until expiry · <code>expired</code> → window lapsed, unusable · <code>post_use_review</code> → accountability phase · <code>closed</code> → done (guardian-closed) · <code>rejected</code> → refused with reason. <strong>ERR:</strong> <code>open</code> → reasons being gathered · <code>closed</code> → guardian-ratified, terminal. <strong>[Current]</strong></p>
-<p><strong>Escalation (by role):</strong> EPA approval and emergencies policy → Head of Procurement · guardian coverage, alerts, review/ERR closure → Guardian · register questions and audit → Auditor · budget clearance during the emergency → Budget Approver (FP&amp;A) · landing-stage execution → Award Approver / Legal / PO Issuer as applicable.</p>
+<p><strong>Status glossary (EPA):</strong> Draft → being prepared · Pending Approval → with the Head of Procurement (24h clock) · Approved → a momentary hop on approval · Active → skips can run until expiry · Expired → the window lapsed, unusable · Post-Use Review → the accountability phase · Closed → done (guardian-closed) · Rejected → refused, with a reason. <strong>ERR:</strong> Open → reasons being gathered · Closed → guardian-ratified, final.</p>
+<p><strong>Escalation (by role):</strong> EPA approval and emergencies policy → Head of Procurement · guardian coverage, alerts, review and ERR closure → Guardian · register questions and audit → Auditor · budget clearance during the emergency → Budget Approver (FP&amp;A) · landing-stage execution → Award Approver / Legal / PO Issuer as applicable.</p>
 <hr>
 <p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
 <em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>

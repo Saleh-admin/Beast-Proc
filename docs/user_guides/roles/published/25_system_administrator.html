@@ -21,51 +21,53 @@
   <main class="bp-card">
 <h2 id="a-guide-identity">A. Guide identity</h2>
 <ul>
-<li><strong>Role name:</strong> System / Configuration Administrator. System display name: <strong>System Administrator</strong>.</li>
-<li><strong>System group:</strong> <code>beast_proc_core.group_beast_admin</code> (implies <code>beast_proc_core.group_beast_user</code>). The platform's bootstrap seeds the base Odoo admin user into this group on a fresh install; every other user enters through the role assignment register (ZROL01). <strong>[Current]</strong></li>
-<li><strong>Audience:</strong> the people who configure BEAST PROC — workflows, approval matrices, roles, SoD rules, notification rules, parameters — and keep the platform healthy.</li>
+<li><strong>Role name:</strong> System / Configuration Administrator. The system displays it as <strong>System Administrator</strong>.</li>
+<li><strong>Your access role:</strong> your access role in the system is called <strong>BEAST Administrator</strong>. On a fresh install, the platform seeds the base admin account into it; every other user gets it through the role assignment screen, Role Configuration (ZROL01).</li>
+<li><strong>Audience:</strong> the people who configure BEAST PROC — workflows, approval matrices, roles, no-conflict rules, notification rules, settings — and keep the platform healthy.</li>
 <li><strong>Purpose of this guide:</strong> the configuration lifecycle (versioned, maker-checker), role administration, the deployment obligations that ship unfinished by design, and the sharp line between <em>administering the platform</em> and <em>acting in the procurement flow</em> — a line the admin's technical powers make easy to cross and governance forbids crossing.</li>
 <li><strong>Current-state as-of 2026-08-02.</strong> Examples are fictional.</li>
-<li><strong>Related roles/aliases:</strong> "sysadmin", "config administrator", "BEAST admin" — all this role. The <a href="06_head_of_procurement.html">Head of Procurement</a> co-owns governance configuration menus; the <a href="23_guardian_compliance.html">Guardian</a> and <a href="24_auditor.html">Auditor</a> watch what you change.</li>
+<li><strong>Related roles/aliases:</strong> "sysadmin", "config administrator", "BEAST admin" — all this role. The <a href="06_head_of_procurement.html">Head of Procurement</a> co-owns the governance configuration menus; the <a href="23_guardian_compliance.html">Guardian</a> and <a href="24_auditor.html">Auditor</a> watch what you change.</li>
 </ul>
-<p>Two facts frame everything below. First, the group has <strong>full create/read/write/delete on essentially every model</strong> — with deliberate exceptions: the audit trail and document-access log are <strong>create-only even for you</strong> (no edit, no delete), the report execution log cannot be edited or deleted, and the Override Log refuses edits in code. <strong>[Current]</strong> Second, the admin is <strong>exempt from most role gates</strong> (<code>assert_group</code>-style checks and the configurable authority resolver always pass a BEAST admin) — an exemption that exists for recovery and administration, <strong>not</strong> as an operational shortcut, because several controls still bind you (maker-checker on configuration, append-only evidence, the SoD engine, envelope discipline) and every act you take is attributed and permanent. <strong>[Current]</strong></p>
+<p>Two facts frame everything below. First, the role can <strong>create, read, change and delete essentially everything</strong> — with deliberate exceptions: the audit trail and the document-access log only accept new entries, even from you (no edit, no delete); the report execution log cannot be edited or deleted; and the Override Log refuses edits outright. Second, the admin is <strong>exempt from most role gates</strong> — the server checks that stop other roles let an administrator pass. That exemption exists for recovery and administration, <strong>not</strong> as an operational shortcut: several controls still bind you (maker-checker on configuration, the grow-only evidence, the no-conflict engine, envelope discipline), and every act you take is attributed and permanent.</p>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement platform. It runs every purchase as <strong>one controlled record from need to closure</strong>: a Business Unit (BU) employee raises a Purchase Request (PR); the request is approved on business merit, funded against an exact budget line, sourced by the configured route, competed where policy demands competition, evaluated by committees under sealed-envelope discipline, awarded, contracted where value or duration requires it, turned into a Purchase Order (PO), delivered, receipted and closed. Every decision is in-system, attributed and audited.</p>
-<p>The typical corporate PR journey is:</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> as correction/exit loops. Which stages exist, which are approval stages, which are protected (unskippable even by emergency Fast Track) and which auto-advance is <strong>workflow data you administer</strong>, not code — the shipped seed defines the corporate journey above, and routes can point departments or the event context at other definitions. <strong>[Configuration-dependent]</strong></p>
-<p>The platform's standing directive is <strong>config-first</strong>: no approval, role gate or stage is hard-coded. WHO approves lives in the Approval Matrix (value bands, stages, departments, with Delegation of Authority resolved at approval time — DoA is not a stage); WHERE approvals happen lives in the workflow definition; discrete role-gated actions resolve their authorized groups from parameters, defaulting to the shipped role groups. Segregation of Duties (SoD) is an engine plus seeded rules: the engine always runs (protected invariant); the rules' enforcement is configuration. Tasks with SLAs on a Sunday–Thursday calendar route the work; a custom in-app notification rule catalogue informs; documents attach as controlled evidence; the audit trail is append-only for everyone.</p>
+<p>BEAST PROC is MDLBEAST's procurement platform. It runs every purchase as <strong>one controlled record from need to closure</strong>. A Business Unit (BU) employee raises a Purchase Request (PR — a request to buy). The request is approved on business merit and funded against an exact budget line. It is sourced by the configured route, competed where policy demands competition, evaluated by committees under sealed-envelope discipline, awarded, contracted where value or duration requires it, turned into a Purchase Order (PO), delivered, receipted and closed. Every decision is in-system, attributed and audited.</p>
+<p>The typical corporate request journey is:</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the System Administrator acts across the BEAST PROC journey" src="assets/figures/lifecycle_25.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>Returned, Rejected and Cancelled are the correction and exit loops. Which stages exist, which are approval stages, which are protected (unskippable even by an emergency fast track) and which auto-advance is <strong>workflow data you administer</strong>, not code. The shipped seed defines the corporate journey above, and routes can point departments or the event context at other workflow definitions — your site's settings decide this.</p>
+<p>The platform's standing directive is <strong>config-first</strong>: no approval, role gate or stage is hard-coded. WHO approves lives in the approval matrix (value bands, stages, departments, with approval authority resolved at approval time — it is not a stage). WHERE approvals happen lives in the workflow definition. Discrete role-gated actions resolve their authorised groups from settings, defaulting to the shipped role groups. No-conflict rules — the system never lets one person hold both sides of a sensitive step — are an engine plus seeded rules: the engine always runs (a protected invariant); how strictly each rule is enforced is configuration. Tasks with deadlines on a Sunday–Thursday calendar route the work; an in-app notification rule catalogue informs; documents attach as controlled evidence; the audit trail can only grow, for everyone.</p>
 <p>Vocabulary: <strong>PR</strong> (requester hub) → <strong>sourcing case</strong> → <strong>tender/RFQ/RFP</strong> → <strong>award</strong> → <strong>contract</strong> → <strong>PO</strong> → <strong>receipt</strong> → <strong>closeout</strong>; requests are <strong>corporate</strong> or <strong>event</strong> context, exactly one each.</p>
-<p>For you specifically: BEAST PROC treats configuration like a transaction. Policy lives in <strong>versioned configuration sets</strong> with a lifecycle (Draft → Validated → Simulated → Under Review → Approved → Published → Superseded), SHA-256 checksums at publication, immutability once published, and <strong>maker-checker</strong>: the person who makes a configuration version can never approve or publish it — that is seeded SoD rule <strong>SOD-07</strong>, and the block binds administrators too. Transactions snapshot the configuration versions in force at submission, so changing policy tomorrow never rewrites today's records. <strong>[Current]</strong></p>
+<p>For you specifically: BEAST PROC treats configuration like a transaction. Policy lives in <strong>versioned configuration sets</strong> with a lifecycle (Draft → Validated → Simulated → Under Review → Approved → Published → Superseded), an integrity checksum computed at publication, immutability once published, and <strong>maker-checker</strong>: the person who makes a configuration version can never approve or publish it. That is a seeded, blocking no-conflict rule, and it binds administrators too. Transactions snapshot the configuration versions in force at submission, so changing policy tomorrow never rewrites today's records.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <ul>
 <li><strong>Mission:</strong> keep the governed machine configured, staffed (roles), observable and healthy — while never becoming an actor in the procurement decisions it governs.</li>
-<li><strong>Authority / decision rights:</strong> author and (for others' changes) check/publish configuration versions; administer workflows, matrices, routes, SoD rules, notification rules and parameters; grant/revoke roles through the role assignment register; maintain guardian rules, error codes, T-codes, integrations; perform recovery actions where a gate's admin exemption exists — with reason and expectation of review.</li>
-<li><strong>Required inputs:</strong> an approved change request or policy decision for any control-relevant change; the policy constants (technical floor 70, combined weights 60/40, contract triggers, subcontracting thresholds) which are <strong>policy, not tuning knobs</strong> — changing a frozen constant is a policy change, not a configuration tweak.</li>
-<li><strong>Outputs / evidence:</strong> published configuration versions (checksummed, maker/checker stamped, <code>CFG-*</code> audit chain); role assignment audits (<code>SEC-ROLE-GRANT</code> / <code>SEC-ROLE-CHANGE</code>); parameter changes; guardian rule maintenance.</li>
-<li><strong>Visibility:</strong> everything, subject to the append-only carve-outs. Sensitive-flagged configuration versions log a <code>CFG-ACCESS</code> audit when opened wide — reads of sensitive policy are themselves evidence. <strong>[Current]</strong></li>
-<li><strong>Restricted info:</strong> technically almost none — which is why <em>discipline</em> is the control: do not read sealed envelopes, scores in progress or confidential rate cards without an administration reason; access patterns are traceable.</li>
-<li><strong>Never-do actions:</strong> never use admin exemption to move a stuck transaction as a favour (the stage owner advances, or a governed Fast Track skips); never approve/award/issue in place of the responsible role; never edit groups on a user directly instead of a role assignment; never "fix" data whose governed correction path exists (returns, moderation, transfers, reclassification, overrides); never publish your own configuration version.</li>
-<li><strong>SoD boundaries:</strong> <strong>SOD-07</strong> (maker ≠ checker/publisher on configuration) blocks you like anyone else; the SoD engine's <code>check_action</code> consults the audit trail regardless of who acts; envelope record discipline, score immutability and append-only evidence have no admin bypass. The admin <em>is</em> exempt from role-membership gates (e.g. the PO-confirm issuer check names admin as an alternative) — treat those exemptions as break-glass, with a documented reason each time. <strong>[Current]</strong></li>
-<li><strong>Upstream handoffs:</strong> policy rulings (from procurement governance), change requests, defect reports from Guardians and Auditors, day-one deployment obligations (§F.6).</li>
-<li><strong>Downstream handoffs:</strong> every operating role — your configuration <em>is</em> their working environment. Guardians review your flagged events; Auditors trace your <code>CFG-*</code> and <code>SEC-ROLE-*</code> chains.</li>
+<li><strong>Authority / decision rights:</strong> author and (for others' changes) check and publish configuration versions; administer workflows, matrices, routes, no-conflict rules, notification rules and settings; grant and revoke roles through the role assignment screen; maintain guardian rules, error codes, screen codes and integrations; perform recovery actions where an admin exemption exists — with a reason, and expecting review.</li>
+<li><strong>Required inputs:</strong> an approved change request or policy decision for any control-relevant change; the policy constants (technical floor 70, combined weights 60/40, contract triggers, subcontracting thresholds) — these are <strong>policy, not tuning knobs</strong>; changing a frozen constant is a policy change, not a configuration tweak.</li>
+<li><strong>Outputs / evidence:</strong> published configuration versions (checksummed, maker/checker stamped, with a full audit chain); audited role grants and changes; setting changes; guardian rule maintenance.</li>
+<li><strong>Visibility:</strong> everything, subject to the grow-only carve-outs. Opening a sensitive-flagged configuration version is itself recorded — reads of sensitive policy are evidence too.</li>
+<li><strong>Restricted info:</strong> technically almost none — which is why <em>discipline</em> is the control: do not read sealed envelopes, scores in progress or confidential rate cards without an administration reason; your access patterns are traceable.</li>
+<li><strong>Never-do actions:</strong> never use the admin exemption to move a stuck transaction as a favour (the stage owner advances, or a governed fast track skips); never approve, award or issue in place of the responsible role; never edit a user's permissions directly instead of recording a role assignment; never "fix" data whose governed correction path exists (returns, moderation, transfers, reclassification, overrides); never publish your own configuration version.</li>
+<li><strong>No-conflict boundaries:</strong> the maker-checker rule on configuration blocks you like anyone else; the no-conflict engine consults the audit trail regardless of who acts; envelope discipline, score immutability and the grow-only evidence have no admin bypass. The admin <em>is</em> exempt from role-membership gates (for example, the PO-confirm check accepts an administrator as an alternative) — treat those exemptions as break-glass, with a documented reason each time.</li>
+<li><strong>Upstream handoffs:</strong> policy rulings (from procurement governance), change requests, defect reports from Guardians and Auditors, and the day-one deployment obligations (§F.6).</li>
+<li><strong>Downstream handoffs:</strong> every operating role — your configuration <em>is</em> their working environment. Guardians review your flagged actions; Auditors trace your configuration and role-change chains.</li>
 <li><strong>Delegation/backup:</strong> at least two administrators are structurally necessary — maker-checker on configuration cannot be satisfied by one person. Membership itself is granted via ZROL01 (audited).</li>
 </ul>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> admin exemption from role gates exists so the platform can always be recovered — it is not an operating mode. The system's design assumption is that an administrator acting operationally is an <em>exception to be reviewed</em>, and the trail guarantees the review is possible.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> the admin exemption from role gates exists so the platform can always be recovered — it is not an operating mode. The design assumption is that an administrator acting operationally is an <em>exception to be reviewed</em>, and the trail guarantees the review is possible.</p>
 </blockquote>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
 <ol>
-<li><strong>"Configuration"</strong> (root menu, seq 99) — your home, sectioned by audience: <strong>[Current]</strong>
-   - <strong>"Procurement Setup"</strong> (shared with buyer/category manager/HoP): "Spend Classification", "Procurement Playbooks", "Evaluation Templates", "Committees".
-   - <strong>"Finance Setup"</strong> (shared with FP&amp;A): "Budget Periods &amp; Versions (ZBUD01)", "Budget Validation Policy", "Financial Dimensions (MoF)" ▸ "Dimension Registry" / "GL Account Defaults" / "Simulate" (admin-only).
-   - <strong>"Governance &amp; Workflow"</strong> (shared with HoP): "Configuration Versions", <strong>"Workflow Designer (ZWFD01)"</strong>, "Workflows", "Workflow Routes", "Segregation of Duties", "Configuration Simulator", "Policy &amp; Thresholds", "Standing DoA Delegates", <strong>"Role Assignments"</strong> (opens <strong>"Role Configuration (ZROL01)"</strong>), "Approval Matrix", "Migrate Legacy DoA Seed" (admin), and <strong>"Advanced"</strong> (admin-only, seq 90 — per-record fallback for what the Workflow Designer now covers as the primary path).
+<li><strong>"Configuration"</strong> (root menu) — your home, sectioned by audience:
+   - <strong>"Procurement Setup"</strong> (shared with buyer/category manager/Head of Procurement): "Spend Classification", "Procurement Playbooks", "Evaluation Templates", "Committees".
+   - <strong>"Finance Setup"</strong> (shared with FP&amp;A): "Budget Periods &amp; Versions", "Budget Validation Policy", "Financial Dimensions (MoF)" ▸ "Dimension Registry" / "GL Account Defaults" / "Simulate" (admin-only).
+   - <strong>"Governance &amp; Workflow"</strong> (shared with the Head of Procurement): "Configuration Versions", <strong>"Workflow Designer (ZWFD01)"</strong>, "Workflows", "Workflow Routes", "Segregation of Duties" (the no-conflict rules), "Configuration Simulator", "Policy &amp; Thresholds", "Standing DoA Delegates" (standing approval-authority delegates), <strong>"Role Assignments"</strong> (opens <strong>"Role Configuration (ZROL01)"</strong>), "Approval Matrix", "Migrate Legacy DoA Seed" (admin), and <strong>"Advanced"</strong> (admin-only — the per-record fallback for what the Workflow Designer now covers as the primary path).
    - <strong>"Platform &amp; Integrations"</strong> (admin + auditor): "T-Code Registry", "SLA &amp; Notifications", "Error Codes", "Override Log", "Report Execution Log", "Integration Monitor".</li>
-<li><strong>Navigation gating</strong> — what each role sees in the menu tree is itself an administered artifact (menu group overrides); remember it is presentational — server-side access rows, record rules and Python gates are the real controls. <strong>[Current]</strong></li>
+<li><strong>Navigation gating</strong> — what each role sees in the menu tree is itself an administered artifact. Remember it is presentation only — the server-side access rules, data-level rules and code checks are the real controls.</li>
 <li><strong>"Audit Center"</strong>, <strong>"Fast Track &amp; Oversight"</strong>, all operational trees — visible to you for support, not for operating.</li>
-<li><strong>Finding work:</strong> defect/change tasks in <strong>"My Role Workspace"</strong>; escalations arrive as activities (guardian acknowledgement escalations route to administrators automatically <strong>[Current]</strong>).</li>
+<li><strong>Finding work:</strong> defect and change tasks in <strong>"My Role Workspace"</strong>; escalations arrive as activities (unacknowledged guardian alerts escalate to administrators automatically).</li>
 </ol>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
-<p>You own no lifecycle stage; the table maps each stage to the configuration you own behind it and the failure signature that reaches you.</p>
+<p>You own no lifecycle stage; the table maps each stage to the configuration you own behind it, and the failure signature that reaches you.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -81,89 +83,89 @@
 </thead>
 <tbody>
 <tr>
-<td>draft/submitted</td>
-<td>Intake failures: mandatory dimension errors (FD-001), route resolution</td>
-<td>Fix dimension registry / GL Account Defaults / workflow routes via governed change</td>
-<td>Maker-checker where versioned; refresh derived defaults (<code>FD-DEFAULT-REFRESH</code> audited — user-entered values never silently changed)</td>
-<td>New config version / corrected registry rows</td>
+<td>Draft/Submitted</td>
+<td>Intake failures: mandatory-dimension errors (the message mentions FD-001), route resolution</td>
+<td>Fix the dimension registry / GL Account Defaults / workflow routes via a governed change</td>
+<td>Maker-checker where versioned; refresh derived defaults (the refresh is audited — user-entered values are never silently changed)</td>
+<td>New configuration version / corrected registry rows</td>
 <td>Requester retries</td>
 <td>—</td>
 <td>Promptly — intake is blocked</td>
 </tr>
 <tr>
-<td>business_review / budget_check / awarded (approval stages)</td>
-<td><strong>APR-001 entering an approval stage: no active matrix rows</strong> — all shipped matrix template rows are inactive by design</td>
-<td>Activate/author the matrix rows for the stage/band; assign approver source (role pool, named+alternate, or department-head derivation)</td>
-<td>Requester-SoD exclusion will apply; deadlock escalation pools configured</td>
-<td>Active matrix rows; audit</td>
+<td>Business Review / Budget Check / Award (approval stages)</td>
+<td><strong>The "no active matrix rows" error (APR-001) on entering an approval stage</strong> — all shipped matrix template rows are inactive by design</td>
+<td>Activate or author the matrix rows for the stage and band; assign the approver source (role pool, named + alternate, or department-head derivation)</td>
+<td>The requester-exclusion rule will apply; deadlock escalation pools configured</td>
+<td>Active matrix rows; audit entries</td>
 <td>Approvers</td>
 <td>—</td>
-<td>Blocking — highest priority <strong>[Configuration-dependent]</strong></td>
+<td>Blocking — highest priority</td>
 </tr>
 <tr>
-<td>budget_check</td>
-<td>Budget mode/policy questions (mode ships <code>external</code>), validation severities</td>
-<td>Adjust budget mode rules / validation policy via Finance Setup</td>
+<td>Budget Check</td>
+<td>Budget mode and policy questions (the mode ships as "external"), validation severities</td>
+<td>Adjust the budget mode rules / validation policy via Finance Setup</td>
 <td>FP&amp;A concurrence</td>
-<td>Config change</td>
+<td>Configuration change</td>
 <td>FP&amp;A</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td>sourcing</td>
-<td>Route policy: SOURCING.ROUTES version (bands, lead days, min vendors), route conditions, anti-splitting policy parameter</td>
-<td>New published config version (maker-checker)</td>
-<td>Policy bands vs frozen constants</td>
+<td>Sourcing</td>
+<td>Route policy: the sourcing-routes version (bands, lead days, minimum vendors), route conditions, the anti-splitting setting</td>
+<td>New published configuration version (maker-checker)</td>
+<td>Policy bands vs the frozen constants</td>
 <td>Published version + checksum</td>
 <td>Buyer</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td>tendering / evaluation</td>
-<td><code>EVA-WEIGHTS-DEVIATION</code> noise: weights parameter ships 70,30 vs policy 60/40; template/threshold governance (70 floor can be raised, never lowered)</td>
-<td>Correct the parameter; maintain evaluation/committee templates</td>
+<td>Tendering / Evaluation</td>
+<td>Weights-deviation noise: the combined-weights setting ships as 70/30 vs the 60/40 policy; template and threshold governance (the 70 floor can be raised, never lowered)</td>
+<td>Correct the setting; maintain evaluation and committee templates</td>
 <td>Frozen policy constants respected</td>
-<td>Parameter change; template versions</td>
+<td>Setting change; template versions</td>
 <td>Tender Admin / Chair</td>
 <td>—</td>
-<td>Fix before release volume grows <strong>[Configuration-dependent]</strong></td>
+<td>Fix before release volume grows</td>
 </tr>
 <tr>
-<td>contracted</td>
-<td>Operating mode (<code>juro</code> default) and <strong><code>juro_simulation</code> ships ON — must be OFF in production</strong>; formal-trigger JSON</td>
-<td>Parameter changes with governance sign-off</td>
+<td>Contract</td>
+<td>The contract operating mode (Juro e-signature by default) and <strong>signature simulation, which ships ON — it must be OFF in production</strong>; the formal-trigger rules</td>
+<td>Setting changes with governance sign-off</td>
 <td>Legal concurrence</td>
-<td>Parameter audit trail</td>
+<td>Setting audit trail</td>
 <td>Legal</td>
 <td>—</td>
-<td>Pre-go-live gate <strong>[Configuration-dependent]</strong></td>
+<td>Pre-go-live gate</td>
 </tr>
 <tr>
-<td>po_issued</td>
-<td>Price tolerance (ships <code>0</code> — strict), amendment tolerance, legacy-approval shim switch</td>
-<td>Parameter tuning per policy</td>
-<td>Buyer/HoP concurrence</td>
-<td>Parameter change</td>
+<td>Purchase Order</td>
+<td>Price tolerance (ships at 0 — strict), amendment tolerance, the legacy-approval compatibility switch</td>
+<td>Setting tuning per policy</td>
+<td>Buyer / Head of Procurement concurrence</td>
+<td>Setting change</td>
 <td>PO Issuer</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td>any stage</td>
-<td>Role/access requests; guardian rule membership; SoD rule tuning</td>
-<td>ZROL01 assignments; guardian rules (1–3 named holders); SoD rule enforcement levels</td>
-<td>Delegated assignments need a reason; guardian users must hold the group first</td>
-<td><code>SEC-ROLE-GRANT</code>/<code>-CHANGE</code> audits</td>
+<td>Any stage</td>
+<td>Role and access requests; guardian rule membership; no-conflict rule tuning</td>
+<td>ZROL01 assignments; guardian rules (1–3 named holders); rule enforcement levels</td>
+<td>Delegated assignments need a reason; guardian users must hold the Guardian role first</td>
+<td>Audited grant/change entries</td>
 <td>Requesting role</td>
 <td>Revoke = end-date the assignment</td>
 <td>—</td>
 </tr>
 <tr>
-<td>any stage</td>
+<td>Any stage</td>
 <td>"Please unblock this record"</td>
-<td>Diagnose; route to the stage owner or governed exception — <strong>do not</strong> admin-advance</td>
+<td>Diagnose; route to the stage owner or a governed exception — <strong>do not</strong> admin-advance</td>
 <td>Is there a governed path? Almost always yes</td>
 <td>Comment + redirect</td>
 <td>Stage owner</td>
@@ -172,66 +174,69 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>Not applicable stages:</strong> none are yours to act in operationally; <code>delivered</code>/<code>closed</code> rarely produce admin work beyond closure-policy parameters.</p>
+<p><strong>Not applicable stages:</strong> none are yours to act in operationally; Delivery and Closed rarely produce admin work beyond closure-policy settings.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="How the system finds the right approver from configuration at decision time" src="assets/figures/fig_approval_resolution.svg"></p>
+<p><em>Figure — How the system finds the right approver from configuration at decision time.</em></p>
 <h3 id="f1-change-governed-configuration-the-versioned-lifecycle">F.1 Change governed configuration (the versioned lifecycle)</h3>
 <ol>
 <li><strong>Trigger:</strong> an approved change to policy-bearing configuration (routes, thresholds, matrices-as-config, notification catalogues, dimension rules…).</li>
 <li><strong>Where:</strong> <strong>Configuration ▸ Governance &amp; Workflow ▸ "Configuration Versions"</strong>.</li>
 <li><strong>Steps:</strong> open the current published version of the code → <strong>"New Version"</strong> (published versions are immutable; changes happen in a new draft) → edit the rules → <strong>Validate</strong> → <strong>Simulate</strong> (use the <strong>"Configuration Simulator"</strong> to test against representative transactions) → <strong>Submit for Review</strong>.</li>
-<li><strong>Control checks:</strong> the checker steps are <strong>not yours if you were the maker</strong> — SOD-07: <code>action_approve</code> and <code>action_publish</code> refuse the maker with APR-001 "Maker-checker violation". A <strong>different</strong> administrator (or authorized checker) approves and publishes. <strong>[Current]</strong></li>
-<li><strong>System result + audit:</strong> publication supersedes the previous version (with <code>CFG-SUPERSEDE</code>), stamps <code>published_at</code>, computes the SHA-256 <strong>checksum</strong>, and logs <code>CFG-PUBLISH</code>. Transactions submitted from now on snapshot this version; historical transactions keep theirs. Sensitive-flagged versions audit wide reads (<code>CFG-ACCESS</code>); <strong>"Compare with Previous"</strong> renders the rule diff; <strong>"Export Package"</strong> produces a checksummed transport file. <strong>[Current]</strong></li>
+<li><strong>Control checks:</strong> the checker steps are <strong>not yours if you were the maker</strong>. The approve and publish actions refuse the maker with a "maker-checker violation" message (it mentions APR-001). A <strong>different</strong> administrator (or authorised checker) approves and publishes.</li>
+<li><strong>System result + audit:</strong> publication supersedes the previous version, stamps the publication time, computes the integrity <strong>checksum</strong>, and records the publication. Transactions submitted from now on snapshot this version; historical transactions keep theirs. Sensitive-flagged versions record wide reads; <strong>"Compare with Previous"</strong> renders the rule differences; <strong>"Export Package"</strong> produces a checksummed transport file.</li>
 <li><strong>Next owner:</strong> the roles the configuration serves.</li>
 <li><strong>Correction:</strong> a published mistake is corrected by <em>another</em> new version — never by editing (blocked) or deleting (only drafts delete).</li>
-<li><strong>Done when</strong> the new version shows <code>published</code>, the checker is not the maker, and a spot transaction resolves the new behavior.</li>
+<li><strong>Done when</strong> the new version shows Published, the checker is not the maker, and a spot transaction resolves the new behaviour.</li>
 </ol>
 <h3 id="f2-grant-or-change-a-role-zrol01">F.2 Grant or change a role (ZROL01)</h3>
 <ol>
 <li><strong>Trigger:</strong> onboarding, role change, backup coverage, revocation.</li>
-<li><strong>Where:</strong> <strong>Configuration ▸ Governance &amp; Workflow ▸ "Role Assignments"</strong> → action <strong>"Role Configuration (ZROL01)"</strong>.</li>
-<li><strong>Steps:</strong> create a <code>beast.role.assignment</code> for the user + role, with effective dates and scope fields (entity/BU/category/amount band/method/stage) as applicable. Note honestly: the scope fields are recorded but membership sync applies the role globally — scoping is documentation-plus-roadmap, not enforcement, today. <strong>[Current]</strong> Delegated assignments require a reason and an end date.</li>
-<li><strong>Control checks:</strong> never edit <code>groups_id</code> on the user directly — the register is the governed path; sync applies memberships (immediately and via the daily cron) and every grant/revoke writes <code>SEC-ROLE-GRANT</code>/<code>SEC-ROLE-CHANGE</code>. <strong>[Current]</strong></li>
-<li><strong>Special cases:</strong> Guardian rule membership additionally requires the user to hold the Guardian group <em>before</em> being named on a rule (1–3 users per rule); the two committee groups (Procurement Committee / Executive Procurement Committee) do <strong>not</strong> imply baseline access — holders need another BEAST role to use the backend <strong>[Current]</strong>; external reviewer logins are provisioned manually with only the External Reviewer group <strong>[Not evidenced</strong> as an automated flow — treat as a manual ZROL01 procedure<strong>]</strong>.</li>
-<li><strong>Done when</strong> the assignment is active, sync has applied it, and the audit event exists.</li>
+<li><strong>Where:</strong> <strong>Configuration ▸ Governance &amp; Workflow ▸ "Role Assignments"</strong> → the <strong>"Role Configuration (ZROL01)"</strong> action.</li>
+<li><strong>Steps:</strong> create a role assignment for the user and role, with effective dates and scope fields (entity/BU/category/amount band/method/stage) as applicable. Note honestly: the scope fields are recorded, but membership currently applies the role globally — scoping is documentation plus roadmap, not enforcement, today. Delegated assignments require a reason and an end date.</li>
+<li><strong>Control checks:</strong> never edit the user's permission groups directly — the register is the governed path. Membership is applied automatically (immediately, and re-checked daily), and every grant and revoke writes an audit entry.</li>
+<li><strong>Special cases:</strong> Guardian rule membership additionally requires the user to hold the Guardian role <em>before</em> being named on a rule (1–3 users per rule). The two committee groups (Procurement Committee / Executive Procurement Committee) do <strong>not</strong> carry baseline access — holders need another BEAST role to use the system. External reviewer logins are set up by hand with only the External Reviewer role; we could not confirm an automated flow for this in the current system — treat it as a manual ZROL01 procedure.</li>
+<li><strong>Done when</strong> the assignment is active, membership has applied, and the audit entry exists.</li>
 </ol>
 <h3 id="f3-author-workflows-and-routes-zwfd01">F.3 Author workflows and routes (ZWFD01)</h3>
 <ol>
-<li><strong>Where:</strong> <strong>"Workflow Designer (ZWFD01)"</strong> (primary path); the <strong>"Advanced"</strong> admin-only menus remain as per-record fallback. <strong>[Current]</strong></li>
-<li><strong>Steps:</strong> maintain the workflow definition's stages — sequence, code (the stage code <em>is</em> the record state), owner role group (never a named person), <code>is_approval</code>, <code>protected</code> (unskippable even by Fast Track), <code>skippable</code>, <code>auto_advance</code>, SLA hours. Add <strong>Workflow Routes</strong> to send department/context combinations to specific definitions (e.g. an event-context definition) — no routes ship, so out of the box every PR runs the seeded corporate workflow. <strong>[Configuration-dependent]</strong></li>
-<li><strong>Control checks:</strong> know the seed hazards: the shipped stage seed is <code>noupdate</code> — flag changes you expect from module upgrades will not re-assert; and stages whose code has no matching state selection value cannot sync. Test in the Simulator and on a staging record.</li>
-<li><strong>Done when</strong> a test PR walks the intended stage bar and the timeline shows the expected owners and SLAs.</li>
+<li><strong>Where:</strong> the <strong>"Workflow Designer (ZWFD01)"</strong> (primary path); the <strong>"Advanced"</strong> admin-only menus remain as the per-record fallback.</li>
+<li><strong>Steps:</strong> maintain the workflow definition's stages — sequence, stage code (the stage code <em>is</em> the record's state), owner role group (never a named person), approval flag, protected flag (unskippable even by a fast track), skippable flag, auto-advance, deadline hours. Add <strong>Workflow Routes</strong> to send department/context combinations to specific definitions (for example, an event-context definition). No routes ship, so out of the box every request runs the seeded corporate workflow.</li>
+<li><strong>Control checks:</strong> know the seed hazards. The shipped stage seed is not re-applied by module upgrades — flag changes you expect from an upgrade will not re-assert. And a stage whose code has no matching state in the system cannot sync. Test in the Simulator and on a staging record.</li>
+<li><strong>Done when</strong> a test request walks the intended stage bar and the timeline shows the expected owners and deadlines.</li>
 </ol>
 <h3 id="f4-activate-approval-matrices-they-ship-off">F.4 Activate approval matrices (they ship OFF)</h3>
 <ol>
-<li><strong>Trigger:</strong> day-one deployment, or APR-001 "no active matrix rows" at an approval stage.</li>
-<li><strong>Where:</strong> <strong>"Approval Matrix"</strong> (Governance &amp; Workflow).</li>
-<li><strong>Steps:</strong> the shipped matrix template rows are <strong>all inactive by design</strong> — assign users to roles first (ZROL01), then unarchive/author rows per stage code × value band × context × department, choosing the approver source: a <strong>role pool</strong>, a <strong>named approver with a windowed alternate</strong> (role-and-user on one row is refused), or <strong>department-head derivation</strong> (walks the requester's department managers upward). Configure the deadlock escalation pools. <strong>[Configuration-dependent]</strong></li>
-<li><strong>Control checks:</strong> the engine excludes the requester from every resolved chain and re-validates authority at decision time; standing <strong>"Standing DoA Delegates"</strong> substitute for department heads within windows; self-delegation is refused. <strong>[Current]</strong></li>
-<li><strong>Done when</strong> a test PR resolves a full chain at each approval stage with the requester excluded.</li>
+<li><strong>Trigger:</strong> day-one deployment, or the "no active matrix rows" error (APR-001) at an approval stage.</li>
+<li><strong>Where:</strong> the <strong>"Approval Matrix"</strong> (Governance &amp; Workflow).</li>
+<li><strong>Steps:</strong> the shipped matrix template rows are <strong>all inactive by design</strong>. Assign users to roles first (ZROL01), then unarchive or author rows per stage × value band × context × department, choosing the approver source: a <strong>role pool</strong>, a <strong>named approver with a windowed alternate</strong> (a role and a named user on one row is refused), or <strong>department-head derivation</strong> (walks the requester's department managers upward). Configure the deadlock escalation pools.</li>
+<li><strong>Control checks:</strong> the engine excludes the requester from every resolved chain and re-validates authority at decision time; <strong>"Standing DoA Delegates"</strong> substitute for department heads within their windows; self-delegation is refused.</li>
+<li><strong>Done when</strong> a test request resolves a full chain at each approval stage with the requester excluded.</li>
 </ol>
-<h3 id="f5-notification-rules-ntf-101-ntf-133">F.5 Notification rules (NTF-101 … NTF-133)</h3>
+<h3 id="f5-notification-rules">F.5 Notification rules</h3>
 <ol>
 <li><strong>Where:</strong> <strong>Configuration ▸ Platform &amp; Integrations ▸ "SLA &amp; Notifications"</strong>.</li>
-<li><strong>What ships:</strong> a 40-record in-app rule catalogue — requester/party rules (NTF-101 submitted receipt, NTF-102 approvers notified, NTF-103/104 approved/refused, NTF-105 targeted return, NTF-107 award approved, NTF-111/112 PO issued/acknowledged, NTF-113 receipt certified, NTF-114 vendors invited, NTF-120/121 SLA warning/escalation) and role-routed rules (NTF-106 buyer intake, NTF-108 guardian alerts, NTF-109/110 FP&amp;A budget actions, NTF-130/131/133 head-of-procurement exceptions, NTF-132 non-lowest award → Guardian). All ship on the <strong>in-app channel</strong>; switching a rule to e-mail requires setting it to email/both and attaching a mail template — none ship. <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong></li>
+<li><strong>What ships:</strong> a catalogue of about 40 in-app rules. They cover the requester and parties (submission receipt, approvers notified, approved/refused, targeted returns, award approved, PO issued and acknowledged, receipt certified, vendors invited, deadline warnings and escalations) and role-routed events (buyer intake, guardian alerts, FP&amp;A budget actions, Head of Procurement exceptions, and the non-lowest-award notice to Guardians). All ship on the <strong>in-app channel</strong>; switching a rule to e-mail requires setting it to e-mail (or both) and attaching a mail template — none ship.</li>
 <li><strong>Done when</strong> the intended audience actually receives a test event under <strong>"My Notifications"</strong> (and by mail if configured).</li>
 </ol>
 <h3 id="f6-day-one-production-deployment-obligations">F.6 Day-one / production deployment obligations</h3>
-<p>The platform deliberately ships several settings that <strong>must</strong> be visited before production: <strong>[Configuration-dependent]</strong></p>
+<p>The platform deliberately ships several settings that <strong>must</strong> be visited before production:</p>
 <ul>
-<li>Approval matrix rows activated per stage/band (§F.4) — without them, approval stages block with APR-001.</li>
-<li><code>beast_evaluation.combined_weights</code> corrected to <strong>60,40</strong> (ships 70,30 — until fixed, every tender release fires a guardian <code>EVA-WEIGHTS-DEVIATION</code>).</li>
-<li><code>beast_contract.juro_simulation</code> set <strong>off</strong> (ships on).</li>
-<li>Budget operating mode reviewed (<code>beast_budget.mode</code> ships <code>external</code>); external-evidence and approver-group parameters set.</li>
-<li>SOURCING.ROUTES bands reviewed against the policy value bands (the published seed's boundaries differ from the policy tiering — align deliberately and record the decision).</li>
-<li>Anti-splitting policy parameter decided (unset = warn-only).</li>
-<li>Guardian rules named (1–3 holders each) and ack SLAs set.</li>
+<li>Approval matrix rows activated per stage and band (§F.4) — without them, approval stages block with the "no active matrix rows" error (APR-001).</li>
+<li>The combined-weights evaluation setting corrected to <strong>60/40</strong> (ships as 70/30 — until fixed, every tender release raises a guardian weights-deviation flag).</li>
+<li>Contract signature simulation switched <strong>off</strong> (ships on).</li>
+<li>The budget operating mode reviewed (ships as "external"); the external-evidence and approver-group settings set.</li>
+<li>The sourcing route bands reviewed against the policy value bands (the shipped boundaries differ from the policy tiering — align deliberately and record the decision).</li>
+<li>The anti-splitting policy setting decided (unset = warn-only).</li>
+<li>Guardian rules named (1–3 holders each) and acknowledgement deadlines set.</li>
 <li>Notification rules audience-verified; e-mail channels attached where wanted.</li>
-<li>Estimation resources/drivers and branding seeded (still script/hand-set — a named pre-go-live gate). <strong>[Current]</strong></li>
+<li>Estimation resources/drivers and branding seeded (still hand-set — a named pre-go-live gate).</li>
 <li>Role assignments entered for every operating persona; dual-control pairs staffed (two Bid Openers; two administrators for maker-checker).</li>
 </ul>
 <h3 id="f7-when-asked-to-use-admin-power-operationally-the-refusal-procedure">F.7 When asked to use admin power operationally — the refusal procedure</h3>
 <ol>
-<li>Identify the governed alternative (stage owner's button, Fast Track, moderation, transfer, override by an Overrider, retender, delegation).</li>
+<li>Identify the governed alternative (the stage owner's button, a fast track, moderation, a transfer, an override by an Overrider, a retender, delegation).</li>
 <li>Refuse the direct intervention in writing on the record, naming that alternative and its owner.</li>
 <li>If a genuine platform defect blocks every governed path, perform the minimal recovery under your exemption <strong>with a documented reason</strong>, notify the Guardian, and open the defect fix. The audit trail will show exactly what you did — that is the deal.</li>
 </ol>
@@ -248,8 +253,8 @@
 <tbody>
 <tr>
 <td>Policy threshold, route band, rule catalogue</td>
-<td>New <strong>configuration version</strong> → checker publishes</td>
-<td>SOD-07 maker-checker; immutability; checksum</td>
+<td>New <strong>configuration version</strong> → a checker publishes</td>
+<td>Maker-checker; immutability; checksum</td>
 </tr>
 <tr>
 <td>Who approves at a stage/band</td>
@@ -257,39 +262,39 @@
 <td>Requester exclusion; decision-time re-validation</td>
 </tr>
 <tr>
-<td>Which stages exist / SLAs / protection</td>
+<td>Which stages exist / deadlines / protection</td>
 <td><strong>Workflow Designer (ZWFD01)</strong> + Workflow Routes</td>
-<td>Engine-only state writes; protected/skippable flags</td>
+<td>Engine-only stage moves; protected/skippable flags</td>
 </tr>
 <tr>
 <td>Who holds a role</td>
-<td><strong>ZROL01 role assignment</strong> (never direct group edits)</td>
-<td><code>SEC-ROLE-GRANT</code> audits; reasoned delegation</td>
+<td><strong>ZROL01 role assignment</strong> (never direct permission edits)</td>
+<td>Audited grants; reasoned delegation</td>
 </tr>
 <tr>
-<td>A discrete action's authorized group</td>
-<td><code>beast_authority.*</code> parameter</td>
-<td>Config-first resolution; admin always passes — document changes</td>
+<td>A discrete action's authorised group</td>
+<td>The per-action authority setting</td>
+<td>Config-first resolution; the admin always passes — document changes</td>
 </tr>
 <tr>
 <td>One record's wrong derived value</td>
 <td>Route to a governed <strong>override</strong> (Overrider role) — not an admin edit</td>
-<td>Override log + guardian flag</td>
+<td>Override Log + guardian flag</td>
 </tr>
 <tr>
-<td>One record's wrong state</td>
-<td>Stage owner acts, or governed Fast Track</td>
+<td>One record's wrong stage</td>
+<td>The stage owner acts, or a governed fast track</td>
 <td>Engine + protected stages</td>
 </tr>
 <tr>
-<td>A frozen policy constant (70 floor, 60/40, 5M contract trigger, 30/50 subcontracting)</td>
+<td>A frozen policy constant (the 70 floor, 60/40, the 5M contract trigger, the 30/50 subcontracting limits)</td>
 <td><strong>Policy change process first</strong> — then configuration</td>
 <td>Frozen constants are policy, not tuning</td>
 </tr>
 </tbody>
 </table></div>
 <h3 id="g2-may-i-approvepublish-this-configuration-version">G.2 May I approve/publish this configuration version?</h3>
-<p>Only if you are <strong>not</strong> its maker. If both administrators touched the draft, the one who did <em>not</em> create the version record acts as checker; if that is ambiguous, restart with a clean maker. Never ask for the SoD rule to be relaxed to get a change through faster — SOD-07's block on configuration is enforced in the lifecycle methods themselves. <strong>[Current]</strong></p>
+<p>Only if you are <strong>not</strong> its maker. If both administrators touched the draft, the one who did <em>not</em> create the version record acts as checker; if that is ambiguous, restart with a clean maker. Never ask for the maker-checker rule to be relaxed to get a change through faster — the block is enforced inside the lifecycle itself.</p>
 <h3 id="g3-grant-requests">G.3 Grant requests</h3>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -301,39 +306,39 @@
 <tbody>
 <tr>
 <td>"Give me admin so I can see everything"</td>
-<td>Refuse — grant the specific role; visibility ≠ authorization anyway</td>
+<td>Refuse — grant the specific role; visibility ≠ authorisation anyway</td>
 </tr>
 <tr>
 <td>"Add me to Bid Openers, I'm covering the ceremony"</td>
-<td>Grant via ZROL01 if approved — and check SOD-02 exposure (releaser must differ)</td>
+<td>Grant via ZROL01 if approved — and check the no-conflict exposure (the releaser must be a different person)</td>
 </tr>
 <tr>
-<td>Committee-group-only user says the backend is blank</td>
-<td>Expected — those groups don't imply baseline access; grant the appropriate operating role too <strong>[Current]</strong></td>
+<td>A committee-group-only user says the system looks blank</td>
+<td>Expected — those groups carry no baseline access; grant the appropriate operating role too</td>
 </tr>
 <tr>
 <td>"Make me a Guardian on that rule"</td>
-<td>Group first (ZROL01), then name on the rule; max 3 per rule</td>
+<td>Role first (ZROL01), then name on the rule; max 3 per rule</td>
 </tr>
 <tr>
 <td>"Temporarily approve for X while on leave"</td>
-<td>Standing DoA Delegate or per-decision delegate wizard — never impersonation</td>
+<td>A standing delegate or the per-decision delegate window — never impersonation</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p>All examples are fictional.</p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> first week after go-live, a fictional Facilities PR reaches <code>business_review</code> and blocks: APR-001 — entering an approval stage found no active approval matrix rows. Root cause: the shipped matrix templates are inactive by design and this department/band was missed during cutover.</p>
-<p><strong>Starting state:</strong> PR stuck entering <code>business_review</code>; requester and approver waiting.</p>
+<p><strong>Scenario facts:</strong> first week after go-live, a fictional Facilities request reaches Business Review and blocks: the system shows the "no active matrix rows" error (APR-001) on entering an approval stage. Root cause: the shipped matrix templates are inactive by design, and this department and band were missed during cutover.</p>
+<p><strong>Starting state:</strong> request stuck entering Business Review; requester and approver waiting.</p>
 <p><strong>Your actions:</strong>
-1. Reproduce and confirm the failure signature (APR-001 at an <code>is_approval</code> stage = missing matrix rows) — not a defect, a deployment gap. <strong>[Configuration-dependent]</strong>
+1. Reproduce and confirm the failure signature (that error at an approval stage = missing matrix rows) — not a defect, a deployment gap.
 2. Verify the people first: the intended business approvers hold their role via ZROL01 (grant any missing assignment — audited).
-3. In <strong>"Approval Matrix"</strong>, author/unarchive the row set for <code>business_review</code> × the relevant value bands × the department: approver source = role pool for the low band, department-head derivation for the higher band.
-4. Maker-checker where the change is version-governed: your colleague administrator reviews and publishes/confirms the governance change — you made it, you don't check it (SOD-07 discipline applied to matrix governance).
-5. Test with the Configuration Simulator and one staging PR; then have the stage owner retry the live PR — the engine resolves the chain and opens the approval.</p>
+3. In the <strong>"Approval Matrix"</strong>, author or unarchive the row set for Business Review × the relevant value bands × the department: approver source = role pool for the low band, department-head derivation for the higher band.
+4. Maker-checker where the change is version-governed: your colleague administrator reviews and publishes or confirms the governance change — you made it, so you don't check it.
+5. Test with the Configuration Simulator and one staging request; then have the stage owner retry the live request — the engine resolves the chain and opens the approval.</p>
 <p><strong>BU/event context:</strong> corporate; nothing event-specific.
-<strong>Route + why:</strong> the PR's <code>rfq</code> route was never the problem — approval-stage configuration was.</p>
+<strong>Route + why:</strong> the request's RFQ route was never the problem — the approval-stage configuration was.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -346,9 +351,9 @@
 <tbody>
 <tr>
 <td>Business Approver</td>
-<td>Reports APR-001 at business review</td>
+<td>Reports the matrix error at Business Review</td>
 <td>Administrator</td>
-<td>PR blocked</td>
+<td>Request blocked</td>
 </tr>
 <tr>
 <td>Administrator (maker)</td>
@@ -365,27 +370,27 @@
 <tr>
 <td>Business Approver</td>
 <td><strong>Approve</strong> on the reopened request</td>
-<td>FP&amp;A (budget_check)</td>
-<td><code>business_review</code> → <code>budget_check</code></td>
+<td>FP&amp;A (Budget Check)</td>
+<td>Business Review → Budget Check</td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Exception/correction loop:</strong> your first row accidentally paired a role <em>and</em> a named user — the matrix refuses that combination; you split it into two correctly formed rows.
-<strong>Confidentiality &amp; SoD:</strong> you never approved the PR yourself, though the gate exemption technically allowed intervention; SOD-07 kept your change checked by a second person.
-<strong>Final result:</strong> stage unblocked through configuration, not through admin action on the record.
+<strong>Confidentiality &amp; no-conflict:</strong> you never approved the request yourself, though your exemption technically allowed intervention; maker-checker kept your change verified by a second person.
+<strong>Final result:</strong> the stage unblocked through configuration, not through admin action on the record.
 <strong>Common mistake + recovery:</strong> "just approving it as admin to unblock the week". Recovery: if it already happened, the decision is attributed to you forever — notify the Guardian, document why, and fix the matrix immediately so it never recurs.</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> the events team asks for event-context PRs to run a leaner journey — event procurement executes at object level and should not sit in the corporate sourcing/tendering stage bar. You are asked to configure an event workflow and route, in time for a fictional festival's call-off wave.</p>
-<p><strong>Starting state:</strong> all PRs, corporate and event, run the seeded corporate workflow (no routes ship). <strong>[Configuration-dependent]</strong></p>
+<p><strong>Scenario facts:</strong> the events team asks for event-context requests to run a leaner journey — event procurement executes at object level and should not sit in the corporate sourcing/tendering stage bar. You are asked to configure an event workflow and route, in time for a fictional festival's call-off wave.</p>
+<p><strong>Starting state:</strong> all requests, corporate and event, run the seeded corporate workflow (no routes ship).</p>
 <p><strong>Your actions:</strong>
-1. Design in <strong>ZWFD01</strong>: create an event workflow definition with the agreed stage set (keeping the approval stages <code>business_review</code>/<code>budget_check</code> <strong>protected</strong> and <code>is_approval</code> — event speed never removes business or funding approval; a live environment ran exactly such a variant as configuration <strong>[Configuration-dependent]</strong>).
-2. Verify stage codes map to valid PR states — the stage code <em>is</em> the state; the engine cannot sync a stage whose code has no state.
-3. Create a <strong>Workflow Route</strong>: context = event → the new definition; add required document types (the event sourcing-pack slots) as the route demands.
-4. Matrix coverage: confirm approval matrix rows cover the event context (<code>context_applicability</code> event or both) for each approval stage — a context-filtered matrix with no event rows would recreate Example 1's block at first use.
-5. Maker-checker: second administrator reviews the definition + route on staging with a test event PR (framework call-off shape: route <code>framework_calloff</code>, coverage computed, competition stages absent/pass-through), then activates.
-6. Announce to the requester/buyer audience: event PRs now show a different stage bar — expected, governed, documented.</p>
-<p><strong>BU/event context:</strong> event — the whole point; the Event dimension and event controls (mandatory operational addendum on tendered event work) are untouched by the workflow change.
-<strong>Route + why:</strong> <code>framework_calloff</code> under active MSA coverage — your workflow change affects the <em>stage bar</em>, never the call-off's own gates (coverage validity, ceiling, budget, PO authority).</p>
+1. Design in <strong>ZWFD01</strong>: create an event workflow definition with the agreed stage set, keeping Business Review and Budget Check as <strong>protected approval stages</strong> — event speed never removes business or funding approval. (A live environment ran exactly such a variant, purely as configuration.)
+2. Verify each stage code maps to a valid request state — the stage code <em>is</em> the state; the engine cannot sync a stage whose code has no state.
+3. Create a <strong>Workflow Route</strong>: context = event → the new definition; add the required document types (the event sourcing-pack slots) as the route demands.
+4. Matrix coverage: confirm approval matrix rows cover the event context for each approval stage — a context-filtered matrix with no event rows would recreate Example 1's block at first use.
+5. Maker-checker: a second administrator reviews the definition and route on staging with a test event request (framework call-off shape: coverage computed, competition stages absent or passed through), then activates.
+6. Announce to the requester and buyer audience: event requests now show a different stage bar — expected, governed, documented.</p>
+<p><strong>BU/event context:</strong> event — the whole point; the Event dimension and event controls (the mandatory operational addendum on tendered event work) are untouched by the workflow change.
+<strong>Route + why:</strong> framework call-off under active framework coverage — your workflow change affects the <em>stage bar</em>, never the call-off's own gates (coverage validity, ceiling, budget, PO authority).</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -410,32 +415,32 @@
 </tr>
 <tr>
 <td>Checker administrator</td>
-<td>Staging walk-through with a test call-off PR</td>
+<td>Staging walk-through with a test call-off request</td>
 <td>Administrator</td>
 <td>Activated</td>
 </tr>
 <tr>
 <td>Requester (events)</td>
-<td>New event PR follows the event definition</td>
+<td>New event request follows the event definition</td>
 <td>Buyer</td>
 <td>Call-off executes; approvals intact</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception/correction loop:</strong> on staging, the test PR stalls — the event definition's approval stage had no matching event-context matrix row; you add it <em>before</em> production sees the problem. That is what the Simulate/staging discipline is for.
-<strong>Confidentiality &amp; SoD:</strong> no live transaction touched during the build; the checker was not the maker.
-<strong>Final result:</strong> event PRs run the governed lean journey; corporate PRs unchanged; both fully approvable.
-<strong>Common mistake + recovery:</strong> promising "identical stage bars for every PR" in user comms. Recovery: stage sets are workflow data — document per-context journeys and keep the guide pack's stage maps labelled as the <em>typical corporate</em> journey.</p>
+<p><strong>Exception/correction loop:</strong> on staging, the test request stalls — the event definition's approval stage had no matching event-context matrix row; you add it <em>before</em> production sees the problem. That is what the simulate-and-stage discipline is for.
+<strong>Confidentiality &amp; no-conflict:</strong> no live transaction touched during the build; the checker was not the maker.
+<strong>Final result:</strong> event requests run the governed lean journey; corporate requests unchanged; both fully approvable.
+<strong>Common mistake + recovery:</strong> promising "identical stage bars for every request" in user communications. Recovery: stage sets are workflow data — document the per-context journeys and keep the guide pack's stage maps labelled as the <em>typical corporate</em> journey.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> an escalated formal tender is in flight when the Guardian reports <code>EVA-WEIGHTS-DEVIATION</code> firing on <strong>every</strong> tender release platform-wide. Diagnosis: the combined-weights parameter still holds its shipped seed <strong>70,30</strong>, while frozen policy says <strong>60/40</strong>. Meanwhile the tender team asks you to "quickly raise" one template's technical floor from 70 to 75 for this tender, and someone requests the release deadline be edited directly "because the addendum path is slow".</p>
-<p><strong>Starting state:</strong> live tender in <code>released</code>; guardian noise on every release; two change requests and one bad request on your desk.</p>
+<p><strong>Scenario facts:</strong> an escalated formal tender is in flight when the Guardian reports the weights-deviation flag firing on <strong>every</strong> tender release, platform-wide. Diagnosis: the combined-weights setting still holds its shipped value of <strong>70/30</strong>, while frozen policy says <strong>60/40</strong>. Meanwhile the tender team asks you to "quickly raise" one template's technical floor from 70 to 75 for this tender, and someone requests the release deadline be edited directly "because the addendum path is slow".</p>
+<p><strong>Starting state:</strong> live tender released; guardian noise on every release; two change requests and one bad request on your desk.</p>
 <p><strong>Your actions:</strong>
-1. <strong>Parameter fix (legitimate, governed):</strong> correct <code>beast_evaluation.combined_weights</code> to <code>60,40</code> — a policy-restoring change, with the policy constant as authority. Record the change rationale; have your fellow administrator verify. Note for the record: already-released tenders keep their <strong>frozen snapshots</strong> — the fix applies to future releases; historical <code>EVA-WEIGHTS-DEVIATION</code> events stand as explained noise. <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong>
-2. <strong>Template floor 70 → 75 (legitimate):</strong> allowed — floors can be <strong>raised</strong>, never lowered; the template validation enforces ≥70. Route through template governance (maker-checker discipline on the evaluation template change) rather than an ad-hoc edit mid-tender; the current tender's threshold was snapshot at approval-for-release and is not retroactively rewritten.
-3. <strong>Deadline edit (refuse):</strong> submission deadlines are frozen fields outside editable states — the only sanctioned change path is a formal <strong>addendum</strong> with a new deadline, issued by the Tender Administrator and acknowledged by all vendors. Refuse the direct edit in writing, name the addendum path and its owner. Even the admin exemption is irrelevant here: the freeze is a field-level write block with a single context bypass reserved for the addendum flow. <strong>[Current]</strong>
-4. Close the loop with the Guardian: parameter fixed, template change checked, refusal documented — three signals dispositioned.</p>
+1. <strong>Setting fix (legitimate, governed):</strong> correct the combined-weights setting to 60/40 — a policy-restoring change, with the policy constant as authority. Record the rationale; have your fellow administrator verify. Note for the record: already-released tenders keep their <strong>frozen snapshots</strong> — the fix applies to future releases, and the historical deviation flags stand as explained noise.
+2. <strong>Template floor 70 → 75 (legitimate):</strong> allowed — floors can be <strong>raised</strong>, never lowered; the template validation enforces the 70 minimum. Route it through template governance (maker-checker on the evaluation template change) rather than an ad-hoc edit mid-tender; the current tender's threshold was snapshot at release approval and is not retroactively rewritten.
+3. <strong>Deadline edit (refuse):</strong> submission deadlines are frozen once the tender leaves its editable states. The only sanctioned change path is a formal <strong>addendum</strong> with a new deadline, issued by the Tender Administrator and acknowledged by all vendors. Refuse the direct edit in writing; name the addendum path and its owner. Even the admin exemption is irrelevant here: the freeze is a server-enforced block whose single bypass is reserved for the addendum flow itself.
+4. Close the loop with the Guardian: setting fixed, template change checked, refusal documented — three signals settled.</p>
 <p><strong>BU/event context:</strong> corporate multi-package tender; committees and sealed envelopes in force — none of your changes touched envelope discipline.
-<strong>Route + why:</strong> escalated <code>tender</code>; its rigour is exactly why the change paths are formal.</p>
+<strong>Route + why:</strong> escalated to a formal tender; its rigour is exactly why the change paths are formal.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -448,13 +453,13 @@
 <tbody>
 <tr>
 <td>Guardian</td>
-<td><code>EVA-WEIGHTS-DEVIATION</code> pattern report</td>
+<td>Weights-deviation pattern report</td>
 <td>Administrator</td>
-<td>Diagnosis: seed parameter</td>
+<td>Diagnosis: shipped setting</td>
 </tr>
 <tr>
 <td>Administrator (maker)</td>
-<td>Parameter corrected to 60,40 + rationale</td>
+<td>Setting corrected to 60/40 + rationale</td>
 <td>Second administrator</td>
 <td>Verified; future releases clean</td>
 </tr>
@@ -473,9 +478,9 @@
 </tbody>
 </table></div>
 <p><strong>Exception/correction loop:</strong> the refusal + redirect <em>is</em> the loop — the tender's deadline moved lawfully via the addendum, with every vendor notified equally.
-<strong>Confidentiality &amp; SoD:</strong> you read no envelope content; the parameter and template changes were second-person verified; the release snapshot integrity of in-flight tenders was left untouched.
+<strong>Confidentiality &amp; no-conflict:</strong> you read no envelope content; the setting and template changes were verified by a second person; the release snapshots of in-flight tenders were left untouched.
 <strong>Final result:</strong> platform noise eliminated at the cause; one control-strengthening change shipped; one bypass refused with its governed alternative delivered.
-<strong>Common mistake + recovery:</strong> editing seeded data directly in the database or via the "Advanced" menus to silence a symptom. Recovery: treat "Advanced" as per-record fallback only; symptoms trace to configuration causes — fix those through the versioned path, and record what was touched if an emergency edit ever happened.</p>
+<strong>Common mistake + recovery:</strong> editing seeded data directly in the database, or via the "Advanced" menus, to silence a symptom. Recovery: treat "Advanced" as a per-record fallback only. Symptoms trace to configuration causes — fix those through the versioned path, and record what was touched if an emergency edit ever happened.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -489,18 +494,18 @@
 </thead>
 <tbody>
 <tr>
-<td>APR-001 entering any approval stage</td>
-<td>No active matrix rows (templates ship inactive)</td>
-<td>Author/activate rows (§F.4); verify role assignments first</td>
+<td>"No active matrix rows" error (APR-001) entering any approval stage</td>
+<td>No active matrix rows (the templates ship inactive)</td>
+<td>Author/activate rows (§F.4); verify the role assignments first</td>
 <td>Administrator</td>
-<td>Approval-stage requirement itself</td>
+<td>The approval-stage requirement itself</td>
 </tr>
 <tr>
-<td>APR-001 "Maker-checker violation" on approve/publish</td>
+<td>"Maker-checker violation" message (APR-001) on approve/publish</td>
 <td>You made the version you are trying to approve</td>
 <td>A different administrator checks; restart with a clean maker if ambiguous</td>
 <td>Second administrator</td>
-<td>SOD-07</td>
+<td>Maker-checker</td>
 </tr>
 <tr>
 <td>"Published configuration versions are immutable"</td>
@@ -510,50 +515,50 @@
 <td>Immutability + checksum</td>
 </tr>
 <tr>
-<td>Guardian <code>EVA-WEIGHTS-DEVIATION</code> on every release</td>
-<td>Weights parameter seed 70,30 vs policy 60/40</td>
-<td>Correct the parameter; released tenders keep frozen snapshots</td>
+<td>Guardian weights-deviation flag on every release</td>
+<td>The shipped weights setting (70/30) vs the 60/40 policy</td>
+<td>Correct the setting; released tenders keep their frozen snapshots</td>
 <td>Administrator</td>
-<td>Frozen release snapshots <strong>[Configuration-dependent]</strong></td>
+<td>Frozen release snapshots</td>
 </tr>
 <tr>
 <td>Contract signatures "working" suspiciously easily</td>
-<td><code>juro_simulation</code> still on</td>
-<td>Turn it off for production; verify the status map</td>
+<td>Signature simulation still on</td>
+<td>Turn it off for production; verify the status mapping</td>
 <td>Administrator + Legal</td>
 <td>Signature evidence requirements</td>
 </tr>
 <tr>
-<td>User visible in a menu but action refused</td>
-<td>Menu gating is presentational; server gate (role/authority/SoD) refused</td>
-<td>Grant the proper role via ZROL01, or accept the refusal — never widen an ACL to silence a Python gate</td>
+<td>User visible in a menu but the action refused</td>
+<td>Menu gating is presentation; the server check (role/authority/no-conflict) refused</td>
+<td>Grant the proper role via ZROL01, or accept the refusal — never widen access rules to silence a server check</td>
 <td>Administrator</td>
 <td>Server-side controls</td>
 </tr>
 <tr>
-<td>Role granted but user still lacks access</td>
-<td>Membership sync pending, or the group implies no baseline (committee groups)</td>
-<td>Run/wait for sync; grant an operating role alongside committee badges</td>
+<td>Role granted but the user still lacks access</td>
+<td>Membership sync pending, or the group carries no baseline (committee groups)</td>
+<td>Run or wait for the sync; grant an operating role alongside committee badges</td>
 <td>Administrator</td>
-<td>Governed grant path (no direct group edits)</td>
+<td>The governed grant path (no direct permission edits)</td>
 </tr>
 <tr>
-<td>Cannot edit/delete an audit event, timeline row, override log row, report exec log</td>
-<td>Append-only by design — for admin too</td>
-<td>Corrections are new events by the acting role</td>
+<td>Cannot edit or delete an audit entry, timeline row, Override Log row or report execution row</td>
+<td>Grow-only by design — for the admin too</td>
+<td>Corrections are new entries by the acting role</td>
 <td>—</td>
-<td>Append-only evidence</td>
+<td>Grow-only evidence</td>
 </tr>
 <tr>
 <td>Asked to skip a protected stage "just once"</td>
-<td>Misunderstanding of Fast Track scope</td>
-<td>Even an approved EPA cannot skip protected stages; the stage owner must act</td>
-<td>Stage owner / HoP</td>
+<td>Misunderstanding of fast-track scope</td>
+<td>Even an approved fast track cannot skip protected stages; the stage owner must act</td>
+<td>Stage owner / Head of Procurement</td>
 <td>Protected stages</td>
 </tr>
 <tr>
-<td>Upgrade didn't re-apply a stage flag change</td>
-<td>Seed data is <code>noupdate</code></td>
+<td>An upgrade didn't re-apply a stage flag change</td>
+<td>Seeded stage data is not re-applied by upgrades</td>
 <td>Apply the change explicitly via ZWFD01 and record it</td>
 <td>Administrator</td>
 <td>—</td>
@@ -563,7 +568,7 @@
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <h3 id="start-of-task-checklist">Start-of-task checklist</h3>
 <ul>
-<li>Is this change policy-bearing? → versioned configuration path, not a quick edit</li>
+<li>Is this change policy-bearing? → the versioned configuration path, not a quick edit</li>
 <li>Is there an approved change request / policy ruling behind it?</li>
 <li>Who is my checker? (Never self-check)</li>
 <li>Does it touch a frozen policy constant? → policy process first</li>
@@ -571,22 +576,22 @@
 <h3 id="before-publish-checklist">Before-publish checklist</h3>
 <ul>
 <li>Validated + Simulated (Configuration Simulator / staging record)</li>
-<li>Checker ≠ maker (SOD-07)</li>
-<li>Diff reviewed (<strong>"Compare with Previous"</strong>)</li>
-<li>Downstream roles informed of the behavior change</li>
-<li>In-flight transactions considered (snapshots protect them — confirm that's acceptable)</li>
+<li>Checker ≠ maker</li>
+<li>Differences reviewed (<strong>"Compare with Previous"</strong>)</li>
+<li>Downstream roles informed of the behaviour change</li>
+<li>In-flight transactions considered (snapshots protect them — confirm that is acceptable)</li>
 </ul>
 <h3 id="handoff-checklist">Handoff checklist</h3>
 <ul>
 <li>Change documented: what, why, authority, version/checksum reference</li>
-<li>Guardian notified where the change dispositions a flagged pattern</li>
-<li>Affected role guides / user comms updated</li>
-<li>Day-one obligations list (§F.6) re-checked after any environment rebuild</li>
+<li>Guardian notified where the change settles a flagged pattern</li>
+<li>Affected role guides / user communications updated</li>
+<li>The day-one obligations list (§F.6) re-checked after any environment rebuild</li>
 </ul>
-<h3 id="confidentiality-sod-checklist">Confidentiality / SoD checklist</h3>
+<h3 id="confidentiality-no-conflict-checklist">Confidentiality / no-conflict checklist</h3>
 <ul>
-<li>No operational decisions taken under admin exemption (or: reason documented + Guardian notified)</li>
-<li>No sealed/commercial content read without an administration reason</li>
+<li>No operational decisions taken under the admin exemption (or: reason documented + Guardian notified)</li>
+<li>No sealed or commercial content read without an administration reason</li>
 <li>Role grants via ZROL01 only; delegations reasoned and end-dated</li>
 <li>Own configuration versions never self-approved</li>
 </ul>
@@ -604,28 +609,28 @@
 <td>Draft → Validated → Simulated → Under Review → Approved → Published → Superseded</td>
 </tr>
 <tr>
-<td>SOD-07</td>
-<td>Maker of a configuration version cannot approve/publish it (blocking)</td>
+<td>Maker-checker</td>
+<td>The maker of a configuration version can never approve or publish it (blocking)</td>
 </tr>
 <tr>
 <td>Checksum</td>
-<td>SHA-256 over rule content at publication — transport and integrity anchor</td>
+<td>An integrity fingerprint computed over the rule content at publication — the transport and integrity anchor</td>
 </tr>
 <tr>
-<td>Snapshot refs</td>
-<td>Published version set stamped on each transaction at submit — policy changes never rewrite history</td>
+<td>Snapshot references</td>
+<td>The published version set stamped on each transaction at submit — policy changes never rewrite history</td>
 </tr>
 <tr>
 <td>Protected stage</td>
-<td>Workflow stage that cannot be skipped, even by an approved Fast Track</td>
+<td>A workflow stage that cannot be skipped, even by an approved fast track</td>
 </tr>
 <tr>
 <td>ZROL01 / ZWFD01</td>
-<td>Role Configuration screen / Workflow Designer screen</td>
+<td>The Role Configuration screen / the Workflow Designer screen</td>
 </tr>
 <tr>
-<td><code>beast_authority.*</code></td>
-<td>Per-action and per-role authority parameters (config-first gate resolution)</td>
+<td>Authority settings</td>
+<td>The per-action and per-role settings that resolve which group may perform each gated action</td>
 </tr>
 </tbody>
 </table></div>

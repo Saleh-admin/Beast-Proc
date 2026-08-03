@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 884 200" role="img" aria-label="Committee structure">
+<title>Committee structure</title>
+<rect width="884" height="200" fill="#FFFFFF"/>
+<text x="24" y="20" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#141418" font-weight="600">Evaluation committee - constituted per tender, conflict-cleared before anyone sees a bid</text>
+<rect x="24" y="44" width="180" height="44" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="114" y="59.18" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">Conflict-of-interest check</text>
+<text x="114" y="72.93" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">everyone declares first</text>
+<line x1="206" y1="66" x2="244" y2="66" stroke="#8C8996" stroke-width="1.6"/><path d="M 244 66 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="246" y="36" width="560" height="130" rx="10" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="526" y="101" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#141418"></text>
+<rect x="266" y="48" width="160" height="40" rx="7" fill="#952DEA" stroke="#6219A6" stroke-width="1.4"/>
+<text x="346" y="61.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#FFFFFF">Chair (exactly 1)</text>
+<text x="346" y="74.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#FFFFFF">moderates + endorses</text>
+<rect x="266" y="96" width="160" height="40" rx="7" fill="#FFFFFF" stroke="#6219A6" stroke-width="1.4"/>
+<text x="346" y="109.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">Secretary (&lt;= 1)</text>
+<text x="346" y="122.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">organises, no vote</text>
+<rect x="446" y="48" width="160" height="40" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="526" y="61.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6" font-weight="600">Voting members</text>
+<text x="526" y="74.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6" font-weight="600">at least 3</text>
+<rect x="446" y="96" width="160" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="526" y="109.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">External members</text>
+<text x="526" y="122.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">technical only</text>
+<rect x="626" y="48" width="160" height="88" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4" stroke-dasharray="4,3"/>
+<text x="706" y="72.47" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">Conflicted member?</text>
+<text x="706" y="85.595" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">replaced by alternate</text>
+<text x="706" y="98.72" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">(membership is</text>
+<text x="706" y="111.845" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">append-only)</text>
+<text x="526" y="186" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">The requester can never sit on the committee. Chairs request moderation - only the original scorer edits a score.</text>
+</svg>

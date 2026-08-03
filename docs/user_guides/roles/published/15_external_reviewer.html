@@ -21,54 +21,56 @@
   <main class="bp-card">
 <h2 id="a-guide-identity">A. Guide identity</h2>
 <ul>
-<li><strong>Role:</strong> External Reviewer — an outside subject-matter expert (not an MDLBEAST employee) invited onto an evaluation committee to score <strong>technical</strong> criteria for a specific tender through a least-exposure web portal.</li>
-<li><strong>System group:</strong> <code>beast_proc_core.group_role_external_reviewer</code> ("External Reviewer (Portal)"). Unusually, this group <strong>implies nothing</strong> — not even the baseline BEAST user group — so holding it grants no back-office access by itself. Reviewer accounts are set up with a login plus this group. <strong>[Current]</strong></li>
-<li><strong>Second mechanism (the one that matters):</strong> a <strong>committee member row</strong> (<code>beast.committee.member</code>) with <code>member_kind = external</code> on a specific committee, plus <strong>evaluation assignments</strong> naming you as evaluator. Everything you can see and score keys on those rows — the group only unlocks the minimal read/create permissions the portal needs. <strong>[Current]</strong></li>
-<li><strong>Audience:</strong> external specialists (e.g. acoustics, HSE, staging engineers) engaged to review; and the internal staff who brief them.</li>
-<li><strong>Current-state as-of 2026-08-02.</strong> Describes the <code>additional-changes</code> branch state; not yet merged to main/staging. <strong>[Current]</strong></li>
-<li><strong>Related roles:</strong> <a href="10_technical_evaluator.html">Technical Evaluator</a> (the internal counterpart), <a href="13_committee_chair.html">Committee Chair</a>, <a href="14_committee_secretary.html">Committee Secretary</a>, <a href="07_tender_administrator.html">Tender Administrator</a>. Do not confuse with the <a href="21_vendor_portal_user.html">Vendor / Supplier Portal User</a> — vendors bid; reviewers judge.</li>
+<li><strong>Role:</strong> External Reviewer — an outside subject-matter expert (not an MDLBEAST employee) invited onto an evaluation committee to score <strong>technical</strong> criteria for one specific tender, through a minimal-exposure web portal.</li>
+<li><strong>Your access role in the system is called External Reviewer (Portal).</strong> An administrator assigns it. Unusually, this role carries <strong>nothing else with it</strong> — not even the standard staff access — so holding it grants no access to the internal system by itself. Reviewer accounts are a login plus this role.</li>
+<li><strong>Second key (the one that matters):</strong> you are listed on a specific committee's member list, marked as external, and <strong>scoring assignments</strong> name you as the evaluator. Everything you can see and score follows from those listings — the access role only unlocks the minimal portal permissions.</li>
+<li><strong>Audience:</strong> external specialists (acoustics, HSE, staging engineers and similar) engaged to review, and the internal staff who brief them.</li>
+<li><strong>Current-state as of 2026-08-02.</strong> This guide describes the newest version of the system, which may not be live on your site yet — check with your administrator.</li>
+<li><strong>Related roles:</strong> <a href="10_technical_evaluator.html">Technical Evaluator</a> (your internal counterpart), <a href="13_committee_chair.html">Committee Chair</a>, <a href="14_committee_secretary.html">Committee Secretary</a>, <a href="07_tender_administrator.html">Tender Administrator</a>. Do not confuse with the <a href="21_vendor_portal_user.html">Vendor / Supplier Portal User</a> — vendors bid; reviewers judge.</li>
 </ul>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement platform. Every purchase runs as <strong>one controlled record</strong> from need to closure: a Purchase Request (PR) is submitted, business-reviewed, budget-checked, approved, sourced and — for competitive routes — tendered, evaluated by committees, awarded, contracted, ordered, delivered and closed. Every step is audited; every decision is attributable to a named person acting in a defined role.</p>
-<p>The path is governed by <strong>configuration, not code</strong>: a workflow engine owns the record's state; an Approval Matrix decides who approves each value band; Delegation of Authority (DoA) is resolved at approval time; Segregation-of-Duties (SoD) rules block conflicting combinations; tasks, documents, notifications and an append-only audit trail hang off the record. Requests are <strong>corporate</strong> (Business Unit (BU) spend) or <strong>event</strong> context (tied to a festival such as SoundStorm).</p>
-<p>For orientation, the typical corporate PR journey is:</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> loops as governed exits; event PRs may run a different configured stage set. <strong>[Configuration-dependent]</strong></p>
-<p>You touch exactly one slice of this: the <strong>evaluation</strong> stage of a tender. Vendors submit sealed, multi-envelope bids — <strong>technical</strong> (no prices allowed), <strong>commercial</strong> (the money), administrative. Technical scoring happens first, independently, score-by-score with mandatory reasons; only after the technical phase locks, qualification is confirmed, and a dual-control ceremony opens the commercial envelopes does anyone see prices — and <em>you never do at all</em>. As an external reviewer you see the least the job needs: your assigned tender's technical material, bidder identity, and your own scoring slots, through a dedicated portal at <strong><code>/reviewer/beast</code></strong>. You never see commercial cost data, internal rate cards, other reviewers' in-progress scores, or anything from tenders you are not assigned to — these are server-enforced restrictions, not screen conventions. Working in-system matters doubly for externals: your scores are recorded under <strong>your own named account</strong> with an audit event per score, which is what makes an outside opinion usable evidence inside a governed award. A score sent by e-mail is not a score.</p>
+<p>BEAST PROC is MDLBEAST's procurement platform. Every purchase runs as <strong>one controlled record</strong> from need to closure: a purchase request (PR) is submitted, reviewed, budget-checked, approved, sourced and — for competitive routes — tendered, evaluated by committees, awarded, contracted, ordered, delivered and closed. Every step is recorded, and every decision belongs to a named person acting in a defined role.</p>
+<p>The path is governed by settings, not fixed code: a workflow owns each record's stage; an approval matrix decides who approves each value band; approval authority — who may approve at this value — is worked out at the moment of approval; no-conflict rules — the system never lets one person hold both sides of a sensitive step — block risky combinations; tasks, documents, notifications and an audit trail that only ever grows all hang off the record. Requests are <strong>corporate</strong> (business unit spend) or <strong>event</strong> context (tied to a festival such as SoundStorm).</p>
+<p>For orientation, the typical corporate request journey is:</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the External Reviewer acts across the BEAST PROC journey" src="assets/figures/lifecycle_15.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>Returned, Rejected and Cancelled are the governed exits. Event requests can follow a different stage set — the site's settings decide this.</p>
+<p>You touch exactly one slice of all this: the Evaluation stage of a tender. Vendors submit sealed bids in separate envelopes — <strong>technical</strong> (no prices allowed), <strong>commercial</strong> (the money), and administrative. Technical scoring happens first and independently, score by score, with a reason required every time. Only after the technical phase locks, qualification is confirmed, and a two-person ceremony opens the commercial envelopes does anyone see prices — and <em>you never do at all</em>. As an external reviewer you see the least the job needs: your assigned tender's technical material, bidder identity, and your own scoring slots, through a dedicated portal at <strong>/reviewer/beast</strong>. You never see commercial cost data, internal rate cards, other reviewers' in-progress scores, or anything from tenders you are not assigned to. The system refuses these — they are not just hidden on screen. Working in the system matters doubly for externals: your scores are recorded under <strong>your own named account</strong>, each with its own audit entry, and that attribution is what makes an outside opinion usable evidence inside a governed award. A score sent by e-mail is not a score.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <p><strong>Mission.</strong> Provide independent, reasoned technical scores on the criteria assigned to you, inside the confidentiality walls, so the committee's technical result is credible.</p>
 <p><strong>Authority / decision rights:</strong></p>
 <ul>
-<li><strong>Create scores</strong> for your own assignments — score value 0–100, a <strong>reason is mandatory</strong>, and disqualifying/extreme scores (default bounds 20/95 <strong>[Configuration-dependent]</strong>) require evidence. Only the assigned evaluator may create a score, and scores are <strong>immutable once created</strong>. <strong>[Current]</strong></li>
-<li>Nothing else. You do not vote on committee outcomes unless separately seated as such, do not moderate, do not rank, do not open anything.</li>
+<li><strong>Create scores</strong> for your own assignments — a value from 0 to 100, with a <strong>reason required</strong> every time. Very low or very high scores (the usual bounds are 20 and 95 — the site can change them) require evidence. Only the assigned evaluator may create a score, and a score <strong>cannot be changed once created</strong>.</li>
+<li>Nothing else. You do not vote on committee outcomes unless separately seated to do so, do not moderate, do not rank, and do not open anything.</li>
 </ul>
-<p><strong>Access model (all server-enforced):</strong></p>
+<p><strong>Access model (the system enforces all of this):</strong></p>
 <ul>
-<li><strong>The group implies nothing.</strong> Access rights: read + create on score rows; read-only on evaluations, assignments, criteria and invitations. <strong>[Current]</strong></li>
-<li><strong>Own-assignments-only record rules:</strong> you can see only assignments where you are the evaluator, only your own score rows, only evaluations that carry your assignments, and only the criteria/invitations of the tenders you are assigned to. <strong>[Current]</strong></li>
-<li><strong>Independent-scoring blackout:</strong> evaluators see only their own scores until the evaluation reaches completed/locked. <strong>[Current]</strong></li>
-<li><strong>Technical-only:</strong> external reviewers are barred from <strong>commercial</strong> committees at constitution (policy §3.3.3 — the block matches "commercial" in the committee type). The portal renders bidder identity and your scoring slots, <strong>never commercial cost data</strong>; supporting scope documents are <strong>listed by title only and never served for download</strong> through the portal. Internal Event Operational Pricelists are hidden from vendors and technical reviewers alike. <strong>[Current]</strong></li>
-<li><strong>Attribution:</strong> portal scores are created <strong>as your acting user</strong> (no system-account shortcut), so the model's "score only your assigned criteria/vendors" guard applies to you personally and every score writes an <code>EVA-SCORE</code> audit event attributed to you. Submissions are all-or-nothing — either all your entered scores save, or none do. <strong>[Current]</strong></li>
+<li><strong>The role carries nothing extra.</strong> You can read and create your score entries, and read the evaluations, assignments, criteria and invitations that concern you — nothing more.</li>
+<li><strong>Own assignments only:</strong> you can see only assignments where you are the evaluator, only your own scores, only evaluations that carry your assignments, and only the criteria and invitations of the tenders you are assigned to.</li>
+<li><strong>Independent-scoring blackout:</strong> each evaluator sees only their own scores until the evaluation is completed or locked.</li>
+<li><strong>Technical only:</strong> external reviewers are barred from <strong>commercial</strong> committees at constitution — company policy, enforced by the system. The portal shows bidder identity and your scoring slots, <strong>never commercial cost data</strong>. Supporting scope documents are <strong>listed by title only and never downloadable</strong> through the portal. Internal event price lists are hidden from vendors and technical reviewers alike.</li>
+<li><strong>Attribution:</strong> portal scores are created <strong>as you</strong> — there is no system-account shortcut — so the "score only your assigned criteria and vendors" guard applies to you personally, and every score writes an audit entry in your name. Saving is all-or-nothing: either all your entered scores save, or none do.</li>
 </ul>
-<p><strong>Required inputs:</strong> your portal login; your committee seat with COI declared; your assignments; the tender's technical material as presented in the portal; your professional judgement.</p>
-<p><strong>Outputs / evidence:</strong> score rows with reasons (and evidence where bounds require), each carrying an <code>EVA-SCORE</code> audit attribution to you.</p>
-<p><strong>Restricted info — never yours:</strong> commercial envelopes and any price data; other evaluators' in-progress scores; internal rate cards/pricelists; tenders you are not assigned to; document <em>contents</em> beyond what the portal renders (titles are listed for context only).</p>
-<blockquote class="bp-callout"><p><strong>Confidentiality:</strong> everything you see is confidential tender material. Do not copy, photograph, forward or discuss it outside the committee process. Attempted access to commercial envelope content is itself audit-logged and guardian-flagged. <strong>[Current]</strong></p>
-<p><strong>SoD:</strong> your independence is the product. Declare any conflict of interest (COI) <strong>before</strong> access — COI declaration by all members before access is a protected invariant, and a conflicted member is replaced by an alternate. Never score a bidder you have a relationship with; vote-style abstention and replacement exist for exactly this. <strong>[Current]</strong></p>
+<p><strong>Required inputs:</strong> your portal login; your committee seat with your conflict of interest declared; your assignments; the tender's technical material as the portal presents it; your professional judgement.</p>
+<p><strong>Outputs / evidence:</strong> score entries with reasons (and evidence where the bounds require it), each carrying an audit entry attributed to you.</p>
+<p><strong>Restricted information — never yours:</strong> commercial envelopes and any price data; other evaluators' in-progress scores; internal rate cards and price lists; tenders you are not assigned to; document <em>contents</em> beyond what the portal shows (titles are listed for context only).</p>
+<blockquote class="bp-callout"><p><strong>Confidentiality:</strong> everything you see is confidential tender material. Do not copy, photograph, forward or discuss it outside the committee process. Any attempt to reach commercial envelope content is itself logged and flagged to the oversight team.</p>
+<p><strong>Independence:</strong> your independence is the product. Declare any conflict of interest <strong>before</strong> access — a declaration from every member before access is a protected rule, and a conflicted member is replaced by an alternate. Never score a bidder you have a relationship with; abstention and replacement exist for exactly this.</p>
 </blockquote>
-<p><strong>Never-do:</strong> share your login (your account <em>is</em> the attribution chain); attempt back-office URLs; solicit or accept price information; score outside your assignments (blocked anyway); communicate with bidding vendors about the tender; submit opinions by e-mail instead of the portal.</p>
-<p><strong>Upstream handoff to you:</strong> the Tender Administrator / Committee Chair seat you on the committee and (at evaluation start) assignments are generated; the Committee Secretary chases your COI declaration. <strong>Downstream from you:</strong> the Committee Chair (moderation, technical lock) — once your scores are in with reasons, your job is done unless moderation asks you to revisit.</p>
-<p><strong>Provisioning and backup.</strong> How your login and group are granted: no automatic provisioning code is evidenced — account creation, the group grant, and the committee seat appear to be a <strong>manual System Administrator / access-request step</strong>. <strong>[Not evidenced]</strong> — confirm the exact onboarding path with the System Administrator. There is no delegation mechanism for reviewers; if you drop out, the committee replaces you with an alternate member (append-only membership). <strong>[Current]</strong></p>
+<p><strong>Never do:</strong> share your login (your account <em>is</em> the attribution chain); try internal system pages; solicit or accept price information; score outside your assignments (the system blocks it anyway); communicate with bidding vendors about the tender; submit opinions by e-mail instead of the portal.</p>
+<p><strong>Upstream, work reaches you from:</strong> the Tender Administrator and Committee Chair, who seat you on the committee; assignments generate when the evaluation starts; the Committee Secretary chases your conflict declaration. <strong>Downstream from you:</strong> the Committee Chair (moderation, technical lock) — once your scores are in with reasons, your job is done unless moderation asks you to revisit.</p>
+<p><strong>Provisioning and backup.</strong> How your login and role are granted: we could not confirm any automatic set-up in the current system — account creation, the role grant and the committee seat appear to be a <strong>manual administrator step</strong>. Confirm the exact onboarding path with the System Administrator. There is no stand-in mechanism for reviewers; if you drop out, the committee replaces you with an alternate member (membership history is kept).</p>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
-<p>Your entire surface is the reviewer portal — you have no BEAST back-office menus (the group does not include baseline back-office access). <strong>[Current]</strong></p>
+<p>Your entire surface is the reviewer portal — you have no internal BEAST menus (your role does not include internal system access).</p>
 <ol>
-<li><strong>Log in</strong> with your named account. Access is by standard authenticated session — <strong>there are no tokenized links</strong>; every reviewer route requires login (<code>auth='user'</code>). If a colleague forwards you a link, it will still demand <em>your</em> login. <strong>[Current]</strong></li>
-<li><strong><code>/reviewer/beast</code></strong> — home page, heading <strong>"My Reviews"</strong>: lists the evaluations where you hold assignments and that are open for scoring. An evaluation appears <strong>only while it is in progress or in moderation</strong> — before start and after completion/lock, the list is empty for it. <strong>[Current]</strong></li>
-<li><strong>Open</strong> (link) → <strong><code>/reviewer/beast/eval/&lt;id&gt;</code></strong> — your scoring slots for that evaluation: assigned criteria × bidders, bidder identity shown, scope documents listed by title for context (not downloadable here), no commercial data anywhere. <strong>[Current]</strong></li>
-<li>Enter score + reason per slot → <strong>Submit Scores</strong> (page heading <strong>"Score — Tender"</strong>). Saving is all-or-nothing. <strong>[Current]</strong></li>
-<li><strong>Notifications:</strong> expect logistics communication from the Committee Secretary through the agreed engagement channel; in-product notification delivery to external reviewers is configuration. <strong>[Configuration-dependent]</strong></li>
+<li><strong>Log in</strong> with your named account. Access is by normal login session — <strong>there are no special tokenized links</strong>; every reviewer page requires your own login. If a colleague forwards you a link, it will still demand <em>your</em> login.</li>
+<li><strong>/reviewer/beast</strong> — the home page, headed <strong>"My Reviews"</strong>: it lists the evaluations where you hold assignments and that are open for scoring. An evaluation appears <strong>only while it is in progress or in moderation</strong> — before the start and after completion or lock, the list is empty for it.</li>
+<li><strong>Open</strong> (link) → the evaluation's scoring page — your slots for that evaluation: assigned criteria × bidders, bidder identity shown, scope documents listed by title for context (not downloadable here), no commercial data anywhere.</li>
+<li>Enter a score and a reason per slot → <strong>Submit Scores</strong> (page heading <strong>"Score — Tender"</strong>). Saving is all-or-nothing.</li>
+<li><strong>Notifications:</strong> expect logistics communication from the Committee Secretary through the agreed engagement channel. Whether the system itself sends notifications to external reviewers depends on the site's settings.</li>
 </ol>
-<p>Note: internal evaluators with assignments can use the same portal — it is not externals-only; but for you it is the only door. <strong>[Current]</strong></p>
+<p>Note: internal evaluators with assignments can use the same portal — it is not externals-only. For you, though, it is the only door.</p>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -85,27 +87,27 @@
 </thead>
 <tbody>
 <tr>
-<td>tendering / bidding</td>
-<td>Observation only — engagement + COI happen here</td>
-<td>Sign engagement terms (off-system) <strong>[Not evidenced]</strong>; declare COI on your member row before access</td>
-<td>COI is personal and mandatory before any bid content access</td>
-<td>COI declaration on record</td>
+<td>Tendering / Bidding</td>
+<td>Watching only — engagement + conflict declaration happen here</td>
+<td>Sign engagement terms (outside the system — we could not confirm an in-system step); declare your conflict of interest on your member entry before access</td>
+<td>The declaration is personal and required before any bid content access</td>
+<td>Conflict declaration on record</td>
 <td>Committee Chair / Secretary</td>
-<td>Conflicted → replaced by alternate</td>
+<td>Conflicted → replaced by an alternate</td>
 <td>—</td>
 </tr>
 <tr>
-<td>evaluation (in progress / moderation)</td>
+<td>Evaluation (in progress / moderation)</td>
 <td>My assignments are open for scoring</td>
-<td>Score each assigned criterion × bidder with a reason via <code>/reviewer/beast</code>; provide evidence for extreme scores</td>
-<td>Score 0–100; reason mandatory; own assignments only; no commercial data sought or used</td>
-<td>Score rows + <code>EVA-SCORE</code> audits attributed to me</td>
+<td>Score each assigned criterion × bidder with a reason via /reviewer/beast; provide evidence for extreme scores</td>
+<td>Score 0–100; reason required; own assignments only; no commercial data sought or used</td>
+<td>Score entries + audit entries in my name</td>
 <td>Committee Chair (technical lock)</td>
-<td>Moderation: the chair may request it on my score — <strong>I</strong> resolve it by an appended revision (my original is never edited) <strong>[Current]</strong></td>
-<td>Committee timetable (communicated by Secretary) <strong>[Not evidenced]</strong> as system SLA</td>
+<td>Moderation: the chair may question one of my scores — <strong>I</strong> resolve it by adding a revision (my original is never edited)</td>
+<td>The committee timetable, communicated by the Secretary (we could not confirm a system-enforced deadline)</td>
 </tr>
 <tr>
-<td>evaluation (completed / locked) and beyond</td>
+<td>Evaluation (completed / locked) and beyond</td>
 <td>Nothing — my portal list empties</td>
 <td>None</td>
 <td>—</td>
@@ -116,41 +118,44 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>Not applicable to this role:</strong> every other stage — draft through sourcing, and awarded through closed. You also never appear on non-competitive routes (direct purchases, framework call-offs) because no evaluation exists there. Commercial evaluation is structurally closed to you.</p>
+<p><strong>Not applicable to this role:</strong> every other stage — Draft through Sourcing, and Award through Closed. You also never appear on non-competitive routes (direct purchases, framework call-offs) because no evaluation exists there. Commercial evaluation is structurally closed to you.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
-<h3 id="f1-onboarding-and-coi">F1. Onboarding and COI</h3>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="Committee structure: conflict-cleared, quorum of at least 3, one chair, a non-voting secretary" src="assets/figures/fig_committee.svg"></p>
+<p><em>Figure — Committee structure: conflict-cleared, at least 3 voting members, one chair, a non-voting secretary.</em></p>
+<h3 id="f1-onboarding-and-conflict-declaration">F1. Onboarding and conflict declaration</h3>
 <ol>
 <li><strong>Trigger:</strong> MDLBEAST engages you for a specific tender's technical review.</li>
-<li><strong>Provisioning:</strong> a named login carrying the External Reviewer group is created for you, and you are seated on the technical committee as an external member. This appears to be a manual administrator step — confirm timing with your MDLBEAST contact. <strong>[Not evidenced]</strong> (no auto-provisioning found)</li>
-<li><strong>Control checks:</strong> you can only be seated on a <strong>technical</strong> committee — a commercial seat is blocked at constitution. <strong>[Current]</strong></li>
-<li><strong>Declare COI:</strong> before the committee is constituted and before you can access any bid content, declare your conflict-of-interest status on your member row — the declaration is personal (only you, on your own row). If you have a conflict with any bidder, say so now; you will be replaced by an alternate, cleanly and without blame. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> your COI is on record and the committee constitutes.</li>
+<li><strong>Provisioning:</strong> a named login carrying the External Reviewer role is created for you, and you are seated on the technical committee as an external member. This appears to be a manual administrator step — we could not confirm an automatic one; check timing with your MDLBEAST contact.</li>
+<li><strong>Control checks:</strong> you can only be seated on a <strong>technical</strong> committee — a commercial seat is blocked when the committee is constituted.</li>
+<li><strong>Declare your conflict of interest:</strong> before the committee is constituted, and before you can access any bid content, declare your status on your own member entry — the declaration is personal (only you, on your own entry). If you have a conflict with any bidder, say so now; you will be replaced by an alternate, cleanly and without blame.</li>
+<li><strong>Done when:</strong> your declaration is on record and the committee constitutes.</li>
 </ol>
 <h3 id="f2-score-your-assignments">F2. Score your assignments</h3>
 <ol>
-<li><strong>Trigger:</strong> the evaluation starts (internal step) and assignments generate; your portal home now lists the review.</li>
-<li><strong>Where:</strong> log in → <strong><code>/reviewer/beast</code></strong> → <strong>"My Reviews"</strong> → <strong>Open</strong> the evaluation.</li>
-<li><strong>What to review:</strong> the technical material the portal presents per bidder; scope documents are listed <strong>by title</strong> for orientation — if you need a document's content, request it through the Committee Secretary/Chair through the agreed channel; the portal deliberately does not serve files. <strong>[Current]</strong></li>
+<li><strong>Trigger:</strong> the evaluation starts (an internal step) and assignments generate; your portal home now lists the review.</li>
+<li><strong>Where:</strong> log in → <strong>/reviewer/beast</strong> → <strong>"My Reviews"</strong> → <strong>Open</strong> the evaluation.</li>
+<li><strong>What to review:</strong> the technical material the portal presents per bidder. Scope documents are listed <strong>by title</strong> for orientation — if you need a document's content, request it through the Committee Secretary or Chair on the agreed channel; the portal deliberately does not hand out files.</li>
 <li><strong>Control checks before you type:</strong>
-   - You are scoring <strong>only</strong> slots assigned to you (others are not shown — and creation outside your assignment is blocked server-side). <strong>[Current]</strong>
-   - No price or commercial information is in front of you; if any reaches you by accident (e.g. a vendor e-mails you), stop and report to the Chair — do not use it.</li>
-<li><strong>Action:</strong> enter a score (0–100) <strong>and a reason</strong> for each slot; attach/state evidence where the score is disqualifying or extreme (default bounds 20/95 <strong>[Configuration-dependent]</strong>). Click <strong>Submit Scores</strong>.</li>
-<li><strong>System result:</strong> all-or-nothing save; each score row is immutable and writes an <code>EVA-SCORE</code> audit event under your name. You will see your own scores; other evaluators' scores stay hidden from you until the evaluation completes/locks. <strong>[Current]</strong></li>
-<li><strong>Correction/refusal:</strong> made a mistake? You cannot edit a submitted score. Tell the Committee Chair — the lawful path is a <strong>moderation request</strong> (raised by the chair), which <strong>you</strong> resolve by appending a revision. Refusing to score an assignment is a committee-composition problem — raise it with the chair early.</li>
-<li><strong>Escalation:</strong> anything smelling of interference (a vendor contacting you, price data offered) goes to the Chair immediately; such events are exactly what the Guardian oversight layer exists for.</li>
-<li><strong>Done when:</strong> every slot assigned to you has a score with a reason, and no moderation is pending on your rows.</li>
+   - You are scoring <strong>only</strong> slots assigned to you — others are not shown, and the system refuses scores outside your assignment anyway.
+   - No price or commercial information is in front of you. If any reaches you by accident (a vendor e-mails you, say), stop and report to the Chair — do not use it.</li>
+<li><strong>Action:</strong> enter a score (0–100) <strong>and a reason</strong> for each slot; attach or state evidence where the score is very low or very high (the usual bounds are 20 and 95 — the site can change them). Click <strong>Submit Scores</strong>.</li>
+<li><strong>System result:</strong> an all-or-nothing save. Each score is permanent and writes an audit entry under your name. You will see your own scores; other evaluators' scores stay hidden from you until the evaluation completes or locks.</li>
+<li><strong>Correction/refusal:</strong> made a mistake? You cannot edit a submitted score. Tell the Committee Chair — the lawful path is a <strong>moderation request</strong> (raised by the chair), which <strong>you</strong> resolve by adding a revision. Refusing to score an assignment is a committee-composition problem — raise it with the chair early.</li>
+<li><strong>Escalation:</strong> anything that smells of interference — a vendor contacting you, price data offered — goes to the Chair immediately; such events are exactly what the oversight team exists for.</li>
+<li><strong>Done when:</strong> every slot assigned to you has a score with a reason, and no moderation is pending on your entries.</li>
 </ol>
 <h3 id="f3-moderation-if-requested">F3. Moderation (if requested)</h3>
 <ol>
-<li><strong>Trigger:</strong> the Committee Chair requests moderation of one of your scores (e.g. variance vs other evaluators, or thin rationale). The chair can never change your score — only ask you to reconsider. <strong>[Current]</strong></li>
-<li><strong>Where:</strong> the evaluation remains open to you while in moderation (the portal serves in-progress and moderation states). <strong>[Current]</strong> The backend moderation resolution action (<strong>Resolve (append revision)</strong>) is an internal screen; how an external reviewer records the revision in practice — portal vs assisted session — is <strong>[Not evidenced]</strong>; coordinate with the Secretary.</li>
-<li><strong>Action:</strong> reconsider on the merits; resolve by an appended revision (your original score is preserved forever). You may also confirm your original score with a strengthened reason — moderation is a challenge, not an instruction. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the moderation record is resolved and the evaluation returns from <code>moderation</code> to <code>in_progress</code>. <strong>[Current]</strong></li>
+<li><strong>Trigger:</strong> the Committee Chair questions one of your scores (a big gap against other evaluators, or thin reasoning). The chair can never change your score — only ask you to reconsider.</li>
+<li><strong>Where:</strong> the evaluation stays open to you while in moderation (the portal serves reviews in progress and in moderation). The screen where the revision is formally recorded is an internal one; we could not confirm how an external reviewer records it in practice — through the portal or in an assisted session — so coordinate with the Secretary.</li>
+<li><strong>Action:</strong> reconsider on the merits and resolve by adding a revision (your original score is preserved forever). You may also confirm your original score with strengthened reasoning — moderation is a challenge, not an instruction.</li>
+<li><strong>Done when:</strong> the moderation is resolved and the evaluation returns from moderation to in progress.</li>
 </ol>
 <h3 id="f4-disengage">F4. Disengage</h3>
 <ol>
-<li>When the technical phase locks, your portal list empties for that evaluation — that is normal completion, not an error. <strong>[Current]</strong></li>
-<li>Return/destroy any material per your engagement terms; your confidentiality obligations survive the engagement.</li>
+<li>When the technical phase locks, your portal list empties for that evaluation — that is normal completion, not an error.</li>
+<li>Return or destroy any material as your engagement terms require; your confidentiality obligations outlive the engagement.</li>
 <li><strong>Done when:</strong> the review no longer appears and no open questions remain from the committee.</li>
 </ol>
 <h2 id="g-decision-guide">G. Decision guide</h2>
@@ -167,58 +172,58 @@
 <tr>
 <td>Strong submission on an assigned criterion</td>
 <td>Score high, with the concrete reason</td>
-<td>The reason is mandatory and becomes evidence <strong>[Current]</strong></td>
+<td>The reason is required and becomes evidence</td>
 </tr>
 <tr>
 <td>Weak but not disqualifying</td>
-<td>Score mid, state the specific gap</td>
-<td>Committee variance moderation works only on reasoned scores</td>
+<td>Score mid-range, state the specific gap</td>
+<td>Committee moderation only works on reasoned scores</td>
 </tr>
 <tr>
 <td>Disqualifying weakness (very low score)</td>
 <td>Score below the low bound <strong>with evidence</strong></td>
-<td>Extreme scores demand evidence, server-enforced <strong>[Configuration-dependent]</strong> bounds</td>
+<td>The system demands evidence for extreme scores; the site sets the bounds</td>
 </tr>
 <tr>
-<td>Perfect score temptation</td>
+<td>Perfect-score temptation</td>
 <td>Only above the high bound with evidence</td>
 <td>Same rule, top end</td>
 </tr>
 <tr>
 <td>You need a document's full content</td>
-<td>Ask via the Secretary/Chair</td>
-<td>The portal lists titles only, never serves files <strong>[Current]</strong></td>
+<td>Ask via the Secretary or Chair</td>
+<td>The portal lists titles only; it never hands out files</td>
 </tr>
 <tr>
-<td>You realise a bidder relationship mid-review</td>
-<td>Stop; report to Chair; expect replacement</td>
-<td>COI integrity beats completion</td>
+<td>You realise mid-review that you know a bidder</td>
+<td>Stop; report to the Chair; expect replacement</td>
+<td>Conflict integrity beats completion</td>
 </tr>
 <tr>
-<td>Anyone offers you price/commercial info</td>
+<td>Anyone offers you price or commercial information</td>
 <td>Refuse and report</td>
-<td>Technical/commercial boundary — the wall you exist behind</td>
+<td>The technical/commercial boundary — the wall you exist behind</td>
 </tr>
 <tr>
 <td>Asked to "just e-mail your scores"</td>
 <td>Refuse; portal only</td>
-<td>Attribution: a score outside the system carries no <code>EVA-SCORE</code> audit and is not a score</td>
+<td>A score outside the system carries no audit attribution and is not a score</td>
 </tr>
 </tbody>
 </table></div>
-<p>The <strong>technical vs commercial boundary</strong> in one line: your world is <em>what</em> is being offered and <em>how well</em>; the <em>price</em> is a different envelope, a different committee, and a later phase — never yours.</p>
+<p>The <strong>technical vs commercial boundary</strong> in one line: your world is <em>what</em> is offered and <em>how well</em>; the <em>price</em> is a different envelope, a different committee, and a later phase — never yours.</p>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p>All examples are fictional.</p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> the corporate AV BU runs an RFQ for studio acoustic treatment; the configured playbook for the band includes a committee, and the chair wants one external acoustics specialist — you. <strong>[Configuration-dependent]</strong> (whether an RFQ carries a committee is playbook configuration)
-<strong>Starting state:</strong> tender <code>submission_closed</code>; committee <code>draft</code>; you have a fresh login + External Reviewer group; assignments not yet generated.</p>
+<p><strong>Scenario facts:</strong> the corporate AV business unit runs an RFQ (request for quotation) for studio acoustic treatment. The playbook configured for the band includes a committee — whether an RFQ carries one depends on the site's settings — and the chair wants one external acoustics specialist: you.
+<strong>Starting state:</strong> tender submissions closed; committee in Draft; you have a fresh login with the External Reviewer role; assignments not yet generated.</p>
 <p><strong>Your actions:</strong>
-1. Declare COI on your member row (no relationships with the three bidders).
-2. After constitution and evaluation start, log in to <code>/reviewer/beast</code> — one review listed under <strong>"My Reviews"</strong>.
+1. Declare your conflict-of-interest status on your member entry (no relationships with the three bidders).
+2. After constitution and evaluation start, log in to /reviewer/beast — one review listed under <strong>"My Reviews"</strong>.
 3. <strong>Open</strong> it: 2 assigned criteria × 3 bidders = 6 slots; bidder identity visible, no prices anywhere.
-4. Score all 6 with reasons; one bidder's method statement is inadequate → 18/100 with the specific evidence noted; <strong>Submit Scores</strong> (all-or-nothing save succeeds).</p>
+4. Score all 6 with reasons. One bidder's method statement is inadequate → 18/100, with the specific evidence noted. <strong>Submit Scores</strong> — the all-or-nothing save succeeds.</p>
 <p><strong>BU/event context:</strong> corporate; no event material involved.
-<strong>Route + why:</strong> value band → <code>rfq</code>; RFQ's evaluation strength floor is pass/fail — your template presents the criteria accordingly. <strong>[Configuration-dependent]</strong></p>
+<strong>Route + why:</strong> the value band pointed to RFQ; on the RFQ route the evaluation strength is pass/fail, and your template presents the criteria accordingly — the site's settings decide this.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -231,13 +236,13 @@
 <tbody>
 <tr>
 <td>Admin</td>
-<td>Login + group + committee seat (manual) <strong>[Not evidenced]</strong></td>
+<td>Login + role + committee seat (a manual step, as far as we could confirm)</td>
 <td>Reviewer</td>
 <td>account live</td>
 </tr>
 <tr>
 <td>Reviewer</td>
-<td>COI declared</td>
+<td>Conflict declared</td>
 <td>Chair</td>
 <td>committee constitutes</td>
 </tr>
@@ -249,7 +254,7 @@
 </tr>
 <tr>
 <td>Reviewer</td>
-<td>6 scores + reasons + evidence (<code>EVA-SCORE</code> ×6)</td>
+<td>6 scores + reasons + evidence, each logged in my name</td>
 <td>Chair</td>
 <td>scoring complete</td>
 </tr>
@@ -262,18 +267,18 @@
 </tbody>
 </table></div>
 <p><strong>Exception loop:</strong> your first submission failed because one slot's reason was blank — nothing saved (all-or-nothing); you completed the reason and resubmitted.
-<strong>Confidentiality &amp; SoD:</strong> you never saw the commercial envelope; your 18/100 needed and had evidence.
-<strong>Final result:</strong> technical result locked on the strength of attributed, reasoned scores.
-<strong>Common mistake + recovery:</strong> e-mailing scores to the secretary "to save time" — not a score; entered properly via the portal before lock.</p>
+<strong>Confidentiality &amp; independence:</strong> you never saw the commercial envelope; your 18/100 needed evidence and had it.
+<strong>Final result:</strong> the technical result locked on the strength of attributed, reasoned scores.
+<strong>Common mistake + recovery:</strong> e-mailing scores to the secretary "to save time" — not a score; entered properly through the portal before the lock.</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> SoundStorm rigging is mostly bought under an MSA call-off — <strong>no evaluation exists for the call-off, so no reviewer is engaged</strong>. One out-of-coverage requirement (a bespoke suspended stage element) becomes an RFQ package whose committee wants an external structural engineer — you.
+<p><strong>Scenario facts:</strong> SoundStorm rigging is mostly bought under a framework agreement (MSA) call-off — <strong>no evaluation exists for the call-off, so no reviewer is engaged</strong>. One out-of-coverage requirement (a bespoke suspended stage element) becomes an RFQ package whose committee wants an external structural engineer: you.
 <strong>Starting state:</strong> the RFQ package's tender closed; you are seated as an external member on its technical committee.</p>
 <p><strong>Your actions:</strong>
-1. COI declared; you note you once subcontracted for one bidder four years ago — the chair rules it declarable-but-not-disqualifying and records it; had it been current, an alternate would replace you. <strong>[Current]</strong> (conflicted members are replaced by alternates)
-2. Score your assigned structural criteria per bidder through the portal. The event's operational facts (load-in windows, ground conditions from the Operational Addendum) appear as technical context; MDLBEAST's internal event rate card does <strong>not</strong> — internal pricelists are hidden from technical reviewers. <strong>[Current]</strong>
+1. Declare your conflict status. You note you once subcontracted for one bidder, four years ago — the chair rules it declarable but not disqualifying and records it. Had it been current, an alternate would replace you.
+2. Score your assigned structural criteria per bidder through the portal. The event's operational facts (load-in windows, ground conditions from the Operational Addendum) appear as technical context; MDLBEAST's internal event rate card does <strong>not</strong> — internal price lists are hidden from technical reviewers.
 3. Submit; done.</p>
-<p><strong>BU/event context:</strong> event context shapes the technical material you see (operational addendum facts); it never adds commercial visibility.
-<strong>Route + why:</strong> MSA coverage → call-off for covered lines (no committee); the uncovered line took its value-band route with a committee. <strong>[Current]</strong></p>
+<p><strong>BU/event context:</strong> event context shapes the technical material you see (Operational Addendum facts); it never adds commercial visibility.
+<strong>Route + why:</strong> framework coverage sent covered lines to call-off (no committee); the uncovered line took its value-band route with a committee.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -292,7 +297,7 @@
 </tr>
 <tr>
 <td>Reviewer</td>
-<td>COI declared (historic link recorded)</td>
+<td>Conflict declared (historic link recorded)</td>
 <td>Chair</td>
 <td>seat confirmed</td>
 </tr>
@@ -306,23 +311,23 @@
 <td>Chair</td>
 <td>Lock; ceremony (internal); award chain</td>
 <td>Award Approver</td>
-<td>PR → <code>awarded</code></td>
+<td>request → Award</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> the COI judgement call — declared, ruled on, recorded — instead of silence.
-<strong>Confidentiality &amp; SoD:</strong> internal rates invisible; your access confined to the one assigned package.
-<strong>Final result:</strong> one PR, two packages; your name appears only where your judgement was used.
+<p><strong>Exception loop:</strong> the conflict judgement call — declared, ruled on, recorded — instead of silence.
+<strong>Confidentiality &amp; independence:</strong> internal rates invisible; your access confined to the one assigned package.
+<strong>Final result:</strong> one request, two packages; your name appears only where your judgement was used.
 <strong>Common mistake + recovery:</strong> assuming you would review the call-off too — nothing to review; call-offs skip competition by design.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> staging services escalated from RFQ to a formal RFP (documented route deviation); multi-package, sealed envelopes, T1–T9 technical criteria; three committees — Technical (approving), Safety (approving), Commercial (score-only). You are the external staging expert.
-<strong>Starting state:</strong> the chair proposes you for both Technical and Commercial committees "for continuity".</p>
+<p><strong>Scenario facts:</strong> staging services escalated from RFQ to a formal RFP (request for proposal), with the route change documented. Multi-package, sealed envelopes, nine technical criteria; three committees — Technical (approving), Safety (approving), Commercial (score-only). You are the external staging expert.
+<strong>Starting state:</strong> the chair proposes you for both the Technical and the Commercial committee "for continuity".</p>
 <p><strong>Your actions:</strong>
-1. The Commercial seat is <strong>blocked at constitution</strong> — externals never sit on commercial committees; you are seated on Technical only. <strong>[Current]</strong>
-2. COI declared; evaluation starts; portal lists the review; your assignments cover T2 (Methodology) and T3 (Personnel) across four bidders.
-3. Score 8 slots with reasons. Your T2 score of 30 for one bidder diverges sharply from an internal evaluator's 85 → the chair opens <strong>moderation</strong>; the evaluation flips to <code>moderation</code> and stays open to you. You re-examine, hold your position, and resolve by an appended revision restating your original score with strengthened evidence — the chair cannot overwrite you (SOD-04). <strong>[Current]</strong>
-4. Technical locks at 27 total score rows; one bidder falls below the 70 technical floor — eliminated, their commercial envelope sealed forever. You learn this only as an outcome; you never see any price. <strong>[Current]</strong>
-5. Your portal list empties; engagement ends.</p>
+1. The Commercial seat is <strong>blocked at constitution</strong> — externals never sit on commercial committees. You are seated on Technical only.
+2. Conflict declared; the evaluation starts; the portal lists the review; your assignments cover Methodology and Personnel across four bidders.
+3. Score 8 slots with reasons. Your Methodology score of 30 for one bidder diverges sharply from an internal evaluator's 85 → the chair opens <strong>moderation</strong>; the evaluation flips to moderation and stays open to you. You re-examine, hold your position, and resolve by adding a revision restating your original score with strengthened evidence — the chair cannot overwrite you; the no-conflict rules forbid it.
+4. The technical phase locks at 27 score entries. One bidder falls below the technical pass mark of 70 — eliminated, their commercial envelope sealed forever. You learn this only as an outcome; you never see any price.
+5. Your portal list empties; the engagement ends.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -341,25 +346,25 @@
 </tr>
 <tr>
 <td>Reviewer</td>
-<td>COI + 8 scores with reasons</td>
+<td>Conflict declared + 8 scores with reasons</td>
 <td>Chair</td>
 <td>scoring complete</td>
 </tr>
 <tr>
 <td>Chair</td>
-<td>Moderation request on T2 outlier</td>
+<td>Moderation request on the outlier</td>
 <td>Reviewer</td>
-<td>evaluation <code>moderation</code></td>
+<td>evaluation: moderation</td>
 </tr>
 <tr>
 <td>Reviewer</td>
-<td>Revision appended — original stands</td>
+<td>Revision added — original stands</td>
 <td>Chair</td>
-<td>back <code>in_progress</code>, then lock</td>
+<td>back in progress, then lock</td>
 </tr>
 <tr>
 <td>Tender Admin / Bid Openers</td>
-<td>Confirm Qualified + dual-control opening</td>
+<td>Confirm Qualified + two-person opening</td>
 <td>Chair</td>
 <td>commercial phase (no reviewer access)</td>
 </tr>
@@ -367,12 +372,12 @@
 <td>Chair / Buyer</td>
 <td>Rank, endorse, submit</td>
 <td>Award Approver</td>
-<td>PR → <code>awarded</code></td>
+<td>request → Award</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> the moderation round — challenged, reconsidered, resolved by you alone, immutably.
-<strong>Confidentiality &amp; SoD:</strong> the commercial wall held at constitution, at record-rule level, and at portal rendering; your dissent survived because scores cannot be overwritten.
+<p><strong>Exception loop:</strong> the moderation round — challenged, reconsidered, resolved by you alone, permanently on record.
+<strong>Confidentiality &amp; independence:</strong> the commercial wall held at constitution, in the system's access rules, and in what the portal shows; your dissent survived because scores cannot be overwritten.
 <strong>Final result:</strong> a defensible technical result carrying a documented expert dissent.
 <strong>Common mistake + recovery:</strong> treating moderation as an order to raise the score — it is not; the correct act is a reasoned resolution, either way.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
@@ -388,72 +393,72 @@
 </thead>
 <tbody>
 <tr>
-<td>Login works but <code>/reviewer/beast</code> shows nothing</td>
-<td>Evaluation not started, already locked, or you have no assignments yet</td>
-<td>Ask the Committee Secretary for the timetable; the list only shows in-progress/moderation reviews with your assignments <strong>[Current]</strong></td>
+<td>Login works but /reviewer/beast shows nothing</td>
+<td>The evaluation has not started, is already locked, or you have no assignments yet</td>
+<td>Ask the Committee Secretary for the timetable; the list only shows reviews in progress or moderation where you hold assignments</td>
 <td>Secretary / Chair</td>
 <td>Don't request broader access "to check"</td>
 </tr>
 <tr>
-<td>Access error opening a review link a colleague sent</td>
-<td>Own-assignments-only record rules — it isn't your review</td>
+<td>Access refused on a review link a colleague sent</td>
+<td>The system only shows you your own assignments — it isn't your review</td>
 <td>Only your own assignments are reachable; ignore the link</td>
 <td>—</td>
 <td>Never borrow someone's session</td>
 </tr>
 <tr>
 <td><strong>Submit Scores</strong> saves nothing</td>
-<td>All-or-nothing save: one slot missing a score/reason failed the batch</td>
-<td>Complete every slot's score + reason; resubmit <strong>[Current]</strong></td>
+<td>All-or-nothing save: one slot missing a score or reason failed the whole batch</td>
+<td>Complete every slot's score and reason; resubmit</td>
 <td>Reviewer</td>
 <td>—</td>
 </tr>
 <tr>
 <td>Score refused: evidence required</td>
-<td>Score beyond the extreme bounds (default 20/95)</td>
+<td>The score is beyond the extreme bounds (usually 20 and 95)</td>
 <td>Provide the evidence the form asks for</td>
 <td>Reviewer</td>
 <td>Don't soften a justified score to dodge the rule</td>
 </tr>
 <tr>
 <td>Can't edit a submitted score</td>
-<td>Scores are immutable by design</td>
-<td>Tell the Chair; moderation → you append a revision</td>
+<td>Scores are permanent by design</td>
+<td>Tell the Chair; moderation → you add a revision</td>
 <td>Chair → Reviewer</td>
-<td>Never ask admin to edit it</td>
+<td>Never ask an admin to edit it</td>
 </tr>
 <tr>
 <td>Asked to score a criterion not shown to you</td>
-<td>It isn't assigned to you (or belongs to a commercial kind)</td>
-<td>Decline; assignment changes are a chair/tender-admin act, frozen after technical lock <strong>[Current]</strong></td>
+<td>It isn't assigned to you (or it belongs to a commercial committee)</td>
+<td>Decline; assignment changes are a chair or tender-admin act, frozen after the technical lock</td>
 <td>Chair</td>
 <td>—</td>
 </tr>
 <tr>
-<td>Vendor contacts you directly</td>
-<td>Interference with independence</td>
+<td>A vendor contacts you directly</td>
+<td>Interference with your independence</td>
 <td>Report to the Chair immediately; do not respond on substance</td>
 <td>Chair / Guardian</td>
 <td>Silence</td>
 </tr>
 <tr>
 <td>You see (or are offered) price data</td>
-<td>Boundary breach — technical reviewers never see prices</td>
-<td>Stop, report; access attempts on commercial envelopes are audit-logged and guardian-flagged <strong>[Current]</strong></td>
+<td>A boundary breach — technical reviewers never see prices</td>
+<td>Stop, report; attempts to reach commercial envelopes are logged and flagged to oversight</td>
 <td>Chair / Guardian</td>
 <td>Using it in your score</td>
 </tr>
 <tr>
-<td>Back-office URL gives access error</td>
-<td>Your group carries no back-office access — by design</td>
+<td>An internal system page refuses access</td>
+<td>Your role carries no internal access — by design</td>
 <td>Use the portal</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td>Account/group questions (new engagement)</td>
-<td>Provisioning appears manual — no self-service is evidenced</td>
-<td>System Administrator / your MDLBEAST contact <strong>[Not evidenced]</strong></td>
+<td>Account or access questions (new engagement)</td>
+<td>Set-up appears to be manual — we could not confirm any self-service</td>
+<td>System Administrator / your MDLBEAST contact</td>
 <td>Admin</td>
 <td>Shared accounts</td>
 </tr>
@@ -462,26 +467,26 @@
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <p><strong>Before I start:</strong>
 - Named login received; it is mine alone (never shared)
-- Seated on a <strong>technical</strong> committee as external member
-- COI declared on my own member row — before any content access
-- I know my committee contact (Secretary) and the timetable</p>
+- Seated on a <strong>technical</strong> committee as an external member
+- Conflict of interest declared on my own member entry — before any content access
+- I know my committee contact (the Secretary) and the timetable</p>
 <p><strong>Before Submit Scores:</strong>
 - Every assigned slot has a score 0–100 <strong>and a reason</strong>
-- Evidence attached/stated for any score beyond the extreme bounds
+- Evidence attached or stated for any score beyond the extreme bounds
 - I used only material presented in the portal or formally provided — no side-channel information, no price data
 - Nothing copied, photographed or forwarded</p>
 <p><strong>Handoff (end of scoring):</strong>
-- All slots submitted (all-or-nothing save succeeded)
-- Open moderation on my rows resolved by my appended revision
+- All slots submitted (the all-or-nothing save succeeded)
+- Any open moderation on my entries resolved by my added revision
 - Outstanding document requests closed through the Secretary
 - Next owner: Committee Chair (technical lock)</p>
-<p><strong>Confidentiality / SoD:</strong>
-- No commercial/price data sought, received or used
+<p><strong>Confidentiality / independence:</strong>
+- No commercial or price data sought, received or used
 - No contact with bidders about the tender
 - Any conflict declared the moment it surfaced
 - All scoring done as me, in the portal — attribution intact</p>
-<p><strong>Status glossary (role-relevant):</strong> evaluation <code>not_started / in_progress / moderation / completed / locked</code> (portal shows you in_progress + moderation only) · committee <code>draft / constituted / closed</code> · tender <code>released / submission_closed / evaluation / awarded</code> · score: immutable once created; changes only as appended revisions.</p>
-<p><strong>Escalation (by role):</strong> scoring/process questions → Committee Secretary, then Committee Chair; interference, price exposure, integrity concerns → Committee Chair (Guardian oversight is alerted by the system on flagged events); account/access → System Administrator.</p>
+<p><strong>Status glossary (role-relevant):</strong> evaluation: Not started / In progress / Moderation / Completed / Locked (the portal shows you In progress and Moderation only) · committee: Draft / Constituted / Closed · tender: Released / Submissions closed / Evaluation / Awarded · scores: permanent once created; changes only as added revisions.</p>
+<p><strong>Escalation (by role):</strong> scoring or process questions → Committee Secretary, then Committee Chair; interference, price exposure, integrity concerns → Committee Chair (the system alerts the Guardian oversight team on flagged events); account or access → System Administrator.</p>
 <p><strong>Links:</strong> <a href="10_technical_evaluator.html">Technical Evaluator</a> · <a href="13_committee_chair.html">Committee Chair</a> · <a href="14_committee_secretary.html">Committee Secretary</a> · <a href="07_tender_administrator.html">Tender Administrator</a> · <a href="08_bid_opener.html">Bid Opener</a> · <a href="21_vendor_portal_user.html">Vendor / Supplier Portal User</a></p>
 <hr>
 <p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>

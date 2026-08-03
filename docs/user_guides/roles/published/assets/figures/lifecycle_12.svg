@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 956 216" role="img" aria-label="Committee Member - constituted, conflict-cleared, voting">
+<title>Committee Member - constituted, conflict-cleared, voting</title>
+<rect width="956" height="216" fill="#FFFFFF"/>
+<rect x="24" y="30" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="82" y="50" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Draft</text>
+<line x1="142" y1="50" x2="154" y2="50" stroke="#8C8996" stroke-width="1.6"/><path d="M 154 50 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="156" y="30" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="214" y="50" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Submitted</text>
+<line x1="274" y1="50" x2="286" y2="50" stroke="#8C8996" stroke-width="1.6"/><path d="M 286 50 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="288" y="30" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="346" y="50" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Business Review</text>
+<line x1="406" y1="50" x2="418" y2="50" stroke="#8C8996" stroke-width="1.6"/><path d="M 418 50 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="420" y="30" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="478" y="50" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Budget Check</text>
+<line x1="538" y1="50" x2="550" y2="50" stroke="#8C8996" stroke-width="1.6"/><path d="M 550 50 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="552" y="30" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="610" y="50" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Approved</text>
+<line x1="670" y1="50" x2="682" y2="50" stroke="#8C8996" stroke-width="1.6"/><path d="M 682 50 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="684" y="30" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="742" y="50" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Sourcing</text>
+<line x1="802" y1="50" x2="814" y2="50" stroke="#8C8996" stroke-width="1.6"/><path d="M 814 50 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="816" y="30" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="874" y="50" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Tendering</text>
+<rect x="24" y="108" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="82" y="128" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Bidding</text>
+<line x1="142" y1="128" x2="154" y2="128" stroke="#8C8996" stroke-width="1.6"/><path d="M 154 128 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="156" y="108" width="116" height="40" rx="7" fill="#952DEA" stroke="#6219A6" stroke-width="1.4"/>
+<text x="214" y="128" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#FFFFFF" font-weight="600">Evaluation</text>
+<line x1="274" y1="128" x2="286" y2="128" stroke="#8C8996" stroke-width="1.6"/><path d="M 286 128 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="288" y="108" width="116" height="40" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="346" y="128" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">Award</text>
+<line x1="406" y1="128" x2="418" y2="128" stroke="#8C8996" stroke-width="1.6"/><path d="M 418 128 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="420" y="108" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="478" y="128" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Contract</text>
+<line x1="538" y1="128" x2="550" y2="128" stroke="#8C8996" stroke-width="1.6"/><path d="M 550 128 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="552" y="108" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="610" y="128" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Purchase Order</text>
+<line x1="670" y1="128" x2="682" y2="128" stroke="#8C8996" stroke-width="1.6"/><path d="M 682 128 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="684" y="108" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="742" y="128" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Delivery</text>
+<line x1="802" y1="128" x2="814" y2="128" stroke="#8C8996" stroke-width="1.6"/><path d="M 814 128 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="816" y="108" width="116" height="40" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="874" y="128" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Closed</text>
+<path d="M 874 70 v 14 H 82 v 14" fill="none" stroke="#8C8996" stroke-width="1.6"/><line x1="82" y1="96" x2="82" y2="106" stroke="#8C8996" stroke-width="1.6"/><path d="M 82 106 l -4 -7 l 8 0 z" fill="#8C8996"/>
+<line x1="346" y1="166" x2="346" y2="186" stroke="#8C8996" stroke-width="1.6" stroke-dasharray="4,3"/><path d="M 346 186 l -4 -7 l 8 0 z" fill="#8C8996"/>
+<text x="346" y="200" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Returned or rejected? It goes back to the Requester</text>
+<rect x="602" y="160" width="16" height="16" rx="4" fill="#952DEA" stroke="#6219A6" stroke-width="1.4"/>
+<text x="610" y="168" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#FFFFFF"></text>
+<text x="624" y="172" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#141418">you act here</text>
+<rect x="712" y="160" width="16" height="16" rx="4" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="720" y="168" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#6219A6"></text>
+<text x="734" y="172" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#141418">you watch / are consulted</text>
+<rect x="892" y="160" width="16" height="16" rx="4" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="900" y="168" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#8C8996"></text>
+<text x="914" y="172" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#141418">others</text>
+<text x="24" y="16" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#141418" font-weight="600">Committee Member - constituted, conflict-cleared, voting</text>
+</svg>

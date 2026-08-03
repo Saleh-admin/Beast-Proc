@@ -206,6 +206,33 @@ ul.bp-check li::before {
 }
 .bp-flow .bp-arrow { color: var(--bp-text-2); font-weight: 700; }
 
+/* ---- figures & screenshots ---- */
+main img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+  margin: 14px auto 4px;
+}
+main img[src*="/screens/"] {
+  border: 1px solid var(--bp-border);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(20, 20, 24, 0.08);
+}
+main img + em, main p img + em {
+  display: block;
+  text-align: center;
+  color: var(--bp-text-2);
+  font-size: 12.5px;
+}
+main p:has(> img) + p > em:only-child {
+  display: block;
+  text-align: center;
+  color: var(--bp-text-2);
+  font-size: 12.5px;
+  margin-top: 0;
+}
+main img, main p:has(> img) { break-inside: avoid; page-break-inside: avoid; }
+
 /* ---- navigation footer ---- */
 .bp-nav {
   margin-top: 40px;

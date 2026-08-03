@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 204" role="img" aria-label="Delivery to closeout">
+<title>Delivery to closeout</title>
+<rect width="920" height="204" fill="#FFFFFF"/>
+<text x="24" y="20" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#141418" font-weight="600">From PO to closed file - receive, certify (different person), fix non-conformances, then close once</text>
+<rect x="24" y="44" width="158" height="56" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="103" y="72" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">Issued PO</text>
+<line x1="184" y1="72" x2="194" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 194 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="196" y="44" width="158" height="56" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="275" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">Goods receipt /</text>
+<text x="275" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">service entry</text>
+<line x1="356" y1="72" x2="366" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 366 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="368" y="44" width="158" height="56" rx="7" fill="#952DEA" stroke="#6219A6" stroke-width="1.4"/>
+<text x="447" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#FFFFFF" font-weight="600">Certify</text>
+<text x="447" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#FFFFFF" font-weight="600">(a second person checks)</text>
+<line x1="528" y1="72" x2="538" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 538 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="540" y="44" width="158" height="56" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="619" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">Closure checklist</text>
+<text x="619" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">nothing left open</text>
+<line x1="700" y1="72" x2="710" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 710 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="712" y="44" width="158" height="56" rx="7" fill="#FFFFFF" stroke="#6219A6" stroke-width="1.4"/>
+<text x="791" y="65.49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">Close the file</text>
+<text x="791" y="78.615" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">record frozen forever</text>
+<line x1="275" y1="102" x2="275" y2="128" stroke="#8C8996" stroke-width="1.6" stroke-dasharray="4,3"/><path d="M 275 128 l -4 -7 l 8 0 z" fill="#8C8996"/>
+<rect x="120" y="130" width="330" height="38" rx="7" fill="#FFFFFF" stroke="#B27A00" stroke-width="1.4"/>
+<text x="285" y="149" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#7A5200">Problem with a delivery? document it -&gt; vendor fixes -&gt; evidence -&gt; close</text>
+<text x="24" y="190" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Closing releases remaining budget reservations and freezes the record. Final closure authority sits with the Closeout Approver.</text>
+</svg>

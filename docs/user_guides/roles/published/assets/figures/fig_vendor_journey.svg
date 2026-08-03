@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 136" role="img" aria-label="Vendor portal journey">
+<title>Vendor portal journey</title>
+<rect width="1080" height="136" fill="#FFFFFF"/>
+<text x="24" y="20" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#141418" font-weight="600">The vendor journey - everything happens in the portal, under your own login</text>
+<rect x="24" y="44" width="118" height="56" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="83" y="66.11" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#6219A6">Invitation</text>
+<text x="83" y="77.985" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#6219A6">qualified vendors only</text>
+<line x1="144" y1="72" x2="154" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 154 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="156" y="44" width="118" height="56" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="215" y="66.11" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#6219A6">Acknowledge</text>
+<text x="215" y="77.985" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#6219A6">confirm participation</text>
+<line x1="276" y1="72" x2="286" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 286 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="288" y="44" width="118" height="56" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="347" y="66.11" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#6219A6">Q&amp;A</text>
+<text x="347" y="77.985" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#6219A6">ask - askers stay anonymous</text>
+<line x1="408" y1="72" x2="418" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 418 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="420" y="44" width="118" height="56" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="479" y="66.11" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#6219A6">Addendum ack</text>
+<text x="479" y="77.985" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#6219A6">deadline extensions</text>
+<line x1="540" y1="72" x2="550" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 550 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="552" y="44" width="118" height="56" rx="7" fill="#952DEA" stroke="#6219A6" stroke-width="1.4"/>
+<text x="611" y="66.11" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#FFFFFF" font-weight="600">Sealed bid</text>
+<text x="611" y="77.985" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#FFFFFF" font-weight="600">envelopes + cost sheet</text>
+<line x1="672" y1="72" x2="682" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 682 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="684" y="44" width="118" height="56" rx="7" fill="#FFFFFF" stroke="#6219A6" stroke-width="1.4"/>
+<text x="743" y="66.11" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#141418">Outcome</text>
+<text x="743" y="77.985" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#141418">award or regret</text>
+<line x1="804" y1="72" x2="814" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 814 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="816" y="44" width="118" height="56" rx="7" fill="#952DEA" stroke="#6219A6" stroke-width="1.4"/>
+<text x="875" y="66.11" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#FFFFFF" font-weight="600">PO acknowledge</text>
+<text x="875" y="77.985" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#FFFFFF" font-weight="600">accept the order</text>
+<line x1="936" y1="72" x2="946" y2="72" stroke="#8C8996" stroke-width="1.6"/><path d="M 946 72 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="948" y="44" width="118" height="56" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="1007" y="66.11" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#141418">Deliver</text>
+<text x="1007" y="77.985" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" fill="#141418">receipts + performance</text>
+<text x="24" y="122" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Your bid seals on submission - MDLBEAST cannot read the commercial envelope until the governed opening ceremony after the technical lock.</text>
+</svg>

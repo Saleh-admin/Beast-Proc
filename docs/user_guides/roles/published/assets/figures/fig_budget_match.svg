@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 884 172" role="img" aria-label="Budget signature matching">
+<title>Budget signature matching</title>
+<rect width="884" height="172" fill="#FFFFFF"/>
+<text x="24" y="20" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#141418" font-weight="600">Budget clearance - the request line must find a budget line with the exact same financial signature</text>
+<rect x="24" y="44" width="240" height="92" rx="7" fill="#FFFFFF" stroke="#6219A6" stroke-width="1.4"/>
+<text x="144" y="69.54" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">Your request line</text>
+<text x="144" y="83.29" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">expense account</text>
+<text x="144" y="97.04" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">+ required cost tags</text>
+<text x="144" y="110.79" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">(department, event, ...)</text>
+<line x1="266" y1="90" x2="330" y2="90" stroke="#8C8996" stroke-width="1.6"/><path d="M 330 90 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<text x="298" y="78" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#8C8996">match</text>
+<rect x="332" y="44" width="240" height="92" rx="7" fill="#F3EBFC" stroke="#6219A6" stroke-width="1.4"/>
+<text x="452" y="69.54" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">A budget line</text>
+<text x="452" y="83.29" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">same account</text>
+<text x="452" y="97.04" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">+ same cost tags</text>
+<text x="452" y="110.79" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#6219A6">+ enough money left</text>
+<line x1="574" y1="90" x2="634" y2="90" stroke="#8C8996" stroke-width="1.6"/><path d="M 634 90 l -7 -4 l 0 8 z" fill="#8C8996"/>
+<rect x="636" y="32" width="220" height="34" rx="7" fill="#FFFFFF" stroke="#1E7A3C" stroke-width="1.4"/>
+<text x="746" y="49" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#14532D" font-weight="600">CLEARED - amount reserved</text>
+<rect x="636" y="74" width="220" height="34" rx="7" fill="#FFFFFF" stroke="#B27A00" stroke-width="1.4"/>
+<text x="746" y="91" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#7A5200">SHORTFALL - governed transfer</text>
+<rect x="636" y="116" width="220" height="34" rx="7" fill="#FFFFFF" stroke="#B3261E" stroke-width="1.4"/>
+<text x="746" y="133" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#9A1C15">NO MATCH - fix the coding</text>
+<text x="24" y="158" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#8C8996">Clearance is all-or-nothing per request and reserves the money - two requests can never spend the same riyal. You never clear your own request (SoD).</text>
+</svg>

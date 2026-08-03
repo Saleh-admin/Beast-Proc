@@ -33,12 +33,12 @@
 <td>Head of Procurement (HoP)</td>
 </tr>
 <tr>
-<td><strong>System group</strong></td>
-<td><code>beast_proc_core.group_role_head_procurement</code> — <strong>implies</strong> <code>beast_proc_core.group_role_buyer</code> (and through it <code>beast_proc_core.group_beast_user</code>)</td>
+<td><strong>Your access role</strong></td>
+<td>The system calls it <strong>Head of Procurement</strong>. An administrator assigns it. It automatically includes the full <strong>Procurement Buyer</strong> role (and basic staff access).</td>
 </tr>
 <tr>
 <td><strong>Audience</strong></td>
-<td>The head of the procurement function and formally appointed deputies holding the group</td>
+<td>The head of the procurement function and formally appointed deputies who hold this access role</td>
 </tr>
 <tr>
 <td><strong>Purpose</strong></td>
@@ -46,65 +46,67 @@
 </tr>
 <tr>
 <td><strong>Current-state as-of</strong></td>
-<td>2026-08-02, branch <code>additional-changes</code> (not yet merged to main/staging) <strong>[Current]</strong></td>
+<td>2026-08-02. This guide describes the newest build, not yet released to the live system.</td>
 </tr>
 <tr>
 <td><strong>Related roles</strong></td>
-<td><a href="04_procurement_buyer.html">Procurement Buyer</a> (implied — read that guide first), <a href="23_guardian_compliance.html">Guardian</a>, <a href="09_fasttrack_user.html">Fast-Track User</a>, <a href="16_award_approver_committees.html">Award Approver &amp; Committees</a>, <a href="25_system_administrator.html">System Administrator</a></td>
+<td><a href="04_procurement_buyer.html">Procurement Buyer</a> (included — read that guide first), <a href="23_guardian_compliance.html">Guardian</a>, <a href="09_fasttrack_user.html">Fast-Track User</a>, <a href="16_award_approver_committees.html">Award Approver &amp; Committees</a>, <a href="25_system_administrator.html">System Administrator</a></td>
 </tr>
 <tr>
 <td><strong>Aliases</strong></td>
-<td>"HoP", "Head Proc", the default holder of most <code>beast_authority.*</code> exception keys</td>
+<td>"HoP", "Head Proc", the default holder of most exception authorities</td>
 </tr>
 </tbody>
 </table></div>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> almost every "only the Head of Procurement can X" statement below is a <em>default</em>. The platform's config-first authority layer resolves each gated action from configuration (<code>beast_authority.&lt;action&gt;</code> → <code>beast_authority.role.&lt;group&gt;</code> → the shipped group), so a deployment can re-point any of these authorities. This guide states the shipped defaults <strong>[Configuration-dependent]</strong>.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> almost every "only the Head of Procurement can X" statement below is a <em>default</em>. The platform resolves each gated action from configuration, so a deployment can re-point any of these authorities to another role. This guide states the shipped defaults — your site's settings decide the final answer.</p>
 </blockquote>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement control platform built on Odoo. It carries every purchase from the first business need to final closure as <strong>one controlled record</strong>: a Purchase Request (PR) that is submitted, reviewed, funded, sourced, tendered, evaluated, awarded, contracted, ordered, delivered and closed — with every step audited and every authority resolved from configuration, never from personal preference.</p>
-<p>The platform is deliberately <strong>config-driven</strong>. The workflow engine is the only thing that moves a request between stages; the Approval Matrix decides who approves at each approval stage by value band, department and context; Delegation of Authority (DoA) is resolved at approval time — it is not a stage of its own; Segregation-of-Duties (SoD) rules block conflicting actions; tasks and SLAs route work to role pools; documents, comments and an append-only audit trail travel with the record. Menu visibility is presentation only — server-side access rights, record rules and Python constraints are the real controls, and a handful of invariants (sealed-envelope separation, preparer-never-opens, score immutability, append-only audit) have <strong>no</strong> configuration bypass at all.</p>
-<p>Know the objects and you know the system: the <strong>PR</strong> (the need), the <strong>procurement case</strong> (buyer-side execution), the <strong>Tender</strong> (<code>beast.tender.event</code> — the sourcing exercise, distinct from a business <strong>Event</strong> such as a festival), the <strong>award</strong>, the <strong>contract</strong>, the <strong>PO</strong>, <strong>receipts</strong> and <strong>closeout</strong>. Requests run in <strong>corporate / Business Unit (BU)</strong> or <strong>Event</strong> context.</p>
-<p>The canonical corporate PR journey is:</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>with loop states <code>returned</code>, <code>rejected</code>, <code>cancelled</code>; <code>approved</code> auto-advances; direct/framework routes pass the tender stages ungated <strong>[Current]</strong>; event PRs may run a differently configured workflow <strong>[Configuration-dependent]</strong>.</p>
-<p>For the Head of Procurement specifically, BEAST PROC concentrates the <em>exceptions</em> on you and distributes the <em>routine</em> away from you. Buyers confirm routes, tender administrators run tenders, committees score, matrices approve. What reaches you is what the system refuses to let anyone else decide: route deviations, tender cancellations and retenders, emergency fast-track activations with a written 24-hour decision duty, vendor restriction decisions (the system never auto-suspends a vendor — that decision is deliberately yours), no-award calls, deadlocked approval chains, and the governance configuration itself — approval matrix, SoD rules, workflows, standing DoA delegates. Acting in-system matters most at your level: every exception you grant is guardian-visible and audit-permanent, which is precisely what makes it defensible.</p>
+<p>BEAST PROC is MDLBEAST's procurement control platform. It carries every purchase from the first business need to final closure as <strong>one controlled record</strong>: a Purchase Request (PR) that is submitted, reviewed, funded, sourced, tendered, evaluated, awarded, contracted, ordered, delivered and closed. Every step is audited. Every authority comes from configuration, never from personal preference.</p>
+<p>The platform is deliberately <strong>configuration-driven</strong>. Only the workflow engine moves a request between stages. The Approval Matrix decides who approves at each approval stage, by value band, department and context. Approval authority — who may approve at a given value — is worked out at the moment of approval; it is not a stage of its own. No-conflict rules — the system never lets one person hold both sides of a sensitive step — block conflicting actions. Tasks and deadlines route work to role pools. Documents, comments and a permanent, unchangeable audit trail travel with the record. What a menu shows is presentation only — the system enforces the real controls itself. And a handful of protections have <strong>no</strong> configuration bypass at all: the sealed-envelope separation, "the preparer never opens", score immutability, and the permanent audit trail.</p>
+<p>Know the records and you know the system: the <strong>request</strong> (the need), the <strong>procurement case</strong> (buyer-side execution), the <strong>tender</strong> (the sourcing exercise — distinct from a business <strong>event</strong> such as a festival), the <strong>award</strong>, the <strong>contract</strong>, the <strong>purchase order (PO)</strong>, <strong>receipts</strong> and <strong>closeout</strong>. Requests run in <strong>corporate / Business Unit (BU)</strong> or <strong>Event</strong> context.</p>
+<p>The standard corporate journey is:</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the Head of Procurement acts across the BEAST PROC journey" src="assets/figures/lifecycle_06.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>Loop states: Returned, Rejected, Cancelled. Approved moves straight on to Sourcing. Direct and framework routes pass the tender stages without stopping. Event requests may run a differently configured workflow — your site's settings decide.</p>
+<p>For the Head of Procurement, BEAST PROC concentrates the <em>exceptions</em> on you and distributes the <em>routine</em> away from you. Buyers confirm routes, tender administrators run tenders, committees score, and the matrix approves. What reaches you is what the system refuses to let anyone else decide: route deviations, tender cancellations and retenders, emergency fast-track activations with a written 24-hour decision duty, vendor restriction decisions (the system never suspends a vendor by itself — that decision is deliberately yours), no-award calls, deadlocked approval chains, and the governance configuration itself — the approval matrix, the no-conflict rules, the workflows, and the standing approval delegates. Working in the system matters most at your level: every exception you grant is visible to the Guardian and permanently audited — which is precisely what makes it defensible.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <p><strong>Mission.</strong> Lead the procurement function: own sourcing policy in operation, decide the exceptions the platform escalates, keep the governance configuration honest, and protect the integrity controls that make outcomes defensible.</p>
-<p><strong>Authority / decision rights</strong> (shipped defaults <strong>[Configuration-dependent]</strong> unless marked invariant):
-- <strong>Everything a Buyer can do</strong> — the group implies Buyer <strong>[Current]</strong>.
-- <strong>Route deviation approval</strong> — fallback approver when no Approval Matrix <code>route_deviation</code> rows are configured (authority key <code>sourcing.route_deviation</code>).
-- <strong>Tender gates</strong> — <strong>Cancel</strong> a tender with mandatory reason (key <code>tender_cancel</code>, guardian-flagged), <strong>Retender</strong> (supersede + successor draft, key <code>tender_retender</code>), and mark a tender <strong>awarded</strong> (key <code>tender_award</code>).
-- <strong>Award exception</strong> — <strong>No Award</strong> with mandatory reason (key <code>award_no_award</code>, guardian-flagged). Award <em>cancel</em> defaults to the System Administrator, not HoP.
-- <strong>Emergency fast track</strong> — <strong>Approve &amp; Activate</strong> / <strong>Reject</strong> emergency procurement authorities (EPA, <code>beast.fasttrack</code>; key <code>fasttrack.approve</code>), under SoD <code>FT-APPROVE</code>; policy M1 requires a written decision within 24 hours — a late decision proceeds but is guardian-flagged (<code>FT-APPROVE-LATE</code>) and enters the breach register <strong>[Current]</strong>.
-- <strong>Vendor restriction decisions</strong> — <strong>Restrict / Suspend</strong> and <strong>Lift Restriction</strong> on vendor profiles via the "Vendor Restriction Decision" wizard; only the HoP group holds the wizard/buttons by default. The system never auto-restricts (design decision D10): critical failures raise guardian-flagged alerts and <em>propose</em> restriction — the decision is always yours <strong>[Current]</strong>.
-- <strong>Standing DoA delegates</strong> — create/maintain <code>beast.doa.delegate</code> records (delegator → delegate, optional department scope, time window; self-delegation blocked); ACL: only HoP + admin manage them <strong>[Current]</strong>.
-- <strong>Governance configuration</strong> — the "Governance &amp; Workflow" configuration tree (Approval Matrix, Workflows, Workflow Designer ZWFD01, Workflow Routes, Segregation of Duties, Configuration Versions, Configuration Simulator, Policy &amp; Thresholds, Role Assignments) is visible to HoP + admin, and the B2 companion allow rules grant HoP full write on config versions/rules, SoD rules, approval matrix, notification rules and playbooks <strong>[Current]</strong>.
-- <strong>Category packages</strong> (required-document sets) and <strong>estimation configuration</strong> (operational resources, event pricelists, quantity drivers) — write authority <strong>[Current]</strong>.
-- <strong>Subcontracting</strong> — approve subcontracting up to 30% of contract value; 30–50% escalates to the Procurement Committee and &gt;50% to the Executive Procurement Committee (cumulative across subcontractors); assignment escalates to HoP <strong>[Current]</strong> (values are frozen policy constants).
-- <strong>Cost-sheet correction</strong> — correcting an immutable vendor cost sheet is HoP authority with a guardian-flagged <code>COSTSHEET-OVERRIDE</code> audit <strong>[Current]</strong>.
-- <strong>Escalation receiver</strong> — deadlocked approval chains (requester-exclusion emptied the approver set) escalate to the configured pools, defaulting to admin + HoP, with a guardian audit; exception notifications NTF-130 (route deviation approved), NTF-131 (below minimum qualified vendors) and NTF-133 (critical non-conformance) are role-routed to HoP <strong>[Current]</strong>.</p>
-<p><strong>Required inputs.</strong> Documented reasons from requesters/buyers (deviations, emergencies, non-lowest awards), guardian alerts and registers, committee outcomes, policy documents.</p>
-<p><strong>Outputs / evidence.</strong> Every exception decision is recorded with reason and identity: <code>SRC-ROUTE-DEVIATION</code>, tender cancel/retender audits, <code>FT-APPROVE</code>/<code>FT-APPROVE-LATE</code>, restriction wizard decisions, no-award reasons, config version publications.</p>
-<p><strong>Visibility.</strong> Effectively the widest operational surface: all buyer menus plus Budget, Fast Track &amp; Oversight, Governance configuration, exception registers. Note that seeing a button does not confer authority — e.g. the closure form shows <strong>Close Procurement File</strong> to buyer/HoP/admin, but the server-side gate for final closure is the Closeout Approver authority <strong>[Current]</strong>.</p>
-<p><strong>Restricted information.</strong> Internal operational rates (Event Pricelists are confidential — you hold them; vendors and technical evaluators must never see them); sealed commercial content follows the same ceremony rules for you as for everyone: the opening is the Bid Opener's dual-controlled act.</p>
+<p><strong>Authority / decision rights</strong> (shipped defaults — your site can re-point them — except where marked as having no bypass):
+- <strong>Everything a Buyer can do</strong> — this role includes Buyer.
+- <strong>Route deviation approval</strong> — you are the fallback approver when no Approval Matrix rows are configured for route deviations.
+- <strong>Tender gates</strong> — <strong>Cancel</strong> a tender with a mandatory reason (flagged to the Guardian), <strong>Retender</strong> (the tender is superseded and a successor draft is created), and mark a tender <strong>awarded</strong>.
+- <strong>Award exception</strong> — <strong>No Award</strong> with a mandatory reason (flagged to the Guardian). Award <em>cancel</em> defaults to the System Administrator, not to you.
+- <strong>Emergency fast track</strong> — <strong>Approve &amp; Activate</strong> or <strong>Reject</strong> emergency procurement authorities (EPAs). A no-conflict rule stops you approving an emergency you raised yourself. Policy requires a written decision within 24 hours; a late decision still proceeds, but it is flagged to the Guardian and entered in the breach register.
+- <strong>Vendor restriction decisions</strong> — <strong>Restrict / Suspend</strong> and <strong>Lift Restriction</strong> on vendor profiles via the "Vendor Restriction Decision" wizard; only your role holds the wizard and buttons by default. The system never restricts automatically — by design, critical failures raise Guardian-flagged alerts and <em>propose</em> restriction. The decision is always yours.
+- <strong>Standing approval delegates</strong> — create and maintain standing delegate records (delegator → delegate, optional department scope, time window; delegating to yourself is blocked). Only the HoP and administrators manage these.
+- <strong>Governance configuration</strong> — the "Governance &amp; Workflow" configuration tree (Approval Matrix, Workflows, Workflow Designer, Workflow Routes, no-conflict rules, Configuration Versions, Configuration Simulator, Policy &amp; Thresholds, Role Assignments) is visible to you and administrators, and you have full write access to configuration versions and rules, no-conflict rules, the approval matrix, notification rules and playbooks.
+- <strong>Category packages</strong> (required-document sets) and <strong>estimation configuration</strong> (operational resources, event pricelists, quantity drivers) — write authority.
+- <strong>Subcontracting</strong> — you approve subcontracting up to 30% of contract value; 30–50% escalates to the Procurement Committee and above 50% to the Executive Procurement Committee (counted cumulatively across subcontractors); assignment escalates to you. These percentages are fixed policy values.
+- <strong>Cost-sheet correction</strong> — correcting an otherwise unchangeable vendor cost sheet is your authority, and every correction is audited and flagged to the Guardian.
+- <strong>Escalation receiver</strong> — when excluding the requester empties an approval chain, the deadlock escalates to the configured pool (default: administrators plus you), with a Guardian-visible audit entry. Automatic exception notifications — route deviation approved, below-minimum qualified vendors, critical non-conformance — are routed to you.</p>
+<p><strong>Required inputs.</strong> Documented reasons from requesters and buyers (deviations, emergencies, non-lowest awards), Guardian alerts and registers, committee outcomes, policy documents.</p>
+<p><strong>Outputs / evidence.</strong> Every exception decision is recorded with its reason and your identity: route deviations, tender cancels and retenders, fast-track approvals (including late ones), restriction wizard decisions, no-award reasons, configuration version publications.</p>
+<p><strong>Visibility.</strong> Effectively the widest operational surface: all buyer menus, plus Budget, Fast Track &amp; Oversight, Governance configuration, and the exception registers. Seeing a button does not grant the authority behind it — for example, the closure form shows <strong>Close Procurement File</strong> to buyers, HoP and administrators, but the system only accepts final closure from the Closeout Approver authority.</p>
+<p><strong>Restricted information.</strong> Internal operational rates (the event pricelists are confidential — you hold them; vendors and technical evaluators must never see them). Sealed commercial content follows the same ceremony rules for you as for everyone: the opening is the Bid Opener's dual-controlled act.</p>
 <p><strong>Never-do actions.</strong>
-- Never open sealed bids or substitute for the Bid Opener — dual control (authorizer ≠ executor ≠ preparer) is a frozen invariant.
-- Never overwrite or "moderate" an evaluator's score — chairs request moderation; only the original evaluator revises (SOD-04).
-- Never override the ruling committee's verdict by editing — a <code>rejected</code> engagement verdict blocks award recommendation and the PR's evaluation-stage exit; your governed alternatives are <strong>No Award</strong>, <strong>Retender</strong>, or sending the committee back through its own process <strong>[Current]</strong>.
-- Never approve your own request or your own emergency (SoD FT-APPROVE / requester-SoD apply to you too).
-- Never publish a sensitive configuration change you authored yourself — SOD-07 (config maker publishes own sensitive change) blocks it; have a second governance user publish <strong>[Current]</strong>.
-- Never lift a vendor restriction informally — the wizard decision with reason is the only path.</p>
-<p><strong>SoD boundaries.</strong> SOD-05 (a Buyer — which you are, by implication — cannot be the sole final award approver); SOD-07 (config maker/publisher split); FT-APPROVE (you cannot approve a fast track you raised); requester-SoD everywhere.</p>
-<p><strong>Handoffs.</strong> Upstream: buyers (deviations, no-award requests), requesters (emergencies), guardians (alerts, registers), committees (verdicts), matrices (deadlocks). Downstream: buyers/tender admins (your exception decisions unblock their flows), Guardian (post-use reviews of emergencies), committees (subcontract tiers above 30%).</p>
-<p><strong>Delegation / backup.</strong> Two distinct mechanisms <strong>[Current]</strong>: (1) <em>standing DoA delegates</em> — you administer <code>beast.doa.delegate</code> windows for department-head approvers (and matrix-resolved principals); (2) <em>role delegation</em> — effective-dated <code>beast.role.assignment</code> rows (delegated ones require a reason, audited <code>SEC-ROLE-GRANT</code>). Your own per-decision delegation uses the "Delegate this decision" wizard on an approval, like any approver.</p>
+- Never open sealed bids or stand in for the Bid Opener — dual control (authorizer, executor and preparer must all differ) has no bypass.
+- Never overwrite or "moderate" an evaluator's score — chairs request moderation; only the original evaluator revises. A no-conflict rule enforces this.
+- Never override the ruling committee's verdict by editing it — a Rejected verdict blocks the award recommendation and the request's exit from Evaluation. Your governed alternatives are <strong>No Award</strong>, <strong>Retender</strong>, or sending the committee back through its own process.
+- Never approve your own request or your own emergency — the no-conflict rules apply to you too.
+- Never publish a sensitive configuration change you authored yourself — a no-conflict rule blocks the author from publishing; have a second governance user publish.
+- Never lift a vendor restriction informally — the wizard decision with a reason is the only path.</p>
+<p><strong>No-conflict boundaries.</strong> As a Buyer (by inclusion) you cannot be the sole final award approver. The author of a sensitive configuration change cannot publish it. You cannot approve a fast track you raised. The requester-exclusion rule applies everywhere.</p>
+<p><strong>Handoffs.</strong> Upstream: buyers (deviations, no-award requests), requesters (emergencies), Guardians (alerts, registers), committees (verdicts), the approval matrix (deadlocks). Downstream: buyers and tender administrators (your exception decisions unblock their flows), the Guardian (post-use reviews of emergencies), the committees (subcontract tiers above 30%).</p>
+<p><strong>Delegation / backup.</strong> Two distinct mechanisms: (1) <em>standing approval delegates</em> — you administer time-windowed delegate records for department-head approvers and matrix-resolved principals; (2) <em>role delegation</em> — dated access assignments (a delegated one needs a reason, and is audited). Your own per-decision delegation uses the "Delegate this decision" wizard on an approval, like any approver.</p>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
-<p>How work reaches you <strong>[Current]</strong>:
-1. <strong>Notifications</strong> — "My Notifications": NTF-130 (route deviation approved — oversight), NTF-131 (below minimum qualified vendors), NTF-133 (critical non-conformance); deadlock escalations arrive guardian-audited into the configured escalation pool (default includes HoP).
-2. <strong>Tasks</strong> — "My Role Workspace" (ZMYW01): emergency fast-track approval tasks (SLA default 8 hours <strong>[Configuration-dependent]</strong>), stage/exception tasks; <strong>Claim</strong> / <strong>Complete</strong>.
+<p>How work reaches you:
+1. <strong>Notifications</strong> — "My Notifications": route deviation approved (oversight), below-minimum qualified vendors, critical non-conformance. Deadlock escalations arrive, Guardian-audited, in the configured escalation pool (which includes you by default).
+2. <strong>Tasks</strong> — "My Role Workspace": emergency fast-track approval tasks (default deadline 8 hours — your site can change it) and stage or exception tasks; <strong>Claim</strong> / <strong>Complete</strong>.
 3. <strong>Queues</strong> — "Fast Track &amp; Oversight ▸ Emergency Fast Track" (pending approvals), "Exception Register", "Breach Register"; "Vendors ▸ Vendor Master &amp; Qualification" (restriction decisions); "Sourcing ▸ Sourcing Workbench" (deviation confirmations routed to you).
-4. <strong>Command Center (ZHOME)</strong> — tiles "Procurement Cases" and "Suppliers &amp; Contracts"; KPI buttons "Waiting for My Approval", "My Open Tasks". (Per-role landing focus such as "high-value approvals first" is target design, not shipped behavior <strong>[Planned]</strong>.)</p>
-<p>HoP-visible menus beyond the buyer set <strong>[Current]</strong>: "Budget" (full tree incl. "FP&amp;A Funding Clearance (ZFUND01)", "Budget Transfers"); "Fast Track &amp; Oversight" (Emergency Fast Track, Emergency Recovery Reviews, Exception/Breach Registers — Guardian Center/Rules remain guardian+admin); "Estimation" incl. "Event Pricelists (Confidential)" and "Quantity Drivers"; "Operational Addenda (ZTND)"; "Tendering ▸ Addendum Applicability", "Event Profiles"; "Contracts ▸ Subcontracting"; "Category Packages (Required Docs)"; "Configuration ▸ Governance &amp; Workflow" (Approval Matrix, Workflow Designer (ZWFD01), Workflows, Workflow Routes, Segregation of Duties, Configuration Versions, Configuration Simulator, Policy &amp; Thresholds, Role Assignments, "Standing DoA Delegates"); "Configuration ▸ Procurement Setup".</p>
-<p><strong>Finding a record.</strong> Pending EPAs under Fast Track &amp; Oversight; deviation cases via Sourcing Workbench filters; restriction candidates via vendor profiles / guardian alerts; delegates under Configuration ▸ Governance &amp; Workflow ▸ Standing DoA Delegates.</p>
+4. <strong>Command Center</strong> — the tiles "Procurement Cases" and "Suppliers &amp; Contracts"; KPI buttons "Waiting for My Approval" and "My Open Tasks". (A per-role landing focus, such as "high-value approvals first", is planned but not available yet.)</p>
+<p>Menus you see beyond the buyer set: "Budget" (the full tree, including FP&amp;A Funding Clearance and Budget Transfers); "Fast Track &amp; Oversight" (Emergency Fast Track, Emergency Recovery Reviews, Exception and Breach Registers — the Guardian Center and Guardian Rules stay with Guardians and administrators); "Estimation" including the confidential "Event Pricelists" and "Quantity Drivers"; "Operational Addenda"; "Tendering ▸ Addendum Applicability" and "Event Profiles"; "Contracts ▸ Subcontracting"; "Category Packages (Required Docs)"; "Configuration ▸ Governance &amp; Workflow" (Approval Matrix, Workflow Designer, Workflows, Workflow Routes, Segregation of Duties — the no-conflict rules screen, Configuration Versions, Configuration Simulator, Policy &amp; Thresholds, Role Assignments, Standing DoA Delegates); "Configuration ▸ Procurement Setup".</p>
+<p><strong>Finding a record.</strong> Pending emergencies under Fast Track &amp; Oversight; deviation cases via Sourcing Workbench filters; restriction candidates via vendor profiles and Guardian alerts; delegates under Configuration ▸ Governance &amp; Workflow ▸ Standing DoA Delegates.</p>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
 <p>Buyer-stage rows are in the <a href="04_procurement_buyer.html">Buyer guide</a>; this table covers the HoP-specific touchpoints.</p>
 <div class="bp-tablewrap"><table>
@@ -123,49 +125,49 @@
 <tbody>
 <tr>
 <td>Any pre-award stage (emergency)</td>
-<td>EPA submitted (<code>pending_approval</code>); HoP task with SLA</td>
+<td>An emergency request is submitted; you get a task with a deadline</td>
 <td><strong>Approve &amp; Activate</strong> or <strong>Reject</strong> (reason)</td>
-<td>Justification, D10 declaration, evidence document, guardian rule, future expiry; SoD FT-APPROVE</td>
-<td>FT audit; exception-register entry on activation</td>
-<td>Requester/Buyer executes governed skips; Guardian reviews after</td>
+<td>Justification, continuity declaration, evidence document, a future expiry; you cannot approve your own emergency</td>
+<td>Audited decision; an exception-register entry on activation</td>
+<td>The requester or buyer executes the governed skips; the Guardian reviews afterwards</td>
 <td><strong>Reject</strong> with reason</td>
-<td>24h written-decision policy (M1); late = guardian flag + breach register</td>
+<td>24-hour written-decision policy; a late decision is Guardian-flagged and enters the breach register</td>
 </tr>
 <tr>
-<td><code>sourcing</code></td>
-<td>Route deviation routed to me (no matrix rows) or NTF-130/131 oversight</td>
-<td>Confirm/refuse the deviation; review market-validation exceptions</td>
-<td>Documented reason; band logic; anti-splitting signals</td>
-<td><code>SRC-ROUTE-DEVIATION</code> audit</td>
+<td>Sourcing</td>
+<td>A route deviation routed to me (no matrix rows), or oversight notifications</td>
+<td>Confirm or refuse the deviation; review market-validation exceptions</td>
+<td>A documented reason; the band logic; anti-splitting signals</td>
+<td>Audited deviation decision</td>
 <td>Buyer continues</td>
-<td>Refuse → buyer re-assesses</td>
+<td>Refuse → the buyer re-assesses</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>tendering</code>/<code>bidding</code></td>
-<td>Tender must die or restart</td>
+<td>Tendering / Bidding</td>
+<td>A tender must die or restart</td>
 <td><strong>Cancel</strong> (reason) / <strong>Retender</strong></td>
-<td>Not <code>awarded</code>/<code>cancelled</code>; reason mandatory; guardian-flagged</td>
-<td>Cancelled/superseded tender + successor draft</td>
+<td>Not already Awarded or Cancelled; the reason is mandatory and Guardian-flagged</td>
+<td>Cancelled or superseded tender, plus successor draft</td>
 <td>Tender Administrator</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>evaluation</code></td>
-<td>Ruling-committee verdict <code>rejected</code>; integrity issues</td>
-<td>Decide: back to committee process, <strong>Retender</strong>, or (at award) <strong>No Award</strong></td>
-<td>Never edit scores/verdicts; ceremony untouched</td>
-<td>Decision + reason audits</td>
-<td>Chair / Buyer / Tender Admin</td>
+<td>Evaluation</td>
+<td>The ruling committee's verdict is Rejected; integrity issues</td>
+<td>Decide: back to the committee process, <strong>Retender</strong>, or (at award) <strong>No Award</strong></td>
+<td>Never edit scores or verdicts; the ceremony stays untouched</td>
+<td>Decision and reason are audited</td>
+<td>Chair / Buyer / Tender Administrator</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>awarded</code></td>
-<td>Tender <strong>awarded</strong> marking (key <code>tender_award</code>); <strong>No Award</strong> exception; award chain may include HoP per matrix</td>
-<td>Mark awarded; decide no-award with reason</td>
-<td>Evaluation locked; committee closed; SOD-05 (not sole approver)</td>
+<td>Award</td>
+<td>Marking the tender awarded; the <strong>No Award</strong> exception; the award chain may include you per the matrix</td>
+<td>Mark awarded; decide no-award with a reason</td>
+<td>Evaluation locked; committee closed; you cannot be the sole approver</td>
 <td>Guardian-flagged no-award audit</td>
 <td>Buyer (<strong>Re-Award</strong>) or closure of the exercise</td>
 <td>—</td>
@@ -173,111 +175,118 @@
 </tr>
 <tr>
 <td>Any stage (vendor)</td>
-<td>Guardian alert / scorecard proposes restriction</td>
-<td><strong>Restrict / Suspend</strong> or <strong>Lift Restriction</strong> via wizard</td>
-<td>D10: your decision, never automatic; reason recorded</td>
-<td>Restriction state + wizard decision</td>
+<td>A Guardian alert or scorecard proposes restriction</td>
+<td><strong>Restrict / Suspend</strong> or <strong>Lift Restriction</strong> via the wizard</td>
+<td>The decision is yours, never automatic; the reason is recorded</td>
+<td>Restriction state plus the wizard decision</td>
 <td>Vendor Performance Owner monitors</td>
-<td>Lift later via same wizard</td>
+<td>Lift later via the same wizard</td>
 <td>—</td>
 </tr>
 <tr>
 <td>Any stage (approvals)</td>
-<td>Deadlock escalation (empty approver set after requester exclusion)</td>
-<td>Resolve: fix matrix/delegates, or decide within the escalation pool</td>
-<td>Requester stays excluded</td>
-<td><code>APR-DEADLOCK-ESCALATED</code> guardian audit</td>
+<td>Deadlock escalation (excluding the requester emptied the approver set)</td>
+<td>Resolve: fix the matrix or delegates, or decide within the escalation pool</td>
+<td>The requester stays excluded</td>
+<td>Guardian-visible escalation audit</td>
 <td>Approval chain resumes</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td>Off-spine (governance)</td>
-<td>Config change needed (matrix, SoD, workflows, delegates, playbooks, category packages, pricelists)</td>
-<td>Author/maintain config; publish via versioning</td>
-<td>SOD-07: author ≠ publisher for sensitive changes</td>
-<td>Config versions; snapshot at PR submit</td>
-<td>All roles (config governs behavior)</td>
+<td>Off the journey (governance)</td>
+<td>A configuration change is needed (matrix, no-conflict rules, workflows, delegates, playbooks, category packages, pricelists)</td>
+<td>Author and maintain the configuration; publish through versioning</td>
+<td>Author and publisher must differ for sensitive changes</td>
+<td>Configuration versions; each request snapshots the configuration at submit</td>
+<td>All roles (configuration governs behavior)</td>
 <td>—</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Not applicable / not yours:</strong> <code>business_review</code> (Business Approver), <code>budget_check</code> clearance (FP&amp;A), bid opening (Bid Opener), score moderation resolution (original evaluator), contract lifecycle acts (Legal), PO issuance (PO Issuer), final closure (Closeout Approver), fast-track post-use review closure (named Guardian).</p>
+<p><strong>Not applicable / not yours:</strong> Business Review (Business Approver), Budget Check clearance (FP&amp;A), bid opening (Bid Opener), score moderation resolution (the original evaluator), contract lifecycle acts (Legal), PO issuance (PO Issuer), final closure (Closeout Approver), fast-track post-use review closure (the named Guardian).</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="The six sourcing routes and their evaluation floors" src="assets/figures/fig_routes.svg"></p>
+<p><em>Figure — The six sourcing routes and their evaluation floors.</em></p>
+<p><img alt="How the system finds the right approver from configuration at decision time" src="assets/figures/fig_approval_resolution.svg"></p>
+<p><em>Figure — How the system finds the right approver from configuration at decision time.</em></p>
+<p><img alt="Exceptions are fast but never dark: guardian alerts and an append-only audit trail" src="assets/figures/fig_oversight.svg"></p>
+<p><em>Figure — Exceptions are fast but never dark: guardian alerts and an append-only audit trail.</em></p>
 <h3 id="f1-approve-or-reject-an-emergency-fast-track-epa">F1. Approve or reject an emergency fast track (EPA)</h3>
 <ol>
-<li><strong>Trigger:</strong> a requester presses "Emergency request" on a PR or submits an EPA; you receive a task (SLA default 8h) and the record sits in <code>pending_approval</code>.</li>
+<li><strong>Trigger:</strong> a requester presses "Emergency request" on a request, or submits an emergency procurement authority (EPA). You receive a task (default deadline 8 hours) and the record sits at Pending Approval.</li>
 <li><strong>Open:</strong> Fast Track &amp; Oversight ▸ Emergency Fast Track → the EPA.</li>
-<li><strong>Review:</strong> justification; business-continuity declaration; evidence document; the eligibility window (event window or configured lead days); which stages would be skipped — the engine can never skip <code>protected</code> stages (business review, budget check, award approval) even under fast track <strong>[Current]</strong>; at least one identified vendor is required before skipping vendor-selection stages.</li>
-<li><strong>Control checks:</strong> SoD FT-APPROVE — you cannot approve an emergency you raised. Policy M1: decide <strong>in writing within 24 hours</strong>; the system stamps the deadline, and a late decision still proceeds but is guardian-flagged (<code>FT-APPROVE-LATE</code>) and enters the breach register — accepted design is breach-not-block <strong>[Current]</strong>.</li>
-<li><strong>Action:</strong> <strong>Approve &amp; Activate</strong> (EPA becomes <code>active</code>; every activation writes a high-severity exception-register entry) or <strong>Reject</strong> (mandatory reason).</li>
-<li><strong>System result:</strong> governed <code>skip_to</code> executions become possible for the holder; each skipped stage is timelined and guardian-flagged (<code>FT-SKIP</code>).</li>
-<li><strong>Next owner:</strong> the requester/buyer executes; the <strong>named Guardian</strong> closes the post-use review; an Emergency Recovery Review (ERR) opens automatically at event close where EPAs were used.</li>
-<li><strong>Done when:</strong> decision recorded inside the deadline with reason and evidence.</li>
+<li><strong>Review:</strong> the justification; the business-continuity declaration; the evidence document; the eligibility window (the event window, or the configured lead days); which stages would be skipped. The engine can never skip protected stages — Business Review, Budget Check and award approval stay in place even under fast track. At least one identified vendor is required before vendor-selection stages can be skipped.</li>
+<li><strong>Control checks:</strong> you cannot approve an emergency you raised — a no-conflict rule blocks it. Policy: decide <strong>in writing within 24 hours</strong>. The system stamps the deadline. A late decision still proceeds, but it is flagged to the Guardian and entered in the breach register — the accepted design is to record the breach, not to block the decision.</li>
+<li><strong>Action:</strong> <strong>Approve &amp; Activate</strong> (the EPA becomes Active; every activation writes a high-severity exception-register entry) or <strong>Reject</strong> (a reason is mandatory).</li>
+<li><strong>System result:</strong> governed stage-skips become possible for the holder; each skipped stage is recorded on the timeline and flagged to the Guardian.</li>
+<li><strong>Next owner:</strong> the requester or buyer executes; the <strong>named Guardian</strong> closes the post-use review; an Emergency Recovery Review opens automatically at event close wherever EPAs were used.</li>
+<li><strong>Done when:</strong> the decision is recorded inside the deadline, with reason and evidence.</li>
 </ol>
 <h3 id="f2-decide-a-route-deviation">F2. Decide a route deviation</h3>
 <ol>
-<li><strong>Trigger:</strong> a buyer routes a deviation confirmation to you (APR-001 named you), or matrix <code>route_deviation</code> rows resolve to you.</li>
-<li><strong>Open:</strong> the sourcing case (Sourcing Workbench).</li>
-<li><strong>Review:</strong> recommended vs selected route; the written deviation reason; vendor market depth (NTF-131 signals below-floor competition); anti-splitting flags; policy note — single/sole sourcing above SAR 100,000 is policy-valid only as a documented HoP-approved deviation, and above SAR 1,000,000 policy additionally requires CEO-level approval which is <strong>not modelled in the system</strong> — handle that band off-system per policy and record the evidence <strong>[Not evidenced in system — policy requirement]</strong>.</li>
-<li><strong>Action:</strong> press <strong>Confirm Route</strong> as the authorized approver (or refuse and tell the buyer to re-assess).</li>
-<li><strong>Governance note (honest):</strong> the platform records the deviation approver but does not force the documenter and approver to be different people — the governed intent is independent approval; as HoP, insist the buyer documents and <em>you</em> confirm, and keep the deviation authority out of ordinary buyer hands <strong>[Current — known control gap]</strong>.</li>
-<li><strong>Done when:</strong> <code>SRC-ROUTE-DEVIATION</code> audit exists with your identity and the reason; NTF-130 fired.</li>
+<li><strong>Trigger:</strong> a buyer routes a deviation confirmation to you (the refusal message named you), or the matrix rows for route deviations resolve to you.</li>
+<li><strong>Open:</strong> the procurement case (Sourcing Workbench).</li>
+<li><strong>Review:</strong> the recommended versus the selected route; the written deviation reason; vendor market depth (an automatic alert signals below-floor competition); anti-splitting flags. Policy note: single or sole sourcing above SAR 100,000 is valid only as a documented deviation approved by you — and above SAR 1,000,000 policy additionally requires CEO-level approval, which the system does <strong>not</strong> handle. Handle that band outside the system, per policy, and keep the evidence on the record.</li>
+<li><strong>Action:</strong> press <strong>Confirm Route</strong> as the authorized approver (or refuse, and tell the buyer to re-assess).</li>
+<li><strong>Governance note (honest):</strong> the platform records the deviation approver, but it does not force the writer and the approver to be different people. The intent is independent approval. As HoP, insist the buyer documents and <em>you</em> confirm, and keep the deviation authority out of ordinary buyer hands. This is a known control gap.</li>
+<li><strong>Done when:</strong> the audited deviation decision carries your identity and the reason, and the oversight notification has fired.</li>
 </ol>
 <h3 id="f3-cancel-or-retender-a-tender">F3. Cancel or retender a tender</h3>
 <ol>
-<li><strong>Trigger:</strong> scope collapse, integrity concern, failed competition.</li>
+<li><strong>Trigger:</strong> scope collapse, an integrity concern, or failed competition.</li>
 <li><strong>Open:</strong> Tendering ▸ Tender Monitor → the tender.</li>
-<li><strong>Action:</strong> <strong>Cancel</strong> (any state except awarded/cancelled; reason mandatory; guardian-flagged) or <strong>Retender</strong> (reason mandatory; tender becomes <code>superseded</code> with lineage to a successor draft) <strong>[Current]</strong>.</li>
-<li><strong>Control checks:</strong> there is deliberately no path back from <code>submission_closed</code>/<code>evaluation</code> to <code>released</code> — reopen-by-stealth does not exist; the governed restart is retender.</li>
-<li><strong>Next owner:</strong> Tender Administrator prepares the successor; vendors are notified through the tender record.</li>
+<li><strong>Action:</strong> <strong>Cancel</strong> (any state except Awarded or Cancelled; the reason is mandatory and flagged to the Guardian) or <strong>Retender</strong> (reason mandatory; the tender becomes Superseded, linked to a successor draft).</li>
+<li><strong>Control checks:</strong> there is deliberately no path back from Submission Closed or Evaluation to Released — reopening by stealth does not exist. The governed restart is a retender.</li>
+<li><strong>Next owner:</strong> the Tender Administrator prepares the successor; vendors are notified through the tender record.</li>
 <li><strong>Done when:</strong> the reason is on the record and the successor (if any) exists.</li>
 </ol>
-<h3 id="f4-vendor-restriction-and-lift-only-hop">F4. Vendor restriction and lift (only HoP)</h3>
+<h3 id="f4-vendor-restriction-and-lift-hop-only">F4. Vendor restriction and lift (HoP only)</h3>
 <ol>
-<li><strong>Trigger:</strong> a serious NCR scorecard, an improvement plan concluding <code>escalate_restriction</code>, or a guardian alert — the system only ever <strong>proposes</strong>; it never auto-restricts (D10) <strong>[Current]</strong>.</li>
-<li><strong>Open:</strong> Vendors ▸ Vendor Master &amp; Qualification → profile → <strong>Restrict / Suspend</strong> (opens the "Vendor Restriction Decision" wizard).</li>
-<li><strong>Review:</strong> scorecard history, NCRs, improvement-plan outcomes, open engagements (restricting a vendor mid-tender has consequences — restricted vendors fail the invitability checks at award/PO).</li>
-<li><strong>Action:</strong> record the decision with reason. To reverse later: <strong>Lift Restriction</strong> — the same wizard, HoP-only by default.</li>
-<li><strong>System result:</strong> profile <code>restriction</code> state changes (<code>none / restricted / suspended</code>); downstream QUO-001 gates enforce it automatically.</li>
-<li><strong>Done when:</strong> the decision and reason are on the profile; affected buyers informed.</li>
+<li><strong>Trigger:</strong> a serious non-conformance scorecard, an improvement plan concluding that restriction should be escalated, or a Guardian alert. The system only ever <strong>proposes</strong> — it never restricts a vendor by itself.</li>
+<li><strong>Open:</strong> Vendors ▸ Vendor Master &amp; Qualification → the profile → <strong>Restrict / Suspend</strong> (opens the "Vendor Restriction Decision" wizard).</li>
+<li><strong>Review:</strong> the scorecard history, non-conformances, improvement-plan outcomes, and open engagements. Restricting a vendor mid-tender has consequences — restricted vendors fail the eligibility checks at award and PO.</li>
+<li><strong>Action:</strong> record the decision with its reason. To reverse it later: <strong>Lift Restriction</strong> — the same wizard, yours alone by default.</li>
+<li><strong>System result:</strong> the profile's restriction state changes (none / restricted / suspended); the downstream eligibility checks enforce it automatically.</li>
+<li><strong>Done when:</strong> the decision and reason are on the profile, and affected buyers are informed.</li>
 </ol>
-<h3 id="f5-manage-standing-doa-delegates">F5. Manage standing DoA delegates</h3>
+<h3 id="f5-manage-standing-approval-delegates">F5. Manage standing approval delegates</h3>
 <ol>
-<li><strong>Trigger:</strong> a department-head approver goes on leave; a deadlock escalation reveals a resolution hole.</li>
+<li><strong>Trigger:</strong> a department-head approver goes on leave, or a deadlock escalation reveals a hole in approver resolution.</li>
 <li><strong>Open:</strong> Configuration ▸ Governance &amp; Workflow ▸ <strong>Standing DoA Delegates</strong>.</li>
-<li><strong>Create</strong> a <code>beast.doa.delegate</code>: delegator → delegate, optional department scope (department-scoped rows beat global), datetime window, active flag. Self-delegation is rejected by the model <strong>[Current]</strong>.</li>
-<li><strong>System result:</strong> matrix resolution substitutes the delegate for the resolved department head during the window; the PR shows the human-readable delegation basis; the requester-SoD still applies to the delegate.</li>
-<li><strong>Done when:</strong> a test resolution (Configuration Simulator) shows the delegate resolving; window end-date set — never open-ended without review.</li>
+<li><strong>Create</strong> a delegate record: delegator → delegate, an optional department scope (department-scoped rows beat global ones), a date-time window, and an active flag. The system rejects delegating to yourself.</li>
+<li><strong>System result:</strong> approver resolution substitutes the delegate for the resolved department head during the window; the request shows the delegation basis in plain words; the requester-exclusion rule still applies to the delegate.</li>
+<li><strong>Done when:</strong> a test resolution (Configuration Simulator) shows the delegate resolving, and the window has an end date — never leave one open-ended without review.</li>
 </ol>
 <h3 id="f6-no-award-re-award">F6. No award / re-award</h3>
 <ol>
-<li><strong>Trigger:</strong> no acceptable bid, verdict rejected, or business withdrawal after evaluation.</li>
+<li><strong>Trigger:</strong> no acceptable bid, a Rejected verdict, or business withdrawal after evaluation.</li>
 <li><strong>Open:</strong> Award ▸ Award Center → the award record.</li>
-<li><strong>Action:</strong> <strong>No Award</strong> — HoP default authority; mandatory reason; guardian-flagged <strong>[Current]</strong>.</li>
-<li><strong>Next owner:</strong> the Buyer may later <strong>Re-Award</strong> into a new draft, or the need is retendered/cancelled at PR level.</li>
-<li><strong>Done when:</strong> reason recorded; requester and stakeholders informed via the record.</li>
+<li><strong>Action:</strong> <strong>No Award</strong> — yours by default; the reason is mandatory and flagged to the Guardian.</li>
+<li><strong>Next owner:</strong> the Buyer may later press <strong>Re-Award</strong> to start a new draft, or the need is retendered or cancelled at request level.</li>
+<li><strong>Done when:</strong> the reason is recorded, and the requester and stakeholders are informed through the record.</li>
 </ol>
 <h3 id="f7-committee-interplay-the-ruling-vote-and-the-procurement-confirmation-step">F7. Committee interplay: the ruling vote and the Procurement confirmation step</h3>
 <ol>
-<li><strong>Ruling vote:</strong> each tender's engagement verdict is computed from the <strong>highest-weight approving committee</strong> ("weight-leader ruling vote") — always in force, not tie-triggered; lower-weight committee decisions are advisory; score-only committees never rule <strong>[Current]</strong>. A <code>rejected</code> verdict blocks award recommendation and the PR's evaluation-stage exit. Your governed levers are process-level (F3/F6) — never editing the verdict.</li>
-<li><strong>Procurement confirmation step (policy ruling):</strong> before any commercial opening, Procurement records the confirmed set of technically qualified vendors — the <strong>Confirm Qualified</strong> step, executed on the evaluation by the Tender Administrator after technical lock; the opening ceremony consumes only that recorded set and any divergence blocks with a guardian audit <strong>[Current]</strong>. As HoP you own this policy ruling's observance: never allow an opening to proceed without the recorded confirmation, and treat divergence blocks as integrity events, not inconveniences.</li>
-<li><strong>Committee mandate caveat:</strong> policy requires a technical evaluation committee for every tender above SAR 100,000 unless HoP waives — this mandate/waiver record is <strong>not machine-enforced</strong> as of this date; apply it operationally <strong>[Not evidenced in system — policy requirement]</strong>.</li>
+<li><strong>Ruling vote:</strong> each tender's verdict comes from the <strong>highest-weight approving committee</strong> ("weight-leader ruling vote") — always in force, not just for ties. Lower-weight committee decisions are advisory. Score-only committees never rule. A Rejected verdict blocks the award recommendation and the request's exit from Evaluation. Your governed levers are process-level (F3 and F6) — never editing the verdict.</li>
+<li><strong>Procurement confirmation step (policy ruling):</strong> before any commercial opening, Procurement records the confirmed set of technically qualified vendors — the <strong>Confirm Qualified</strong> step, done on the evaluation by the Tender Administrator after the technical lock. The opening ceremony uses only that recorded set, and any divergence blocks the opening with a Guardian-flagged audit. You own this ruling's observance: never allow an opening without the recorded confirmation, and treat divergence blocks as integrity events, not inconveniences.</li>
+<li><strong>Committee mandate caveat:</strong> policy requires a technical evaluation committee for every tender above SAR 100,000 unless you waive it. The system does not enforce this mandate or record the waiver as of this date — apply it operationally and keep your own evidence.</li>
 </ol>
 <h3 id="f8-governance-configuration-changes">F8. Governance configuration changes</h3>
 <ol>
-<li><strong>Trigger:</strong> policy change, new department, band adjustment, notification tuning.</li>
-<li><strong>Open:</strong> Configuration ▸ Governance &amp; Workflow (Approval Matrix, Workflow Designer (ZWFD01), Segregation of Duties, Policy &amp; Thresholds, Configuration Versions, Configuration Simulator).</li>
-<li><strong>Author</strong> the change; use the <strong>Configuration Simulator</strong> to test resolution before publishing; publish through configuration versioning — PRs snapshot config at submit.</li>
-<li><strong>Control checks:</strong> SOD-07 blocks the maker of a sensitive config change from publishing it — pair with the System Administrator or a second governance user <strong>[Current]</strong>. The SoD engine itself always runs (protected invariant): rules can be tuned or deactivated, never structurally removed.</li>
-<li><strong>Remember what governance cannot touch:</strong> sealed-envelope separation, preparer-never-opens, non-qualified envelopes sealed forever, quorum + COI before access, score immutability, policy floors raise-only — hard-coded invariants with no config bypass <strong>[Current]</strong>.</li>
-<li><strong>Done when:</strong> the version is published by a second person, the simulator confirms intended resolution, and the change is communicated to affected roles.</li>
+<li><strong>Trigger:</strong> a policy change, a new department, a band adjustment, notification tuning.</li>
+<li><strong>Open:</strong> Configuration ▸ Governance &amp; Workflow (Approval Matrix, Workflow Designer, Segregation of Duties — the no-conflict rules screen, Policy &amp; Thresholds, Configuration Versions, Configuration Simulator).</li>
+<li><strong>Author</strong> the change; use the <strong>Configuration Simulator</strong> to test the resolution before publishing; publish through configuration versioning — requests snapshot the configuration when submitted.</li>
+<li><strong>Control checks:</strong> the author of a sensitive configuration change cannot publish it — pair with the System Administrator or a second governance user. The no-conflict engine itself always runs: rules can be tuned or switched off, never structurally removed.</li>
+<li><strong>Remember what configuration cannot touch:</strong> the sealed-envelope separation, "the preparer never opens", non-qualified envelopes stay sealed forever, quorum and conflict-of-interest checks before access, score immutability, and policy floors that can only be raised. These are built in, with no configuration bypass.</li>
+<li><strong>Done when:</strong> the version is published by a second person, the simulator confirms the intended resolution, and the change is communicated to the affected roles.</li>
 </ol>
 <h3 id="f9-category-packages-and-event-pricelists">F9. Category packages and event pricelists</h3>
 <ol>
-<li><strong>Category packages</strong> ("Category Packages (Required Docs)"): maintain the configured required-document sets resolved by context/department onto RFPs/addenda — write authority HoP + admin <strong>[Current]</strong>.</li>
-<li><strong>Event pricelists</strong> (Estimation ▸ "Event Pricelists (Confidential)"): per-event versioned internal rates used for operational cost estimation; hidden from vendors AND technical evaluators; the version is frozen at tender release. Maintain rates with FP&A; guard confidentiality absolutely <strong>[Current]</strong>. Note: estimation resources/drivers are still script-seeded on dev — a named pre-go-live hardening gate <strong>[Planned]</strong>.</li>
+<li><strong>Category packages</strong> ("Category Packages (Required Docs)"): maintain the configured required-document sets, resolved by context and department onto RFPs and addenda — write authority sits with you and administrators.</li>
+<li><strong>Event pricelists</strong> (Estimation ▸ "Event Pricelists (Confidential)"): per-event, versioned internal rates used for operational cost estimation. Hidden from vendors AND from technical evaluators; the version is frozen when the tender releases. Maintain the rates with FP&amp;A, and guard confidentiality absolutely. Note: on the development system, estimation resources and drivers are still loaded by script — replacing this is a named pre-go-live task, planned but not done yet.</li>
 </ol>
 <h2 id="g-decision-guide">G. Decision guide</h2>
 <p><strong>Emergency (EPA)</strong></p>
@@ -291,11 +300,11 @@
 <tbody>
 <tr>
 <td>Genuine continuity risk, evidence attached, window valid, vendor identified</td>
-<td><strong>Approve &amp; Activate</strong> within 24h; require the post-use review discipline</td>
+<td><strong>Approve &amp; Activate</strong> within 24 hours; require the post-use review discipline</td>
 </tr>
 <tr>
-<td>Poor planning dressed as emergency</td>
-<td><strong>Reject</strong> with reason; route through normal bands — "Emergency is never a route"</td>
+<td>Poor planning dressed up as an emergency</td>
+<td><strong>Reject</strong> with reason; route through the normal bands — "Emergency is never a route"</td>
 </tr>
 <tr>
 <td>Deadline about to lapse</td>
@@ -303,23 +312,23 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>Route deviation:</strong> approve only with a written reason that survives audit; below-vendor-floor exceptions demand market-validation evidence; &gt;1M single/sole → CEO policy band handled off-system with documented evidence <strong>[Not evidenced in system]</strong>.</p>
-<p><strong>Cancel vs retender vs no-award:</strong> flawed content/competition before close → <strong>Retender</strong> (lineage preserved); exercise must simply stop → <strong>Cancel</strong> (reason, guardian-flagged); evaluation finished but no acceptable outcome → <strong>No Award</strong> at the award record. Never "reopen" a closed submission window — no such path exists.</p>
-<p><strong>Restrict vs improvement plan (D10):</strong> first failure/degrading trend → improvement plan (Vendor Performance Owner drives); serious NCR/critical failure → your restriction decision, promptly, via the wizard; recovery evidenced → <strong>Lift Restriction</strong>. Auto-suspension does not exist and must not be promised <strong>[Current]</strong>.</p>
-<p><strong>Subcontracting tiers:</strong> ≤30% cumulative → you approve; &gt;30–50% → Procurement Committee; &gt;50% → Executive Procurement Committee exception; second-tier subcontracting prohibited; assignment escalates to you <strong>[Current]</strong> (frozen policy values).</p>
-<p><strong>Delegate vs escalate:</strong> predictable absence → standing DoA delegate (windowed, department-scoped); structural resolution hole → fix the matrix, don't paper over with delegates; live deadlock → decide within the escalation pool, then fix the root cause.</p>
-<p><strong>Ruling-vote conflicts:</strong> verdict <code>rejected</code> but business insists → the answer is process (committee re-engagement, retender, no-award), never verdict editing.</p>
+<p><strong>Route deviation:</strong> approve only with a written reason that would survive an audit. Below-vendor-floor exceptions demand market-validation evidence. Single or sole sourcing above SAR 1M also needs CEO approval, which lives outside the system — keep the documented evidence on the record.</p>
+<p><strong>Cancel vs retender vs no-award:</strong> flawed content or competition before close → <strong>Retender</strong> (the link to the successor is preserved). The exercise must simply stop → <strong>Cancel</strong> (reason, Guardian-flagged). Evaluation finished but no acceptable outcome → <strong>No Award</strong> on the award record. Never "reopen" a closed submission window — no such path exists.</p>
+<p><strong>Restrict vs improvement plan:</strong> a first failure or a degrading trend → an improvement plan (the Vendor Performance Owner drives it). A serious or critical non-conformance → your restriction decision, promptly, via the wizard. Recovery evidenced → <strong>Lift Restriction</strong>. Automatic suspension does not exist and must never be promised.</p>
+<p><strong>Subcontracting tiers:</strong> up to 30% cumulative → you approve; above 30% to 50% → Procurement Committee; above 50% → Executive Procurement Committee exception. Second-tier subcontracting is prohibited. Assignment escalates to you. These are fixed policy values.</p>
+<p><strong>Delegate vs escalate:</strong> a predictable absence → a standing delegate (time-windowed, department-scoped). A structural resolution hole → fix the matrix, don't paper over it with delegates. A live deadlock → decide within the escalation pool, then fix the root cause.</p>
+<p><strong>Ruling-vote conflicts:</strong> the verdict is Rejected but the business insists → the answer is process (committee re-engagement, retender, or no-award), never editing the verdict.</p>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p>All examples are fictional.</p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> Facilities BU, corporate context: workshop tooling, SAR 260,000 — RFQ band. Only two qualified vendors exist; the buyer requests a below-floor market-validation exception. Separately, the buyer proposes deviating to <code>direct_urgent</code> "because the requester is impatient".</p>
-<p><strong>Starting state:</strong> case in <code>route_assessment</code>; NTF-131 (below minimum qualified vendors) received; deviation confirmation routed to HoP.</p>
+<p><strong>Scenario facts:</strong> Facilities BU, corporate context: workshop tooling, SAR 260,000 — RFQ band. Only two qualified vendors exist; the buyer requests a below-floor market-validation exception. Separately, the buyer proposes deviating to a direct urgent purchase "because the requester is impatient".</p>
+<p><strong>Starting state:</strong> case in Route Assessment; the below-minimum-vendors alert received; the deviation confirmation routed to you.</p>
 <p><strong>HoP actions:</strong>
-1. Review the case: need date is 6 weeks out — no genuine urgency. Refuse the <code>direct_urgent</code> deviation; instruct re-assessment on the recommended <code>rfq</code>.
-2. Review the market-validation exception: the tooling market genuinely has two credible suppliers; the buyer documented the market scan. As the configured deviation authority, press <strong>Confirm Route</strong> on the market-validation basis — <code>SRC-ROUTE-DEVIATION</code> audit, NTF-130 fires.
-3. Direct the buyer to start qualification of a third vendor for next time (<strong>Start Qualification</strong> on the buyer side).
-4. Observe the rest (release, bids, award) — no further HoP action; the award chain resolves from the matrix; SOD-05 protects the final approval from being buyer-solo.</p>
-<p><strong>Route + why:</strong> <code>rfq</code> kept — impatience is not urgency; the two-vendor exception is documented and authorized.</p>
+1. Review the case: the need date is 6 weeks out — no genuine urgency. Refuse the direct-urgent deviation; instruct re-assessment on the recommended RFQ.
+2. Review the market-validation exception: the tooling market genuinely has two credible suppliers, and the buyer documented the market scan. As the configured deviation authority, press <strong>Confirm Route</strong> on the market-validation basis — the deviation is audited and the oversight notification fires.
+3. Direct the buyer to start qualification of a third vendor for next time (<strong>Start Qualification</strong> on the buyer's side).
+4. Observe the rest (release, bids, award) — no further HoP action; the award chain resolves from the matrix, and the no-conflict rule keeps the final approval from being buyer-solo.</p>
+<p><strong>Route + why:</strong> RFQ kept — impatience is not urgency; the two-vendor exception is documented and authorized.</p>
 <p><strong>Handoffs:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -335,13 +344,13 @@
 <td>Buyer</td>
 <td>Deviation request + market scan</td>
 <td>HoP</td>
-<td><code>direct_urgent</code> refused; market-validation approved</td>
+<td>Direct-urgent refused; market-validation approved</td>
 </tr>
 <tr>
 <td>HoP</td>
-<td><strong>Confirm Route</strong> with recorded basis</td>
+<td><strong>Confirm Route</strong> with the recorded basis</td>
 <td>Buyer</td>
-<td>Case <code>strategy_approval</code></td>
+<td>Case in Strategy Approval</td>
 </tr>
 <tr>
 <td>Buyer</td>
@@ -350,7 +359,7 @@
 <td>Draft RFQ tender</td>
 </tr>
 <tr>
-<td>Committee/matrix</td>
+<td>Committee / matrix</td>
 <td>Evaluation + award approval</td>
 <td>Buyer → PO Issuer</td>
 <td>PO issued</td>
@@ -358,19 +367,19 @@
 </tbody>
 </table></div>
 <p><strong>Exception loop:</strong> the requester emails you asking to "just approve it directly". Decline in writing and point to the record — approvals by email are not decisions in BEAST PROC.</p>
-<p><strong>Confidentiality &amp; SoD:</strong> your deviation decision is independent of the buyer's documentation (the intent of the control — see F2); you take no part in the final award approval where you were the deviation approver unless the matrix resolves you there.</p>
-<p><strong>Final result:</strong> competition preserved, exception documented, third vendor pipeline started.</p>
-<p><strong>Common mistake + recovery:</strong> waving through a deviation without a written reason "to save time" — the confirm will THR-001 anyway; the recovery is always the same: write the real reason, then confirm.</p>
+<p><strong>Confidentiality &amp; no-conflict rules:</strong> your deviation decision is independent of the buyer's documentation (the intent of the control — see F2). You take no part in the final award approval where you were the deviation approver, unless the matrix resolves you there.</p>
+<p><strong>Final result:</strong> competition preserved, the exception documented, and a third-vendor pipeline started.</p>
+<p><strong>Common mistake + recovery:</strong> waving a deviation through without a written reason "to save time" — the confirm will refuse anyway. The recovery is always the same: write the real reason, then confirm.</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> Event "Nightfall 26" (fictional), load-in week. Generator fuel logistics vendor FuelServ (fictional) is under an MSA; a critical NCR from last month proposed suspension (guardian-flagged scorecard). Simultaneously, the site team files an EPA to skip sourcing for emergency lighting after a storm destroyed rigging — need in 48 hours, inside the event's emergency window.</p>
-<p><strong>Starting state:</strong> FuelServ restriction proposal open; call-off PR for fuel services at <code>sourcing</code> blocked on invitability if you suspend; EPA <code>pending_approval</code> with an 8h task and a 24h M1 clock.</p>
+<p><strong>Scenario facts:</strong> Event "Nightfall 26" (fictional), load-in week. Generator fuel logistics vendor FuelServ (fictional) is under a framework agreement; a critical non-conformance from last month proposed suspension (a Guardian-flagged scorecard). At the same time, the site team files an emergency (EPA) to skip sourcing for emergency lighting after a storm destroyed rigging — needed in 48 hours, inside the event's emergency window.</p>
+<p><strong>Starting state:</strong> the FuelServ restriction proposal is open; the fuel call-off request sits at Sourcing and would be blocked on vendor eligibility if you suspend; the EPA is Pending Approval, with an 8-hour task and the 24-hour clock running.</p>
 <p><strong>HoP actions:</strong>
-1. <strong>EPA first (clock running):</strong> open the EPA — justification (storm damage), evidence photos attached, D10 declaration made, one identified vendor, expiry set inside the event window. <strong>Approve &amp; Activate</strong> within the deadline; exception-register entry writes automatically. The engine will still refuse to skip protected stages (budget check, award approval).
-2. <strong>FuelServ decision:</strong> review NCR severity and improvement-plan history. Decide <strong>Restrict / Suspend</strong> would halt event-critical fuel logistics mid-event; instead conclude the NCR loop demands an improvement plan now and a restriction review after the event — record that reasoning on the proposal. (D10: the decision is yours either way; the system never decided for you.)
-3. <strong>Call-off continues:</strong> with FuelServ unrestricted, the buyer's call-off <strong>Confirm</strong> passes the ceiling/eligibility checks; the event's mandatory operational addendum stays in force — the call-off never suppresses it.
-4. <strong>Delegate:</strong> you fly out mid-event — create a <strong>Standing DoA Delegate</strong> for your department-head approvals, scoped to the event's department, windowed to the event dates.</p>
-<p><strong>BU/event context:</strong> event context throughout — event dimension, emergency window from the event calendar, operational addendum mandatory.</p>
-<p><strong>Route + why:</strong> <code>framework_calloff</code> for fuel (live coverage); the lighting EPA is an exception instrument, not a route.</p>
+1. <strong>EPA first (clock running):</strong> open the EPA — justification (storm damage), evidence photos attached, the continuity declaration made, one identified vendor, expiry set inside the event window. <strong>Approve &amp; Activate</strong> within the deadline; the exception-register entry writes automatically. The engine will still refuse to skip the protected stages (Budget Check, award approval).
+2. <strong>FuelServ decision:</strong> review the non-conformance severity and the improvement-plan history. Suspending would halt event-critical fuel logistics mid-event. Conclude instead that the loop demands an improvement plan now and a restriction review after the event — and record that reasoning on the proposal. Either way, the decision is yours; the system never decided for you.
+3. <strong>The call-off continues:</strong> with FuelServ unrestricted, the buyer's call-off <strong>Confirm</strong> passes the ceiling and eligibility checks. The event's mandatory operational addendum stays in force — a call-off never removes it.
+4. <strong>Delegate:</strong> you fly out mid-event — create a <strong>standing approval delegate</strong> for your department-head approvals, scoped to the event's department, windowed to the event dates.</p>
+<p><strong>BU/event context:</strong> event context throughout — the Event dimension, an emergency window from the event calendar, and a mandatory operational addendum.</p>
+<p><strong>Route + why:</strong> framework call-off for fuel (live coverage); the lighting EPA is an exception instrument, not a route.</p>
 <p><strong>Handoffs:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -386,17 +395,17 @@
 <td>Requester (site)</td>
 <td>EPA + evidence</td>
 <td>HoP</td>
-<td>EPA <code>active</code></td>
+<td>EPA Active</td>
 </tr>
 <tr>
 <td>HoP</td>
-<td>Approval within 24h</td>
+<td>Approval within 24 hours</td>
 <td>Buyer / Guardian</td>
-<td>Governed skips possible; guardian alerted</td>
+<td>Governed skips possible; the Guardian is alerted</td>
 </tr>
 <tr>
 <td>Vendor Performance Owner</td>
-<td>NCR + restriction proposal</td>
+<td>Non-conformance + restriction proposal</td>
 <td>HoP</td>
 <td>Improvement plan; restriction deferred with reason</td>
 </tr>
@@ -404,33 +413,33 @@
 <td>HoP</td>
 <td>Standing delegate (windowed)</td>
 <td>Delegate approver</td>
-<td>DoA resolution substitutes during window</td>
+<td>Approvals resolve to the delegate during the window</td>
 </tr>
 <tr>
 <td>Guardian</td>
-<td>Post-use review + ERR at event close</td>
+<td>Post-use review + recovery review at event close</td>
 <td>HoP (informed)</td>
 <td>EPA closed after review</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> the EPA holder tries to skip the budget-check stage — the engine refuses (<code>protected</code>); the correct path is an expedited budget clearance by FP&amp;A, not a skip.</p>
-<p><strong>Confidentiality &amp; SoD:</strong> you did not approve any EPA you raised; internal fuel rates (event pricelist) never reach vendors; your restriction reasoning is recorded, not verbal.</p>
+<p><strong>Exception loop:</strong> the EPA holder tries to skip the Budget Check stage — the engine refuses (it is protected). The correct path is an expedited budget clearance by FP&amp;A, not a skip.</p>
+<p><strong>Confidentiality &amp; no-conflict rules:</strong> you did not approve any EPA you raised. Internal fuel rates (the event pricelist) never reach vendors. Your restriction reasoning is recorded, not verbal.</p>
 <p><strong>Final result:</strong> event continuity preserved with every exception on the record; vendor discipline handled deliberately rather than automatically.</p>
-<p><strong>Common mistake + recovery:</strong> sitting on an EPA past 24 hours to "gather more facts". The system proceeds to flag the lateness as a breach. Recovery: decide with conditions instead — approve narrowly with a tight expiry, or reject; document why the decision took the time it took, and let the Guardian review run its course.</p>
+<p><strong>Common mistake + recovery:</strong> sitting on an EPA past 24 hours to "gather more facts". The system proceeds to flag the lateness as a breach. Recovery: decide with conditions instead — approve narrowly with a tight expiry, or reject. Document why the decision took the time it took, and let the Guardian review run its course.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> Corporate security-services outsourcing, first estimated SAR 480,000 (RFQ), rescoped to SAR 3.2M over 18 months — full tender with technical and commercial committees, sealed envelopes, and a contract requirement (duration &gt; 12 months). Mid-evaluation, the technical committee's ruling vote lands <code>rejected</code> — no bidder met the mandatory HSE criterion. The business demands "pick the best of them anyway". A bidder also alleges the tender document favored an incumbent.</p>
-<p><strong>Starting state:</strong> tender in <code>evaluation</code>; evaluation technically locked; ruling verdict <code>rejected</code> blocks both award recommendation and the PR's evaluation-stage exit.</p>
+<p><strong>Scenario facts:</strong> Corporate security-services outsourcing, first estimated at SAR 480,000 (RFQ), rescoped to SAR 3.2M over 18 months — a full tender with technical and commercial committees, sealed envelopes, and a contract requirement (duration over 12 months). Mid-evaluation, the technical committee's ruling vote lands Rejected — no bidder met the mandatory HSE criterion. The business demands "pick the best of them anyway". A bidder also alleges the tender document favored an incumbent.</p>
+<p><strong>Starting state:</strong> tender in Evaluation; the evaluation technically locked; the Rejected ruling verdict blocks both the award recommendation and the request's exit from Evaluation.</p>
 <p><strong>HoP actions:</strong>
-1. Refuse the "pick the best anyway" demand — the verdict is not editable, and the invariants are the point. Explain the three governed exits: committee re-engagement, retender, or no-award.
-2. Investigate the favoritism allegation with the Guardian: review the release snapshot (content hash, frozen criteria/weights), clarification log (published to all, askers anonymous), addendum acknowledgements. Evidence shows a specification drafted around the incumbent's product.
-3. Decide <strong>Retender</strong> (mandatory reason: "specification failed neutrality review; HSE mandatory criterion unmet by market — respecify"): tender becomes <code>superseded</code>, successor draft created with lineage; guardian-flagged.
-4. Direct the Tender Administrator to rebuild the specification with the Category Manager (neutral item identities) and widen invitations; the 70/100 technical floor and 60/40 combined weighting are frozen policy constants — they are not adjusted to make bidders pass <strong>[Current]</strong>.
-5. Successor tender: verify the <strong>Confirm Qualified</strong> step is recorded after technical lock before any opening authorization (the ceremony will block on divergence regardless — treat it as policy, not just mechanism).
-6. Contract path: duration &gt;12 months triggers a formal contract; Legal drives it; PO gate enforces the signed contract before issuance.
-7. Award on the successor: recommended vendor is non-lowest (superior HSE) — buyer documents justification; NTF-132 flags to Guardian; the matrix award chain (which SOD-05 keeps from being buyer-solo) approves.</p>
-<p><strong>BU/event context:</strong> corporate; committees per policy (the &gt;100k committee mandate applied operationally — not machine-enforced <strong>[Not evidenced in system]</strong>).</p>
-<p><strong>Route + why:</strong> <code>tender</code> — value, risk, and the need for sealed two-envelope competition.</p>
+1. Refuse the "pick the best anyway" demand — the verdict cannot be edited, and these protections are the point. Explain the three governed exits: committee re-engagement, retender, or no-award.
+2. Investigate the favoritism allegation with the Guardian: review the release snapshot (content fingerprint, frozen criteria and weights), the clarification log (published to all, askers anonymous), and the addendum acknowledgements. The evidence shows a specification drafted around the incumbent's product.
+3. Decide <strong>Retender</strong> (mandatory reason: "specification failed neutrality review; mandatory HSE criterion unmet by market — respecify"): the tender becomes Superseded, a successor draft is created and linked, and the decision is flagged to the Guardian.
+4. Direct the Tender Administrator to rebuild the specification with the Category Manager (neutral item identities) and widen the invitations. The 70/100 technical pass mark and the 60/40 combined weighting are fixed policy values — they are never adjusted to make bidders pass.
+5. On the successor tender: check that the <strong>Confirm Qualified</strong> step is recorded after the technical lock, before any opening is authorized (the ceremony will block on divergence regardless — treat it as policy, not just mechanism).
+6. Contract path: duration over 12 months triggers a formal contract; Legal drives it; the PO gate enforces the signed contract before issuance.
+7. Award on the successor: the recommended vendor is not the lowest (superior HSE) — the buyer documents the justification, and the system flags the exception to the Guardian. The matrix award chain (which can never be buyer-solo) approves.</p>
+<p><strong>BU/event context:</strong> corporate; committees per policy (the above-SAR-100k committee mandate applied operationally — the system does not enforce it).</p>
+<p><strong>Route + why:</strong> full tender — value, risk, and the need for sealed two-envelope competition.</p>
 <p><strong>Handoffs:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -444,15 +453,15 @@
 <tbody>
 <tr>
 <td>Committee (ruling vote)</td>
-<td>Verdict <code>rejected</code> + reasons</td>
+<td>Verdict Rejected + reasons</td>
 <td>HoP</td>
-<td>Award/exit blocked</td>
+<td>Award and exit blocked</td>
 </tr>
 <tr>
 <td>HoP</td>
 <td><strong>Retender</strong> with reason</td>
 <td>Tender Administrator</td>
-<td>Tender <code>superseded</code> + successor draft</td>
+<td>Tender Superseded + successor draft</td>
 </tr>
 <tr>
 <td>Category Manager</td>
@@ -461,29 +470,29 @@
 <td>Successor released</td>
 </tr>
 <tr>
-<td>Tender Admin → Bid Openers</td>
+<td>Tender Administrator → Bid Openers</td>
 <td><strong>Confirm Qualified</strong> → dual-control opening</td>
 <td>Commercial committee</td>
 <td>Ranking computed</td>
 </tr>
 <tr>
 <td>Committee Chair</td>
-<td>Endorsement; award <strong>Endorse</strong></td>
+<td>Voting closed, <strong>Endorse &amp; Close</strong>; award <strong>Endorse</strong></td>
 <td>Award chain</td>
-<td>Award <code>approved</code></td>
+<td>Award Approved</td>
 </tr>
 <tr>
 <td>Legal</td>
 <td>Signed contract</td>
 <td>PO Issuer</td>
-<td>PO issued after gate</td>
+<td>PO issued after the gate</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> during the successor tender the incumbent tries to lobby you directly. Log the contact on the record, inform the Guardian, and answer only through the published clarification channel.</p>
-<p><strong>Confidentiality &amp; SoD:</strong> you never saw or handled sealed commercial content outside the ceremony; the preparer of the tender was excluded from opening (SOD-02); the retender reason and the lobbying contact are both auditable.</p>
+<p><strong>Exception loop:</strong> during the successor tender, the incumbent tries to lobby you directly. Log the contact on the record, inform the Guardian, and answer only through the published clarification channel.</p>
+<p><strong>Confidentiality &amp; no-conflict rules:</strong> you never saw or handled sealed commercial content outside the ceremony. The preparer of the tender was excluded from the opening by a no-conflict rule. The retender reason and the lobbying contact are both on the audit trail.</p>
 <p><strong>Final result:</strong> a defensible award on a clean specification instead of an indefensible one on a broken verdict.</p>
-<p><strong>Common mistake + recovery:</strong> treating a <code>rejected</code> ruling verdict as an obstacle for admin to "fix". No one — including admin — is supposed to hand-edit verdicts; the audit trail would expose it. Recovery if pressured: document the demand, decide via the governed exits (retender / no-award), and escalate the pressure itself to the Guardian.</p>
+<p><strong>Common mistake + recovery:</strong> treating a Rejected ruling verdict as an obstacle for an admin to "fix". No one — including admins — is supposed to hand-edit verdicts; the audit trail would expose it. Recovery if pressured: document the demand, decide via the governed exits (retender or no-award), and escalate the pressure itself to the Guardian.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -497,72 +506,72 @@
 </thead>
 <tbody>
 <tr>
-<td>EPA decision flagged <code>FT-APPROVE-LATE</code> + breach entry</td>
-<td>Decision after the 24h/SLA window</td>
+<td>EPA decision flagged as late, with a breach entry</td>
+<td>The decision came after the 24-hour window</td>
 <td>Complete the decision; let the breach stand with your explanation; review intake staffing</td>
 <td>HoP / Guardian</td>
-<td>M1 deadline recording</td>
+<td>The deadline recording</td>
 </tr>
 <tr>
-<td>Cannot approve an EPA (SoD)</td>
+<td>Cannot approve an EPA (no-conflict rule)</td>
 <td>You raised the emergency yourself</td>
 <td>Another authorized approver decides; never self-approve</td>
-<td>Second HoP-authority holder</td>
-<td>FT-APPROVE SoD</td>
+<td>A second authority holder</td>
+<td>The no-conflict rule on fast-track approval</td>
 </tr>
 <tr>
 <td>Approval deadlock escalation received</td>
-<td>Requester exclusion emptied the approver set; matrix hole</td>
-<td>Fix matrix rows / add standing delegate; decide the live case in the escalation pool</td>
+<td>Excluding the requester emptied the approver set; a matrix hole</td>
+<td>Fix the matrix rows or add a standing delegate; decide the live case in the escalation pool</td>
 <td>HoP + Admin</td>
 <td>Requester exclusion</td>
 </tr>
 <tr>
-<td>Config publish blocked (SOD-07)</td>
-<td>You authored the sensitive change</td>
-<td>Second governance user publishes; keep author/publisher split</td>
+<td>Configuration publish blocked</td>
+<td>You authored the sensitive change yourself</td>
+<td>A second governance user publishes; keep the author/publisher split</td>
 <td>HoP + Admin</td>
-<td>Maker/publisher SoD</td>
+<td>The maker/publisher no-conflict rule</td>
 </tr>
 <tr>
 <td>Tender cannot be cancelled</td>
-<td>State already <code>awarded</code>/<code>cancelled</code></td>
-<td>Use award-level paths (<strong>No Award</strong> / admin award cancel) or PO change control</td>
+<td>Its state is already Awarded or Cancelled</td>
+<td>Use award-level paths (<strong>No Award</strong>, or admin award cancel) or PO change control</td>
 <td>HoP / Admin</td>
-<td>State machine</td>
+<td>The state flow</td>
 </tr>
 <tr>
-<td>Opening blocked: qualified-set divergence (guardian <code>EVA-QUAL-DIVERGENCE</code>)</td>
-<td>Ceremony set differs from the recorded <strong>Confirm Qualified</strong> set</td>
-<td>Investigate with Tender Admin; re-record the confirmation correctly; never force the opening</td>
-<td>Tender Admin / HoP</td>
-<td>Confirmation step</td>
+<td>Opening blocked: the qualified set diverges (Guardian-flagged)</td>
+<td>The ceremony's set differs from the recorded <strong>Confirm Qualified</strong> set</td>
+<td>Investigate with the Tender Administrator; re-record the confirmation correctly; never force the opening</td>
+<td>Tender Administrator / HoP</td>
+<td>The confirmation step</td>
 </tr>
 <tr>
-<td>Vendor blocked at award/PO (QUO-001) after your restriction</td>
-<td>Restriction working as designed</td>
-<td>If the restriction should stand, re-source; if not, <strong>Lift Restriction</strong> with reason</td>
+<td>Vendor blocked at award or PO after your restriction</td>
+<td>The restriction is working as designed</td>
+<td>If the restriction should stand, re-source; if not, <strong>Lift Restriction</strong> with a reason</td>
 <td>HoP</td>
-<td>Restriction wizard path</td>
+<td>The restriction wizard path</td>
 </tr>
 <tr>
 <td>"Just make the committee outcome pass" pressure</td>
-<td>Misunderstanding of ruling vote</td>
-<td>Governed exits only: re-engage committee / retender / no-award; report pressure to Guardian</td>
+<td>A misunderstanding of the ruling vote</td>
+<td>Governed exits only: re-engage the committee / retender / no-award; report the pressure to the Guardian</td>
 <td>HoP</td>
 <td>Verdict integrity</td>
 </tr>
 <tr>
-<td>Budget/dimension blocks (BUD-001 / FD-001) on an exception purchase</td>
-<td>Controls apply to emergencies too</td>
-<td>Expedite FP&amp;A clearance / governed corrections; protected stages cannot be skipped</td>
+<td>Budget or financial-coding blocks on an exception purchase</td>
+<td>The controls apply to emergencies too</td>
+<td>Expedite FP&amp;A clearance or governed corrections; protected stages cannot be skipped</td>
 <td>FP&amp;A</td>
 <td>Protected stages</td>
 </tr>
 <tr>
 <td>Event pricelist rates seen by an evaluator</td>
-<td>Access misconfiguration</td>
-<td>Report to admin + Guardian immediately; rates are blackout data for technical evaluators</td>
+<td>An access misconfiguration</td>
+<td>Report to the administrator and the Guardian immediately; rates are blackout data for technical evaluators</td>
 <td>Admin / Guardian</td>
 <td>Rate confidentiality</td>
 </tr>
@@ -570,31 +579,31 @@
 </table></div>
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <p><strong>Start-of-day</strong>
-- Pending EPAs (clock!) — Fast Track &amp; Oversight
-- "Waiting for My Approval" + My Role Workspace tasks
-- NTF-130/131/133 notifications reviewed
-- Exception &amp; Breach registers scanned</p>
+- Pending EPAs (the clock!) — Fast Track &amp; Oversight
+- "Waiting for My Approval" plus My Role Workspace tasks
+- Exception notifications reviewed (deviations, low vendor counts, critical non-conformances)
+- Exception and Breach registers scanned</p>
 <p><strong>Before approving an exception (EPA / deviation / no-award / restriction lift)</strong>
 - Written reason on the record (not in email)
 - Evidence attached where required
-- I am not the originator (SoD)
-- Downstream consequences checked (invitability, coverage, protected stages)</p>
+- I am not the originator (no-conflict rule)
+- Downstream consequences checked (vendor eligibility, coverage, protected stages)</p>
 <p><strong>Before publishing configuration</strong>
 - Simulated (Configuration Simulator)
-- Second person publishing (SOD-07)
+- A second person publishing (author and publisher must differ)
 - Affected roles informed; version noted</p>
 <p><strong>Handoff checklist</strong>
-- Deviation decision back to the buyer with basis
-- Retender successor handed to Tender Administrator
-- Restriction decisions communicated to Vendor Performance Owner and affected buyers
+- Deviation decision back to the buyer with its basis
+- Retender successor handed to the Tender Administrator
+- Restriction decisions communicated to the Vendor Performance Owner and affected buyers
 - EPA outcomes visible to the Guardian for post-use review</p>
-<p><strong>Confidentiality / SoD</strong>
-- Never open/handle sealed envelopes outside the ceremony
+<p><strong>Confidentiality / no-conflict rules</strong>
+- Never open or handle sealed envelopes outside the ceremony
 - Never edit scores or verdicts
 - Event pricelist rates never leave the confidential circle
-- Author ≠ publisher on sensitive config</p>
-<p><strong>Status glossary (HoP subset):</strong> EPA <code>draft → pending_approval → active → expired/post_use_review → closed</code> (+<code>rejected</code>); tender adds <code>superseded</code>; award <code>no_award</code> is an HoP exception; vendor restriction <code>none / restricted / suspended</code>; ERR <code>open → closed</code> (Guardian closes).</p>
-<p><strong>Escalation contacts (by role):</strong> integrity events, override review, post-use reviews → Guardian; configuration mechanics, admin-only acts → System Administrator; committee process → Committee Chair; contract questions → Legal / Contract Manager; funding → Budget Approver (FP&amp;A); subcontract tiers &gt;30% → Procurement Committee / Executive Procurement Committee.</p>
+- Author and publisher differ on sensitive configuration</p>
+<p><strong>Status glossary (HoP subset):</strong> EPA Draft → Pending Approval → Active → Expired / Post-Use Review → Closed (plus Rejected); tenders add Superseded; No Award is an HoP exception on the award; vendor restriction none / restricted / suspended; Emergency Recovery Review Open → Closed (the Guardian closes it).</p>
+<p><strong>Escalation contacts (by role):</strong> integrity events, override review, post-use reviews → Guardian; configuration mechanics and admin-only acts → System Administrator; committee process → Committee Chair; contract questions → Legal / Contract Manager; funding → Budget Approver (FP&amp;A); subcontract tiers above 30% → Procurement Committee / Executive Procurement Committee.</p>
 <p><strong>Links:</strong> <a href="04_procurement_buyer.html">Procurement Buyer</a> · <a href="09_fasttrack_user.html">Fast-Track User</a> · <a href="23_guardian_compliance.html">Guardian</a> · <a href="07_tender_administrator.html">Tender Administrator</a> · <a href="16_award_approver_committees.html">Award Approver &amp; Committees</a> · <a href="20_vendor_performance_owner.html">Vendor Performance Owner</a> · <a href="25_system_administrator.html">System Administrator</a></p>
 <hr>
 <p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>

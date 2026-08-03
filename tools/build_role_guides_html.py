@@ -147,8 +147,9 @@ def render(md_text):
     html = html.replace('<li>[ ] ', '<li>')
     html = re.sub(r'<ul>(\s*<li>\[ \])', r'<ul class="bp-check">\1', html)
     html = html.replace('[ ] ', '')
-    # inside published/, links into published/ are local
+    # inside published/, links/images into published/ are local
     html = html.replace('href="published/', 'href="')
+    html = html.replace('src="published/', 'src="')
     # markdown links -> html links inside the pack
     html = re.sub(r'href="([0-9A-Za-z_]+)\.md(#[^"]*)?"',
                   lambda m: 'href="%s.html%s"' % (

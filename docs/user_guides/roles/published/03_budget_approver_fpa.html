@@ -21,58 +21,60 @@
   <main class="bp-card">
 <h2 id="a-guide-identity">A. Guide identity</h2>
 <ul>
-<li><strong>Role:</strong> Budget Approver — FP&amp;A Reviewer. The finance gate: owns budget versions and lines, per-line budget clearance and reservations, budget transfers, external budget confirmations, and the financial-dimension hygiene of every request.</li>
-<li><strong>System group mapping:</strong> <code>beast_proc_core.group_role_budget_approver</code> (display name "FP&amp;A Reviewer / Budget Approver"; implies <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong></li>
+<li><strong>Role:</strong> Budget Approver — FP&amp;A Reviewer. The finance gate: owns budget versions and lines, per-line budget clearance and reservations, budget transfers, external budget confirmations, and the financial-coding hygiene of every request.</li>
+<li><strong>System group mapping:</strong> your access role in the system is called <strong>FP&amp;A Reviewer / Budget Approver</strong>. An administrator assigns it.</li>
 <li><strong>Audience:</strong> FP&amp;A analysts and finance staff who clear funding, manage budgets and reconcile financial coding.</li>
-<li><strong>Purpose:</strong> how funding work reaches you, how exact-signature clearance and the clearance workspace operate, how transfers (standard and cross-GL) work, and how the financial-dimension (FD) layer governs what you see and enforce.</li>
-<li><strong>Current-state:</strong> as of <strong>2026-08-02</strong>, <code>additional-changes</code> branch build. Tags: <strong>[Current]</strong> / <strong>[Configuration-dependent]</strong> / <strong>[Planned]</strong> / <strong>[Not evidenced]</strong>.</li>
-<li><strong>Related roles / aliases:</strong> "FP&amp;A", "Finance reviewer", "budget controller". Business-side approval belongs to the <a href="02_business_approver_department_head.html">Business Approver</a>; financial-dimension <em>configuration</em> (MoF registries) is administered by the <a href="25_system_administrator.html">System Administrator</a>.</li>
+<li><strong>Purpose:</strong> how funding work reaches you, how exact-match clearance and the clearance workspace operate, how transfers (standard and cross-account) work, and how the financial-dimension rules govern what you see and enforce.</li>
+<li><strong>Current-state:</strong> as of <strong>2026-08-02</strong>. Where behavior depends on your site's settings, or is only planned, the guide says so in plain words.</li>
+<li><strong>Related roles / aliases:</strong> "FP&amp;A", "Finance reviewer", "budget controller". Business-side approval belongs to the <a href="02_business_approver_department_head.html">Business Approver</a>; financial-dimension <em>configuration</em> is administered by the <a href="25_system_administrator.html">System Administrator</a>.</li>
 </ul>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement platform, built on Odoo. One controlled record — the <strong>Purchase Request (PR)</strong> — carries every business need from intake to closure: business approval, <strong>budget clearance</strong>, sourcing, tendering (RFQ/RFP/Tender), evaluation, award, contract, purchase order (PO), delivery and closeout. Every step is validated server-side and written to an append-only audit trail; no funding decision lives in a spreadsheet or an email thread.</p>
-<p>A PR holds one shared business justification and multiple requirement lines. <strong>Each line is a financial object in its own right</strong>: it carries a mandatory spend pool, an <em>effective GL</em> (explicit value → catalogue item → spend-domain default), and a set of financial dimensions. Together these form the line's <strong>financial signature</strong> — and your entire clearance discipline rests on one rule: <em>the signature must match exactly one budget line</em> (company + exact GL + every effective budget-keyed dimension + fiscal year). No wildcards, no candidates, no scoring, no near-matches. <strong>[Current]</strong></p>
-<p>Around the PR run the buyer's sourcing case, tenders with sealed bids, committee evaluations, the award, contract, PO, receipts and closure. Requests come in two contexts — <strong>corporate / Business Unit (BU)</strong> and <strong>event</strong> — and context drives which dimensions apply (the event dimension exists only in event context). Routing and authority are configuration: workflow definitions set stages, the <strong>Approval Matrix</strong> resolves approvers per stage/band/context (the Delegation of Authority, <strong>DoA</strong>, resolved at approval time — not a stage), <strong>Segregation of Duties (SoD)</strong> rules block conflicts, and discrete finance actions resolve their authorized groups from configuration keys. <strong>[Current]</strong></p>
-<p>For FP&amp;A, the platform separates four money concepts you must never conflate: a <strong>budget transfer</strong> moves spending authority between budget lines; a <strong>reservation</strong> earmarks budget for a specific PR line; a <strong>PO commitment</strong> consumes a cleared reservation when the PO confirms; a <strong>posted actual</strong> is the booked invoice. Available budget = planned − actuals − open commitments − active reservations. <strong>[Current]</strong></p>
-<p>Your gate is the <code>budget_check</code> stage — a <strong>protected</strong> approval stage that even the governed emergency fast-track cannot skip. Beyond the stage, your signature discipline follows the transaction downstream: dimension and budget validity are re-checked at PO readiness, award and PO confirmation, and vendor bills book to the approved GL by default. <strong>[Current]</strong></p>
-<p>Typical corporate lifecycle strip <strong>[Current]</strong> (<code>returned</code>, <code>rejected</code>, <code>cancelled</code> are loop/exit states):</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>Route-dependent skips apply; event PRs can run a shorter configured chain. <strong>[Configuration-dependent]</strong></p>
+<p>BEAST PROC is MDLBEAST's procurement platform. One controlled record — the <strong>Purchase Request (PR)</strong> — carries every business need from intake to closure: business approval, <strong>budget clearance</strong>, sourcing, tendering (RFQ for quotes, RFP for proposals, or a formal tender), evaluation, award, contract, purchase order (PO), delivery and closure. Every step is checked by the system and written to a permanent audit trail; no funding decision lives in a spreadsheet or an email thread.</p>
+<p>A request holds one shared business justification and multiple requirement lines. <strong>Each line is a financial object in its own right</strong>: it carries a mandatory spend pool, an <em>effective GL account</em> (general ledger account — taken from an explicit value, else the catalogue item, else the spend pool's default), and a set of financial dimensions. Together these form the line's <strong>financial signature</strong> — and your entire clearance discipline rests on one rule: <em>the signature must match exactly one budget line</em> (company + exact GL account + every budget-keyed dimension + fiscal year). No wildcards, no candidates, no scoring, no near-matches.</p>
+<p>Around the request run the buyer's sourcing case, tenders with sealed bids, committee evaluations, the award, contract, PO, receipts and closure. Requests come in two contexts — <strong>corporate / Business Unit (BU)</strong> and <strong>event</strong> — and the context drives which dimensions apply (the event dimension exists only in event context). Routing and authority are settings, not code: workflows set the stages; the <strong>Approval Matrix</strong> finds the approvers per stage, value band and context (this approval authority — who may approve at this value — is worked out at approval time, not a stage of its own); <strong>no-conflict rules</strong> — the system never lets one person hold both sides of a sensitive step — block conflicts; and each discrete finance action looks up its authorized group from settings.</p>
+<p>For FP&amp;A, the platform separates four money concepts you must never mix up: a <strong>budget transfer</strong> moves spending authority between budget lines; a <strong>reservation</strong> earmarks budget for a specific request line; a <strong>PO commitment</strong> consumes a cleared reservation when the PO confirms; a <strong>posted actual</strong> is the booked invoice. Available budget = planned − actuals − open commitments − active reservations.</p>
+<p>Your gate is the <strong>Budget Check</strong> stage — a protected approval stage that even the governed emergency fast-track cannot skip. Beyond the stage, your signature discipline follows the transaction downstream: coding and budget validity are re-checked at PO readiness, at award and at PO confirmation, and vendor bills book to the approved GL account by default.</p>
+<p>Typical corporate lifecycle (Returned, Rejected and Cancelled are loop or exit states):</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the Budget Approver (FP&amp;A) acts across the BEAST PROC journey" src="assets/figures/lifecycle_03.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>Some routes skip steps; event requests can run a shorter chain if your site is set up that way.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <ul>
 <li><strong>Mission:</strong> guarantee that every riyal of procurement is funded from exactly the right budget string before commitment — and keep the budget structure, dimensions and transfers clean enough that this is always decidable.</li>
 <li><strong>Authority / decision rights:</strong></li>
-<li>Clear (reserve) budget per PR line; release and consume reservations. <strong>[Current]</strong></li>
-<li>Create and manage <strong>budget versions and lines</strong> ("Budget Periods &amp; Versions (ZBUD01)"); activate/close versions. <strong>[Current]</strong></li>
-<li>Execute <strong>standard (same-GL) budget transfers</strong> (authority key <code>budget.transfer</code>, default this role); <strong>cross-GL transfers</strong> require the elevated authority key <code>budget.transfer.cross_gl</code> plus mandatory evidence — whether your role holds it is site configuration. <strong>[Configuration-dependent]</strong></li>
-<li>Approve/reject <strong>external budget confirmations</strong>. <strong>[Current]</strong></li>
-<li>Approve FP&amp;A mapping on master-data requests and complete financial mapping on catalogue requests (<strong>"FP&amp;A: Approve Mapping"</strong>, <strong>"Complete Mapping → Publish Item"</strong>, <strong>"Request Budget Exception"</strong>). <strong>[Current]</strong></li>
-<li>Read and maintain estimation data (operational estimates, resources, <strong>"Event Pricelists (Confidential)"</strong>). <strong>[Current]</strong></li>
-<li>Governance visibility: full read/write on approval-matrix, SoD, config and notification registries via companion allow-rules (Finance Setup + governance configuration). <strong>[Current]</strong></li>
-<li><strong>Required inputs:</strong> the PR's lines with effective GL and dimensions; active budget version and lines; the clearance workspace verdicts; transfer justifications and evidence; external funding references and attestations.</li>
-<li><strong>Outputs / evidence:</strong> reservations (the funding evidence), executed transfers (frozen, with reasons), external confirmations, validation verdicts persisted on the PR, dimension corrections with audit.</li>
-<li><strong>Visibility:</strong> staff-wide PR visibility; the whole Budget menu; Finance Setup; "Dimension Reconciliation (Finance)". You do <strong>not</strong> see sealed bid content or evaluation scores (different roles).</li>
+<li>Clear (reserve) budget per request line; release and consume reservations.</li>
+<li>Create and manage <strong>budget versions and lines</strong> ("Budget Periods &amp; Versions (ZBUD01)"); activate and close versions.</li>
+<li>Execute <strong>standard (same-account) budget transfers</strong> — this role holds the permission by default. <strong>Cross-account transfers</strong> need a separate, higher permission plus mandatory evidence — whether your role holds it is a site setting; check with your administrator.</li>
+<li>Approve or reject <strong>external budget confirmations</strong>.</li>
+<li>Approve FP&amp;A mapping on master-data requests and complete financial mapping on catalogue requests (<strong>"FP&amp;A: Approve Mapping"</strong>, <strong>"Complete Mapping → Publish Item"</strong>, <strong>"Request Budget Exception"</strong>).</li>
+<li>Read and maintain estimation data (operational estimates, resources, <strong>"Event Pricelists (Confidential)"</strong>).</li>
+<li>Governance visibility: full read and write access to the approval-matrix, no-conflict, configuration and notification registries (Finance Setup plus governance configuration).</li>
+<li><strong>Required inputs:</strong> the request's lines with their effective GL account and dimensions; the active budget version and lines; the clearance workspace verdicts; transfer justifications and evidence; external funding references and attestations.</li>
+<li><strong>Outputs / evidence:</strong> reservations (the funding evidence), executed transfers (frozen, with reasons), external confirmations, validation verdicts saved on the request, dimension corrections with audit.</li>
+<li><strong>Visibility:</strong> staff-wide request visibility; the whole Budget menu; Finance Setup; "Dimension Reconciliation (Finance)". You do <strong>not</strong> see sealed bid content or evaluation scores (different roles).</li>
 <li><strong>Restricted info / never-do:</strong></li>
-<li>Never clear budget for <strong>your own</strong> PR — <strong>SOD-08</strong> blocks it at clearance time. <strong>[Current]</strong></li>
-<li>Never move money by editing budget lines to "make it fit" — shortfalls are funded by governed transfer, destinations are materialized properly, and clearance <strong>never mutates budget versions</strong>. <strong>[Current]</strong></li>
-<li>Never bypass a blocked verdict (rebudget/fail) by any manual route; the same signature will block again at PO confirm.</li>
-<li>Never share Event Operational Pricelist rates — confidential from vendors and technical evaluators by design.</li>
-<li><strong>SoD boundaries:</strong> SOD-08 (requester never clears own request); the standard SoD engine consults the audit trail before allowing paired actions; SOD-01 keeps requesters out of approval chains including budget-stage approvals. <strong>[Current]</strong></li>
-<li><strong>Handoffs:</strong> upstream — Business Approver (business review passed). Downstream — Buyer (funded PR enters sourcing); PO Issuer (commitment at PO confirm); Closeout (residual reservations released at closure). Returns go back to the Requester when the defect is theirs (coding), or resolve inside your workspace when it is budget-structural.</li>
-<li><strong>Delegation / backup:</strong> no FP&amp;A-specific delegation mechanism; budget-stage <em>approval</em> decisions can be delegated per decision like any approval; role membership is managed through effective-dated role assignments. <strong>[Current]</strong></li>
+<li>Never clear budget for <strong>your own</strong> request — a built-in no-conflict rule blocks it at clearance time.</li>
+<li>Never move money by editing budget lines to "make it fit" — shortfalls are funded by governed transfer, destinations are created properly, and clearance <strong>never changes budget versions</strong>.</li>
+<li>Never work around a blocked verdict — the same signature will block again at PO confirmation.</li>
+<li>Never share Event Operational Pricelist rates — they are confidential from vendors and technical evaluators by design.</li>
+<li><strong>No-conflict boundaries:</strong> a requester never clears their own request; the system consults the audit trail before allowing paired actions; requesters are also kept out of approval chains, including budget-stage approvals.</li>
+<li><strong>Handoffs:</strong> upstream — Business Approver (business review passed). Downstream — Buyer (a funded request enters Sourcing); PO Issuer (commitment at PO confirmation); Closeout (leftover reservations released at closure). Returns go back to the Requester when the defect is theirs (coding), or are resolved inside your workspace when they are budget-structural.</li>
+<li><strong>Delegation / backup:</strong> no FP&amp;A-specific delegation mechanism; budget-stage <em>approval</em> decisions can be delegated per decision like any approval; role membership is managed through dated role assignments.</li>
 </ul>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
 <p>How work reaches you:</p>
 <ol>
-<li><strong><code>budget_check</code> arrival:</strong> when a PR enters the stage without a reservation, the system fires <strong>NTF-109</strong> <em>"Budget clearance needed — FP&amp;A action required"</em> and creates FP&amp;A to-dos. <strong>[Current]</strong></li>
-<li><strong>Budget menu</strong> (visible to Budget Approver, Head of Procurement, Guardian, Auditor, admin): <strong>"Budget Lines &amp; Availability"</strong>, <strong>"FP&amp;A Funding Clearance (ZFUND01)"</strong>, <strong>"Clear Budget"</strong>, <strong>"Allocations (Ledger)"</strong>, <strong>"Budget Reservations"</strong>, <strong>"Budget Transfers"</strong>, <strong>"External Budget Confirmations"</strong>, <strong>"Budget Operating Mode (per entity / context)"</strong> (admin-managed). <strong>[Current]</strong></li>
-<li><strong>On the PR form:</strong> <strong>"Clear Budget"</strong> (Budget Approver, Head of Procurement, admin) opens the clearance workspace; <strong>"Validate Budget"</strong> runs the validation engine; approval buttons (<strong>"Claim Approval"</strong> / <strong>"Approve"</strong> / <strong>"Refuse"</strong>) appear for the stage approval resolved to you. <strong>[Current]</strong></li>
-<li><strong>Configuration → "Finance Setup"</strong> (Budget Approver, admin): "Budget Periods &amp; Versions (ZBUD01)", "Budget Validation Policy", "Financial Dimensions (MoF)" (the MoF sub-menus are admin-only). <strong>[Current]</strong></li>
-<li><strong>Reporting:</strong> <strong>"Dimension Reconciliation (Finance)"</strong> — PO dimension levels vs posted vendor-bill journal lines; a clean run shows zero rows. <strong>[Current]</strong></li>
-<li><strong>Command Center:</strong> finance-gated KPI tiles <strong>"Pending Budget"</strong>, <strong>"Open POs"</strong>, <strong>"Oldest PO (days)"</strong>. <strong>[Current]</strong></li>
-<li><strong>"My Notifications" / "My Role Workspace":</strong> NTF-109, NTF-110 <em>"External budget confirmation pending approval"</em>, stage tasks (seeded <code>budget_check</code> SLA 16h <strong>[Configuration-dependent]</strong>).</li>
+<li><strong>Budget Check arrival:</strong> when a request enters the stage without a reservation, the system sends a "Budget clearance needed — FP&amp;A action required" notice and creates FP&amp;A to-dos.</li>
+<li><strong>Budget menu</strong> (visible to the Budget Approver, Head of Procurement, Guardian, Auditor and admins): <strong>"Budget Lines &amp; Availability"</strong>, <strong>"FP&amp;A Funding Clearance (ZFUND01)"</strong>, <strong>"Clear Budget"</strong>, <strong>"Allocations (Ledger)"</strong>, <strong>"Budget Reservations"</strong>, <strong>"Budget Transfers"</strong>, <strong>"External Budget Confirmations"</strong>, <strong>"Budget Operating Mode (per entity / context)"</strong> (admin-managed).</li>
+<li><strong>On the request form:</strong> <strong>"Clear Budget"</strong> (Budget Approver, Head of Procurement, admin) opens the clearance workspace; <strong>"Validate Budget"</strong> runs the validation engine; the approval buttons (<strong>"Claim Approval"</strong> / <strong>"Approve"</strong> / <strong>"Refuse"</strong>) appear when the stage approval is on you.</li>
+<li><strong>Configuration → "Finance Setup"</strong> (Budget Approver, admin): "Budget Periods &amp; Versions (ZBUD01)", "Budget Validation Policy", "Financial Dimensions (MoF)" (the deeper dimension menus are admin-only).</li>
+<li><strong>Reporting:</strong> <strong>"Dimension Reconciliation (Finance)"</strong> — compares PO coding against the posted vendor-bill lines; a clean run shows zero rows.</li>
+<li><strong>Command Center:</strong> finance-gated tiles <strong>"Pending Budget"</strong>, <strong>"Open POs"</strong>, <strong>"Oldest PO (days)"</strong>.</li>
+<li><strong>"My Notifications" / "My Role Workspace":</strong> clearance-needed and confirmation-pending notices, plus stage tasks (the seeded Budget Check deadline is 16 hours — a site setting).</li>
 </ol>
-<p>Finding a record: ZFUND01 for the clearance queue; ZPR04 by PR reference; "Budget Reservations"/"Budget Transfers" by document number.</p>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> menu visibility is presentation only — every budget action re-checks authorization server-side (ACLs, record rules, authority keys, SoD).</p>
+<p>Finding a record: "FP&amp;A Funding Clearance (ZFUND01)" for the clearance queue; "Purchase Requests (ZPR04)" by request reference; "Budget Reservations" / "Budget Transfers" by document number.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> menu visibility is presentation only — the system re-checks every budget action itself (access rights, permissions, no-conflict rules).</p>
 </blockquote>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
 <div class="bp-tablewrap"><table>
@@ -90,7 +92,7 @@
 </thead>
 <tbody>
 <tr>
-<td><code>business_review</code></td>
+<td>Business Review</td>
 <td>Observation (upcoming work)</td>
 <td>—</td>
 <td>—</td>
@@ -100,59 +102,59 @@
 <td>—</td>
 </tr>
 <tr>
-<td><code>budget_check</code></td>
-<td><strong>My protected gate</strong> — clearance + validation + stage approval</td>
-<td>Clear every line (workspace), resolve verdicts, <strong>Approve</strong></td>
-<td>Exact signature per line; availability; validation engine passes; allocations balanced</td>
-<td>Cleared reservations per line; persisted validation status</td>
-<td>Buyer (via auto <code>approved</code>)</td>
-<td><strong>Refuse</strong> → targeted return to Requester; structural gaps fixed in-workspace</td>
-<td>16h seeded <strong>[Configuration-dependent]</strong></td>
+<td>Budget Check</td>
+<td><strong>My protected gate</strong> — clearance + validation + the stage approval</td>
+<td>Clear every line (workspace), resolve the verdicts, <strong>Approve</strong></td>
+<td>Exact signature per line; availability; the validation engine passes; allocations balanced</td>
+<td>Cleared reservations per line; saved validation status</td>
+<td>Buyer (via the automatic Approved milestone)</td>
+<td><strong>Refuse</strong> → targeted return to the Requester; structural gaps fixed in-workspace</td>
+<td>16 hours as seeded — a site setting</td>
 </tr>
 <tr>
-<td><code>sourcing</code>–<code>evaluation</code></td>
+<td>Sourcing–Evaluation</td>
 <td>Estimation support (event tenders); reservation upkeep</td>
-<td>Maintain estimates/pricelists as assigned</td>
-<td>Internal rates confidential</td>
+<td>Maintain estimates and pricelists as assigned</td>
+<td>Internal rates stay confidential</td>
 <td>Operational estimates</td>
-<td>Buyer/Tender Admin</td>
+<td>Buyer / Tender Admin</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>awarded</code></td>
-<td>Award validity re-check runs (<code>assert_valid('award')</code>); reservation resize after award</td>
+<td>Award</td>
+<td>Budget validity is re-checked at award; reservations resize afterwards</td>
 <td>Resolve any budget block surfaced by the award</td>
 <td>Signature still valid; amounts</td>
 <td>Adjusted reservations</td>
 <td>Award Approver</td>
-<td>Award blocked until budget valid</td>
+<td>The award blocks until the budget is valid</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>po_issued</code></td>
-<td>PO readiness BUDGET check; PO confirm consumes cleared reservations (commitment)</td>
+<td>Purchase Order</td>
+<td>PO readiness checks the budget; PO confirmation consumes cleared reservations (commitment)</td>
 <td>Resolve blocks; monitor commitments</td>
-<td>Cleared reservation exists; dimensions in-domain</td>
-<td>Consumed reservations (BUD-COMMIT)</td>
+<td>A cleared reservation exists; coding values within their allowed sets</td>
+<td>Consumed reservations</td>
 <td>PO Issuer</td>
-<td>PO confirm refuses on invalid budget/FD</td>
+<td>PO confirmation refuses on invalid budget or coding</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>delivered</code>/<code>closed</code></td>
-<td>Closure releases residual reservations</td>
-<td>Verify releases; reconcile dimensions</td>
-<td>Reconciliation zero-row</td>
+<td>Delivery / Closed</td>
+<td>Closure releases leftover reservations</td>
+<td>Verify the releases; reconcile coding</td>
+<td>Reconciliation shows zero rows</td>
 <td>Released reservations</td>
 <td>Closeout Approver</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>returned</code>/<code>rejected</code>/<code>cancelled</code></td>
-<td>Reject/cancel releases reservations automatically</td>
-<td>Spot-check releases</td>
+<td>Returned / Rejected / Cancelled</td>
+<td>Reject or cancel releases reservations automatically</td>
+<td>Spot-check the releases</td>
 <td>—</td>
 <td>Released reservations</td>
 <td>—</td>
@@ -166,24 +168,24 @@
 <td>Reference + attestation + evidence attached</td>
 <td>Approved confirmation; reconciled reservation</td>
 <td>Buyer</td>
-<td>Reject → back to requester/finance loop</td>
-<td>NTF-110</td>
+<td>Reject → back to the requester/finance loop</td>
+<td>Confirmation-pending notice</td>
 </tr>
 <tr>
 <td>Transfers (any time)</td>
-<td>Shortfall funding, reorganizations</td>
+<td>Shortfall funding, reorganisations</td>
 <td><strong>Execute Transfer</strong></td>
-<td>Same active version; free budget only; reason; cross-GL: elevated authority + evidence</td>
+<td>Same active version; free budget only; reason; cross-account: higher permission + evidence</td>
 <td>Frozen transfer document</td>
 <td>—</td>
-<td>Reversal = opposite transfer</td>
+<td>Reversal = an opposite transfer</td>
 <td>—</td>
 </tr>
 <tr>
 <td>Master-data / catalogue requests</td>
 <td>Financial mapping queue</td>
 <td><strong>"FP&amp;A: Approve Mapping"</strong> / <strong>"Complete Mapping → Publish Item"</strong></td>
-<td>GL/dimension mapping correct</td>
+<td>Account and dimension mapping correct</td>
 <td>Published mapping</td>
 <td>Category Manager / requester</td>
 <td><strong>"Reject"</strong> / <strong>"Request Budget Exception"</strong></td>
@@ -191,82 +193,87 @@
 </tr>
 </tbody>
 </table></div>
-<p>Not applicable: sourcing/tender/evaluation operations, award decisions, contract, receipt, closure decisions — you gate money, not merit.</p>
+<p>Not applicable: sourcing, tender and evaluation operations, award decisions, contract, receipt, closure decisions — you gate money, not merit.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
-<h3 id="f1-clear-a-prs-budget-per-line-clearance-workspace">F1. Clear a PR's budget (per-line clearance workspace)</h3>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="Budget clearance: the request line must match a budget line with the same financial signature" src="assets/figures/fig_budget_match.svg"></p>
+<p><em>Figure — Budget clearance: the request line must match a budget line with the same financial signature.</em></p>
+<p><img alt="How the system finds the right approver from configuration at decision time" src="assets/figures/fig_approval_resolution.svg"></p>
+<p><em>Figure — How the system finds the right approver from configuration at decision time.</em></p>
+<h3 id="f1-clear-a-requests-budget-per-line-clearance-workspace">F1. Clear a request's budget (per-line clearance workspace)</h3>
 <ol>
-<li><strong>Trigger:</strong> NTF-109 / "Pending Budget" KPI / PR sitting in <code>budget_check</code>.</li>
-<li><strong>Where:</strong> open the PR → <strong>"Clear Budget"</strong> (or Budget ▸ "Clear Budget"). The workspace title says it plainly: <em>"Per-line clearance workspace (rule 5 — every line reserves against ITS budget)"</em>. <strong>[Current]</strong></li>
-<li><strong>Read each row:</strong> the workspace resolves each line's <strong>exact signature</strong> — company + effective GL + every effective budget-keyed dimension + fiscal year → exactly one budget line. Row states are <code>ready</code>, <code>blocked</code>, <code>cleared</code>, with verdicts such as: <em>"already reserved"</em>, <em>"no GL — signature incomplete…"</em>, <em>"no active budget version"</em>, <em>"no exact budget line — correct dimensions or same-GL transfer"</em>, <em>"covers"</em>, <em>"SHORT … — transfer into this line"</em>. <strong>[Current]</strong></li>
-<li><strong>Fix blocked rows with the governed remedy buttons</strong> (never by editing budgets freehand): <strong>Reserve</strong> · <strong>"Correct GL"</strong> (governed line-GL correction — mandatory reason, audited) · <strong>"Correct Dims"</strong> (allowed values only, full re-resolution, audited) · <strong>Create Line</strong> (materialize the missing destination budget line at zero — hygiene enforced at birth) · <strong>"Request Budget Transfer…"</strong> (fund a shortfall). <strong>[Current]</strong></li>
-<li><strong>Clear:</strong> <strong>"Clear Full Amount"</strong> — clearance is <strong>all-or-nothing across the request</strong> and idempotent per line; shared budget lines are checked with cumulative availability; one line's budget can never quietly fund another (every line reserves against <em>its</em> budget). <strong>[Current]</strong></li>
-<li><strong>Pre-clear controls the engine runs:</strong> duplicate-reservation check, <strong>SOD-08</strong> (you are not this PR's requester), currency equality — each failure is a <strong>BUD-001</strong> with reason. <strong>[Current]</strong></li>
-<li><strong>Validate:</strong> <strong>"Validate Budget"</strong> runs the Budget Validation Engine — 9 checks (context completeness, mapping legality, budget line, availability, period/fiscal, funding source, capex/opex, duplicate reservation, reservation status) yielding <code>pass / info / warning / rebudget / fail</code> with <code>BVE-*</code> reason codes; <strong>only <code>rebudget</code> and <code>fail</code> block</strong>. Severities/tolerances come from the seeded Budget Validation Policy. <strong>[Configuration-dependent]</strong></li>
-<li><strong>Decide the stage approval:</strong> with all lines cleared and validation passing, <strong>"Approve"</strong> (the engine re-validates matrix authority and SoD at decision time). If the defect is the requester's coding, <strong>"Refuse"</strong> with flagged lines and instruction instead.</li>
-<li><strong>System result:</strong> reservations state <code>cleared</code> hold the budget (expiry per the reservation-validity parameter, 0 = none <strong>[Configuration-dependent]</strong>); leaving the stage additionally requires balanced allocations; a configured DoA band follow-on may open within the stage for senior authority. <strong>[Configuration-dependent]</strong></li>
-<li><strong>Next owner:</strong> Buyer (PR passes the <code>approved</code> milestone automatically).</li>
-<li><strong>Done when:</strong> every line shows <code>cleared</code>, validation status persists on the PR, and the stage approval is decided.</li>
+<li><strong>Trigger:</strong> the clearance-needed notice, the "Pending Budget" tile, or a request sitting in Budget Check.</li>
+<li><strong>Where:</strong> open the request → <strong>"Clear Budget"</strong> (or Budget ▸ "Clear Budget"). The workspace title says it plainly: <em>"Per-line clearance workspace (rule 5 — every line reserves against ITS budget)"</em>.</li>
+<li><strong>Read each row:</strong> the workspace works out each line's <strong>exact signature</strong> — company + effective GL account + every budget-keyed dimension + fiscal year → exactly one budget line. Rows show ready, blocked or cleared, with verdicts such as: <em>"already reserved"</em>, <em>"no GL — signature incomplete…"</em>, <em>"no active budget version"</em>, <em>"no exact budget line — correct dimensions or same-GL transfer"</em>, <em>"covers"</em>, <em>"SHORT … — transfer into this line"</em>.</li>
+<li><strong>Fix blocked rows with the governed remedy buttons</strong> (never by editing budgets freehand): <strong>Reserve</strong> · <strong>"Correct GL"</strong> (governed account correction — mandatory reason, audited) · <strong>"Correct Dims"</strong> (allowed values only, full re-resolution, audited) · <strong>Create Line</strong> (create the missing destination budget line at zero — clean coding enforced at birth) · <strong>"Request Budget Transfer…"</strong> (fund a shortfall).</li>
+<li><strong>Clear:</strong> <strong>"Clear Full Amount"</strong> — clearance is <strong>all-or-nothing across the request</strong>, and clearing the same line twice changes nothing; shared budget lines are checked with cumulative availability; one line's budget can never quietly fund another (every line reserves against <em>its</em> budget).</li>
+<li><strong>Pre-clear controls the system runs:</strong> a duplicate-reservation check, the no-conflict check (you are not this request's requester), and a currency-match check — each failure shows a message mentioning BUD-001 with the reason.</li>
+<li><strong>Validate:</strong> <strong>"Validate Budget"</strong> runs the Budget Validation Engine — 9 checks (context completeness, mapping legality, budget line, availability, period and fiscal year, funding source, capex/opex, duplicate reservation, reservation status). Each check returns pass, info, warning, rebudget or fail, with a named reason; <strong>only rebudget and fail block</strong>. The severities and tolerances come from your site's Budget Validation Policy.</li>
+<li><strong>Decide the stage approval:</strong> with all lines cleared and validation passing, press <strong>"Approve"</strong> (the system re-checks your authority and the no-conflict rules at that moment). If the defect is the requester's coding, press <strong>"Refuse"</strong> with flagged lines and an instruction instead.</li>
+<li><strong>System result:</strong> reservations in the cleared state hold the budget (they can expire after a configured period; zero means no expiry — a site setting). Leaving the stage also requires the allocation ledger to balance. A follow-on approval for senior authority may open within the stage if your site's rules say so.</li>
+<li><strong>Next owner:</strong> the Buyer (the request passes the Approved milestone automatically).</li>
+<li><strong>Done when:</strong> every line shows cleared, the validation status is saved on the request, and the stage approval is decided.</li>
 </ol>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> clearance <strong>never mutates budget versions</strong> — the version is displayed and selectable; there are no silent picks. <strong>[Current]</strong></p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> clearance <strong>never changes budget versions</strong> — the version is displayed and selectable; there are no silent picks.</p>
 </blockquote>
-<h3 id="f2-fund-a-shortfall-standard-vs-cross-gl-transfer">F2. Fund a shortfall — standard vs cross-GL transfer</h3>
+<h3 id="f2-fund-a-shortfall-standard-vs-cross-account-transfer">F2. Fund a shortfall — standard vs cross-account transfer</h3>
 <ol>
 <li><strong>Trigger:</strong> a workspace row reads <em>"SHORT … — transfer into this line"</em> or <em>"no exact budget line — correct dimensions or same-GL transfer"</em>.</li>
-<li><strong>Where:</strong> <strong>"Request Budget Transfer…"</strong> from the workspace (source suggestions offered for same-GL), or Budget ▸ "Budget Transfers".</li>
+<li><strong>Where:</strong> <strong>"Request Budget Transfer…"</strong> from the workspace (source suggestions are offered for same-account transfers), or Budget ▸ "Budget Transfers".</li>
 <li><strong>Choose the class honestly:</strong>
-   - <strong>Standard</strong> — same GL both sides; authority <code>budget.transfer</code> (defaults to this role). <strong>[Current]</strong>
-   - <strong>Cross-GL</strong> — a separately governed class: elevated authority key <code>budget.transfer.cross_gl</code>, <strong>mandatory evidence reference</strong>, guardian-flagged audit <code>BUD-TRANSFER-XGL</code>. A transfer <strong>auto-classifies</strong> cross-GL when the GLs factually differ; a transfer explicitly marked "standard" refuses cross-GL. <strong>[Current]</strong></li>
-<li><strong>Destination discipline:</strong> if the destination budget line does not exist, <strong>materialize it at zero first</strong> (Create Line) — dimension hygiene is enforced where strings are <em>born</em> (materialization) or <em>changed</em> (reclassification). Execution itself is <strong>string-to-string</strong>: the final ruling (2026-07-27) is that transfer execution moves authority between two existing budget strings and does <strong>not</strong> police either side's dimensions. <strong>[Current]</strong></li>
-<li><strong>Execute:</strong> <strong>"Execute Transfer"</strong> — same active version both sides, row-locked, <strong>only free budget moves</strong>, mandatory reason (THR-001). A completed transfer is <strong>frozen</strong>; the only correction is an opposite transfer. <strong>[Current]</strong> (a "Fix Destination Dimensions" helper button exists on the transfer form for draft-stage hygiene <strong>[Current]</strong>)</li>
-<li><strong>System result:</strong> post-transfer, clearance <strong>re-checks automatically</strong> for the waiting PR. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the transfer is <code>done</code>, and the workspace row flips to <em>"covers"</em> / <code>ready</code>.</li>
+   - <strong>Standard</strong> — the same GL account on both sides; your role holds this permission by default.
+   - <strong>Cross-GL</strong> — a separately governed class: it needs the higher permission, a <strong>mandatory evidence reference</strong>, and it is flagged to the Guardian in the audit trail. A transfer <strong>classifies itself</strong> as cross-GL when the accounts actually differ; a transfer explicitly marked "standard" refuses to run cross-account.</li>
+<li><strong>Destination discipline:</strong> if the destination budget line does not exist, <strong>create it at zero first</strong> (Create Line) — coding hygiene is enforced where budget strings are <em>born</em> (creation) or <em>changed</em> (reclassification). The transfer itself is <strong>string-to-string</strong>: it moves authority between two existing budget strings and does <strong>not</strong> police either side's coding.</li>
+<li><strong>Execute:</strong> <strong>"Execute Transfer"</strong> — the same active version on both sides, <strong>only free budget moves</strong>, and a reason is mandatory. A completed transfer is <strong>frozen</strong>; the only correction is an opposite transfer. (A "Fix Destination Dimensions" helper button exists on the transfer form for draft-stage tidy-ups.)</li>
+<li><strong>System result:</strong> after the transfer, clearance <strong>re-checks automatically</strong> for the waiting request.</li>
+<li><strong>Done when:</strong> the transfer shows done, and the workspace row flips to <em>"covers"</em> / ready.</li>
 </ol>
 <h3 id="f3-external-budget-confirmation-external-mode">F3. External budget confirmation (external mode)</h3>
 <ol>
-<li><strong>When it applies:</strong> the operating mode per entity/context resolves from <strong>Budget Operating Mode rules</strong>, falling back to the global mode parameter — which <strong>ships seeded as <code>external</code></strong>. Out of the box, clearance therefore runs the external path until a site configures internal mode rules. <strong>[Configuration-dependent]</strong> — check your entity's mode before assuming internal clearance.</li>
-<li><strong>External clearing:</strong> requires an <strong>external reference</strong> and an <strong>attestation</strong> (ATT-001 if missing). With the evidence requirement enabled, an attachment is also required and the clearance produces a <strong>pending external budget confirmation</strong> routed to the configured approver group (default: this role) with NTF-110; without it, external clearance completes immediately. Reservations made this way are <strong>provisional</strong> (vs <code>official</code> internal ones). <strong>[Configuration-dependent]</strong></li>
-<li><strong>Decide:</strong> open "External Budget Confirmations" → review reference, attestation, evidence → <strong>"Approve"</strong> or <strong>"Reject"</strong>. <strong>[Current]</strong></li>
-<li><strong>Reconcile:</strong> when the internal budget later exists, provisional reservations reconcile — <strong>full cover required; any shortfall blocks (BUD-001)</strong>. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the confirmation is <code>approved</code> and the reservation stands (or reconciles to official).</li>
+<li><strong>When it applies:</strong> the operating mode per entity and context comes from the <strong>Budget Operating Mode rules</strong>, falling back to a global setting — which <strong>ships set to external</strong>. Out of the box, clearance therefore runs the external path until your site configures internal-mode rules. Check your entity's mode before assuming internal clearance.</li>
+<li><strong>External clearing:</strong> requires an <strong>external reference</strong> and an <strong>attestation</strong> (a missing attestation shows a message mentioning ATT-001). If the evidence requirement is switched on, an attachment is also required, and the clearance creates a <strong>pending external budget confirmation</strong> routed to the configured approver group (this role by default) with a notice; if it is off, external clearance completes immediately. Reservations made this way are <strong>provisional</strong> (internal ones are official).</li>
+<li><strong>Decide:</strong> open "External Budget Confirmations" → review the reference, attestation and evidence → <strong>"Approve"</strong> or <strong>"Reject"</strong>.</li>
+<li><strong>Reconcile:</strong> when the internal budget later exists, provisional reservations reconcile — <strong>full cover is required; any shortfall blocks</strong> (a BUD-001 message).</li>
+<li><strong>Done when:</strong> the confirmation is approved and the reservation stands (or reconciles to official).</li>
 </ol>
 <h3 id="f4-manage-budget-versions-and-lines">F4. Manage budget versions and lines</h3>
 <ol>
 <li><strong>Where:</strong> Configuration → Finance Setup → <strong>"Budget Periods &amp; Versions (ZBUD01)"</strong>; Budget ▸ "Budget Lines &amp; Availability".</li>
-<li>Versions move <code>draft → active → superseded/closed</code> via <strong>"Activate"</strong> / <strong>"Close"</strong>. Lines have no state — amount/reserved/available are computed. <strong>[Current]</strong></li>
-<li>Keep signatures unique: duplicate signatures resolve to the lowest id and audit <code>BUD-DUP-SIGNATURE</code> — treat that audit as a data-quality defect to fix. <strong>[Current]</strong></li>
-<li><strong>No wildcards in production budgets</strong> — wildcard lines never match exact resolution. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the active version covers the fiscal year and resolution produces one line per legitimate signature.</li>
+<li>Versions move draft → active → superseded/closed via <strong>"Activate"</strong> / <strong>"Close"</strong>. Lines have no state of their own — amount, reserved and available are worked out by the system.</li>
+<li>Keep signatures unique: if two budget lines share a signature, the system silently picks the older one and writes an audit entry — treat that audit entry as a data-quality defect to fix.</li>
+<li><strong>No wildcards in production budgets</strong> — wildcard lines never match, because resolution is exact-match only.</li>
+<li><strong>Done when:</strong> the active version covers the fiscal year and resolution finds one line per legitimate signature.</li>
 </ol>
 <h3 id="f5-watch-the-money-downstream-reservation-commitment-actual">F5. Watch the money downstream (reservation → commitment → actual)</h3>
 <ol>
-<li><strong>PO readiness:</strong> the BUDGET readiness check requires the cleared reservation; the DIMENSIONS check re-resolves the schema live. <strong>[Current]</strong></li>
-<li><strong>PO confirm:</strong> re-asserts budget validity and the FD signature, then <strong>consumes</strong> the cleared reservation into a commitment (audit BUD-COMMIT). <strong>[Current]</strong></li>
-<li><strong>Award:</strong> budget validity re-asserted; reservations resize to the awarded amounts (<code>adjust_after_award</code>). <strong>[Current]</strong></li>
-<li><strong>Reject/cancel/closure:</strong> reservations release automatically (closure releases residuals). Spot-check via "Budget Reservations". <strong>[Current]</strong></li>
-<li><strong>Bills:</strong> vendor bills book to the <strong>approved GL</strong> by default; the rollout dial (enforce/flag/off) is a configuration parameter, default enforce. <strong>[Configuration-dependent]</strong></li>
-<li><strong>Reconciliation:</strong> run <strong>"Dimension Reconciliation (Finance)"</strong> — zero rows is clean; divergences name the level, documents and values and are guardian-flagged. <strong>[Current]</strong></li>
+<li><strong>PO readiness:</strong> the budget readiness check requires the cleared reservation; the coding check re-derives the applicable dimensions live.</li>
+<li><strong>PO confirmation:</strong> the system re-checks budget validity and the coding signature, then <strong>consumes</strong> the cleared reservation into a commitment (audited).</li>
+<li><strong>Award:</strong> budget validity is re-checked; reservations resize to the awarded amounts.</li>
+<li><strong>Reject, cancel and closure:</strong> reservations release automatically (closure releases the leftovers). Spot-check via "Budget Reservations".</li>
+<li><strong>Bills:</strong> vendor bills book to the <strong>approved GL account</strong> by default; the rollout dial (enforce / flag / off) is a site setting, and the default is enforce.</li>
+<li><strong>Reconciliation:</strong> run <strong>"Dimension Reconciliation (Finance)"</strong> — zero rows is clean; divergences name the level, the documents and the values, and are flagged to the Guardian.</li>
 <li><strong>Done when:</strong> available = planned − actuals − open commitments − active reservations holds on every line you audit.</li>
 </ol>
-<h3 id="f6-dimension-governance-you-rely-on-fd-l1-tree-l2-per-gl-law">F6. Dimension governance you rely on (FD L1 tree + L2 per-GL law)</h3>
+<h3 id="f6-dimension-governance-you-rely-on">F6. Dimension governance you rely on</h3>
 <ol>
-<li><strong>Resolution:</strong> the single service <code>resolve_schema</code> answers, per line: which dimension levels apply, which are mandatory, what defaults hold — layering the <strong>L1 dimension tree</strong> (context-filtered registry of levels 1–10; the seed enables levels 1–3 plus the event dimension in event context <strong>[Configuration-dependent]</strong>), then <strong>GL Account Defaults</strong>, then the <strong>curated L2 per-GL rows</strong> — and the per-GL row is the GL's <strong>LAW</strong>: a curated set replaces tree enablement and ignores context scoping; uncovered dimensions become not-applicable. <strong>[Current]</strong></li>
-<li><strong>Deviations are logged, not blocked:</strong> every genuine L2 deviation from the baseline writes an <code>FD-L2-DEVIATION</code> audit — log-only by design. <strong>[Current]</strong></li>
-<li><strong>Enforcement points:</strong> missing mandatory dimensions raise <strong>FD-001</strong> naming the checkpoint — at PR submission, award, PO confirm; out-of-domain or non-applicable values <strong>block</strong> at PO readiness, award, PO confirm and cross-GL transfer. <strong>[Current]</strong></li>
-<li><strong>Maintenance boundary:</strong> the MoF configuration menus (Dimension Registry, GL Account Defaults, Simulate) are <strong>admin-only</strong>, and the L2 per-GL rows are admin-write-only — FP&amp;A consumes this law and requests changes through the administrator. <strong>[Current]</strong> When GL Account Defaults change, derived values re-apply via a governed refresh; <strong>user-entered values are never silently changed</strong> (<code>FD-DEFAULT-REFRESH</code> audited). <strong>[Current]</strong></li>
+<li><strong>Resolution:</strong> one shared service answers, per line: which dimension levels apply, which are mandatory, and what defaults hold. It layers three things: the <strong>general dimension tree</strong> (filtered by context; the seed enables levels 1–3 plus the event dimension in event context — a site setting), then the <strong>per-account defaults</strong>, then the <strong>curated per-account override rows</strong>. Where a curated per-account row exists, it is that account's <strong>rule of record</strong>: it replaces the tree's enablement, ignores context scoping, and any dimension it does not cover becomes not-applicable.</li>
+<li><strong>Deviations are logged, not blocked:</strong> every genuine per-account deviation from the baseline writes an audit entry — log-only by design.</li>
+<li><strong>Enforcement points:</strong> a missing mandatory dimension shows a message mentioning FD-001, naming the checkpoint — at submission, award, and PO confirmation. A value outside its allowed set, or on a not-applicable dimension, <strong>blocks</strong> at PO readiness, award, PO confirmation and cross-account transfer.</li>
+<li><strong>Maintenance boundary:</strong> the dimension configuration menus (registry, per-account defaults, simulation) are <strong>admin-only</strong>, and the curated per-account rows can only be written by admins — FP&amp;A consumes these rules and requests changes through the administrator. When the per-account defaults change, derived values re-apply through a governed refresh; <strong>values a user entered are never silently changed</strong> (the refresh is audited).</li>
 </ol>
-<h3 id="f7-estimation-pricelists-event-side">F7. Estimation &amp; pricelists (event side)</h3>
+<h3 id="f7-estimation-and-pricelists-event-side">F7. Estimation and pricelists (event side)</h3>
 <ol>
-<li><strong>Where:</strong> "Estimation" menu — "Internal Estimates", "Operational Resources", <strong>"Event Pricelists (Confidential)"</strong>, "Quantity Drivers". Pricelists are visible to FP&amp;A/Head of Procurement/admin and deliberately <strong>not</strong> to buyers on the pricelist menu, and never to vendors or technical evaluators. <strong>[Current]</strong></li>
-<li>Maintain per-event versioned confidential rates; the pricelist version is <strong>frozen at tender release</strong> for the evaluation. <strong>[Current]</strong></li>
-<li>Note: estimation resources/drivers are still script-seeded on dev, a named pre-go-live gate. <strong>[Configuration-dependent]</strong></li>
-<li><strong>Done when:</strong> estimates finalize with no unresolved clarifications or missing rates.</li>
+<li><strong>Where:</strong> the "Estimation" menu — "Internal Estimates", "Operational Resources", <strong>"Event Pricelists (Confidential)"</strong>, "Quantity Drivers". Pricelists are visible to FP&amp;A, the Head of Procurement and admins, deliberately <strong>not</strong> to buyers on the pricelist menu, and never to vendors or technical evaluators.</li>
+<li>Maintain per-event versioned confidential rates; the pricelist version is <strong>frozen at tender release</strong> for the evaluation.</li>
+<li>Note: estimation resources and drivers are still script-seeded on the development environment — a named gate before go-live; check with your administrator.</li>
+<li><strong>Done when:</strong> estimates are final with no unresolved clarifications or missing rates.</li>
 </ol>
-<h3 id="f8-financial-mapping-queues-master-data-catalogue">F8. Financial mapping queues (master data &amp; catalogue)</h3>
+<h3 id="f8-financial-mapping-queues-master-data-and-catalogue">F8. Financial mapping queues (master data and catalogue)</h3>
 <ol>
-<li><strong>Master-data requests:</strong> after the business owner endorses, the request reaches FP&amp;A review — <strong>"FP&amp;A: Approve Mapping"</strong> then <strong>"Publish Value"</strong> makes the value live (<code>draft → business_owner → fpa_review → master_data → published</code>). Check the value's GL/dimension mapping before publishing; <strong>"Reject"</strong> with a reason otherwise. <strong>[Current]</strong></li>
-<li><strong>Catalogue requests:</strong> new-item requests pass a financial-mapping step you own — <strong>"Complete Mapping → Publish Item"</strong> (or <strong>"Request Budget Exception"</strong> where the item's coding needs one). A correctly mapped item is what makes catalogue-first intake resolve clean signatures later — sloppy mapping here becomes tomorrow's <em>"no exact budget line"</em> verdicts. <strong>[Current]</strong></li>
-<li><strong>Allocations:</strong> the "Allocations (Ledger)" menu carries <strong>"Reserve"</strong> / <strong>"Release"</strong> actions on allocation entries; leaving <code>budget_check</code> requires the allocation ledger to balance. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the mapped value/item is published and downstream resolution produces exact matches.</li>
+<li><strong>Master-data requests:</strong> after the business owner endorses, the request reaches FP&amp;A review — <strong>"FP&amp;A: Approve Mapping"</strong> then <strong>"Publish Value"</strong> makes the value live. Check the value's account and dimension mapping before publishing; <strong>"Reject"</strong> with a reason otherwise.</li>
+<li><strong>Catalogue requests:</strong> new-item requests pass a financial-mapping step you own — <strong>"Complete Mapping → Publish Item"</strong> (or <strong>"Request Budget Exception"</strong> where the item's coding needs one). A correctly mapped item is what makes catalogue-first intake resolve clean signatures later — sloppy mapping here becomes tomorrow's <em>"no exact budget line"</em> verdicts.</li>
+<li><strong>Allocations:</strong> the "Allocations (Ledger)" menu carries <strong>"Reserve"</strong> / <strong>"Release"</strong> actions on allocation entries; leaving Budget Check requires the allocation ledger to balance.</li>
+<li><strong>Done when:</strong> the mapped value or item is published and downstream resolution produces exact matches.</li>
 </ol>
 <h2 id="g-decision-guide">G. Decision guide</h2>
 <p><strong>Clearance verdict → correct remedy</strong></p>
@@ -287,27 +294,27 @@
 <tr>
 <td><em>already reserved</em></td>
 <td>Duplicate clearance attempt</td>
-<td>Nothing — idempotent; investigate why it re-ran</td>
+<td>Nothing — clearing twice changes nothing; investigate why it re-ran</td>
 </tr>
 <tr>
 <td><em>no GL — signature incomplete…</em></td>
-<td>Line has no effective GL (no explicit, no item, no pool default)</td>
-<td>Fix classification (requester/Category Manager) or <strong>"Correct GL"</strong> governedly</td>
+<td>The line has no effective GL account (no explicit value, no item, no pool default)</td>
+<td>Fix the classification (requester / Category Manager) or use the governed <strong>"Correct GL"</strong></td>
 </tr>
 <tr>
 <td><em>no active budget version</em></td>
-<td>Version gap for the company/FY</td>
+<td>Version gap for the company and fiscal year</td>
 <td>Activate the right version (F4) — never clear against nothing</td>
 </tr>
 <tr>
 <td><em>no exact budget line — correct dimensions or same-GL transfer</em></td>
-<td>Signature resolves to no line</td>
-<td><strong>"Correct Dims"</strong> if the coding is wrong; otherwise <strong>Create Line</strong> (zero) + <strong>Transfer</strong></td>
+<td>The signature matches no line</td>
+<td><strong>"Correct Dims"</strong> if the coding is wrong; otherwise <strong>Create Line</strong> (at zero) + <strong>Transfer</strong></td>
 </tr>
 <tr>
 <td><em>SHORT … — transfer into this line</em></td>
-<td>Line exists, funds insufficient</td>
-<td><strong>"Request Budget Transfer…"</strong> (same-GL source suggestions offered)</td>
+<td>The line exists, funds are insufficient</td>
+<td><strong>"Request Budget Transfer…"</strong> (same-account source suggestions are offered)</td>
 </tr>
 </tbody>
 </table></div>
@@ -315,29 +322,29 @@
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
-<th>BVE verdict</th>
+<th>Verdict</th>
 <th>Blocks?</th>
 <th>Action</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>pass</code> / <code>info</code></td>
+<td>pass / info</td>
 <td>No</td>
 <td>Proceed</td>
 </tr>
 <tr>
-<td><code>warning</code></td>
+<td>warning</td>
 <td>No</td>
 <td>Proceed with judgment; note the reason</td>
 </tr>
 <tr>
-<td><code>rebudget</code></td>
+<td>rebudget</td>
 <td><strong>Yes</strong></td>
-<td>Restructure funding (transfer/materialize/correct) — never override</td>
+<td>Restructure the funding (transfer, create the line, or correct) — never override</td>
 </tr>
 <tr>
-<td><code>fail</code></td>
+<td>fail</td>
 <td><strong>Yes</strong></td>
 <td>Fix the named check; re-validate</td>
 </tr>
@@ -354,14 +361,14 @@
 </thead>
 <tbody>
 <tr>
-<td>GLs identical?</td>
+<td>GL accounts identical?</td>
 <td>Yes</td>
-<td>No (auto-classified when they differ)</td>
+<td>No (classifies itself as cross-GL when they differ)</td>
 </tr>
 <tr>
 <td>Authority</td>
-<td><code>budget.transfer</code> (this role by default)</td>
-<td><code>budget.transfer.cross_gl</code> (elevated) <strong>[Configuration-dependent]</strong></td>
+<td>This role's default permission</td>
+<td>A higher permission — whether your role holds it is a site setting</td>
 </tr>
 <tr>
 <td>Evidence</td>
@@ -371,30 +378,30 @@
 <tr>
 <td>Oversight</td>
 <td>Audited</td>
-<td>Guardian-flagged <code>BUD-TRANSFER-XGL</code></td>
+<td>Audited and flagged to the Guardian</td>
 </tr>
 <tr>
-<td>Dimension policing at execution</td>
+<td>Coding policing at execution</td>
 <td>None — string-to-string</td>
-<td>None — string-to-string (hygiene at birth/reclassification)</td>
+<td>None — string-to-string (hygiene is enforced at creation and reclassification)</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Internal vs external mode:</strong> resolve per entity/context via mode rules; the shipped global default is <code>external</code>. If a clearance unexpectedly demands an external reference/attestation, the mode for that entity is external — either supply the evidence or get the mode rule configured; do not fake a reference. <strong>[Configuration-dependent]</strong></p>
-<p><strong>Approve vs refuse the stage:</strong> approve only when <em>all</em> lines cleared and validation passes; refuse (targeted return) when the defect belongs to the requester (wrong pool → wrong GL, missing dimension values, wrong context); fix in-workspace when the defect is budget-structural (missing line, shortfall, version gap).</p>
-<p><strong>SOD-08 interplay:</strong> if the PR is yours, the clearance pre-check blocks you — hand it to a colleague in the pool; do not attempt workarounds (the block writes an SoD audit).</p>
+<p><strong>Internal vs external mode:</strong> the mode comes from per-entity rules; the shipped global default is external. If a clearance unexpectedly demands an external reference and attestation, the mode for that entity is external — either supply the evidence or have the mode rule configured; never fake a reference.</p>
+<p><strong>Approve vs refuse the stage:</strong> approve only when <em>all</em> lines are cleared and validation passes. Refuse (targeted return) when the defect belongs to the requester (wrong pool → wrong account, missing dimension values, wrong context). Fix in-workspace when the defect is budget-structural (missing line, shortfall, version gap).</p>
+<p><strong>Own-request interplay:</strong> if the request is yours, the pre-clear check blocks you — hand it to a colleague in the pool; do not attempt workarounds (the block is written to the audit trail).</p>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p><em>(All examples are fictional.)</em></p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> corporate PR for 40 branded jackets, one line, Merchandising pool, fictional value SAR 180,000. <strong>Starting state:</strong> PR enters <code>budget_check</code>; NTF-109 fires.</p>
+<p><strong>Scenario facts:</strong> a corporate request for 40 branded jackets, one line, Merchandising pool, fictional value SAR 180,000. <strong>Starting state:</strong> the request enters Budget Check; the clearance-needed notice fires.</p>
 <ol>
-<li>Open the PR → <strong>"Clear Budget"</strong>. One row: effective GL derives from the catalogue item; dimensions complete; verdict <em>covers</em> against the Marketing cost-centre budget line, FY26 active version.</li>
-<li>Pre-clear checks pass (not your PR, no duplicate, same currency). <strong>"Clear Full Amount"</strong> — reservation <code>cleared</code>.</li>
-<li><strong>"Validate Budget"</strong>: all nine checks <code>pass</code>.</li>
-<li><strong>"Approve"</strong> the stage decision; the PR passes <code>approved</code> and enters <code>sourcing</code> (RFQ route staff-side).</li>
-<li>Weeks later the award comes in slightly lower; the reservation resizes after award; at PO confirm the reservation is consumed (commitment); the bill books to the approved GL.</li>
+<li>Open the request → <strong>"Clear Budget"</strong>. One row: the effective GL account derives from the catalogue item; the dimensions are complete; the verdict is <em>covers</em> against the Marketing cost-centre budget line, FY26 active version.</li>
+<li>The pre-clear checks pass (not your request, no duplicate, same currency). <strong>"Clear Full Amount"</strong> — the reservation shows cleared.</li>
+<li><strong>"Validate Budget"</strong>: all nine checks pass.</li>
+<li><strong>"Approve"</strong> the stage decision; the request passes Approved and enters Sourcing (an RFQ runs staff-side).</li>
+<li>Weeks later the award comes in slightly lower; the reservation resizes after the award; at PO confirmation the reservation is consumed (commitment); the bill books to the approved account.</li>
 </ol>
-<p><strong>Exception loop:</strong> validation initially returns <code>warning</code> on capex/opex (line flagged capex-like description on an opex string). You confirm with the requester it is genuinely opex, note the reason, and proceed — warnings inform, only rebudget/fail block. <strong>[Current]</strong></p>
+<p><strong>Exception loop:</strong> validation initially returns a warning on capex/opex (the line's description reads capex-like on an opex string). You confirm with the requester that it is genuinely opex, note the reason, and proceed — warnings inform; only rebudget and fail block.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -409,46 +416,46 @@
 <td>Business Approver</td>
 <td>Business review approved</td>
 <td>FP&amp;A (you)</td>
-<td><code>budget_check</code></td>
+<td>Budget Check</td>
 </tr>
 <tr>
 <td>You</td>
 <td>Per-line clearance + validation</td>
 <td>Approval engine</td>
-<td>reservation <code>cleared</code></td>
+<td>Reservation cleared</td>
 </tr>
 <tr>
 <td>You</td>
 <td>Stage Approve</td>
 <td>Buyer</td>
-<td><code>approved</code> → <code>sourcing</code></td>
+<td>Approved → Sourcing</td>
 </tr>
 <tr>
 <td>PO Issuer</td>
-<td>PO confirm</td>
+<td>PO confirmation</td>
 <td>Budget engine</td>
-<td>reservation <code>consumed</code> (commitment)</td>
+<td>Reservation consumed (commitment)</td>
 </tr>
 <tr>
 <td>Finance</td>
 <td>Bill posted</td>
 <td>—</td>
-<td>actual booked, commitment reduced</td>
+<td>Actual booked, commitment reduced</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Confidentiality &amp; SoD:</strong> you never see the RFQ quotes; had this been your own request, SOD-08 would have blocked the clearance. <strong>Common mistake:</strong> nudging the budget line amount up "temporarily" to cover a small shortfall — recovery: reverse the edit and fund by a proper transfer with reason; clearance must never be made true by mutating budgets.</p>
+<p><strong>Confidentiality and no-conflict rules:</strong> you never see the RFQ quotes; had this been your own request, the system would have blocked the clearance. <strong>Common mistake:</strong> nudging the budget line amount up "temporarily" to cover a small shortfall — recovery: reverse the edit and fund it by a proper transfer with a reason; clearance must never be made true by changing budgets.</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> event PR under the fictional "Desert Lights" festival for cleaning services under an active MSA; two lines (venue cleaning, waste removal), event context. <strong>Starting state:</strong> <code>budget_check</code>.</p>
+<p><strong>Scenario facts:</strong> an event request under the fictional "Desert Lights" festival for cleaning services under an active framework agreement (MSA); two lines (venue cleaning, waste removal), event context. <strong>Starting state:</strong> Budget Check.</p>
 <ol>
-<li><strong>"Clear Budget"</strong>: both lines carry the event dimension (event context enables it); line 1 resolves <em>covers</em>; line 2 reads <em>"no exact budget line — correct dimensions or same-GL transfer"</em>.</li>
-<li>Inspect line 2: the sub-event dimension value is out of the event budget's coding — <strong>"Correct Dims"</strong> with the correct value (allowed values only; the correction re-resolves fully and is audited).</li>
-<li>Re-resolve: line 2 now finds its line but is <em>SHORT</em> — <strong>"Request Budget Transfer…"</strong>; a same-GL source suggestion from the festival contingency string appears; execute a <strong>standard</strong> transfer (reason: "fund waste removal per event ops plan"). Clearance re-checks automatically; both rows <code>ready</code>.</li>
+<li><strong>"Clear Budget"</strong>: both lines carry the event dimension (event context enables it); line 1 shows <em>covers</em>; line 2 reads <em>"no exact budget line — correct dimensions or same-GL transfer"</em>.</li>
+<li>Inspect line 2: the sub-event dimension value is outside the event budget's coding — use <strong>"Correct Dims"</strong> with the correct value (allowed values only; the correction fully re-resolves and is audited).</li>
+<li>Re-resolve: line 2 now finds its line but is <em>SHORT</em> — <strong>"Request Budget Transfer…"</strong>; a same-account source suggestion from the festival contingency string appears; execute a <strong>standard</strong> transfer (reason: "fund waste removal per event ops plan"). Clearance re-checks automatically; both rows show ready.</li>
 <li><strong>"Clear Full Amount"</strong> → both reservations cleared; <strong>"Validate Budget"</strong> passes; <strong>"Approve"</strong>.</li>
-<li>The entity's operating mode is internal by mode rule for this company — no external confirmation needed. Had the mode resolved <code>external</code> (the shipped default), you would have required the external reference + attestation and approved the pending confirmation from "External Budget Confirmations". <strong>[Configuration-dependent]</strong></li>
-<li>The buyer executes the call-off; PO confirm consumes both reservations; the event closes; closure releases any residual.</li>
+<li>The entity's operating mode is internal by a mode rule for this company — no external confirmation is needed. Had the mode come out external (the shipped default), you would have needed the external reference and attestation, and approved the pending confirmation from "External Budget Confirmations".</li>
+<li>The buyer executes the call-off; PO confirmation consumes both reservations; the event closes; closure releases any leftover.</li>
 </ol>
-<p><strong>Exception loop:</strong> the requester later amends quantities upward → the changed signature invalidates the stale clearance; clearance re-runs for the delta (transfer again if short). Stale clearances are re-checked when a signature changes — never assume an old reservation still fits. <strong>[Current]</strong></p>
+<p><strong>Exception loop:</strong> the requester later amends quantities upward → the changed signature invalidates the old clearance; clearance re-runs for the difference (transfer again if short). Old clearances are re-checked whenever a signature changes — never assume an old reservation still fits.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -461,48 +468,48 @@
 <tbody>
 <tr>
 <td>Business Approver</td>
-<td>Event PR approved</td>
+<td>Event request approved</td>
 <td>You</td>
-<td><code>budget_check</code></td>
+<td>Budget Check</td>
 </tr>
 <tr>
 <td>You</td>
-<td>Correct Dims (audited) + standard transfer</td>
+<td>Correct Dims (audited) + a standard transfer</td>
 <td>Budget engine</td>
-<td>line 2 fundable</td>
+<td>Line 2 fundable</td>
 </tr>
 <tr>
 <td>You</td>
 <td>Clear + Validate + Approve</td>
 <td>Buyer</td>
-<td>funded, call-off executes</td>
+<td>Funded, call-off executes</td>
 </tr>
 <tr>
 <td>PO Issuer</td>
-<td>PO confirm</td>
+<td>PO confirmation</td>
 <td>Budget engine</td>
-<td>commitments</td>
+<td>Commitments</td>
 </tr>
 <tr>
 <td>Closeout Approver</td>
 <td>Closure</td>
 <td>Budget engine</td>
-<td>residual reservations released</td>
+<td>Leftover reservations released</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Confidentiality &amp; SoD:</strong> the Event Operational Pricelist rates you maintain for this festival are confidential — never shared with vendors or technical evaluators. The dimension correction is a <em>governed values-only</em> act — configuration-static dimensions cannot be edited; if the configuration is wrong, the administrator changes the configuration. <strong>[Current]</strong> <strong>Common mistake:</strong> "correcting" a dimension to whatever value makes resolution succeed — recovery: revert via a new governed correction with the true value and re-run clearance; the audit trail shows old/new/user/reason either way.</p>
+<p><strong>Confidentiality and no-conflict rules:</strong> the Event Operational Pricelist rates you maintain for this festival are confidential — never shared with vendors or technical evaluators. The dimension correction changes <em>values only</em> — the configuration itself cannot be edited this way; if the configuration is wrong, the administrator changes the configuration. <strong>Common mistake:</strong> "correcting" a dimension to whatever value makes resolution succeed — recovery: revert via a new governed correction with the true value and re-run clearance; the audit trail shows old, new, user and reason either way.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> multi-line AV production PR, fictional SAR 3.5m across three pools; the route escalates to RFP/Tender with multiple execution packages; one line's proper funding sits under a <em>different GL</em> than budgeted. <strong>Starting state:</strong> <code>budget_check</code>.</p>
+<p><strong>Scenario facts:</strong> a multi-line AV production request, fictional SAR 3.5m across three pools; the route escalates to RFP/Tender with multiple execution packages; one line's proper funding sits under a <em>different GL account</em> than budgeted. <strong>Starting state:</strong> Budget Check.</p>
 <ol>
-<li><strong>"Clear Budget"</strong>: lines 1–2 <em>cover</em>. Line 3 (immersive projection, free-text) resolves its effective GL from the spend pool's domain default — and there is <strong>no budget line under that GL at all</strong>: <em>"no exact budget line…"</em>, and the historical funding for this work sits under a legacy GL string.</li>
-<li>Decision: the projection work genuinely belongs under the pool's GL — so you <strong>materialize the destination</strong>: <strong>Create Line</strong> builds the zero-amount budget line under the correct GL with the GL's mandated dimension coverage (hygiene enforced at birth). <strong>[Current]</strong></li>
-<li>Fund it from the legacy string: the GLs differ, so the transfer <strong>auto-classifies cross-GL</strong> — it demands the elevated authority (<code>budget.transfer.cross_gl</code>) and a <strong>mandatory evidence reference</strong>; you attach the FP&amp;A reallocation memo reference and execute. The transfer is guardian-flagged <code>BUD-TRANSFER-XGL</code> and frozen; execution moved authority string-to-string without re-policing either side's dimensions. <strong>[Current]</strong> (whether your account holds the elevated key is site configuration <strong>[Configuration-dependent]</strong>)</li>
-<li>Clearance re-checks; all rows <code>ready</code>; <strong>"Clear Full Amount"</strong>; validation passes; <strong>"Approve"</strong>. A configured high-band DoA follow-on opens within the stage for senior authority. <strong>[Configuration-dependent]</strong></li>
-<li>Downstream: the tender runs; at award, budget validity is re-asserted and reservations resize; at PO readiness the DIMENSIONS check re-resolves live; PO confirm consumes reservations per package. A late dimension drift on one package blocks at readiness (out-of-domain value) — corrected governedly, re-run, passes. <strong>[Current]</strong></li>
+<li><strong>"Clear Budget"</strong>: lines 1–2 show <em>covers</em>. Line 3 (immersive projection, free-text) takes its effective GL account from the spend pool's default — and there is <strong>no budget line under that account at all</strong>: <em>"no exact budget line…"</em>; the historical funding for this work sits under a legacy account's string.</li>
+<li>Decision: the projection work genuinely belongs under the pool's account — so you <strong>create the destination</strong>: <strong>Create Line</strong> builds the zero-amount budget line under the correct account, with the account's required dimension coverage (clean coding enforced at birth).</li>
+<li>Fund it from the legacy string: the accounts differ, so the transfer <strong>classifies itself as cross-GL</strong> — it demands the higher permission and a <strong>mandatory evidence reference</strong>; you attach the FP&amp;A reallocation memo reference and execute. The transfer is flagged to the Guardian and frozen; execution moved authority string-to-string without re-policing either side's coding. (Whether your account holds the higher permission is a site setting.)</li>
+<li>Clearance re-checks; all rows show ready; <strong>"Clear Full Amount"</strong>; validation passes; <strong>"Approve"</strong>. A configured high-band follow-on approval opens within the stage for senior authority (a site setting).</li>
+<li>Downstream: the tender runs; at award, budget validity is re-checked and reservations resize; at PO readiness the coding check re-derives live; PO confirmation consumes reservations per package. A late coding drift on one package blocks at readiness (a value outside its allowed set) — corrected through the governed step, re-run, passes.</li>
 <li>Months later you run <strong>"Dimension Reconciliation (Finance)"</strong> over the posted bills: zero rows — clean.</li>
 </ol>
-<p><strong>Exception loop:</strong> an over-eager colleague tries to execute the funding as a "standard" transfer to skip the evidence — the engine refuses: an explicit standard transfer refuses cross-GL. Recovery: reclassify the transfer honestly and attach evidence. <strong>[Current]</strong></p>
+<p><strong>Exception loop:</strong> an over-eager colleague tries to run the funding as a "standard" transfer to skip the evidence — the system refuses: a transfer explicitly marked standard refuses to run cross-account. Recovery: reclassify the transfer honestly and attach the evidence.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -515,43 +522,43 @@
 <tbody>
 <tr>
 <td>Business Approver</td>
-<td>High-value PR approved</td>
+<td>High-value request approved</td>
 <td>You</td>
-<td><code>budget_check</code></td>
+<td>Budget Check</td>
 </tr>
 <tr>
 <td>You</td>
-<td>Materialize zero destination (hygiene at birth)</td>
+<td>Create the zero destination (clean coding at birth)</td>
 <td>Budget structure</td>
-<td>destination exists</td>
+<td>Destination exists</td>
 </tr>
 <tr>
-<td>You (elevated)</td>
-<td>Cross-GL transfer + evidence (<code>BUD-TRANSFER-XGL</code>)</td>
+<td>You (with the higher permission)</td>
+<td>Cross-GL transfer + evidence</td>
 <td>Budget engine</td>
-<td>destination funded</td>
+<td>Destination funded</td>
 </tr>
 <tr>
 <td>You</td>
 <td>Clear + Validate + Approve</td>
-<td>Senior DoA band → Buyer</td>
-<td>funded, <code>sourcing</code></td>
+<td>Senior authority band → Buyer</td>
+<td>Funded, Sourcing</td>
 </tr>
 <tr>
 <td>Award/PO engines</td>
-<td>Re-assert budget + FD at award/readiness/confirm</td>
+<td>Re-check budget + coding at award, readiness, confirmation</td>
 <td>PO Issuer</td>
-<td>commitments per package</td>
+<td>Commitments per package</td>
 </tr>
 <tr>
 <td>You</td>
 <td>Dimension reconciliation</td>
 <td>—</td>
-<td>zero-row clean</td>
+<td>Zero-row clean</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Confidentiality &amp; SoD:</strong> sealed bids and scores never pass through your hands; the guardian sees every cross-GL movement — that is by design, not distrust. <strong>Common mistake:</strong> funding the shortfall by <em>reclassifying</em> the PR line onto the legacy GL's string so a same-GL transfer "works" — reclassification changes values only and the picker lists only signatures carrying the GL's mandated coverage; adopting a broken identity is exactly what the design forbids. Recovery: materialize + cross-GL transfer as above. <strong>[Current]</strong></p>
+<p><strong>Confidentiality and no-conflict rules:</strong> sealed bids and scores never pass through your hands; the Guardian sees every cross-account movement — that is by design, not distrust. <strong>Common mistake:</strong> funding the shortfall by <em>reclassifying</em> the request line onto the legacy account's string so a same-account transfer "works" — reclassification changes values only, and the picker lists only strings that carry the account's required coverage; adopting a broken identity is exactly what the design forbids. Recovery: create the destination and run the cross-GL transfer, as above.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -565,92 +572,92 @@
 </thead>
 <tbody>
 <tr>
-<td><strong>BUD-001</strong> <em>no GL — signature incomplete</em></td>
-<td>Line has no effective GL (classification gap)</td>
-<td>Fix pool/item classification; governed <strong>"Correct GL"</strong> if appropriate</td>
+<td>BUD-001 <em>no GL — signature incomplete</em></td>
+<td>The line has no effective GL account (classification gap)</td>
+<td>Fix the pool or item classification; use the governed <strong>"Correct GL"</strong> if appropriate</td>
 <td>FP&amp;A / Requester / Category Manager</td>
 <td>Never hand-pick a budget line — resolution is exact-match only</td>
 </tr>
 <tr>
-<td><strong>BUD-001</strong> <em>no active budget version</em></td>
-<td>FY/company version not activated</td>
+<td>BUD-001 <em>no active budget version</em></td>
+<td>The version for the fiscal year and company is not activated</td>
 <td>Activate the version (ZBUD01)</td>
 <td>FP&amp;A</td>
 <td>Clearing against a draft version</td>
 </tr>
 <tr>
-<td><strong>BUD-001</strong> <em>SHORT</em></td>
-<td>Insufficient free budget</td>
-<td>Transfer in (standard/cross-GL as classified)</td>
+<td>BUD-001 <em>SHORT</em></td>
+<td>Not enough free budget</td>
+<td>Transfer in (standard or cross-GL, as it classifies)</td>
 <td>FP&amp;A</td>
 <td>Editing budget line amounts to fit</td>
 </tr>
 <tr>
-<td><strong>BUD-001</strong> duplicate reservation</td>
+<td>BUD-001 duplicate reservation</td>
 <td>Re-clearing an already-reserved line</td>
-<td>Nothing — idempotent; check why it re-ran</td>
+<td>Nothing — a second clear changes nothing; check why it re-ran</td>
 <td>FP&amp;A</td>
 <td>Deleting reservations</td>
 </tr>
 <tr>
-<td><strong>SOD-08</strong> block on clearance</td>
-<td>You are the PR's requester</td>
+<td>Clearance blocked because the request is yours</td>
+<td>You are the request's requester (no-conflict rule)</td>
 <td>A colleague clears it</td>
 <td>FP&amp;A pool</td>
 <td>Any self-clearance workaround</td>
 </tr>
 <tr>
-<td><strong>FD-001</strong> at award/PO confirm</td>
-<td>Mandatory dimension missing or out-of-domain downstream</td>
+<td>FD-001 at award or PO confirmation</td>
+<td>A mandatory dimension is missing, or a value fell outside its allowed set downstream</td>
 <td>Governed dimension correction; re-run the checkpoint</td>
 <td>FP&amp;A / Requester</td>
-<td>Blank/fake values</td>
+<td>Blank or fake values</td>
 </tr>
 <tr>
-<td><code>rebudget</code>/<code>fail</code> validation verdict</td>
-<td>Structural funding defect (period, funding source, capex/opex, mapping)</td>
-<td>Fix the named <code>BVE-*</code> check; re-validate</td>
+<td>A rebudget or fail validation verdict</td>
+<td>A structural funding defect (period, funding source, capex/opex, mapping)</td>
+<td>Fix the named check; re-validate</td>
 <td>FP&amp;A</td>
-<td>Asking admin to force the stage</td>
+<td>Asking an admin to force the stage</td>
 </tr>
 <tr>
 <td>External clearance demanded unexpectedly</td>
-<td>Operating mode resolves <code>external</code> (shipped global default)</td>
-<td>Supply reference + attestation + evidence, or configure the mode rule</td>
+<td>The operating mode resolves to external (the shipped global default)</td>
+<td>Supply the reference, attestation and evidence, or have the mode rule configured</td>
 <td>FP&amp;A / Admin</td>
 <td>Fabricated references</td>
 </tr>
 <tr>
-<td>Provisional reservation won't reconcile</td>
-<td>Internal budget short of the provisional amount</td>
-<td>Fund fully first — reconciliation requires full cover</td>
+<td>A provisional reservation won't reconcile</td>
+<td>The internal budget is short of the provisional amount</td>
+<td>Fund it fully first — reconciliation requires full cover</td>
 <td>FP&amp;A</td>
 <td>Partial reconciliation</td>
 </tr>
 <tr>
 <td>Cross-GL transfer refused</td>
-<td>Missing elevated authority or evidence reference</td>
-<td>Obtain the authority (config) and attach evidence</td>
+<td>Missing the higher permission or the evidence reference</td>
+<td>Obtain the permission (a site setting) and attach the evidence</td>
 <td>FP&amp;A / Admin</td>
-<td>Relabeling as standard</td>
+<td>Relabelling it as standard</td>
 </tr>
 <tr>
-<td><code>BUD-DUP-SIGNATURE</code> audit</td>
+<td>Duplicate-signature audit entry</td>
 <td>Two budget lines share a signature</td>
-<td>Merge/fix the duplicate lines</td>
+<td>Merge or fix the duplicate lines</td>
 <td>FP&amp;A</td>
-<td>Leaving ambiguity (lowest-id wins silently)</td>
+<td>Leaving the ambiguity (the older line wins silently)</td>
 </tr>
 <tr>
 <td>Reconciliation shows drift rows</td>
-<td>Bill dimensions diverge from PO</td>
-<td>Investigate named level/documents; governed alignment</td>
+<td>Bill coding diverges from the PO</td>
+<td>Investigate the named level and documents; align through the governed step</td>
 <td>FP&amp;A / Admin</td>
 <td>Editing journal lines casually</td>
 </tr>
 <tr>
-<td>PO blocked on BUDGET readiness</td>
-<td>Reservation missing/released/expired</td>
+<td>PO blocked on budget readiness</td>
+<td>The reservation is missing, released or expired</td>
 <td>Re-clear via the workspace</td>
 <td>FP&amp;A</td>
 <td>Confirming the PO regardless</td>
@@ -659,29 +666,29 @@
 </table></div>
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <p><strong>Start-of-task (clearance)</strong>
-- PR in <code>budget_check</code>; NTF-109 acknowledged
-- Not my own request (SOD-08)
-- Active budget version for company + FY exists</p>
+- Request in Budget Check; clearance notice acknowledged
+- Not my own request
+- An active budget version for the company and fiscal year exists</p>
 <p><strong>Before Clear / Approve</strong>
-- Every row <code>ready</code> or <code>cleared</code>; no blocked verdicts
+- Every row ready or cleared; no blocked verdicts
 - Every fix used a governed button (Correct GL / Correct Dims / Create Line / Transfer) — nothing hand-edited
-- Validation: no <code>rebudget</code>/<code>fail</code>
+- Validation: no rebudget or fail verdicts
 - External mode: reference + attestation + evidence where required
 - Allocations balanced</p>
 <p><strong>Before Execute Transfer</strong>
-- Same active version both sides; only free budget
-- Class honest (cross-GL when GLs differ) + evidence reference for cross-GL
-- Reason written; destination materialized properly if new</p>
+- Same active version on both sides; only free budget
+- Class honest (cross-GL when the accounts differ) + evidence reference for cross-GL
+- Reason written; destination created properly if new</p>
 <p><strong>Handoff</strong>
-- Reservations cleared per line; validation status persisted on the PR
-- Stage approval decided; buyer notified by the engine</p>
-<p><strong>Confidentiality / SoD</strong>
-- No self-clearance; no clearance-by-pressure
-- Event pricelist rates not shared (vendors/technical evaluators never see them)
+- Reservations cleared per line; validation status saved on the request
+- Stage approval decided; the buyer is notified by the system</p>
+<p><strong>Confidentiality / no-conflict</strong>
+- No self-clearance; no clearance under pressure
+- Event pricelist rates not shared (vendors and technical evaluators never see them)
 - All corrections carry reasons and audit</p>
-<p><strong>Status glossary (FP&amp;A subset):</strong> reservation <code>draft / cleared / released / consumed</code> · reservation kind <code>official / provisional</code> · transfer <code>draft / done / cancelled</code> · external confirmation <code>pending / approved / rejected</code> · budget version <code>draft / active / superseded / closed</code> · verdicts <code>pass / info / warning / rebudget / fail</code> · PR gate <code>budget_check</code>.</p>
-<p><strong>Escalation (by role):</strong> dimension/MoF configuration → System Administrator. Mode rules, validation policy → System Administrator (Finance Setup change control). Elevated transfer authority → Head of Procurement / System Administrator. Suspicious funding patterns → Guardian. Stage/matrix gaps (APR-001) → Head of Procurement.</p>
-<p><strong>Links:</strong> <a href="01_requester.html">01_requester.md</a> · <a href="02_business_approver_department_head.html">02_business_approver_department_head.md</a> · <a href="04_procurement_buyer.html">04_procurement_buyer.md</a> · <a href="18_po_issuer.html">18_po_issuer.md</a> · <a href="25_system_administrator.html">25_system_administrator.md</a></p>
+<p><strong>Status glossary (FP&amp;A subset):</strong> reservation — draft / cleared / released / consumed · reservation kind — official / provisional · transfer — draft / done / cancelled · external confirmation — pending / approved / rejected · budget version — draft / active / superseded / closed · validation verdicts — pass / info / warning / rebudget / fail · my gate — Budget Check.</p>
+<p><strong>Escalation (by role):</strong> dimension configuration → the System Administrator. Mode rules and validation policy → the System Administrator (Finance Setup change control). The higher transfer permission → the Head of Procurement / System Administrator. Suspicious funding patterns → the Guardian. Stage or approval-rule gaps (the APR-001 message) → the Head of Procurement.</p>
+<p><strong>Links:</strong> <a href="01_requester.html">Requester</a> · <a href="02_business_approver_department_head.html">Business Approver &amp; Department Head</a> · <a href="04_procurement_buyer.html">Procurement Buyer</a> · <a href="18_po_issuer.html">PO Issuer</a> · <a href="25_system_administrator.html">System Administrator</a></p>
 <hr>
 <p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
 <em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>

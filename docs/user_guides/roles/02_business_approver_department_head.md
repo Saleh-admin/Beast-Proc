@@ -2,145 +2,156 @@
 
 ## A. Guide identity
 
-- **Role:** Business Approver — the person who confirms a purchase request is a legitimate, correctly scoped business need — and the **Department Head acting under the Delegation of Authority (DoA)**.
-- **System group mapping:** `beast_proc_core.group_role_business_approver` (implies `beast_proc_core.group_beast_user`). **Department heads have no group of their own** — they are resolved per transaction by the Approval Matrix (`approver_source = 'department_head'`) from the HR department manager chain. **[Current]**
+- **Role:** Business Approver — the person who confirms a purchase request is a legitimate, correctly scoped business need — and the **Department Head acting under delegated approval authority** (who is allowed to approve at this value).
+- **System group mapping:** your access role in the system is called **Business Approver**. An administrator assigns it. **Department heads have no access role of their own** — the system finds them per transaction from the HR department manager chain, when the approval rules say the department head must decide.
 - **Audience:** budget-holding managers, department heads, and anyone named or pooled as a business-side approver.
-- **Purpose:** how approval work reaches you, how to decide (approve / return / refuse / delegate), and what the engine enforces regardless of what the screen shows.
-- **Current-state:** as of **2026-08-02**, `additional-changes` branch build. Behavior tags: **[Current]** / **[Configuration-dependent]** / **[Planned]** / **[Not evidenced]**.
+- **Purpose:** how approval work reaches you, how to decide (approve / return / refuse / delegate), and what the system enforces regardless of what the screen shows.
+- **Current-state:** as of **2026-08-02**. Where behavior depends on your site's settings, or is only planned, the guide says so in plain words.
 - **Related roles / aliases:** "DoA approver", "business owner" (endorser of master-data and access requests; confirmer of PO completion), "line manager". Award-stage approval belongs to the [Award Approver](16_award_approver_committees.md); budget clearance to [FP&A](03_budget_approver_fpa.md).
 
 ## B. What BEAST PROC is
 
-BEAST PROC is MDLBEAST's procurement platform, built on Odoo. Its founding idea: **one controlled record carries a business need from request to closure** — through business approval, budget clearance, sourcing, tendering (RFQ/RFP/Tender), evaluation, award, contract, purchase order (PO), delivery and closeout. Every decision is taken in-system, validated server-side, and written to an append-only audit trail; nothing binding happens by email.
+BEAST PROC is MDLBEAST's procurement platform. Its founding idea: **one controlled record carries a business need from request to closure** — through business approval, budget clearance, sourcing, tendering (RFQ for quotes, RFP for proposals, or a formal tender), evaluation, award, contract, purchase order (PO), delivery and closure. Every decision is taken in the system, checked by the system, and written to a permanent audit trail. Nothing binding happens by email.
 
-The hub record is the **Purchase Request (PR)** — one per business need, one shared justification, multiple requirement lines each carrying a mandatory spend pool and its own financial coding. Around it hang the buyer's sourcing case, tenders and sealed bids, committee evaluations, the award, the contract, the PO, receipts and the closure file. Requests come in two contexts — **corporate / Business Unit (BU)** and **event** (tied to a festival or event record) — and the context changes intake requirements and can change the stage chain. **[Current]**
+The hub record is the **Purchase Request (PR)** — one per business need, one shared justification, multiple requirement lines, each with a mandatory spend pool and its own financial coding. Around it hang the buyer's sourcing case, tenders and sealed bids, committee evaluations, the award, the contract, the PO, receipts and the closure file. Requests come in two contexts — **corporate / Business Unit (BU)** and **event** (tied to a festival or event record) — and the context changes the intake requirements and can change the stage chain.
 
-What makes the platform governable is that **routing and authority are configuration, not code**: a workflow definition sets the stages; the **Approval Matrix** decides *who* must approve at each approval stage; **Segregation of Duties (SoD)** rules block conflicts; sourcing route bands pick the method. Tasks with SLAs and in-app notifications move the work; the timeline and audit trail record it.
+What makes the platform governable is that **routing and authority are settings, not code**: a workflow sets the stages; the **Approval Matrix** decides *who* must approve at each stage; **no-conflict rules** — the system never lets one person hold both sides of a sensitive step — block conflicts; route bands pick the buying method. Tasks with deadlines and in-app notifications move the work; the timeline and audit trail record it.
 
-For you specifically, two design decisions define the job. First, **DoA is not a stage** — there is no "DoA approval" box on the status bar. Authority is resolved *at approval time*: when a PR enters an approval stage, the matrix resolves the right approver(s) for that stage, value band, context and organisation unit — which may be a role pool, a named approver, or *the requester's department head*, discovered by walking up the department tree. **[Current]** Second, **the app is UX; the engine re-validates**: seeing an Approve button proves nothing — at the moment you decide, the engine re-checks your authority against the matrix and re-runs SoD (including "requesters never approve their own request"). A decision that fails re-validation is refused server-side. **[Current]**
+For you specifically, two design decisions define the job. First, **approval authority is not a stage** — there is no "DoA approval" box on the status bar. Authority is worked out *at approval time*: when a request enters an approval stage, the matrix finds the right approver(s) for that stage, value band, context and organisation unit — which may be a role pool, a named approver, or *the requester's department head*, discovered by walking up the department tree. Second, **the screen is only presentation; the system re-checks everything**: seeing an Approve button proves nothing — at the moment you decide, the system re-checks your authority against the matrix and re-runs the no-conflict rules (including "requesters never approve their own request"). A decision that fails these checks is refused.
 
-Your approval is the first protected gate: nothing you approve can have been seen by no one — and nothing gets funded, sourced or ordered unless business review passed. The stages `business_review`, `budget_check` and `awarded` are **protected** — even the governed emergency fast-track cannot skip them. **[Current]**
+Your approval is the first protected gate: nothing you approve can have been seen by no one — and nothing gets funded, sourced or ordered unless business review passed. Business Review, Budget Check and Award are **protected stages** — even the governed emergency fast-track cannot skip them.
 
-Typical corporate lifecycle strip **[Current]** (`returned`, `rejected`, `cancelled` are loop/exit states):
+Typical corporate lifecycle (Returned, Rejected and Cancelled are loop or exit states):
 
-`draft -> submitted -> business_review -> budget_check -> approved -> sourcing -> tendering -> bidding -> evaluation -> awarded -> contracted -> po_issued -> delivered -> closed`
+Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed
 
-Route-dependent skips apply (direct/framework routes pass through the tender stages), and event-context PRs can run a shorter configured chain. **[Configuration-dependent]**
+![Where the Business Approver & Department Head acts across the BEAST PROC journey](published/assets/figures/lifecycle_02.svg)
+
+*Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).*
+
+Some routes skip steps (direct and framework routes pass through the tender stages without tender activity), and event requests can run a shorter chain if your site is set up that way.
 
 ## C. Role definition
 
 - **Mission:** confirm the need is real, correctly scoped, correctly classified and correctly justified — before any money or market activity happens; exercise delegated authority honestly and only within your resolved scope.
 - **Authority / decision rights:**
-  - **Approve** or **Refuse** (return for correction) the approval requests resolved to you at `business_review` — and at any other stage/band the matrix routes to you, including DoA band follow-on approvals. **[Configuration-dependent]** (which stages/bands reach you is entirely matrix configuration)
-  - **Claim** a decision from a pool when the matrix row runs in single (claimable) mode. **[Current]**
-  - **Delegate a single decision** via the per-decision wizard. **[Current]**
-  - Endorse master-data requests (**"Business Owner: Endorse"**) and grant/revoke access requests. **[Current]**
-  - Confirm PO completion (**"Confirm Completion"** on the PO control — Business Approver or the requester as business owner). **[Current]**
-- **Required inputs:** the PR content (justification, lines, documents), the return instructions history, budget context shown on the form, the resolved chain (who else approves).
-- **Outputs / evidence:** approval/refusal decisions with reasons; targeted-return instructions with flagged lines; endorsements; every decision audited.
-- **Visibility:** Business Approver is a staff role — you see PRs across the platform (staff record rule), and approval requests fronted to BEAST are readable by any internal BEAST user. **[Current]** Sealed bid content, evaluation scores and internal rate cards remain outside your reach unless you also hold those roles.
+  - **Approve** or **Refuse** (return for correction) the approval requests routed to you at Business Review — and at any other stage or value band your site's Approval Matrix routes to you, including follow-on authority approvals by value band. Which stages and bands reach you is entirely a matter of your site's settings.
+  - **Claim** a decision from a pool when the rule runs in single (claimable) mode.
+  - **Delegate a single decision** via the per-decision wizard.
+  - Endorse master-data requests (**"Business Owner: Endorse"**) and grant or revoke access requests.
+  - Confirm PO completion (**"Confirm Completion"** on the PO record — a Business Approver or the requester, as business owner).
+- **Required inputs:** the request's content (justification, lines, documents), the history of return instructions, the budget context shown on the form, the resolved chain (who else approves).
+- **Outputs / evidence:** approval or refusal decisions with reasons; targeted-return instructions with flagged lines; endorsements; every decision audited.
+- **Visibility:** Business Approver is a staff role — you see requests across the platform, and approval requests are readable by any internal user. Sealed bid content, evaluation scores and internal rate cards stay out of your reach unless you also hold those roles.
 - **Restricted info / never-do:**
-  - **Never approve your own request.** SOD-01 and the `SOD-REQ-APPROVE` guard block it at decision time; the resolver also removes you from the approver set of your own PRs in advance (defence in depth). **[Current]**
+  - **Never approve your own request.** A built-in no-conflict rule blocks it at decision time, and the system also removes you from the approver list of your own requests in advance — two layers of the same protection.
   - Never approve on the basis of an email or verbal assurance — the evidence must be on the record.
   - Never share your login or decide "on behalf of" someone without a recorded delegation.
   - Never use returns to renegotiate scope informally — a return states named, correctable defects.
-- **SoD boundaries:** requester ≠ approver (blocked); if excluding the requester empties the approver set, the decision **escalates automatically** to configured escalation pools (default: administrators + Head of Procurement) with a guardian-flagged audit — the requester stays excluded even then. **[Current]**
-- **Handoffs:** upstream — Requester (submission, corrections). Downstream — Budget Approver/FP&A (`budget_check`), then the Buyer. Refusals hand back to the Requester with instructions.
+- **No-conflict boundaries:** the requester can never be the approver (blocked). If excluding the requester leaves nobody to decide, the decision **escalates automatically** to the configured escalation pools (default: administrators plus the Head of Procurement), with a Guardian-flagged audit entry — the requester stays excluded even then.
+- **Handoffs:** upstream — Requester (submission, corrections). Downstream — Budget Approver / FP&A (Budget Check), then the Buyer. Refusals hand back to the Requester with instructions.
 - **Delegation / backup — two distinct mechanisms:**
-  1. **Standing DoA delegate** (`beast.doa.delegate`): a windowed, optionally department-scoped substitution applied when the matrix resolves a *department head* — set up in advance under Configuration → **"Standing DoA Delegates"**. Managed **only by the Head of Procurement or admin**; self-delegation is blocked; department-scoped rows beat global ones; the PR shows the delegation basis in plain text. **[Current]**
-  2. **Per-decision delegation**: the *"Delegate this decision"* wizard on a specific approval — you hand one pending decision to a colleague. **[Current]**
-  (Delegated *role assignments* also exist platform-wide and require a reason and end date. **[Current]**)
+  1. **Standing DoA delegate:** a substitution with a date window, optionally limited to one department, applied whenever the rules resolve a *department head*. Set up in advance under Configuration → **"Standing DoA Delegates"**. Managed **only by the Head of Procurement or an admin**; you cannot delegate to yourself; a department-scoped delegate beats a global one; the request shows the delegation basis in plain text.
+  2. **Per-decision delegation:** the *"Delegate this decision"* wizard on a specific approval — you hand one pending decision to a colleague.
+  (Delegated *role assignments* also exist platform-wide and require a reason and an end date.)
 
 ## D. My work and navigation
 
 How work reaches you:
 
-1. **Approval requests** — when a PR enters an approval stage, an approval request ("PR …" or *"DoA Authority — …"* for band follow-ons) is created for the resolved approvers. On the **PR form** you see **"Claim Approval"**, **"Approve"** and **"Refuse"** buttons when a decision is claimable by you or pending on you. **[Current]**
-2. **Command Center** (menu "Command Center (ZHOME)") — KPI button **"Waiting for My Approval"** opens your pending decisions; **"My Open Tasks"** the rest. **[Current]**
-3. **"My Role Workspace"** — stage tasks for the owner group (the seeded `submitted` and `business_review` stages are owned by the Business Approver group, with 16-hour SLAs) with **"Claim"** / **"Complete"**. **[Configuration-dependent]** (stage ownership and SLAs are workflow data)
-4. **"My Notifications"** — NTF-102 *"Approval request opened — notify approvers"*, SLA warnings/escalations (NTF-120/121). In-app by default; email is a site configuration. **[Configuration-dependent]**
-5. **Menus:** "Purchase Requests (ZPR04)" for lookup. Department heads who hold **no** BEAST role group receive the approval through the approvals layer; their BEAST menu surface is minimal — how a group-less department head experiences the UI end-to-end is **[Not evidenced]**; sites typically also grant Business Approver.
+1. **Approval requests** — when a request enters an approval stage, an approval request ("PR …" or *"DoA Authority — …"* for value-band follow-ons) is created for the resolved approvers. On the **request form** you see **"Claim Approval"**, **"Approve"** and **"Refuse"** buttons when a decision is claimable by you or waiting on you.
+2. **Command Center** (menu "Command Center (ZHOME)") — the **"Waiting for My Approval"** button opens your pending decisions; **"My Open Tasks"** the rest.
+3. **"My Role Workspace"** — stage tasks for your group, with **"Claim"** / **"Complete"** buttons. As seeded, the Submitted and Business Review stages are owned by the Business Approver group, with 16-hour deadlines — stage ownership and deadlines are your site's settings.
+4. **"My Notifications"** — notices such as "Approval request opened", plus deadline warnings and escalations. Notices arrive in-app; whether they also go by email is a site setting.
+5. **Menus:** "Purchase Requests (ZPR04)" for lookup. A department head who holds **no** access role at all receives the approval through the approvals layer, but their menu surface is minimal — we could not confirm the full end-to-end experience for such a user in the current system; sites typically also grant them the Business Approver role.
 
-Finding a record: search ZPR04 by PR reference; or open the record straight from the notification/task. The PR's approval-chain tracker shows every step live (✓ approved / ⏳ waiting / · upcoming).
+Finding a record: search "Purchase Requests (ZPR04)" by the request reference, or open the record straight from the notification or task. The request's approval-chain tracker shows every step live (✓ approved / ⏳ waiting / · upcoming).
 
-> **Control note:** one seeded quirk — the hand-off button **"Start Business Review"** on the PR form is view-gated to Buyer/Head of Procurement/admin, even though the `submitted` stage task is owned by Business Approvers. If you cannot press it, the stage task or one of those roles moves the PR into `business_review`; your Approve/Refuse work is unaffected. **[Current]** (finding — see coverage report)
+> **Control note:** one seeded quirk — the hand-off button **"Start Business Review"** on the request form is only shown to the Buyer, Head of Procurement and admins, even though the Submitted stage task is owned by Business Approvers. If you cannot press it, the stage task or one of those roles moves the request into Business Review; your Approve/Refuse work is unaffected.
 
 ## E. Role stage map
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |
 |---|---|---|---|---|---|---|---|
-| `submitted` | Stage owned by Business Approver group; intake triage | Move to review (stage task; button gating caveat above) | PR is complete enough to review | Stage advance | Business Approver (review) | — | 16h seeded **[Configuration-dependent]** |
-| `business_review` | **Approval stage (protected)** — matrix resolves me (role pool, named, or department head) | **Claim** (single mode) → **Approve** or **Refuse** | Need real? scope right? justification honest? classification/pools right? duplicates/splitting? correct context (BU vs event)? | Decision + reason; targeted return instruction if refused | FP&A (`budget_check`) | Refuse → `returned` to Requester with flagged lines | 16h seeded; overdue → SLA escalation notices |
-| `budget_check` | Only if the matrix routes a **DoA band follow-on** to me (e.g. department head by value band) — opens *within* the stage after FP&A's approval | Decide the DoA Authority request | Amount within my authority? funding cleared? | Decision | Buyer (via `approved`) | Refusal returns per configuration | matrix-driven |
-| `sourcing` → `evaluation` | Observation only (unless matrix adds me) | — | — | — | Buyer/Tender Admin | — | — |
-| `awarded` | Only if the matrix names me for award-band approval (normally the Award Approver's guide) | Decide | Award basis + justification | Decision | Legal / PO | Return to buyer | matrix-driven |
-| `po_issued`/`delivered` | PO completion confirmation (business owner side) | **"Confirm Completion"** when the engagement is done | Delivered = ordered; requester agrees | Completion confirmation | Closeout Approver | NCR loops are the receiver's | — |
-| `returned` | I triggered it | Re-review on resubmission | Only flagged items changed? | Re-decision | — | — | — |
-| Master/access requests | Endorsement queue | **"Business Owner: Endorse"** / **"Grant"** / **"Reject"** / **"Revoke"** | Legitimacy of the data/access change | Endorsement | FP&A (master data) / — | Reject | — |
+| Submitted | Stage owned by the Business Approver group; intake triage | Move it to review (stage task; button caveat above) | Request complete enough to review | Stage advance | Business Approver (review) | — | 16 hours as seeded — a site setting |
+| Business Review | **Approval stage (protected)** — the rules resolve me (role pool, named, or department head) | **Claim** (single mode) → **Approve** or **Refuse** | Need real? Scope right? Justification honest? Classification and pools right? Duplicates or splitting? Correct context (BU vs event)? | Decision + reason; targeted return instruction if refused | FP&A (Budget Check) | Refuse → Returned to the Requester with flagged lines | 16 hours as seeded; overdue decisions trigger escalation notices |
+| Budget Check | Only if the rules route a **value-band follow-on** to me (for example, department head by value band) — it opens *within* the stage after FP&A's approval | Decide the authority request | Amount within my authority? Funding cleared? | Decision | Buyer (via Approved) | Refusal returns per your site's settings | Rule-driven |
+| Sourcing → Evaluation | Observation only (unless the rules add me) | — | — | — | Buyer / Tender Admin | — | — |
+| Award | Only if the rules name me for award-band approval (normally the Award Approver's guide) | Decide | Award basis + justification | Decision | Legal / PO | Return to the buyer | Rule-driven |
+| Purchase Order / Delivery | PO completion confirmation (business-owner side) | **"Confirm Completion"** when the engagement is done | Delivered = ordered; the requester agrees | Completion confirmation | Closeout Approver | Non-conformance loops belong to the receiver | — |
+| Returned | I triggered it | Re-review on resubmission | Only the flagged items changed? | Re-decision | — | — | — |
+| Master/access requests | Endorsement queue | **"Business Owner: Endorse"** / **"Grant"** / **"Reject"** / **"Revoke"** | Legitimacy of the data or access change | Endorsement | FP&A (master data) / — | Reject | — |
 
-Not applicable: budget clearance mechanics (FP&A), sourcing/tender/evaluation operations, PO issuance, receipts, closure. **Which approval stages and value bands reach you is 100% Approval Matrix configuration — all shipped matrix template rows are inactive until a site activates them; an approval stage with no active row blocks with APR-001 until configured. [Configuration-dependent]**
+Not applicable: budget clearance mechanics (FP&A), sourcing/tender/evaluation operations, PO issuance, receipts, closure. **Which approval stages and value bands reach you is entirely your site's Approval Matrix. All shipped rule templates start switched off; an approval stage with no active rule blocks — the system shows a message (it mentions APR-001) meaning no approver is configured yet.**
 
 ## F. Step-by-step operating guide
 
-### F1. Decide a business-review approval (`business_review`)
+The controls in this section, at a glance:
 
-1. **Trigger:** NTF-102 notification, "Waiting for My Approval" KPI, or a claimable decision visible on the PR.
-2. **Where:** open the PR (from the notification, Command Center or ZPR04).
-3. **Claim if pooled:** in single (claimable) mode the matrix resolved a pool — press **"Claim Approval"** so exactly one person owns the decision. In sequential mode you decide when your turn arrives; in parallel/quorum mode all resolved approvers decide independently. **[Current]** (quorum is enforced as parallel — a documented engine limitation)
-4. **Review:** the business justification (once, on the header — reject "see lines" justifications); every line's spend pool and description; quantities vs the stated need; context correctness (BU vs event — event PRs must carry the Event and event documents); attached evidence; the return history; any vendor recommendations (these are suggestions only, never selections).
+![How the system finds the right approver from configuration at decision time](published/assets/figures/fig_approval_resolution.svg)
+
+*Figure — How the system finds the right approver from configuration at decision time.*
+
+
+### F1. Decide a business-review approval (Business Review)
+
+1. **Trigger:** an "Approval request opened" notice, the "Waiting for My Approval" button, or a claimable decision visible on the request.
+2. **Where:** open the request (from the notification, Command Center or the "Purchase Requests (ZPR04)" list).
+3. **Claim if pooled:** in single (claimable) mode the rules resolved a pool — press **"Claim Approval"** so exactly one person owns the decision. In sequential mode you decide when your turn arrives. In parallel mode all resolved approvers decide independently. (Where a quorum is configured, the system currently runs it as parallel — a known limitation.)
+4. **Review:** the business justification (once, at the top — reject "see lines" justifications); every line's spend pool and description; quantities against the stated need; context correctness (BU vs event — event requests must carry the Event and event documents); attached evidence; the return history; any vendor recommendations (suggestions only, never selections).
 5. **Control checks before approving:**
-   - Not your own request (the engine enforces this — if it is yours, you will not be in the chain).
-   - No sign of need-splitting to dodge a band (multiple related small PRs).
-   - Scope matches what the department actually intends to buy.
-6. **Act:** **"Approve"** — the engine re-validates your matrix authority and SoD **at this moment**, then advances the PR; or **"Refuse"** → wizard *"Refuse — return for correction"* → write the instruction, flag the specific lines, press **"Refuse and Return"**. **[Current]**
-7. **System result:** Approve → PR advances to `budget_check`; NTF-103 to the parties. Refuse → PR state `returned`, requester gets NTF-104/NTF-105 with your flagged lines and instruction; on resubmission the same instance resumes and the approval re-opens.
-8. **Next owner:** FP&A (approve) or Requester (refuse).
-9. **Done when:** your decision and reason appear in the chain tracker and audit trail.
+   - Not your own request (the system enforces this — if it is yours, you will not be in the chain).
+   - No sign of need-splitting to dodge a value band (several related small requests).
+   - The scope matches what the department actually intends to buy.
+6. **Act:** press **"Approve"** — the system re-checks your authority and the no-conflict rules **at this moment**, then advances the request. Or press **"Refuse"** → the wizard *"Refuse — return for correction"* → write the instruction, flag the specific lines, press **"Refuse and Return"**.
+7. **System result:** Approve → the request advances to Budget Check and the parties are notified. Refuse → the request goes to Returned; the requester gets your flagged lines and instruction; on resubmission the same request resumes and the approval re-opens.
+8. **Next owner:** FP&A (approve) or the Requester (refuse).
+9. **Done when:** your decision and reason appear in the chain tracker and the audit trail.
 
-### F2. Decide a DoA band follow-on (department head)
+### F2. Decide a value-band follow-on (department head)
 
-1. **Trigger:** after the `budget_check` stage approval, the matrix opens a second request titled *"DoA Authority — …"* **within the same stage** for the configured band — resolved to you either as a named/pooled approver or because you are the requester's **department head**. **[Configuration-dependent]** (band rows are matrix data; none are active out of the box)
-2. **How department-head resolution works:** the engine takes the requesting PR's department and reads its manager; if that manager has no login, it **walks up parent departments** until it finds one; a standing DoA delegate in a matching window/department substitutes automatically and the PR displays the delegation basis. No resolvable head → the approval blocks with APR-001 until configuration is fixed. **[Current]**
-3. **Review:** amount vs your authority band; funding already cleared by FP&A; the business case still holds.
-4. **Act:** **"Approve"** / **"Refuse"** exactly as F1; re-validation applies.
-5. **Done when:** the band decision is recorded; with no further band rows the PR advances to `approved` (a pass-through milestone) and on to `sourcing`.
+1. **Trigger:** after the Budget Check stage approval, the rules open a second request titled *"DoA Authority — …"* **within the same stage** for the configured value band — resolved to you either as a named or pooled approver, or because you are the requester's **department head**. Band rules are your site's settings; none are active out of the box.
+2. **How department-head resolution works:** the system takes the request's department and reads its manager. If that manager has no login, it **walks up the parent departments** until it finds one. A standing delegate in a matching window and department substitutes automatically, and the request displays the delegation basis. If no head can be found, the approval blocks with the no-approver-configured message (APR-001) until an administrator fixes the setup.
+3. **Review:** the amount against your authority band; funding already cleared by FP&A; the business case still holds.
+4. **Act:** **"Approve"** or **"Refuse"** exactly as in F1; the same re-checks apply.
+5. **Done when:** the band decision is recorded; with no further band rules the request passes Approved (an automatic milestone) and moves on to Sourcing.
 
 ### F3. Delegate
 
-1. **One decision:** on the pending approval, open *"Delegate this decision"*, pick the delegate, press **"Delegate"**. Use when you are conflicted or briefly unavailable. **[Current]**
-2. **A period (department heads):** ask the **Head of Procurement** to create a **Standing DoA Delegate** (Configuration → "Standing DoA Delegates"): delegator → delegate, optional department scope, date window. Self-delegation is refused; the substitution is automatic and visible on affected PRs. **[Current]**
+1. **One decision:** on the pending approval, open *"Delegate this decision"*, pick the delegate, press **"Delegate"**. Use this when you are conflicted or briefly unavailable.
+2. **A period (department heads):** ask the **Head of Procurement** to create a **Standing DoA Delegate** (Configuration → "Standing DoA Delegates"): delegator → delegate, optional department scope, date window. Delegating to yourself is refused; the substitution is automatic and visible on affected requests.
 3. **Done when:** the delegate sees the decision; the audit shows the basis.
 
-> **SoD:** delegation never launders a conflict — a delegate approving is still subject to every SoD rule, and delegating *to the requester* of the PR would simply produce a blocked decision.
+> **No-conflict note:** delegation never launders a conflict — a delegate who approves is still subject to every no-conflict rule, and delegating *to the requester* of the request would simply produce a blocked decision.
 
-### F4. Handle a deadlock (requester-exclusion)
+### F4. Handle a deadlock (requester exclusion)
 
-1. **Trigger:** the only resolvable approver for a PR *is* its requester (e.g. a department head submitting their own request with a single-row chain).
-2. **What happens:** the engine drops the requester, finds the set empty, and **escalates automatically** to the configured escalation pools (default administrators + Head of Procurement), guardian-flagged. **[Current]**
+1. **Trigger:** the only person the rules can resolve for a request *is* its requester (for example, a department head submitting their own request with a single-rule chain).
+2. **What happens:** the system drops the requester, finds nobody left, and **escalates automatically** to the configured escalation pools (default: administrators plus the Head of Procurement), flagged to the Guardian.
 3. **Your action:** if you are in the escalation pool, decide it like any approval (F1 checks). If you *are* the requester, do nothing — wait for the escalated decision.
-4. **Done when:** the escalated approver decides; the audit shows the escalation event.
+4. **Done when:** the escalated approver decides; the audit shows the escalation.
 
 ### F5. Re-review a resubmission
 
-1. **Trigger:** a PR you returned comes back — the requester pressed **Submit** on the `returned` record and the same workflow instance resumed at your stage; the approval re-opens.
-2. **Where:** the same PR (reference unchanged); the timeline shows the return and resume events.
+1. **Trigger:** a request you returned comes back — the requester pressed **Submit** on the Returned record and the same request resumed at your stage; the approval re-opens.
+2. **Where:** the same request (reference unchanged); the timeline shows the return and resume events.
 3. **Review the delta:** check the flagged lines against your instruction — the requester should have changed *only* what was flagged. Broader changes mid-correction are a scope change and belong in an amendment, not a correction.
 4. **Act:** **"Approve"** if the instruction is satisfied; **"Refuse and Return"** again, citing the original flagged lines, if it is not — do not approve "to move it along".
-5. **Done when:** the resumed instance advances (or returns again with a clear, cumulative instruction).
+5. **Done when:** the resumed request advances (or returns again with a clear, cumulative instruction).
 
 ### F6. Endorse master-data and access requests
 
-1. **Where:** "Master Data Requests" / "Access Requests" menus.
-2. Master data: review, press **"Business Owner: Endorse"** → moves to FP&A mapping (**"FP&A: Approve Mapping"** → **"Publish Value"** happen on the finance side). Access: **"Grant"** / **"Reject"** / **"Revoke"** with the business justification for the access. **[Current]**
-3. **Control checks:** the requested value/access serves a real business purpose; access requests follow least-privilege (grant the narrowest role that does the job); revoke promptly when the need ends.
-4. **Done when:** the request shows the next state (`fpa_review` / `granted`), or `rejected` with a standalone reason.
+1. **Where:** the "Master Data Requests" / "Access Requests" menus.
+2. Master data: review, press **"Business Owner: Endorse"** → it moves to FP&A mapping (**"FP&A: Approve Mapping"** → **"Publish Value"** happen on the finance side). Access: **"Grant"** / **"Reject"** / **"Revoke"**, with the business justification for the access.
+3. **Control checks:** the requested value or access serves a real business purpose; access requests follow least privilege (grant the narrowest role that does the job); revoke promptly when the need ends.
+4. **Done when:** the request shows its next state (FP&A review / granted), or rejected with a standalone reason.
 
 ### F7. Confirm PO completion
 
 1. **Trigger:** deliveries are complete; the business owner must confirm before closure.
-2. **Where:** the PO control form → **"Confirm Completion"** (Business Approver or the PR's requester are authorized server-side). **[Current]**
+2. **Where:** the PO record → **"Confirm Completion"** (the system accepts it from a Business Approver or the request's requester).
 3. **Check:** the requester agrees the engagement is genuinely complete; open non-conformances belong to the receiver's loop, not yours.
-4. **Done when:** completion confirmation is recorded; the Closeout Approver can close the file.
+4. **Done when:** the completion confirmation is recorded; the Closeout Approver can close the file.
 
 ## G. Decision guide
 
@@ -149,28 +160,28 @@ Not applicable: budget clearance mechanics (FP&A), sourcing/tender/evaluation op
 | Finding | Decision |
 |---|---|
 | Need real, scope and classification right, justification honest | **Approve** |
-| Correctable defect (wrong qty, missing doc, vague justification, wrong pool) | **Refuse and Return** with flagged lines + precise instruction |
-| Need not legitimate / duplicate / policy-contrary | **Refuse** with a reason that stands on its own (the request will land `returned`; the requester should not simply resubmit) |
-| Suspected threshold-splitting | Return asking for consolidation; mention it explicitly — patterns are audited |
-| I know the vendor personally / conflict of interest | Delegate the decision; never decide conflicted |
+| Correctable defect (wrong quantity, missing document, vague justification, wrong pool) | **Refuse and Return** with flagged lines + a precise instruction |
+| Need not legitimate / duplicate / against policy | **Refuse** with a reason that stands on its own (the request will land in Returned; the requester should not simply resubmit) |
+| Suspected threshold-splitting | Return asking for consolidation; say so explicitly — patterns are audited |
+| I know the vendor personally / conflict of interest | Delegate the decision; never decide while conflicted |
 
 **Corporate vs event sanity check**
 
 | Signal | Expect |
 |---|---|
-| Event context | Event set and locked; event documents attached; event dimension present |
-| Corporate context | Department/org key present; no event controls |
-| Mixed (one PR, two events) | Invalid — return: one PR = one Event |
+| Event context | Event set and locked; event documents attached; event coding present |
+| Corporate context | Department key present; no event controls |
+| Mixed (one request, two events) | Invalid — return it: one request = one Event |
 
 **Budget interplay (what is yours vs FP&A's)**
 
 | Situation | Owner |
 |---|---|
-| Justification/scope/classification doubt | You (business review) |
-| No exact budget line / shortfall / signature issues | FP&A — approve on merit; funding gates independently at `budget_check` |
-| Requester asks you to "pre-clear budget" | Refuse — budget clearance is FP&A's exact-signature process, and SOD-08 bars requesters from self-clearing regardless |
+| Justification, scope or classification doubt | You (business review) |
+| No exact budget line / shortfall / coding issues | FP&A — approve on merit; funding gates separately at Budget Check |
+| The requester asks you to "pre-clear budget" | Refuse — budget clearance is FP&A's exact-match process, and a no-conflict rule bars requesters from clearing their own budget regardless |
 
-**Claim vs sequential vs parallel** — you don't choose: the matrix row's mode decides. If you see **"Claim Approval"**, claim before working the record so no one duplicates the review. If you claim and cannot finish, delegate the decision rather than sitting on it past SLA.
+**Claim vs sequential vs parallel** — you don't choose: the rule's mode decides. If you see **"Claim Approval"**, claim before working the record so no one duplicates the review. If you claim and cannot finish, delegate the decision rather than sitting on it past the deadline.
 
 **Master-data / access endorsement**
 
@@ -180,7 +191,7 @@ Not applicable: budget clearance mechanics (FP&A), sourcing/tender/evaluation op
 | Access grant | Narrowest role that does the job; time-bounded where possible | Convenience-driven breadth ("give me everything"); the requester's role already covers it |
 | Access revoke | The need ended (role change, project end) — act promptly | — |
 
-**SLA discipline** — the seeded approval stages carry 16-hour SLAs on a Sunday–Thursday working calendar; overdue decisions trigger SLA warning and escalation notifications (NTF-120/121). **[Configuration-dependent]** Treat an SLA breach as a signal to claim, decide or delegate — never to shortcut the review.
+**Deadline discipline** — the seeded approval stages carry 16-hour deadlines on a Sunday–Thursday working calendar; overdue decisions trigger warning and escalation notices. Your site's settings decide the exact deadlines. Treat a breach as a signal to claim, decide or delegate — never to shortcut the review.
 
 ## H. Worked examples
 
@@ -188,86 +199,86 @@ Not applicable: budget clearance mechanics (FP&A), sourcing/tender/evaluation op
 
 ### Example 1 — Simple BU purchase (RFQ)
 
-**Scenario facts:** a Marketing requester submits a corporate PR for 40 branded jackets (fictional value in a mid RFQ band). You are the Marketing department head, resolved by the matrix as the business-review approver via `department_head`. **Starting state:** PR in `business_review`, decision pending on you.
+**Scenario facts:** a Marketing requester submits a corporate request for 40 branded jackets (fictional value in a mid RFQ band). You are the Marketing department head, resolved by the rules as the business-review approver because you head the requester's department. **Starting state:** request in Business Review, decision pending on you.
 
-1. NTF-102 arrives; "Waiting for My Approval" shows 1.
-2. Open the PR: one justification, one catalogue line under the Merchandising pool, spec attached.
-3. Checks: quantity 40 vs headcount — plausible after the requester's earlier correction; no related PRs suggesting splitting; corporate context with department key set.
-4. **"Approve"** — the engine re-validates your authority for this stage/band/context and confirms you are not the requester, then advances the PR to `budget_check`.
-5. FP&A clears funding; a configured DoA band row for this value resolves your department chain again — this time your standing delegate decides (you are on leave; the Head of Procurement set a two-week standing delegate scoped to Marketing). The PR displays the delegation basis. **[Configuration-dependent]** (band rows)
-6. The PR passes `approved` automatically and proceeds to sourcing (RFQ).
+1. The notice arrives; "Waiting for My Approval" shows 1.
+2. Open the request: one justification, one catalogue line under the Merchandising pool, spec attached.
+3. Checks: quantity 40 vs headcount — plausible after the requester's earlier correction; no related requests suggesting splitting; corporate context with the department key set.
+4. **"Approve"** — the system re-checks your authority for this stage, band and context, confirms you are not the requester, then advances the request to Budget Check.
+5. FP&A clears funding; a configured value-band rule resolves your department chain again — this time your standing delegate decides (you are on leave; the Head of Procurement set a two-week standing delegate scoped to Marketing). The request displays the delegation basis. (Band rules are your site's settings.)
+6. The request passes Approved automatically and proceeds to Sourcing (RFQ — a request for quotes).
 
-**Exception loop:** on first pass you found the justification said only "needed for Q4" — you pressed **"Refuse and Return"**, flagged the line, wrote "state business purpose and headcount basis"; the requester corrected and resubmitted; the same approval re-opened.
+**Exception loop:** on the first pass you found the justification said only "needed for Q4" — you pressed **"Refuse and Return"**, flagged the line, wrote "state business purpose and headcount basis"; the requester corrected and resubmitted; the same approval re-opened.
 
 | From | Action / evidence | To | Resulting state |
 |---|---|---|---|
-| Requester | Submit | Business Approver (you) | `business_review` |
-| You | Refuse and Return (instruction) | Requester | `returned` |
-| Requester | Corrected justification | You | `business_review` |
-| You | Approve | FP&A | `budget_check` |
-| Standing delegate | DoA band approval | Buyer | `approved` → `sourcing` |
+| Requester | Submit | Business Approver (you) | Business Review |
+| You | Refuse and Return (instruction) | Requester | Returned |
+| Requester | Corrected justification | You | Business Review |
+| You | Approve | FP&A | Budget Check |
+| Standing delegate | Value-band approval | Buyer | Approved → Sourcing |
 
-**Confidentiality & SoD:** you never see the eventual RFQ quotes; your delegate could not have been the requester. **Common mistake:** approving with a private note "reduce to 30 later" — approvals are unconditional; correct recovery is a return stating the required quantity change.
+**Confidentiality and no-conflict rules:** you never see the eventual RFQ quotes; your delegate could not have been the requester. **Common mistake:** approving with a private note "reduce to 30 later" — approvals are unconditional; the correct move is a return stating the required quantity change.
 
 ### Example 2 — Event framework call-off
 
-**Scenario facts:** an ops coordinator on the fictional "Desert Lights" festival submits an event PR for cleaning services under an active cleaning MSA. You are the Events department Business Approver. **Starting state:** `business_review`, claimable pool decision.
+**Scenario facts:** an ops coordinator on the fictional "Desert Lights" festival submits an event request for cleaning services under an active cleaning framework agreement (MSA — a standing contract ordered against by call-offs). You are the Events department Business Approver. **Starting state:** Business Review, claimable pool decision.
 
 1. Press **"Claim Approval"** — the pool decision becomes yours alone.
-2. Review event specifics: Event set and locked (started from the Event page); four sourcing-pack documents attached; the covered line shows computed MSA coverage; quantities match the event run-of-show.
-3. Check that the call-off shortcut changes nothing about *your* gate: a framework call-off skips **competition only** — business approval, budget, DoA, vendor eligibility, PO authority and audit all still run. **[Current]**
-4. **"Approve"**; FP&A clears the event-dimensioned lines; the buyer executes the call-off.
-5. The event workflow on your site runs a shorter stage chain (no tendering stages) — the status bar differs from corporate PRs. **[Configuration-dependent]**
-6. After the event, you (or the requester) record **"Confirm Completion"** on the PO control; closure follows.
+2. Review the event specifics: Event set and locked (started from the Event page); four sourcing-pack documents attached; the covered line shows its coverage status worked out by the system; quantities match the event run-of-show.
+3. Check that the call-off shortcut changes nothing about *your* gate: a framework call-off skips **competition only** — business approval, budget, approval authority, vendor eligibility, PO authority and audit all still run.
+4. **"Approve"**; FP&A clears the event-coded lines; the buyer executes the call-off.
+5. The event workflow on your site runs a shorter stage chain (no tendering stages) — so the status bar differs from corporate requests. Your site's settings decide this.
+6. After the event, you (or the requester) record **"Confirm Completion"** on the PO record; closure follows.
 
-**Exception loop:** one line exceeds the MSA ceiling headroom → flagged *MSA coverage exception — Procurement review required*; the buyer splits it into a competitive package. The changed execution does **not** reopen your approval — your gate covered the need, not the route; had the requester changed scope, an amendment would have returned it to you.
+**Exception loop:** one line exceeds the framework's remaining headroom → it is flagged *MSA coverage exception — Procurement review required*; the buyer splits it into a competitive package. The changed execution does **not** reopen your approval — your gate covered the need, not the route. Had the requester changed scope, an amendment would have returned it to you.
 
 | From | Action / evidence | To | Resulting state |
 |---|---|---|---|
-| Requester | Event PR + event docs | You (claimed) | `business_review` |
-| You | Approve | FP&A | `budget_check` |
-| FP&A | Per-line clearance | Buyer | funded |
-| Buyer | Call-off + split package for excess line | PO Issuer | executing |
-| You / Requester | Confirm Completion | Closeout Approver | toward `closed` |
+| Requester | Event request + event documents | You (claimed) | Business Review |
+| You | Approve | FP&A | Budget Check |
+| FP&A | Per-line clearance | Buyer | Funded |
+| Buyer | Call-off + split package for the excess line | PO Issuer | Executing |
+| You / Requester | Confirm Completion | Closeout Approver | Toward Closed |
 
-**Confidentiality & SoD:** internal event rate cards are confidential — your role gives no access to Event Operational Pricelists. Claiming prevents duplicate decisions but does not widen your authority. **Common mistake:** treating "it's under MSA" as a reason to rubber-stamp — coverage is computed and can be wrong for the *need*; you still validate quantities and legitimacy.
+**Confidentiality and no-conflict rules:** internal event rate cards are confidential — your role gives no access to them. Claiming prevents duplicate decisions but does not widen your authority. **Common mistake:** treating "it's under MSA" as a reason to rubber-stamp — coverage is worked out by the system and can still be wrong for the *need*; you still validate quantities and legitimacy.
 
 ### Example 3 — Complex: RFQ escalated to formal tender/RFP
 
-**Scenario facts:** a high-value multi-line AV production PR (fictional SAR multi-million band) from the Production department. The department manager position is vacant. You are the *parent* division head. **Starting state:** `business_review` pending.
+**Scenario facts:** a high-value multi-line AV production request (fictional multi-million SAR band) from the Production department. The department manager position is vacant. You are the *parent* division head. **Starting state:** Business Review pending.
 
-1. The matrix row for this band uses `approver_source='department_head'`. The Production department's manager slot is empty, so the resolver **walks up to your division** — the decision lands on you with the walk shown in the chain. **[Current]**
-2. Review the multi-line scope: three lines across staging/audio/lighting pools; one free-text line with a proper brief; justification once. You return once for a missing technical brief on the free-text line (flagged, instructed); it comes back corrected.
-3. **"Approve"**. FP&A clears per line (one governed transfer on their side). A configured high-band DoA follow-on then opens *within* `budget_check` — resolved to a senior authority pool per the matrix. **[Configuration-dependent]**
+1. The rule for this band asks for the requester's department head. The Production department's manager slot is empty, so the system **walks up to your division** — the decision lands on you, with the walk-up shown in the chain.
+2. Review the multi-line scope: three lines across staging, audio and lighting pools; one free-text line with a proper brief; one justification. You return it once for a missing technical brief on the free-text line (flagged, instructed); it comes back corrected.
+3. **"Approve"**. FP&A clears line by line (one governed transfer on their side). A configured high-band follow-on approval then opens *within* Budget Check — resolved to a senior authority pool per your site's rules.
 4. Sourcing escalates the route to RFP/Tender; execution splits into packages. Tender, sealed bids, committee evaluation and dual-control opening run without you.
-5. The award is endorsed and goes to the `awarded` approval stage — the **Award Approver** band decides there (not you, unless the matrix names you; see [16_award_approver_committees.md](16_award_approver_committees.md)).
+5. The award is endorsed and goes to the Award approval stage — the **Award Approver** band decides there (not you, unless the rules name you; see the [Award Approver guide](16_award_approver_committees.md)).
 6. Contract signature (Legal), PO issuance, delivery milestones; at the end the business owner confirms completion.
 
-**Exception loop (deadlock):** midway, the *requester himself* is promoted into your vacant division-head seat while his own PR is in flight. On the next approval resolution, he is excluded (requester ≠ approver), the set is empty, and the decision **auto-escalates** to the escalation pool (Head of Procurement + administrators), guardian-flagged. The escalated approver decides; nobody overrides the exclusion. **[Current]**
+**Exception loop (deadlock):** midway, the *requester himself* is promoted into your vacant division-head seat while his own request is in flight. On the next resolution, he is excluded (a requester can never approve their own request), nobody is left, and the decision **escalates automatically** to the escalation pool (Head of Procurement plus administrators), flagged to the Guardian. The escalated approver decides; nobody overrides the exclusion.
 
 | From | Action / evidence | To | Resulting state |
 |---|---|---|---|
-| Requester | Multi-line PR + briefs | You (via dept-head walk-up) | `business_review` |
-| You | Return (missing brief) → Approve | FP&A | `budget_check` |
-| Matrix | DoA band follow-on | Senior authority pool | within `budget_check` |
-| Engine | Requester-exclusion deadlock | Escalation pool (guardian-flagged) | decision escalated |
-| Buyer → Committees → Award Approver | RFP → award chain | Legal → PO Issuer | `contracted` → `po_issued` |
+| Requester | Multi-line request + briefs | You (via department-head walk-up) | Business Review |
+| You | Return (missing brief) → Approve | FP&A | Budget Check |
+| Rules | Value-band follow-on | Senior authority pool | Within Budget Check |
+| System | Requester-exclusion deadlock | Escalation pool (Guardian-flagged) | Decision escalated |
+| Buyer → Committees → Award Approver | RFP → award chain | Legal → PO Issuer | Contract → Purchase Order |
 
-**Confidentiality & SoD:** you never see bid prices or scores; the promoted requester never regains approval power over his own PR at any step. **Common mistake:** "I'll just approve it from his account since he's my report" — never; recovery for a wrongly-entered decision is escalation to the Head of Procurement/admin with the audit trail intact, not account sharing.
+**Confidentiality and no-conflict rules:** you never see bid prices or scores; the promoted requester never regains approval power over his own request at any step. **Common mistake:** "I'll just approve it from his account since he's my report" — never; the recovery for a wrongly entered decision is escalation to the Head of Procurement or admin with the audit trail intact, not account sharing.
 
 ## I. Common problems and recovery
 
 | Symptom | Likely cause | Safe recovery | Owner | Never bypass |
 |---|---|---|---|---|
-| PR stuck entering `business_review` with **APR-001** | No active Approval Matrix row for this stage/band/context (all templates ship inactive) | Admin/Head of Procurement activates or adds the matrix row | Head of Procurement / Admin | Never advance the state manually |
-| Approve refused with an SoD error | You are the requester (or the decision resolved to the requester) | Let the auto-escalation route it; a different authority decides | Approval engine | Second accounts, "on-behalf" approvals |
-| Approve refused despite the visible button | Decision-time re-validation failed (matrix authority changed, delegation expired) | Re-check your resolved authority; ask HoP to fix matrix/delegation | You / HoP | Asking admin to force the state |
-| **APR-001** "no resolvable department head" | Department manager chain empty / manager has no login | HR/admin fixes `hr.department` manager or a standing delegate is set | Admin / HoP | Guessing an approver |
-| Decision sat past SLA | Unclaimed pool decision or absence | Claim or delegate; standing delegate for planned absence | You | Ignoring SLA escalations |
-| Requester resubmitted without fixing | Return instruction unread | Refuse again citing the original flagged lines | You | Approving "to move it along" |
-| I can't press "Start Business Review" | View gating (buyer/HoP/admin) despite the stage task | Work via the stage task; flag the gating to the admin | Admin | — |
-| Delegation to a conflicted person | Delegate is the requester or conflicted | The engine blocks the requester case; otherwise revoke and re-delegate | You / HoP | — |
-| Asked to approve by email "urgently" | Process bypass attempt | Decline; point to the PR; emergencies go through the governed fast-track (which still cannot skip your protected stage) | You | Email approvals |
+| Request stuck entering Business Review with a message mentioning APR-001 | No active approval rule for this stage, band and context (all templates ship switched off) | An admin or the Head of Procurement activates or adds the rule | Head of Procurement / Admin | Never advance the stage manually |
+| Approve refused with a no-conflict error | You are the requester (or the decision resolved to the requester) | Let the automatic escalation route it; a different authority decides | Approval engine | Second accounts, "on-behalf" approvals |
+| Approve refused despite the visible button | The decision-time re-check failed (your authority changed, a delegation expired) | Re-check your resolved authority; ask the Head of Procurement to fix the rule or delegation | You / Head of Procurement | Asking an admin to force the stage |
+| APR-001 "no resolvable department head" | The department manager chain is empty, or the manager has no login | HR or an admin fixes the department's manager, or a standing delegate is set | Admin / Head of Procurement | Guessing an approver |
+| Decision sat past the deadline | Unclaimed pool decision or absence | Claim or delegate; use a standing delegate for planned absence | You | Ignoring escalation notices |
+| Requester resubmitted without fixing | Return instruction unread | Refuse again, citing the original flagged lines | You | Approving "to move it along" |
+| I can't press "Start Business Review" | The button is shown only to Buyer/Head of Procurement/admin, despite the stage task | Work via the stage task; flag the gating to the admin | Admin | — |
+| Delegation to a conflicted person | The delegate is the requester or conflicted | The system blocks the requester case; otherwise revoke and re-delegate | You / Head of Procurement | — |
+| Asked to approve by email "urgently" | A bypass attempt | Decline; point to the request; emergencies go through the governed fast-track (which still cannot skip your protected stage) | You | Email approvals |
 
 ## J. Checklists and quick reference
 
@@ -277,10 +288,10 @@ Not applicable: budget clearance mechanics (FP&A), sourcing/tender/evaluation op
 - [ ] Return history read
 
 **Before Approve**
-- [ ] Justification stands alone, once, on the header
+- [ ] Justification stands alone, once, at the top
 - [ ] Every line: correct spend pool, sane quantity, need date
-- [ ] Context correct (BU key vs Event + event docs)
-- [ ] No splitting pattern across related PRs
+- [ ] Context correct (BU key vs Event + event documents)
+- [ ] No splitting pattern across related requests
 - [ ] Evidence attached where claimed
 
 **Before Refuse/Return**
@@ -292,16 +303,16 @@ Not applicable: budget clearance mechanics (FP&A), sourcing/tender/evaluation op
 - [ ] Decision visible in the chain tracker
 - [ ] Requester notified (return) or FP&A next (approve)
 
-**Confidentiality / SoD**
+**Confidentiality / no-conflict**
 - [ ] No decision on my own or a conflicted request
-- [ ] Delegation recorded in-system (wizard or standing delegate)
+- [ ] Delegation recorded in the system (wizard or standing delegate)
 - [ ] Nothing decided or promised outside the system
 
-**Status glossary (approver subset):** `submitted` intake · `business_review` **my protected gate** · `budget_check` FP&A + possible DoA band follow-on · `approved` auto milestone · `awarded` award-band approval (matrix) · `returned` requester correcting · `rejected` refused terminally.
+**Status glossary (approver subset):** Submitted — intake · Business Review — **my protected gate** · Budget Check — FP&A, plus a possible value-band follow-on · Approved — automatic milestone · Award — award-band approval (per your site's rules) · Returned — requester correcting · Rejected — refused terminally.
 
-**Escalation (by role):** matrix/config gaps → Head of Procurement, then System Administrator. Deadlocks → automatic (escalation pool). Conflicts of interest → delegate + inform Head of Procurement. Suspected fraud/splitting → Guardian.
+**Escalation (by role):** rule or configuration gaps → the Head of Procurement, then the System Administrator. Deadlocks → automatic (escalation pool). Conflicts of interest → delegate and inform the Head of Procurement. Suspected fraud or splitting → the Guardian.
 
-**Links:** [01_requester.md](01_requester.md) · [03_budget_approver_fpa.md](03_budget_approver_fpa.md) · [06_head_of_procurement.md](06_head_of_procurement.md) · [16_award_approver_committees.md](16_award_approver_committees.md)
+**Links:** [Requester](01_requester.md) · [Budget Approver (FP&A)](03_budget_approver_fpa.md) · [Head of Procurement](06_head_of_procurement.md) · [Award Approver & Committees](16_award_approver_committees.md)
 
 ---
 **Guide pack:** [Index](README.md) · [Role & Stage Matrix](00_ROLE_AND_STAGE_MATRIX.md) · [Cross-Role Scenarios](90_CROSS_ROLE_SCENARIOS.md) · [Glossary & Status Reference](91_GLOSSARY_AND_STATUS_REFERENCE.md) · [Coverage & Evidence Report](99_COVERAGE_AND_EVIDENCE_REPORT.md)

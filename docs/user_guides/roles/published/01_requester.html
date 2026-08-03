@@ -22,58 +22,60 @@
 <h2 id="a-guide-identity">A. Guide identity</h2>
 <ul>
 <li><strong>Role:</strong> Requester — the business user who needs goods or services and starts a Purchase Request (PR).</li>
-<li><strong>System group mapping:</strong> <code>beast_proc_core.group_role_requester</code> (implies the baseline group <code>beast_proc_core.group_beast_user</code>). The Requester group adds <strong>no extra data permissions</strong>; instead it activates <em>restrictions</em>: own-record visibility rules and a configuration blackout. <strong>[Current]</strong></li>
+<li><strong>System group mapping:</strong> your access role in the system is called <strong>Requester</strong>. An administrator assigns it. The role gives you no extra data access. Instead it limits you: you see only your own requests, and configuration screens stay hidden.</li>
 <li><strong>Audience:</strong> every MDLBEAST employee who raises purchase requests — no procurement or finance knowledge assumed.</li>
-<li><strong>Purpose:</strong> how to raise, track, correct and close out your own requests without ever needing (or being able) to touch anyone else's records.</li>
-<li><strong>Current-state:</strong> as of <strong>2026-08-02</strong>, describing the <code>additional-changes</code> branch build. Where behavior depends on site configuration or is only planned, it is tagged.</li>
-<li><strong>Related roles / aliases:</strong> "business owner" (the requester acting as the confirmer of delivered work at PO completion), "initiator". If you also hold a staff role (for example Buyer), the staff role's wider visibility applies on top — see <a href="02_business_approver_department_head.html">02_business_approver_department_head.md</a> and the other role guides for those duties.</li>
+<li><strong>Purpose:</strong> how to raise, track, correct and close out your own requests. You never need — and never get — access to anyone else's records.</li>
+<li><strong>Current-state:</strong> as of <strong>2026-08-02</strong>. Where behavior depends on your site's settings, or is only planned, the guide says so in plain words.</li>
+<li><strong>Related roles / aliases:</strong> "business owner" (you, when you confirm delivered work at the end), "initiator". If you also hold a staff role (for example Buyer), that role's wider visibility applies on top — see the <a href="02_business_approver_department_head.html">Business Approver &amp; Department Head guide</a> and the other role guides for those duties.</li>
 </ul>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement platform, built on Odoo. Its core idea is simple: <strong>one controlled record carries a business need from the moment you ask for something until the file is closed</strong> — through business approval, budget clearance, sourcing, tendering, evaluation, award, contract, purchase order (PO), delivery and closure. Nothing moves by email, chat or side-agreement; every step is taken in the system, where it is validated, time-stamped and audited.</p>
-<p>The document you own is the <strong>Purchase Request (PR)</strong> — one PR per business need, with one shared business justification on the header and one or more requirement lines. Each line carries its own classification (a mandatory <strong>spend pool</strong>), its own financial coding and — later — its own sourcing route. <strong>[Current]</strong></p>
-<p>Around the PR, the system runs several connected records you will mostly see as read-only progress: the buyer's <strong>sourcing case</strong> (how your need will be bought), a <strong>tender / RFQ / RFP</strong> if competition is required, an <strong>evaluation</strong> with committees, an <strong>award</strong>, possibly a <strong>contract</strong>, then the <strong>PO</strong>, <strong>receipts</strong> and a final <strong>closeout</strong>. You do not operate those records; you watch their progress from your request and act only when something is handed back to you.</p>
-<p>What decides the path is <strong>configuration, not preference</strong>: a workflow definition sets the stages; an <strong>Approval Matrix</strong> decides who must approve at each approval stage based on value band, business context and organisation unit (this is the Delegation of Authority, <strong>DoA</strong> — an approval-time authority resolution, not a person's job title); <strong>Segregation of Duties (SoD)</strong> rules stop conflicts such as approving your own request; route rules pick the sourcing method. Tasks and in-app notifications tell each role when it is their turn, and every decision writes an append-only audit trail. <strong>[Current]</strong></p>
-<p>Requests exist in two business contexts: <strong>corporate / Business Unit (BU)</strong> procurement, and <strong>event</strong> procurement (tied to a <code>beast.event</code> such as a festival). The context changes what you must fill in at intake — event requests need the Event identified and event-specific documents — and can change the stage chain your request travels. <strong>[Current]</strong>, with the exact event stage chain being site configuration (see Section E).</p>
-<p>Two sentences matter most for you as a Requester. First: the system is deliberately built so you <strong>cannot</strong> approve your own request, clear its budget, or sit on its evaluation committee — these are server-side blocks, not just hidden buttons. Second: you never need to know procurement rules to submit correctly — the catalogue, the checkout review and the error messages (each names a reason, a required action and an owner) walk you through it.</p>
-<p>Typical corporate lifecycle strip <strong>[Current]</strong> (seeded workflow <code>BEAST.PR</code>; <code>returned</code>, <code>rejected</code>, <code>cancelled</code> are loop/exit states):</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>There is no separate "DoA approval" stage: DoA authority is resolved at approval time inside the approval stages. <strong>[Current]</strong> Route-dependent skips apply — direct and framework routes pass through the tendering/bidding/evaluation stages without tender activity, and event workflows can be configured with a shorter chain. <strong>[Configuration-dependent]</strong></p>
+<p>BEAST PROC is MDLBEAST's procurement platform. Its core idea is simple: <strong>one controlled record carries a business need from the moment you ask for something until the file is closed</strong> — through business approval, budget clearance, sourcing, tendering, evaluation, award, contract, purchase order (PO), delivery and closure. Nothing moves by email, chat or side-agreement. Every step happens in the system, where it is checked, time-stamped and audited.</p>
+<p>The document you own is the <strong>Purchase Request (PR)</strong> — one request per business need. It has one shared business justification at the top and one or more requirement lines. Each line carries its own classification (a mandatory <strong>spend pool</strong>), its own financial coding and — later — its own buying route.</p>
+<p>Around your request, the system runs several connected records that you mostly see as read-only progress: the buyer's <strong>sourcing case</strong> (how your need will be bought), a <strong>tender</strong> if competition is required (an RFQ asks for prices; an RFP asks for full proposals), an <strong>evaluation</strong> with committees, an <strong>award</strong>, possibly a <strong>contract</strong>, then the <strong>PO</strong> (purchase order), goods receipts and a final closure. You do not operate those records. You watch their progress from your request and act only when something comes back to you.</p>
+<p>Configuration decides the path — not anyone's preference. A workflow sets the stages. An <strong>Approval Matrix</strong> decides who must approve at each stage, based on value, business context and organisation unit. This is the platform's <strong>approval authority</strong> — who is allowed to approve at this value — worked out at the moment of approval, not from anyone's job title. <strong>No-conflict rules</strong> — the system never lets one person hold both sides of a sensitive step — stop conflicts such as approving your own request. Route rules pick the buying method. Tasks and in-app notifications tell each role when it is their turn, and every decision is written to a permanent audit trail.</p>
+<p>Requests exist in two business contexts: <strong>corporate / Business Unit (BU)</strong> procurement, and <strong>event</strong> procurement (tied to a festival or other event). The context changes what you must fill in — event requests need the Event named and event-specific documents — and can change the stages your request travels. Your site's settings decide the exact event stage chain (see Section E).</p>
+<p>Two sentences matter most for you. First: the system is deliberately built so you <strong>cannot</strong> approve your own request, clear its budget, or sit on its evaluation committee — the system refuses these actions outright, it does not just hide buttons. Second: you never need to know procurement rules to submit correctly — the catalogue, the checkout review and the error messages (each names a reason, a required action and an owner) walk you through it.</p>
+<p>Typical corporate lifecycle (Returned, Rejected and Cancelled are loop or exit states):</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the Requester acts across the BEAST PROC journey" src="assets/figures/lifecycle_01.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>There is no separate "approval authority" stage: the system works out who has authority inside the approval stages themselves. Some routes skip steps — direct and framework routes pass through the tender stages without any tender activity, and event requests can run a shorter chain if your site is set up that way.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <ul>
 <li><strong>Mission:</strong> state a business need once, completely and honestly; keep it correct when it is returned; confirm at the end that what was ordered actually arrived and served the need.</li>
 <li><strong>Authority / decision rights:</strong></li>
-<li>Create, edit and submit your own PRs; delete only your own PRs while in <code>draft</code> or <code>returned</code>. <strong>[Current]</strong> (record rule <code>pr_rule_requester_unlink</code>)</li>
-<li>Choose catalogue items or describe free-text needs; recommend vendors for consideration (consideration only — never a selection). <strong>[Current]</strong></li>
-<li>Request a controlled amendment while your PR is in sourcing/tendering/bidding/evaluation. <strong>[Current]</strong></li>
-<li>Raise an <strong>Emergency request</strong> (creates a Fast-Track authority record for Head of Procurement decision — you do not get emergency powers yourself). <strong>[Current]</strong></li>
-<li>Confirm PO completion as the business owner (server-side you are authorized; see the caveat in Section F, step F6). <strong>[Current]</strong></li>
-<li><strong>Required inputs:</strong> business justification (once, on the header), per line: spend pool, description, quantity, UoM, need date; the Event for event-context requests; supporting documents (four sourcing-pack document slots are mandatory for event context). <strong>[Current]</strong></li>
-<li><strong>Outputs / evidence:</strong> the submitted PR, its attached documents, your correction notes on returns, your completion confirmation.</li>
-<li><strong>Visibility:</strong> you see <strong>only your own PRs and lines</strong> (<code>requester_id = you</code>) and your own buy-cart lines. <strong>[Current]</strong> Menu visibility is <em>not</em> the control — server-side record rules are: even a direct link to someone else's PR is refused.</li>
-<li><strong>Restricted information — you cannot read:</strong> approval matrix rows, SoD rules, configuration versions/rules, notification rules, playbooks, financial-dimension rules, budget policy, guardian rules. These are deny-ruled for the Requester group; the engine resolves them for you under system authority so your submissions still work. <strong>[Current]</strong> You also never see other vendors' bids, evaluation scores or internal rate cards.</li>
+<li>Create, edit and submit your own requests. Delete only your own requests, and only while they are in Draft or Returned.</li>
+<li>Choose catalogue items or describe free-text needs. Recommend vendors for consideration — consideration only, never a selection.</li>
+<li>Request a controlled amendment while your request is in Sourcing, Tendering, Bidding or Evaluation.</li>
+<li>Raise an <strong>Emergency request</strong>. This opens a fast-track case for the Head of Procurement to decide — you do not get emergency powers yourself.</li>
+<li>Confirm PO completion as the business owner (see the caveat in Section F, step F6).</li>
+<li><strong>Required inputs:</strong> business justification (once, at the top); per line: spend pool, description, quantity, unit of measure, need date; the Event for event-context requests; supporting documents (four sourcing-pack document slots are mandatory for event context).</li>
+<li><strong>Outputs / evidence:</strong> the submitted request, its attached documents, your correction notes on returns, your completion confirmation.</li>
+<li><strong>Visibility:</strong> you see <strong>only your own requests and lines</strong>, plus your own buy-cart lines. Hidden menus are not the control — the system itself refuses access: even a direct link to someone else's request will not open.</li>
+<li><strong>Restricted information — you cannot read:</strong> approval matrix rows, no-conflict rules, configuration settings, notification rules, playbooks, financial coding rules, budget policy, guardian rules. The system resolves these for you behind the scenes so your submissions still work. You also never see other vendors' bids, evaluation scores or internal rate cards.</li>
 <li><strong>Never do:</strong></li>
-<li>Never approve, endorse or budget-clear anything connected to your own request (blocked anyway — see SoD below).</li>
-<li>Never split one need into several smaller PRs to stay under a threshold (anti-splitting detection audits band-jumping patterns to the Guardian). <strong>[Current]</strong></li>
-<li>Never bypass a return by starting a fresh PR to "avoid the comments".</li>
+<li>Never approve, endorse or budget-clear anything connected to your own request (the system blocks it anyway — see below).</li>
+<li>Never split one need into several smaller requests to stay under a threshold. The system audits splitting patterns and reports them to the Guardian.</li>
+<li>Never bypass a return by starting a fresh request to "avoid the comments".</li>
 <li>Never send requirements or approvals by email as a substitute for the system.</li>
-<li><strong>SoD boundaries (server-enforced):</strong></li>
-<li><strong>SOD-01 — you cannot approve your own PR.</strong> The approval engine excludes you from every resolved approver set for your own request and re-checks at the moment of decision. <strong>[Current]</strong></li>
-<li><strong>SOD-08 — you cannot clear the budget for your own PR</strong> (checked when budget clearance runs). <strong>[Current]</strong></li>
-<li>You cannot sit on the evaluation committee of your own request (blocked at committee constitution). <strong>[Current]</strong></li>
+<li><strong>No-conflict boundaries (the system refuses these):</strong></li>
+<li><strong>You cannot approve your own request.</strong> The approval engine excludes you from every approver list for your own request and checks again at the moment of decision.</li>
+<li><strong>You cannot clear the budget for your own request</strong> (checked when budget clearance runs).</li>
+<li>You cannot sit on the evaluation committee of your own request (blocked when the committee is formed).</li>
 <li><strong>Handoffs:</strong> upstream — none (you start the flow). Downstream — Business Approver (business review), Budget Approver / FP&amp;A (funding), Procurement Buyer (sourcing). Returns come back to you with instructions.</li>
-<li><strong>Delegation / backup:</strong> there is no requester-side delegation mechanism — a colleague raises their own PR. (Approver delegation exists but belongs to approver roles.) <strong>[Current]</strong></li>
+<li><strong>Delegation / backup:</strong> there is no requester-side delegation — a colleague raises their own request. (Approver delegation exists but belongs to approver roles.)</li>
 </ul>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
 <p>How work reaches you:</p>
 <ol>
-<li><strong>Command Center</strong> — the landing page titled <strong>"Command Center"</strong> (menu "Command Center (ZHOME)"). Workspace tiles: <strong>"Buy Something"</strong>, <strong>"My Work"</strong>, <strong>"My Requests"</strong>; KPI buttons <strong>"My Open Requests"</strong>, <strong>"Waiting for My Approval"</strong>, <strong>"My Open Tasks"</strong>. <strong>[Current]</strong> (The fuller five-workspace redesign is direction only — deeper screens open standard forms. <strong>[Planned]</strong>)</li>
-<li><strong>"Purchase Requests"</strong> menu ▸ <strong>"Create PR (ZPR01)"</strong> and <strong>"Purchase Requests (ZPR04)"</strong> — ZPR04 is also what the <strong>"My Requests"</strong> tile opens; your record rules mean the list is already only your requests. <strong>[Current]</strong> ("PR Monitoring (ZPR05)" is a staff view you will not see.)</li>
-<li><strong>"My Role Workspace"</strong> — your open tasks (e.g. a returned-for-correction task) with <strong>"Claim"</strong> / <strong>"Complete"</strong> buttons. <strong>[Current]</strong></li>
-<li><strong>"My Notifications"</strong> — in-app notices such as <em>"PR submitted — confirm receipt to requester"</em> (NTF-101), <em>"Approval refused…"</em> (NTF-104), <em>"Targeted return — correction required"</em> (NTF-105), <em>"Award approved — notify requester and buyer"</em> (NTF-107). Notifications ship in-app; email delivery is a site configuration. <strong>[Configuration-dependent]</strong></li>
-<li><strong>"My Launchpad"</strong> — T-code shortcuts.</li>
+<li><strong>Command Center</strong> — the landing page titled <strong>"Command Center"</strong> (menu "Command Center (ZHOME)"). Workspace tiles: <strong>"Buy Something"</strong>, <strong>"My Work"</strong>, <strong>"My Requests"</strong>; buttons <strong>"My Open Requests"</strong>, <strong>"Waiting for My Approval"</strong>, <strong>"My Open Tasks"</strong>. (A fuller redesign of the deeper screens is planned but not available yet — they open standard forms today.)</li>
+<li><strong>"Purchase Requests"</strong> menu ▸ <strong>"Create PR (ZPR01)"</strong> and <strong>"Purchase Requests (ZPR04)"</strong> — the latter is also what the <strong>"My Requests"</strong> tile opens. The list already shows only your own requests. ("PR Monitoring (ZPR05)" is a staff view you will not see.)</li>
+<li><strong>"My Role Workspace"</strong> — your open tasks (for example, a returned-for-correction task) with <strong>"Claim"</strong> / <strong>"Complete"</strong> buttons.</li>
+<li><strong>"My Notifications"</strong> — in-app notices such as "PR submitted — confirm receipt", "Approval refused", "Targeted return — correction required" and "Award approved". Notices always arrive in-app; whether they also go by email is a site setting — check with your administrator.</li>
+<li><strong>"My Launchpad"</strong> — shortcuts.</li>
 </ol>
-<p>Finding a record: open <strong>"My Requests"</strong>, search by the PR reference (e.g. <code>PR/26/00307</code>) or filter by status. On the PR form, the <strong>"Action HQ"</strong> button is your cockpit for what to do next, and stat buttons open Documents, Timeline and Audit.</p>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> menus you cannot see still exist for other roles; equally, seeing a menu never grants data access. Authorization is enforced by server-side access rights and record rules.</p>
+<p>Finding a record: open <strong>"My Requests"</strong>, search by the request reference (for example PR/26/00307) or filter by status. On the request form, the <strong>"Action HQ"</strong> button is your cockpit for what to do next, and the stat buttons open Documents, Timeline and Audit.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> menus you cannot see still exist for other roles; equally, seeing a menu never grants data access. The system checks every action itself.</p>
 </blockquote>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
 <div class="bp-tablewrap"><table>
@@ -91,48 +93,48 @@
 </thead>
 <tbody>
 <tr>
-<td><code>draft</code></td>
+<td>Draft</td>
 <td>You are composing the request</td>
-<td>Build lines (catalogue-first), justification, docs; <strong>Submit</strong></td>
-<td>Spend pool per line; event/context keys; mandatory dimensions (FD-001 if missing)</td>
-<td>Draft PR + attachments</td>
+<td>Build lines (catalogue first), justification, documents; <strong>Submit</strong></td>
+<td>Spend pool per line; context fields; required financial coding (a message mentioning FD-001 means one is missing)</td>
+<td>Draft request + attachments</td>
 <td>Business Approver</td>
-<td><strong>Cancel</strong> allowed in draft</td>
+<td><strong>Cancel</strong> allowed in Draft</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>submitted</code></td>
+<td>Submitted</td>
 <td>Confirmation only</td>
 <td>None — wait</td>
 <td>—</td>
-<td>NTF-101 receipt</td>
+<td>Receipt notice</td>
 <td>Business Approver</td>
 <td>—</td>
-<td>Stage SLA 16h (seeded) <strong>[Configuration-dependent]</strong></td>
+<td>16 hours as seeded — your site's settings decide this</td>
 </tr>
 <tr>
-<td><code>business_review</code></td>
+<td>Business Review</td>
 <td>Observation; may be <strong>returned</strong> to you</td>
 <td>Answer clarifications if asked</td>
 <td>—</td>
 <td>—</td>
 <td>Business Approver → FP&amp;A</td>
-<td>Refusal returns PR with flagged lines + instruction</td>
-<td>16h (seeded)</td>
+<td>Refusal returns the request with flagged lines and an instruction</td>
+<td>16 hours (seeded)</td>
 </tr>
 <tr>
-<td><code>budget_check</code></td>
+<td>Budget Check</td>
 <td>Observation; budget errors may name you as owner</td>
 <td>Correct coding <strong>only if returned</strong></td>
 <td>—</td>
 <td>—</td>
 <td>FP&amp;A</td>
 <td>Return loop as above</td>
-<td>16h (seeded)</td>
+<td>16 hours (seeded)</td>
 </tr>
 <tr>
-<td><code>approved</code></td>
-<td>Milestone only (auto-passes)</td>
+<td>Approved</td>
+<td>Milestone only (passes automatically)</td>
 <td>None</td>
 <td>—</td>
 <td>Timeline entry</td>
@@ -141,37 +143,37 @@
 <td>—</td>
 </tr>
 <tr>
-<td><code>sourcing</code>–<code>evaluation</code></td>
+<td>Sourcing–Evaluation</td>
 <td>Observation; <strong>Request Amendment</strong> window; clarification answers</td>
-<td>Respond to buyer/tender-admin questions via the PR</td>
-<td>Amendments are governed (wizard + return to business_review)</td>
+<td>Respond to buyer or tender-admin questions through the request</td>
+<td>Amendments are governed (wizard + return to Business Review)</td>
 <td>Amendment record</td>
 <td>Buyer / Tender Admin / Committees</td>
-<td>Amendment sends PR back to business_review</td>
+<td>An amendment sends the request back to Business Review</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>awarded</code>, <code>contracted</code></td>
+<td>Award, Contract</td>
 <td>Observation</td>
 <td>None</td>
 <td>—</td>
-<td>NTF-107 on award approval</td>
+<td>Award-approved notice</td>
 <td>Award Approver / Legal</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>po_issued</code> → <code>delivered</code></td>
+<td>Purchase Order → Delivery</td>
 <td>You confirm completion as business owner</td>
 <td>Confirm the PO served the need (see F6 caveat)</td>
-<td>Goods/services actually delivered</td>
+<td>Goods or services actually delivered</td>
 <td>Completion confirmation</td>
 <td>PO Issuer / Goods Receiver / Closeout</td>
-<td>Non-conformance handled by receiver, not you</td>
+<td>Non-conformance is handled by the receiver, not you</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>closed</code></td>
+<td>Closed</td>
 <td>Final state</td>
 <td>None</td>
 <td>—</td>
@@ -181,19 +183,19 @@
 <td>—</td>
 </tr>
 <tr>
-<td><code>returned</code></td>
+<td>Returned</td>
 <td><strong>Action stage for you</strong></td>
 <td>Fix exactly what was flagged; <strong>Submit</strong> again</td>
-<td>Read <code>return instruction</code> + flagged lines</td>
-<td>Corrected PR (same reference)</td>
+<td>Read the return instruction and the flagged lines</td>
+<td>Corrected request (same reference)</td>
 <td>Back to the stage that returned it</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>rejected</code> / <code>cancelled</code></td>
+<td>Rejected / Cancelled</td>
 <td>Terminal</td>
-<td>Start a new PR only if the need still exists</td>
+<td>Start a new request only if the need still exists</td>
 <td>—</td>
 <td>—</td>
 <td>—</td>
@@ -203,83 +205,88 @@
 </tbody>
 </table></div>
 <p>Not applicable to this role: operating sourcing cases, tenders, bids, evaluations, awards, contracts, PO issuance, receipts, closures — those stages appear above only where you observe or are handed something back.</p>
-<p><strong>Event-context stage chain:</strong> the seeded workflow shipped in the repo is <code>BEAST.PR</code> only; workflow <strong>routes</strong> can send event-context PRs down a different definition — the live pilot site runs event PRs on a <code>BEAST.PR-EVENT</code> chain <strong>with no sourcing/tendering stages</strong> (procurement handled at object level, award approval at the <code>awarded</code> stage). Do not expect the identical stage bar on event and corporate requests. <strong>[Configuration-dependent]</strong></p>
+<p><strong>Event-context stage chain:</strong> the standard workflow ships for corporate requests; your site can route event requests down a different, shorter chain with no sourcing or tendering stages (procurement handled at object level, award approval at the Award stage). Do not expect the identical stage bar on event and corporate requests — check with your administrator.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
-<h3 id="f1-create-a-request-catalogue-first-draft">F1. Create a request — catalogue first (<code>draft</code>)</h3>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="Budget clearance: the request line must match a budget line with the same financial signature" src="assets/figures/fig_budget_match.svg"></p>
+<p><em>Figure — Budget clearance: the request line must match a budget line with the same financial signature.</em></p>
+<p><img alt="Corporate/BU vs event context: same controls, different coding, documents and urgency" src="assets/figures/fig_event_context.svg"></p>
+<p><em>Figure — Corporate/BU vs event context: same controls, different coding, documents and urgency.</em></p>
+<h3 id="f1-create-a-request-catalogue-first-draft">F1. Create a request — catalogue first (Draft)</h3>
 <ol>
 <li><strong>Trigger:</strong> you need goods or services.</li>
 <li><strong>Where:</strong> Command Center → <strong>"Buy Something"</strong> tile (opens <em>"Buy Something — Browse the Catalogue"</em>), or "Purchase Requests" ▸ <strong>"Create PR (ZPR01)"</strong> for the direct form.</li>
-<li><strong>Browse &amp; cart:</strong> search the published catalogue (filter by spend pool). Add items to your cart — the cart is strictly personal. <strong>[Current]</strong></li>
-<li><strong>Can't find it?</strong> Use the free-text path — in the catalogue browser the button <strong>"Apply for a new item"</strong> (hint: <em>"Can't find it? Apply for a new item — it's usable immediately"</em>). A free-text line requires <strong>Spend Pool + Title + Description + Quantity</strong> (plus UoM/estimate/date); the GL and financial coding resolve server-side from the pool — you never pick a GL. A governed catalogue request goes to the Category Manager in parallel; <strong>you never wait on master data</strong>. <strong>[Current]</strong></li>
-<li><strong>Checkout:</strong> <strong>"Next"</strong> through the wizard to <em>"Buy Something — Checkout"</em> — a structured review of lines, classification, coding and what happens next — then <strong>"Create Request"</strong>. <strong>[Current]</strong></li>
-<li><strong>Context question:</strong> answer <em>is this procurement related to an event?</em> Choosing the event Business Line makes the <strong>Event mandatory</strong>; a PR started from an Event page inherits it and cannot remove it. Corporate PRs require your department/organisation key instead. <strong>[Current]</strong></li>
+<li><strong>Browse and cart:</strong> search the published catalogue (filter by spend pool). Add items to your cart — the cart is strictly personal.</li>
+<li><strong>Can't find it?</strong> Use the free-text path — in the catalogue browser press <strong>"Apply for a new item"</strong> (hint: <em>"Can't find it? Apply for a new item — it's usable immediately"</em>). A free-text line needs <strong>Spend Pool + Title + Description + Quantity</strong> (plus unit, estimate and date). The system works out the financial coding from the pool — you never pick an account. A governed catalogue request goes to the Category Manager in parallel; <strong>you never wait on master data</strong>.</li>
+<li><strong>Checkout:</strong> press <strong>"Next"</strong> through the wizard to <em>"Buy Something — Checkout"</em> — a structured review of lines, classification, coding and what happens next — then <strong>"Create Request"</strong>.</li>
+<li><strong>Context question:</strong> answer <em>is this procurement related to an event?</em> Choosing the event Business Line makes the <strong>Event mandatory</strong>. A request started from an Event page inherits the Event and cannot remove it. Corporate requests need your department key instead.</li>
 <li><strong>Header:</strong> write the business justification <strong>once</strong> — never repeated per line.</li>
-<li><strong>Vendor suggestions (optional):</strong> use <strong>"Recommend a Vendor"</strong> — existing vendor or name + info. Recommendations are <em>considered only</em>; unknown vendors route an onboarding task to the buyer pool. <strong>[Current]</strong></li>
-<li><strong>Documents:</strong> attach scope/specs. For <strong>event</strong> context the four sourcing-pack document slots are mandatory. <strong>[Current]</strong></li>
+<li><strong>Vendor suggestions (optional):</strong> use <strong>"Recommend a Vendor"</strong> — an existing vendor, or a name plus contact details. Recommendations are <em>considered only</em>. Unknown vendors trigger an onboarding task for the buyer team.</li>
+<li><strong>Documents:</strong> attach scope and specifications. For <strong>event</strong> context, the four sourcing-pack document slots are mandatory.</li>
 <li><strong>Done when:</strong> every line has a spend pool and the checkout review reads correctly.</li>
 </ol>
-<h3 id="f2-submit-draft-submitted">F2. Submit (<code>draft</code> → <code>submitted</code>)</h3>
+<h3 id="f2-submit-draft-submitted">F2. Submit (Draft → Submitted)</h3>
 <ol>
-<li><strong>Where:</strong> the PR form → <strong>"Submit"</strong>.</li>
-<li><strong>What the system checks at submit:</strong> context keys (Event for event PRs, department for corporate), mandatory financial dimensions per line (failure = <strong>FD-001</strong> <em>"Mandatory financial dimension missing"</em> — owner: Requester), per-line spend pool, event documents. Errors follow the standard format: <em>code — title / reason / required action / owner</em> — do what the "required action" line says. <strong>[Current]</strong></li>
-<li><strong>System result:</strong> workflow <code>BEAST.PR</code> (or the route-resolved definition) starts; state <code>submitted</code>; NTF-101 confirms receipt; header fields freeze — outside <code>draft</code>/<code>returned</code> you cannot edit them. <strong>[Current]</strong></li>
+<li><strong>Where:</strong> the request form → <strong>"Submit"</strong>.</li>
+<li><strong>What the system checks at submit:</strong> context fields (Event for event requests, department for corporate), required financial coding per line (a failure shows a message mentioning FD-001 — a required coding field is missing, and you are named as the owner), spend pool per line, event documents. Every error message follows one format: code — title, reason, required action, owner. Do what the "required action" line says.</li>
+<li><strong>System result:</strong> the workflow starts; the state becomes Submitted; a receipt notice confirms intake; the header fields freeze — outside Draft and Returned you cannot edit them.</li>
 <li><strong>Next owner:</strong> Business Approver.</li>
-<li><strong>Done when:</strong> status bar shows <code>submitted</code> and the approval-chain tracker appears on the form (✓ approved / ⏳ waiting / · upcoming). <strong>[Current]</strong></li>
+<li><strong>Done when:</strong> the status bar shows Submitted and the approval-chain tracker appears on the form (✓ approved / ⏳ waiting / · upcoming).</li>
 </ol>
-<h3 id="f3-track-progress-submitted-awarded">F3. Track progress (<code>submitted</code> → <code>awarded</code>)</h3>
+<h3 id="f3-track-progress-submitted-award">F3. Track progress (Submitted → Award)</h3>
 <ol>
-<li><strong>Where:</strong> <strong>"My Requests"</strong> or the PR form; <strong>"Action HQ"</strong> summarizes the next action and owner.</li>
-<li>Watch the approval chain live; the DoA preview shows who will decide, including any delegation basis, and <strong>never includes you</strong> for your own PR (SOD-01). <strong>[Current]</strong></li>
-<li>Budget outcomes appear on your PR as the validation status/summary; a block reads as <strong>BUD-001</strong> with the reason — the owner is FP&amp;A, not you, unless the reason is your coding.</li>
-<li><strong>Answer clarifications</strong> through the PR chatter/comments when the buyer or tender admin asks — never by side email.</li>
-<li><strong>Done when:</strong> the PR advances stage by stage; you act only on returns.</li>
+<li><strong>Where:</strong> <strong>"My Requests"</strong> or the request form; <strong>"Action HQ"</strong> summarises the next action and its owner.</li>
+<li>Watch the approval chain live. The preview shows who will decide, including any delegation, and <strong>never includes you</strong> for your own request.</li>
+<li>Budget outcomes appear on your request as a validation status and summary. A block shows a message mentioning BUD-001 with the reason — the owner is FP&amp;A, not you, unless the reason is your coding.</li>
+<li><strong>Answer clarifications</strong> through the request's comments when the buyer or tender admin asks — never by side email.</li>
+<li><strong>Done when:</strong> the request advances stage by stage; you act only on returns.</li>
 </ol>
-<h3 id="f4-handle-a-return-returned">F4. Handle a return (<code>returned</code>)</h3>
+<h3 id="f4-handle-a-return-returned">F4. Handle a return (Returned)</h3>
 <ol>
-<li><strong>Trigger:</strong> NTF-105 <em>"Targeted return — correction required"</em> and/or NTF-104 refusal notice; a task in "My Role Workspace"; PR state <code>returned</code>.</li>
-<li><strong>Where:</strong> open the PR; read the <strong>return instruction</strong> and the <strong>flagged lines</strong> — approvers flag exactly which lines need work. <strong>[Current]</strong></li>
-<li>Fix <strong>only</strong> what was flagged (editing re-opens in <code>returned</code>); do not change unrelated scope — that belongs in an amendment.</li>
-<li>Press <strong>"Submit"</strong> again — the same workflow instance resumes at the stage that returned it; the reference never changes. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> state leaves <code>returned</code> and the timeline shows the resume event.</li>
+<li><strong>Trigger:</strong> a "Targeted return — correction required" or refusal notice; a task in "My Role Workspace"; the request shows Returned.</li>
+<li><strong>Where:</strong> open the request; read the <strong>return instruction</strong> and the <strong>flagged lines</strong> — approvers flag exactly which lines need work.</li>
+<li>Fix <strong>only</strong> what was flagged. Do not change unrelated scope — that belongs in an amendment.</li>
+<li>Press <strong>"Submit"</strong> again — the same workflow resumes at the stage that returned it; the reference never changes.</li>
+<li><strong>Done when:</strong> the state leaves Returned and the timeline shows the resume event.</li>
 </ol>
 <h3 id="f5-request-a-change-after-approval-amendment">F5. Request a change after approval (amendment)</h3>
 <ol>
-<li><strong>Trigger:</strong> the need changed while the PR is in <code>sourcing</code>, <code>tendering</code>, <code>bidding</code> or <code>evaluation</code>.</li>
-<li><strong>Where:</strong> PR form → <strong>"Request Amendment"</strong> → wizard <em>"Controlled Amendment"</em> → <strong>"Open Amendment"</strong>.</li>
-<li><strong>System result:</strong> the PR is returned to <code>business_review</code> to re-run approvals over the changed content — an amendment is never a silent edit. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the amended PR is re-approved and resumes.</li>
+<li><strong>Trigger:</strong> the need changed while the request is in Sourcing, Tendering, Bidding or Evaluation.</li>
+<li><strong>Where:</strong> request form → <strong>"Request Amendment"</strong> → wizard <em>"Controlled Amendment"</em> → <strong>"Open Amendment"</strong>.</li>
+<li><strong>System result:</strong> the request returns to Business Review so approvals re-run over the changed content — an amendment is never a silent edit.</li>
+<li><strong>Done when:</strong> the amended request is re-approved and resumes.</li>
 </ol>
 <h3 id="f6-confirm-po-completion-business-owner">F6. Confirm PO completion (business owner)</h3>
 <ol>
-<li><strong>Trigger:</strong> the PO for your request has been delivered; Procurement asks the business owner (you, the requester) to confirm the engagement is complete before the file closes.</li>
-<li><strong>Authority:</strong> the server accepts completion confirmation from <strong>the PR requester or a Business Approver</strong>. <strong>[Current]</strong> However, the <strong>"Confirm Completion"</strong> button on the PO screen is shown to Business Approvers/admins, and the PO menus are not part of the requester surface — in practice you may be asked to confirm via your Business Approver or a task. The requester-facing path is <strong>[Not evidenced]</strong> as a button of its own; ask your Business Approver to record it with you if you cannot reach the PO form.</li>
-<li><strong>Done when:</strong> the PO control records completion confirmation; closure can proceed (Closeout Approver owns the final close).</li>
+<li><strong>Trigger:</strong> the PO for your request has been delivered. Procurement asks the business owner (you, the requester) to confirm the engagement is complete before the file closes.</li>
+<li><strong>Authority:</strong> the system accepts completion confirmation from <strong>the requester or a Business Approver</strong>. However, the <strong>"Confirm Completion"</strong> button on the PO screen is shown to Business Approvers and admins, and the PO menus are not part of the requester's screens. We could not confirm a requester-facing button of its own in the current system — in practice, ask your Business Approver to record the confirmation with you if you cannot reach the PO form.</li>
+<li><strong>Done when:</strong> the completion confirmation is recorded; closure can proceed (the Closeout Approver owns the final close).</li>
 </ol>
 <h3 id="f7-emergency-exception-not-a-route">F7. Emergency (exception, not a route)</h3>
 <ol>
 <li><strong>Trigger:</strong> genuine business-continuity urgency inside the eligibility window.</li>
-<li><strong>Where:</strong> PR form → <strong>"Emergency request"</strong>. Requires an emergency reason and need date; blocked in post-award/terminal states. <strong>[Current]</strong></li>
-<li><strong>System result:</strong> a draft Fast-Track authority record (EPA) opens with a Head of Procurement decision task (24-hour decision deadline policy; a late decision is a logged breach, not a block) <strong>[Current]</strong>; everything is guardian-flagged and reviewed after the event.</li>
-<li><strong>Never</strong> treat emergency as a way to skip budget or approval — protected stages cannot be skipped even under fast-track. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the Head of Procurement approves or rejects the EPA; you proceed accordingly.</li>
+<li><strong>Where:</strong> request form → <strong>"Emergency request"</strong>. It needs an emergency reason and a need date; it is blocked after award and in final states.</li>
+<li><strong>System result:</strong> a fast-track authority case opens with a decision task for the Head of Procurement (24-hour decision deadline; a late decision is a logged breach, not a block). Everything is flagged to the Guardian and reviewed afterwards.</li>
+<li><strong>Never</strong> treat emergency as a way to skip budget or approval — protected stages cannot be skipped even under fast-track.</li>
+<li><strong>Done when:</strong> the Head of Procurement approves or rejects; you proceed accordingly.</li>
 </ol>
 <h3 id="f8-cancel">F8. Cancel</h3>
 <ol>
-<li><strong>Where:</strong> PR form → <strong>"Cancel"</strong> — available <strong>only in <code>draft</code></strong>. <strong>[Current]</strong></li>
-<li>After submission you cannot cancel yourself: ask the current stage owner to refuse/return, or escalate to the System Administrator (an in-flight administrative cancel lands the PR in <code>rejected</code> with a mandatory reason). <strong>[Current]</strong></li>
+<li><strong>Where:</strong> request form → <strong>"Cancel"</strong> — available <strong>only in Draft</strong>.</li>
+<li>After submission you cannot cancel yourself: ask the current stage owner to refuse or return it, or escalate to the System Administrator (an administrative cancel lands the request in Rejected with a mandatory reason).</li>
 </ol>
 <h3 id="f9-follow-up-a-new-item-catalogue-request">F9. Follow up a new-item catalogue request</h3>
 <ol>
-<li><strong>Trigger:</strong> you used the free-text path or <strong>"Apply for a new item"</strong>; a governed catalogue request went to the Category Manager in parallel with your PR.</li>
-<li><strong>Where:</strong> "Catalogue" ▸ <strong>"New Item Requests"</strong> shows request progress (<code>new → in_review → financial_mapping → approved</code>); your PR never waits on it — the free-text line proceeds on its own coding. <strong>[Current]</strong></li>
-<li><strong>Your part:</strong> answer the Category Manager's clarifications about the specification; FP&amp;A completes the financial mapping.</li>
+<li><strong>Trigger:</strong> you used the free-text path or <strong>"Apply for a new item"</strong>. A governed catalogue request went to the Category Manager in parallel with your request.</li>
+<li><strong>Where:</strong> "Catalogue" ▸ <strong>"New Item Requests"</strong> shows the progress (new → in review → financial mapping → approved). Your request never waits on it — the free-text line proceeds on its own coding.</li>
+<li><strong>Your part:</strong> answer the Category Manager's questions about the specification; FP&amp;A completes the financial mapping.</li>
 <li><strong>Done when:</strong> the item is published (next time you can pick it from the catalogue) or the request is rejected with a reason.</li>
 </ol>
 <h3 id="f10-raise-master-data-or-access-requests">F10. Raise master-data or access requests</h3>
 <ol>
-<li><strong>Where:</strong> the <strong>"Master Data Requests"</strong> and <strong>"Access Requests"</strong> menus are part of the baseline surface — use them to request a new master-data value (e.g. a missing coding value) or an access change, instead of asking informally. <strong>[Current]</strong></li>
-<li><strong>Flow:</strong> you <strong>"Submit"</strong>; a Business Approver endorses (<strong>"Business Owner: Endorse"</strong> / <strong>"Grant"</strong>); master-data requests then pass FP&amp;A mapping before the value is published. <strong>[Current]</strong></li>
-<li><strong>Done when:</strong> the request shows <code>published</code> / <code>granted</code> — or <code>rejected</code> with a reason you can address.</li>
+<li><strong>Where:</strong> the <strong>"Master Data Requests"</strong> and <strong>"Access Requests"</strong> menus. Use them to request a new master-data value (for example, a missing coding value) or an access change, instead of asking informally.</li>
+<li><strong>Flow:</strong> you press <strong>"Submit"</strong>; a Business Approver endorses (<strong>"Business Owner: Endorse"</strong> / <strong>"Grant"</strong>); master-data requests then pass FP&amp;A mapping before the value is published.</li>
+<li><strong>Done when:</strong> the request shows published or granted — or rejected with a reason you can address.</li>
 </ol>
 <h2 id="g-decision-guide">G. Decision guide</h2>
 <p><strong>Catalogue item vs free-text line</strong></p>
@@ -293,15 +300,15 @@
 <tbody>
 <tr>
 <td>The item exists in the published catalogue</td>
-<td>Pick it — pool, classification, coding auto-fill</td>
+<td>Pick it — pool, classification and coding fill in automatically</td>
 </tr>
 <tr>
-<td>Similar item exists but wrong spec</td>
-<td>Pick the closest and note differences, or free-text with the correct spend pool</td>
+<td>Similar item exists but the wrong spec</td>
+<td>Pick the closest and note the differences, or free-text with the correct spend pool</td>
 </tr>
 <tr>
 <td>Nothing fits</td>
-<td>Free-text line (Spend Pool + Title + Description + Qty); catalogue request runs in parallel — do not wait</td>
+<td>Free-text line (Spend Pool + Title + Description + Quantity); a catalogue request runs in parallel — do not wait</td>
 </tr>
 </tbody>
 </table></div>
@@ -318,22 +325,22 @@
 <tr>
 <td>Related to an event?</td>
 <td>No</td>
-<td>Yes — Event field mandatory, inherited if started from the Event</td>
+<td>Yes — the Event field is mandatory, and inherited if started from the Event page</td>
 </tr>
 <tr>
 <td>Extra intake burden</td>
-<td>Department/org key</td>
-<td>Event + four sourcing-pack document slots + event dimension</td>
+<td>Department key</td>
+<td>Event + four sourcing-pack document slots + event coding</td>
 </tr>
 <tr>
 <td>Stage chain</td>
-<td>Seeded <code>BEAST.PR</code></td>
-<td>Possibly a shorter event workflow <strong>[Configuration-dependent]</strong></td>
+<td>Standard chain</td>
+<td>Possibly a shorter event chain — your site's settings decide</td>
 </tr>
 <tr>
-<td>One PR, two events?</td>
+<td>One request, two events?</td>
 <td>n/a</td>
-<td>Never — one PR = one Event; different events = separate PRs</td>
+<td>Never — one request = one Event; different events = separate requests</td>
 </tr>
 </tbody>
 </table></div>
@@ -348,23 +355,23 @@
 </thead>
 <tbody>
 <tr>
-<td><code>returned</code> + instruction</td>
+<td>Returned + instruction</td>
 <td>Fixable defect</td>
-<td>Correct flagged items, re-<strong>Submit</strong> (same PR)</td>
+<td>Correct the flagged items, re-<strong>Submit</strong> (same request)</td>
 </tr>
 <tr>
-<td><code>rejected</code></td>
+<td>Rejected</td>
 <td>Need refused</td>
-<td>New PR only if the need genuinely persists — address the rejection reason</td>
+<td>New request only if the need genuinely persists — address the rejection reason</td>
 </tr>
 <tr>
 <td>Scope changed mid-flight</td>
 <td>Not a defect</td>
-<td><strong>"Request Amendment"</strong> (returns to business_review)</td>
+<td><strong>"Request Amendment"</strong> (returns to Business Review)</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Budget error on your PR</strong></p>
+<p><strong>Budget error on your request</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -375,23 +382,23 @@
 </thead>
 <tbody>
 <tr>
-<td>FD-001 missing dimension</td>
+<td>A message mentioning FD-001 (missing coding)</td>
 <td>Yours</td>
-<td>Fill the named dimension on the line</td>
+<td>Fill the named coding field on the line</td>
 </tr>
 <tr>
 <td>BUD-001 "no GL — signature incomplete"</td>
-<td>Usually coding/classification</td>
-<td>Check the line's spend pool/catalogue item; FP&amp;A can correct the GL governedly</td>
+<td>Usually classification</td>
+<td>Check the line's spend pool or catalogue item; FP&amp;A can correct the account through a governed step</td>
 </tr>
 <tr>
 <td>BUD-001 "no exact budget line" / "SHORT …"</td>
-<td>FP&amp;A's (transfer/materialize)</td>
+<td>FP&amp;A's (transfer or create the line)</td>
 <td>Wait; answer questions if asked</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Normal vs emergency:</strong> if the need date is beyond normal lead time, submit normally. Emergency is only for the governed exception window and always ends in a recovery review.</p>
+<p><strong>Normal vs emergency:</strong> if the need date is beyond normal lead time, submit normally. Emergency is only for the governed exception window and always ends in a review.</p>
 <p><strong>Which notification means what</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -403,42 +410,42 @@
 </thead>
 <tbody>
 <tr>
-<td>NTF-101 "PR submitted — confirm receipt"</td>
+<td>"PR submitted — confirm receipt"</td>
 <td>Intake confirmed</td>
 <td>None</td>
 </tr>
 <tr>
-<td>NTF-103 "Stage approved…"</td>
+<td>"Stage approved"</td>
 <td>A gate passed</td>
 <td>None — watch the tracker</td>
 </tr>
 <tr>
-<td>NTF-104 "Approval refused…" / NTF-105 "Targeted return — correction required"</td>
-<td>Your PR is back with you</td>
-<td>Open the PR, fix flagged items, re-Submit</td>
+<td>"Approval refused" / "Targeted return — correction required"</td>
+<td>Your request is back with you</td>
+<td>Open it, fix the flagged items, re-Submit</td>
 </tr>
 <tr>
-<td>NTF-107 "Award approved — notify requester and buyer"</td>
+<td>"Award approved"</td>
 <td>Decision made</td>
-<td>Expect contract/PO steps; prepare to confirm completion later</td>
+<td>Expect contract and PO steps; prepare to confirm completion later</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p><em>(All examples are fictional.)</em></p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> Marketing needs 40 branded winter jackets, est. SAR 180,000, corporate context, need date in 8 weeks. <strong>Starting state:</strong> no PR exists.</p>
+<p><strong>Scenario facts:</strong> Marketing needs 40 branded winter jackets, estimated SAR 180,000, corporate context, need date in 8 weeks. <strong>Starting state:</strong> no request exists.</p>
 <ol>
-<li>Command Center → <strong>"Buy Something"</strong>; search "jackets"; the catalogue has "Branded staff apparel — outerwear" under the Merchandising spend pool → add 40 to cart.</li>
-<li><strong>"Next"</strong> → checkout review shows the line, classification path and coding preview → <strong>"Create Request"</strong>.</li>
-<li>Answer the event question <strong>No</strong>; department pre-fills from your HR record; write the justification once ("Winter staff kit for Q4 activations").</li>
+<li>Command Center → <strong>"Buy Something"</strong>; search "jackets"; the catalogue has "Branded staff apparel — outerwear" under the Merchandising spend pool → add 40 to the cart.</li>
+<li><strong>"Next"</strong> → the checkout review shows the line, classification and coding preview → <strong>"Create Request"</strong>.</li>
+<li>Answer the event question <strong>No</strong>; your department pre-fills from your HR record; write the justification once ("Winter staff kit for Q4 activations").</li>
 <li>Attach the spec sheet; <strong>"Submit"</strong>.</li>
-<li>Track in <strong>"My Requests"</strong>: business review ✓ → budget check ✓ → <code>approved</code> flashes past (milestone) → <code>sourcing</code>.</li>
-<li>The buyer's route assessment lands on <strong>RFQ</strong> (value band; a configured band decision — you see the resolved route in plain language on the PR, never the rule table). <strong>[Configuration-dependent]</strong> thresholds; never quote figures — the Approval Matrix and route bands are configuration.</li>
-<li>Tender/bidding/evaluation run staff-side; you answer one clarification about sizing via the PR.</li>
-<li>NTF-107 tells you the award was approved; PO is issued; goods arrive; you confirm completion (via your Business Approver if you cannot reach the PO form — see F6).</li>
+<li>Track in <strong>"My Requests"</strong>: Business Review ✓ → Budget Check ✓ → Approved flashes past (milestone) → Sourcing.</li>
+<li>The buyer's route assessment lands on <strong>RFQ</strong> (a request for quotes) because of the value band. You see the chosen route in plain language on your request — never the rule table. The value bands are your site's settings; never quote threshold figures.</li>
+<li>Tender, bidding and evaluation run staff-side; you answer one clarification about sizing through the request.</li>
+<li>A notice tells you the award was approved; the PO is issued; goods arrive; you confirm completion (via your Business Approver if you cannot reach the PO form — see F6).</li>
 </ol>
-<p><strong>Exception loop:</strong> business review returns the PR — "line 1: justify quantity 40 vs headcount 28". You edit only that line's description with the rationale, re-<strong>Submit</strong>; the same instance resumes.</p>
+<p><strong>Exception loop:</strong> business review returns the request — "line 1: justify quantity 40 vs headcount 28". You edit only that line's description with the rationale, re-<strong>Submit</strong>; the same request resumes.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -451,49 +458,49 @@
 <tbody>
 <tr>
 <td>Requester</td>
-<td>Submit PR + spec</td>
+<td>Submit request + spec</td>
 <td>Business Approver</td>
-<td><code>submitted</code></td>
+<td>Submitted</td>
 </tr>
 <tr>
 <td>Business Approver</td>
 <td>Targeted return (flagged line)</td>
 <td>Requester</td>
-<td><code>returned</code></td>
+<td>Returned</td>
 </tr>
 <tr>
 <td>Requester</td>
 <td>Corrected line, re-submit</td>
 <td>Business Approver</td>
-<td><code>business_review</code></td>
+<td>Business Review</td>
 </tr>
 <tr>
 <td>Business Approver → FP&amp;A → Buyer</td>
 <td>Approvals + clearance</td>
 <td>Buyer</td>
-<td><code>sourcing</code></td>
+<td>Sourcing</td>
 </tr>
 <tr>
 <td>Buyer …chain… PO Issuer</td>
 <td>RFQ → award → PO</td>
 <td>Requester (business owner)</td>
-<td><code>po_issued</code> → <code>delivered</code></td>
+<td>Purchase Order → Delivery</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Confidentiality &amp; SoD:</strong> you never see the three vendors' quotes or scores; had you been nominated as an evaluator on your own PR, constitution would have blocked it. <strong>Common mistake:</strong> raising a second PR for the "extra 12 jackets" to keep it small — recovery: cancel the duplicate draft and use <strong>"Request Amendment"</strong> on the original (anti-splitting patterns are audited).</p>
+<p><strong>Confidentiality and no-conflict rules:</strong> you never see the three vendors' quotes or scores; had you been nominated as an evaluator on your own request, the system would have blocked it. <strong>Common mistake:</strong> raising a second request for the "extra 12 jackets" to keep it small — recovery: cancel the duplicate draft and use <strong>"Request Amendment"</strong> on the original (splitting patterns are audited).</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> you are an ops coordinator on the fictional "Desert Lights" festival; you need site cleaning services already covered by a cleaning MSA (framework agreement). <strong>Starting state:</strong> the Event exists and is active; MSA coverage is live.</p>
+<p><strong>Scenario facts:</strong> you are an ops coordinator on the fictional "Desert Lights" festival; you need site cleaning services already covered by a cleaning framework agreement (an MSA — a standing contract you can order against; each order is a call-off). <strong>Starting state:</strong> the Event exists and is active; coverage is live.</p>
 <ol>
-<li>Start the PR <strong>from the Event page</strong> — the Event pre-fills and locks; context is event; the event dimension fills.</li>
-<li>Catalogue-first: the covered cleaning item shows as available; add it with quantities and dates. "Under MSA" is a <strong>computed</strong> status from a live coverage line — never a checkbox you tick. <strong>[Current]</strong></li>
-<li>Attach the four mandatory sourcing-pack documents (event context). <strong>[Current]</strong></li>
-<li><strong>"Submit"</strong>. Business review and budget clearance run as normal — a call-off <strong>skips competition only</strong>, never business approval, budget, DoA, vendor eligibility, PO authority or audit. <strong>[Current]</strong></li>
-<li>The buyer executes a framework call-off; because the request is event-context, an <strong>operational addendum</strong> applies to the engagement regardless of pool — the event mandates it; the pool only shapes its content. <strong>[Current]</strong></li>
-<li>Stage chain: on an event-configured site your PR may follow the shorter event workflow with no tendering stages. <strong>[Configuration-dependent]</strong></li>
-<li>PO issues against the framework; services delivered during the event; you confirm completion.</li>
+<li>Start the request <strong>from the Event page</strong> — the Event pre-fills and locks; the context is event; the event coding fills in.</li>
+<li>Catalogue first: the covered cleaning item shows as available; add it with quantities and dates. "Under MSA" is a status the system works out from live coverage — never a box you tick.</li>
+<li>Attach the four mandatory sourcing-pack documents (event context).</li>
+<li><strong>"Submit"</strong>. Business review and budget clearance run as normal — a call-off skips <strong>competition only</strong>, never business approval, budget, approval authority, vendor eligibility, PO authority or audit.</li>
+<li>The buyer executes a call-off under the framework. Because the request is event-context, an <strong>operational addendum</strong> applies to the engagement regardless of pool — the event mandates it; the pool only shapes its content.</li>
+<li>Stage chain: on an event-configured site your request may follow the shorter event chain with no tendering stages — your site's settings decide.</li>
+<li>The PO issues against the framework; services are delivered during the event; you confirm completion.</li>
 </ol>
-<p><strong>Exception loop:</strong> coverage headroom is exhausted for one line → the system flags <em>MSA coverage exception — Procurement review required</em> and that line goes down a normal competitive route as its own execution package while the covered line proceeds — you keep <strong>one</strong> PR with per-package progress. <strong>[Current]</strong></p>
+<p><strong>Exception loop:</strong> coverage headroom runs out for one line → the system flags <em>MSA coverage exception — Procurement review required</em>, and that line goes down a normal competitive route as its own package while the covered line proceeds. You keep <strong>one</strong> request with per-package progress.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -506,49 +513,49 @@
 <tbody>
 <tr>
 <td>Requester</td>
-<td>Event PR from Event page + docs</td>
+<td>Event request from Event page + documents</td>
 <td>Business Approver</td>
-<td><code>submitted</code></td>
+<td>Submitted</td>
 </tr>
 <tr>
 <td>FP&amp;A</td>
-<td>Per-line clearance (event dimensions)</td>
+<td>Per-line clearance (event coding)</td>
 <td>Buyer</td>
-<td>funded</td>
+<td>Funded</td>
 </tr>
 <tr>
 <td>Buyer</td>
-<td>Call-off under coverage / split package for uncovered line</td>
+<td>Call-off under coverage / split package for the uncovered line</td>
 <td>PO Issuer</td>
-<td>call-off confirmed</td>
+<td>Call-off confirmed</td>
 </tr>
 <tr>
 <td>PO Issuer</td>
 <td>Issue PO</td>
 <td>Vendor</td>
-<td><code>po_issued</code></td>
+<td>Purchase Order</td>
 </tr>
 <tr>
 <td>Requester</td>
 <td>Completion confirmation</td>
 <td>Closeout Approver</td>
-<td>toward <code>closed</code></td>
+<td>Toward Closed</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Confidentiality &amp; SoD:</strong> internal event rate cards (Event Operational Pricelists) are confidential — requesters and vendors never see them. You cannot clear your own budget lines (SOD-08). <strong>Common mistake:</strong> reusing the same PR for a <em>second</em> event's cleaning — one PR = one Event; recovery: raise a separate PR under the other event.</p>
+<p><strong>Confidentiality and no-conflict rules:</strong> internal event rate cards are confidential — requesters and vendors never see them. You cannot clear your own budget lines. <strong>Common mistake:</strong> reusing the same request for a <em>second</em> event's cleaning — one request = one Event; recovery: raise a separate request under the other event.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> you need a multi-year AV production partner, est. SAR 3.5m, corporate context, multiple requirement lines across staging, audio and lighting pools. <strong>Starting state:</strong> none.</p>
+<p><strong>Scenario facts:</strong> you need a multi-year AV production partner, estimated SAR 3.5m, corporate context, multiple requirement lines across staging, audio and lighting pools. <strong>Starting state:</strong> none.</p>
 <ol>
-<li>Build the PR with <strong>mixed lines</strong>: two catalogue items plus one free-text line ("Immersive projection design — see brief"), each with its own spend pool; one justification on the header.</li>
-<li>Recommend two vendors you know (considered-only) via <strong>"Recommend a Vendor"</strong>; one is unknown → an onboarding task routes to the buyer pool without blocking you.</li>
-<li><strong>"Submit"</strong>; business review passes; FP&amp;A resolves each line to its exact budget line and reserves per line (all-or-nothing across the request). One line is short → FP&amp;A funds it by governed transfer — you see the clearance outcome, not the mechanics.</li>
-<li>Sourcing: the value band and line mix push the route to <strong>RFP/Tender</strong>; incompatible lines split into separate execution packages — the PR shows you each package's progress and lineage. <strong>[Current]</strong></li>
-<li>Tender releases; you answer requester clarifications about the projection brief through the PR. Sealed bids, committee evaluation (technical floor and weighting per the governed defaults), dual-control commercial opening — all invisible to you by design.</li>
-<li>Award is endorsed and approved; a formal contract is required at this value <strong>[Configuration-dependent]</strong> (contract triggers are configured); Legal completes signature; PO issues.</li>
+<li>Build the request with <strong>mixed lines</strong>: two catalogue items plus one free-text line ("Immersive projection design — see brief"), each with its own spend pool; one justification at the top.</li>
+<li>Recommend two vendors you know (considered only) via <strong>"Recommend a Vendor"</strong>; one is unknown → an onboarding task goes to the buyer team without blocking you.</li>
+<li><strong>"Submit"</strong>; business review passes; FP&amp;A matches each line to its exact budget line and reserves funds per line (all-or-nothing across the request). One line is short → FP&amp;A funds it by a governed transfer — you see the clearance outcome, not the mechanics.</li>
+<li>Sourcing: the value band and line mix push the route to <strong>RFP/Tender</strong> (a request for full proposals). Incompatible lines split into separate execution packages — your request shows each package's progress and lineage.</li>
+<li>The tender releases; you answer requester clarifications about the projection brief through the request. Sealed envelopes, committee evaluation (with the governed pass mark and weighting), dual-control commercial opening — all invisible to you by design.</li>
+<li>The award is endorsed and approved; a formal contract is required at this value (contract triggers are your site's settings); Legal completes signature; the PO issues.</li>
 <li>Delivery runs over months with milestone receipts; at the end you confirm completion and the Closeout Approver closes the file.</li>
 </ol>
-<p><strong>Exception loop:</strong> mid-tender you learn the lighting spec changed → <strong>"Request Amendment"</strong>; the PR returns to <code>business_review</code>, approvals re-run over the changed content, and the tender side handles the change through its own formal addendum — never by editing released content.</p>
+<p><strong>Exception loop:</strong> mid-tender you learn the lighting spec changed → <strong>"Request Amendment"</strong>; the request returns to Business Review, approvals re-run over the changed content, and the tender side handles the change through its own formal addendum — never by editing released content.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -561,43 +568,43 @@
 <tbody>
 <tr>
 <td>Requester</td>
-<td>Multi-line PR + brief</td>
+<td>Multi-line request + brief</td>
 <td>Business Approver</td>
-<td><code>submitted</code></td>
+<td>Submitted</td>
 </tr>
 <tr>
 <td>FP&amp;A</td>
 <td>Per-line reservations + one transfer</td>
 <td>Buyer</td>
-<td>funded</td>
+<td>Funded</td>
 </tr>
 <tr>
 <td>Buyer</td>
 <td>Packages: RFP + direct low-value</td>
 <td>Tender Admin</td>
-<td><code>tendering</code></td>
+<td>Tendering</td>
 </tr>
 <tr>
 <td>Requester</td>
 <td>Amendment (spec change)</td>
 <td>Business Approver</td>
-<td>back to <code>business_review</code></td>
+<td>Back to Business Review</td>
 </tr>
 <tr>
 <td>Committees → Award Approver → Legal → PO Issuer</td>
 <td>Evaluation → award → contract → PO</td>
 <td>Requester</td>
-<td><code>po_issued</code></td>
+<td>Purchase Order</td>
 </tr>
 <tr>
 <td>Requester</td>
 <td>Completion confirmation</td>
 <td>Closeout Approver</td>
-<td><code>closed</code></td>
+<td>Closed</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Confidentiality &amp; SoD:</strong> you are excluded from the committee and from every approver set on this PR; bid prices stay sealed from you permanently. <strong>Common mistake:</strong> emailing your preferred vendor the budget figure "to help them bid" — that is a confidentiality breach; recovery: report it to the Head of Procurement immediately so the tender team can assess integrity impact (do not delete anything).</p>
+<p><strong>Confidentiality and no-conflict rules:</strong> you are excluded from the committee and from every approver list on this request; bid prices stay sealed from you permanently. <strong>Common mistake:</strong> emailing your preferred vendor the budget figure "to help them bid" — that is a confidentiality breach; recovery: report it to the Head of Procurement immediately so the tender team can assess the integrity impact (do not delete anything).</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -611,92 +618,92 @@
 </thead>
 <tbody>
 <tr>
-<td><strong>FD-001</strong> "Mandatory financial dimension missing" at submit</td>
-<td>A line is missing a required dimension for its context</td>
-<td>Fill the named dimension; for event PRs check the Event value</td>
+<td>A message mentioning FD-001 at submit</td>
+<td>A line is missing a required coding field for its context</td>
+<td>Fill the named field; for event requests check the Event value</td>
 <td>Requester</td>
 <td>Do not blank the spend pool or fake a value to pass</td>
 </tr>
 <tr>
-<td><strong>BUD-001</strong> block reported on the PR</td>
-<td>No exact budget line / shortfall / signature incomplete</td>
-<td>Read the verdict; fix your line coding only if named; otherwise FP&amp;A transfers/materializes</td>
+<td>A BUD-001 block reported on the request</td>
+<td>No exact budget line / shortfall / incomplete coding</td>
+<td>Read the verdict; fix your line coding only if named; otherwise FP&amp;A transfers or creates the line</td>
 <td>FP&amp;A (Requester if coding)</td>
 <td>Never ask anyone to "just approve"; funding is a gate</td>
 </tr>
 <tr>
-<td>Cannot edit header after submit</td>
-<td>Header freezes outside <code>draft</code>/<code>returned</code></td>
+<td>Cannot edit the header after submit</td>
+<td>The header freezes outside Draft and Returned</td>
 <td>Ask the stage owner for a targeted return, or use <strong>"Request Amendment"</strong> later</td>
 <td>Stage owner</td>
-<td>Direct state/field edits</td>
+<td>Direct edits to state or fields</td>
 </tr>
 <tr>
-<td>Cannot see a colleague's PR</td>
-<td>Own-record rule (by design)</td>
-<td>Ask the colleague or a staff role; don't request wider access "temporarily"</td>
+<td>Cannot see a colleague's request</td>
+<td>Own-records-only rule (by design)</td>
+<td>Ask the colleague or a staff role; do not request wider access "temporarily"</td>
 <td>—</td>
 <td>Sharing logins</td>
 </tr>
 <tr>
-<td>Approve/Refuse buttons never appear on my own PR</td>
-<td>SOD-01 exclusion</td>
-<td>Correct — a different approver decides; deadlocks auto-escalate</td>
+<td>Approve/Refuse buttons never appear on my own request</td>
+<td>The no-conflict rule excludes you</td>
+<td>Correct — a different approver decides; deadlocks escalate automatically</td>
 <td>Approval engine</td>
 <td>Approving via a second account</td>
 </tr>
 <tr>
 <td>Return notice but unclear what to fix</td>
 <td>Instruction not read / flagged lines missed</td>
-<td>Open the return instruction + flagged lines on the PR</td>
+<td>Open the return instruction and the flagged lines on the request</td>
 <td>Requester</td>
 <td>Re-submitting unchanged</td>
 </tr>
 <tr>
 <td>Draft won't delete</td>
-<td>PR is past <code>draft</code>/<code>returned</code></td>
-<td>Cancel (draft) or ask for refusal/administrative cancel with reason</td>
+<td>The request is past Draft or Returned</td>
+<td>Cancel (in Draft) or ask for a refusal or administrative cancel with a reason</td>
 <td>Requester / Admin</td>
 <td>Deleting via tricks</td>
 </tr>
 <tr>
 <td>Emergency button refused</td>
-<td>Outside eligibility window or post-award state</td>
-<td>Submit normally; escalate genuine urgency to Head of Procurement</td>
-<td>Requester → HoP</td>
+<td>Outside the eligibility window or after award</td>
+<td>Submit normally; escalate genuine urgency to the Head of Procurement</td>
+<td>Requester → Head of Procurement</td>
 <td>Fabricating urgency</td>
 </tr>
 <tr>
 <td>"It's urgent, skip budget" pressure</td>
 <td>Misunderstanding of fast-track</td>
-<td>Even approved fast-track cannot skip protected stages (business review, budget check, award)</td>
-<td>HoP / Guardian</td>
+<td>Even an approved fast-track cannot skip the protected stages (Business Review, Budget Check, Award)</td>
+<td>Head of Procurement / Guardian</td>
 <td>Protected stages</td>
 </tr>
 </tbody>
 </table></div>
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <p><strong>Start-of-task</strong>
-- Right context: corporate BU or a specific Event (one Event per PR)?
+- Right context: corporate BU or a specific Event (one Event per request)?
 - Catalogue searched before writing free text?
-- One business need = one PR (no splitting)?</p>
+- One business need = one request (no splitting)?</p>
 <p><strong>Before Submit</strong>
-- Justification written once on the header
-- Every line: spend pool, description, qty, UoM, need date
-- Event PRs: Event set + four sourcing-pack documents attached
-- Dimensions complete (no FD-001 on trial submit)
+- Justification written once at the top
+- Every line: spend pool, description, quantity, unit, need date
+- Event requests: Event set + four sourcing-pack documents attached
+- Coding complete (no missing-coding message on a trial submit)
 - Vendor suggestions entered as recommendations only</p>
 <p><strong>Handoff (after submit / after return)</strong>
 - Approval chain tracker visible and plausible
 - Return instruction fully addressed; only flagged items changed
 - Clarifications answered in-system</p>
-<p><strong>Confidentiality / SoD</strong>
-- I did not attempt to approve/clear/evaluate my own request
+<p><strong>Confidentiality / no-conflict</strong>
+- I did not attempt to approve, clear or evaluate my own request
 - No bid, score or internal rate information shared or sought
 - No approvals or requirements exchanged by email</p>
-<p><strong>Status glossary (requester subset):</strong> <code>draft</code> composing · <code>submitted</code> receipt confirmed · <code>business_review</code> business approval · <code>budget_check</code> funding clearance · <code>approved</code> milestone (auto) · <code>sourcing</code>→<code>evaluation</code> procurement executing · <code>awarded</code>/<code>contracted</code> decision &amp; contract · <code>po_issued</code>/<code>delivered</code> order &amp; receipt · <code>closed</code> file complete · <code>returned</code> <strong>your action</strong> · <code>rejected</code>/<code>cancelled</code> terminal.</p>
-<p><strong>Escalation (by role, never by name):</strong> stuck approval → the current approver, then Head of Procurement (deadlocks auto-escalate). Budget questions → Budget Approver (FP&amp;A). Catalogue gaps → Category Manager. Emergencies → Head of Procurement. Suspected integrity issue → Guardian / Head of Procurement.</p>
-<p><strong>Links:</strong> <a href="02_business_approver_department_head.html">02_business_approver_department_head.md</a> · <a href="03_budget_approver_fpa.html">03_budget_approver_fpa.md</a> · <a href="04_procurement_buyer.html">04_procurement_buyer.md</a> · <a href="19_goods_receiver_closeout.html">19_goods_receiver_closeout.md</a></p>
+<p><strong>Status glossary (requester subset):</strong> Draft — composing · Submitted — receipt confirmed · Business Review — business approval · Budget Check — funding clearance · Approved — milestone (automatic) · Sourcing→Evaluation — procurement executing · Award/Contract — decision and contract · Purchase Order/Delivery — order and receipt · Closed — file complete · Returned — <strong>your action</strong> · Rejected/Cancelled — terminal.</p>
+<p><strong>Escalation (by role, never by name):</strong> stuck approval → the current approver, then the Head of Procurement (deadlocks escalate automatically). Budget questions → the Budget Approver (FP&amp;A). Catalogue gaps → the Category Manager. Emergencies → the Head of Procurement. Suspected integrity issue → the Guardian / Head of Procurement.</p>
+<p><strong>Links:</strong> <a href="02_business_approver_department_head.html">Business Approver &amp; Department Head</a> · <a href="03_budget_approver_fpa.html">Budget Approver (FP&amp;A)</a> · <a href="04_procurement_buyer.html">Procurement Buyer</a> · <a href="19_goods_receiver_closeout.html">Goods Receiver &amp; Closeout</a></p>
 <hr>
 <p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>
 <em>BEAST PROC — internal use. Current-state as of 2026-08-02. Examples are fictional.</em></p>

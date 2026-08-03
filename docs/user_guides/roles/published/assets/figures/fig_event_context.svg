@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 884 284" role="img" aria-label="Corporate vs event context">
+<title>Corporate vs event context</title>
+<rect width="884" height="284" fill="#FFFFFF"/>
+<text x="24" y="20" text-anchor="start" font-family="Segoe UI, Arial, sans-serif" font-size="12" fill="#141418" font-weight="600">Corporate/BU vs event procurement - same controls, different context</text>
+<rect x="214" y="36" width="300" height="30" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="364" y="51" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#141418" font-weight="600">Corporate / BU</text>
+<rect x="524" y="36" width="320" height="30" rx="7" fill="#952DEA" stroke="#6219A6" stroke-width="1.4"/>
+<text x="684" y="51" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="11" fill="#FFFFFF" font-weight="600">Event</text>
+<rect x="24" y="72" width="184" height="34" rx="7" fill="#F3EBFC" stroke="#D9CCF2" stroke-width="1.4"/>
+<text x="116" y="89" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6" font-weight="600">Journey</text>
+<rect x="214" y="72" width="300" height="34" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="364" y="89" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">the standard 14-step journey</text>
+<rect x="524" y="72" width="320" height="34" rx="7" fill="#FFFFFF" stroke="#6219A6" stroke-width="1.4"/>
+<text x="684" y="89" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">a shorter event journey (set by your site)</text>
+<rect x="24" y="112" width="184" height="34" rx="7" fill="#F3EBFC" stroke="#D9CCF2" stroke-width="1.4"/>
+<text x="116" y="129" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6" font-weight="600">Cost coding</text>
+<rect x="214" y="112" width="300" height="34" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="364" y="129" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">department, cost centre</text>
+<rect x="524" y="112" width="320" height="34" rx="7" fill="#FFFFFF" stroke="#6219A6" stroke-width="1.4"/>
+<text x="684" y="129" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">+ an event tag on every line (always attributable)</text>
+<rect x="24" y="152" width="184" height="34" rx="7" fill="#F3EBFC" stroke="#D9CCF2" stroke-width="1.4"/>
+<text x="116" y="169" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6" font-weight="600">Documents</text>
+<rect x="214" y="152" width="300" height="34" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="364" y="169" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">standard set</text>
+<rect x="524" y="152" width="320" height="34" rx="7" fill="#FFFFFF" stroke="#6219A6" stroke-width="1.4"/>
+<text x="684" y="169" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">+ four event document slots</text>
+<rect x="24" y="192" width="184" height="34" rx="7" fill="#F3EBFC" stroke="#D9CCF2" stroke-width="1.4"/>
+<text x="116" y="209" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6" font-weight="600">Tender content</text>
+<rect x="214" y="192" width="300" height="34" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="364" y="209" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">standard packages</text>
+<rect x="524" y="192" width="320" height="34" rx="7" fill="#FFFFFF" stroke="#6219A6" stroke-width="1.4"/>
+<text x="684" y="209" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">the event requirements form is mandatory</text>
+<rect x="24" y="232" width="184" height="34" rx="7" fill="#F3EBFC" stroke="#D9CCF2" stroke-width="1.4"/>
+<text x="116" y="249" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6" font-weight="600">Urgency</text>
+<rect x="214" y="232" width="300" height="34" rx="7" fill="#FFFFFF" stroke="#D5D2DD" stroke-width="1.4"/>
+<text x="364" y="249" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#141418">standard lead times</text>
+<rect x="524" y="232" width="320" height="34" rx="7" fill="#FFFFFF" stroke="#6219A6" stroke-width="1.4"/>
+<text x="684" y="249" text-anchor="middle" dominant-baseline="middle" font-family="Segoe UI, Arial, sans-serif" font-size="10" fill="#6219A6">emergency window near show dates</text>
+</svg>

@@ -5,147 +5,158 @@
 | | |
 |---|---|
 | **Role** | Category Manager |
-| **System group** | `beast_proc_core.group_role_category_manager` (implies `beast_proc_core.group_beast_user`) |
-| **Audience** | Procurement staff who own spend categories: catalogue master data, item classification, vendor catalogue intake, keyword/synonym curation, spend-pool stewardship |
+| **Your access role** | The system calls it **Category Manager**. An administrator assigns it. It includes basic staff access. |
+| **Audience** | Procurement staff who own spend categories: catalogue master data, item classification, vendor catalogue intake, keyword and synonym curation, spend-pool stewardship |
 | **Purpose** | Explain how the Category Manager governs the catalogue and classification layer so that requesters are never blocked and master data stays clean |
-| **Current-state as of** | 2026-08-02, branch `additional-changes` (not yet merged to main/staging) **[Current]** |
+| **Current-state as of** | 2026-08-02. This guide describes the newest build, not yet released to the live system. |
 | **Related roles** | [Procurement Buyer](04_procurement_buyer.md) (sourcing execution), [Budget Approver / FP&A](03_budget_approver_fpa.md) (financial mapping of new items), [Head of Procurement](06_head_of_procurement.md) (classification governance), [Vendor / Supplier Portal User](21_vendor_portal_user.md) (catalogue proposals) |
 | **Aliases** | "CM", "Catalogue owner", "Category owner" |
 
 ## B. What BEAST PROC is
 
-BEAST PROC is MDLBEAST's procurement control platform built on Odoo. It carries every purchase from the first business need to final closure as **one controlled record**: a Purchase Request (PR) that is submitted, reviewed, funded, sourced, tendered, evaluated, awarded, contracted, ordered, delivered and closed — with every step audited and every authority resolved from configuration, never from personal preference.
+BEAST PROC is MDLBEAST's procurement control platform. It carries every purchase from the first business need to final closure as **one controlled record**: a Purchase Request (PR) that is submitted, reviewed, funded, sourced, tendered, evaluated, awarded, contracted, ordered, delivered and closed. Every step is audited. Every authority comes from configuration, never from personal preference.
 
-The platform is deliberately **config-driven**. The workflow engine is the only thing that moves a request between stages; the Approval Matrix decides who approves at each approval stage; Delegation of Authority (DoA) is resolved at approval time; Segregation-of-Duties (SoD) rules block conflicting actions; tasks and SLAs route work to role pools; documents, comments and an append-only audit trail travel with the record. Menu visibility is presentation only — server-side access rights, record rules and Python constraints are the real controls.
+The platform is deliberately **configuration-driven**. Only the workflow engine moves a request between stages. The Approval Matrix decides who approves at each approval stage. Approval authority — who may approve at a given value — is worked out at the moment of approval. No-conflict rules — the system never lets one person hold both sides of a sensitive step — block conflicting actions. Tasks and deadlines route work to role pools. Documents, comments and a permanent audit trail travel with the record. What a menu shows you is presentation only — the system enforces the real permissions on every read and write.
 
-Know the objects and you know the system. A **PR** is the requester's need. A **procurement case** is the buyer-side execution record. A **Tender** (`beast.tender.event`) is the RFQ/RFP/Tender exercise; a business **Event** (`beast.event`, e.g. a festival) is a different thing entirely and carries the Event financial dimension. Awards, contracts, POs, receipts and closeout complete the chain. Requests run in **corporate / Business Unit (BU)** context or **Event** context.
+Know the records and you know the system. A **request** (PR) is the requester's need. A **procurement case** is the buyer-side execution record. A **tender** is the RFQ/RFP/Tender exercise; a business **event** (a festival) is a different thing entirely and carries the Event financial dimension. Awards, contracts, purchase orders (POs), receipts and closeout complete the chain. Requests run in **corporate / Business Unit (BU)** context or **Event** context.
 
-The canonical corporate PR journey is:
+The standard corporate journey is:
 
-`draft -> submitted -> business_review -> budget_check -> approved -> sourcing -> tendering -> bidding -> evaluation -> awarded -> contracted -> po_issued -> delivered -> closed`
+Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed
 
-with loop states `returned`, `rejected`, `cancelled`; `approved` auto-advances, and direct/framework routes pass through the tender stages ungated **[Current]**.
+![Where the Category Manager acts across the BEAST PROC journey](published/assets/figures/lifecycle_05.svg)
 
-For the Category Manager specifically, BEAST PROC is **catalogue-first without being catalogue-blocked**. Requesters shop a governed catalogue ("Buy Something"); when they can't find what they need, they describe it in free text and — where an item is warranted — a governed **catalogue request** flows to you *in parallel*: the request proceeds immediately while the item is catalogued after the fact. The same principle applies during tenders: a vendor's new line item creates a provisional item and a review task for you rather than stalling the bid. Your work is what makes classification, GL derivation and spend analysis trustworthy: every PR line carries a mandatory spend pool; the L1 spend domain you steward owns the default GL and fallback product that budget and PO identity derive from. Acting in-system keeps this master-data governance auditable — every classification decision carries who, why and when.
+*Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).*
+
+Loop states: Returned, Rejected, Cancelled. Approved moves straight on to Sourcing, and direct or framework routes pass through the tender stages without stopping.
+
+For the Category Manager, BEAST PROC is **catalogue-first without being catalogue-blocked**. Requesters shop a governed catalogue ("Buy Something"). When they cannot find what they need, they describe it in free text and — where an item is warranted — a governed **catalogue request** flows to you *in parallel*: the request proceeds immediately, and the item is catalogued after the fact. The same principle applies during tenders: a vendor's new line item creates a provisional item and a review task for you instead of stalling the bid. Your work is what makes classification, account derivation and spend analysis trustworthy. Every request line carries a mandatory spend pool, and the top-level spend domain you steward owns the default ledger account and fallback product that budgeting and PO identity build on. Working in the system keeps this master-data governance auditable — every classification decision carries who, why and when.
 
 ## C. Role definition
 
-**Mission.** Own the catalogue and classification layer for assigned categories: publish clean, well-classified catalogue items; process new-item and vendor-proposed items quickly; curate search keywords/synonyms; steward the spend pools (and their GL defaults) that anchor routing, budgeting and analytics.
+**Mission.** Own the catalogue and classification layer for your categories: publish clean, well-classified catalogue items; process new-item and vendor-proposed items quickly; curate search keywords and synonyms; steward the spend pools (and their default ledger accounts) that anchor routing, budgeting and analytics.
 
-**Authority / decision rights** **[Current]**:
-- Govern `beast.catalogue.item`: create/edit, **Publish**, **Archive**, and classify provisional items (**Add as Standard / Reclassify**, **Mark One-Time**). Item states: `draft`, `published`, `archived`; item classes: `standard`, `provisional` (auto-created inline when a requester can't find a match — usable immediately), `one_time` (one-off, not reused).
-- Drive `beast.catalogue.request`: **Start Review**, **Validate → Create Draft Item**, **Merge Into Existing Item**, **Reject** (with the reject wizard). The financial-mapping step (**Complete Mapping → Publish Item**, **Request Budget Exception**) belongs to the [Budget Approver / FP&A](03_budget_approver_fpa.md), not to you.
-- Curate `beast.catalogue.synonym` records (keyword/synonym search curation).
-- Govern the vendor catalogue mapping layer: `beast.vendor.catalogue.item`, vendor item prices, and vendor import batches/rows (**Parse & Validate**, **Import (atomic)** oversight).
-- Support route assessment: the **Assess Route / Re-assess Route** buttons on sourcing cases are available to Category Managers as well as Buyers (route *confirmation* remains the Buyer's act) **[Current]**.
-- Spend-pool stewardship: each pool carries a `category_manager_id` owner; the L1 spend domain requires a Default GL, a hidden fallback product and a Category Manager before it can activate **[Current]**. Editing the classification tree itself is done under Configuration ▸ Procurement Setup ▸ "Spend Classification" together with the Head of Procurement/admin; casual lower-level GL editing is prohibited by design.
+**Authority / decision rights:**
+- Govern catalogue items: create and edit them, **Publish**, **Archive**, and classify provisional items (**Add as Standard / Reclassify**, **Mark One-Time**). An item is Draft, Published or Archived, and is one of three classes: **standard** (normal catalogue), **provisional** (created automatically when a requester cannot find a match — usable immediately), or **one-time** (a one-off, not reused).
+- Drive catalogue requests: **Start Review**, **Validate → Create Draft Item**, **Merge Into Existing Item**, **Reject** (with the reject wizard, reason required). The financial-mapping step (**Complete Mapping → Publish Item**, **Request Budget Exception**) belongs to the [Budget Approver / FP&A](03_budget_approver_fpa.md), not to you.
+- Curate the keyword and synonym registry that powers catalogue search.
+- Govern the vendor catalogue mapping layer: vendor catalogue items, vendor item prices, and vendor import batches (you oversee the results of "Parse & Validate" and the all-or-nothing "Import").
+- Support route assessment: the **Assess Route / Re-assess Route** buttons on procurement cases work for Category Managers as well as Buyers. Route *confirmation* remains the Buyer's act.
+- Steward spend pools: each pool names its Category Manager owner. A top-level spend domain cannot be activated until it has a default ledger account, a hidden fallback product and a Category Manager. The classification tree itself is edited under Configuration ▸ Procurement Setup ▸ "Spend Classification", together with the Head of Procurement or an administrator. Casual editing of lower-level account settings is deliberately not allowed.
 
-**Required inputs.** Requester free-text descriptions and catalogue requests; vendor workbook imports and tender-time provisional items; FP&A's financial-mapping decisions; policy on classification structure.
+**Required inputs.** Requester free-text descriptions and catalogue requests; vendor workbook imports and tender-time provisional items; FP&A's financial-mapping decisions; policy on the classification structure.
 
-**Outputs / evidence.** Published items with correct pool/GL/UoM; classification audits (`CAT-CLASSIFY`); merged or rejected requests with reasons; curated synonyms; reviewed vendor catalogue mappings.
+**Outputs / evidence.** Published items with the correct pool, account and unit of measure; audited classification decisions; merged or rejected requests with reasons; curated synonyms; reviewed vendor catalogue mappings.
 
-**Visibility.** Staff-wide PR visibility (staff record rule); catalogue and vendor-catalogue models; sourcing menu; Events. You are not in the evaluation blackout scope, but you have no scoring role — treat bid content you encounter as confidential.
+**Visibility.** You can see all requests (staff-wide visibility), the catalogue and vendor-catalogue screens, the sourcing menu, and events. You are not inside the evaluation blackout, but you have no scoring role — treat any bid content you encounter as confidential.
 
-**Restricted information.** Vendor catalogue prices are the vendor's data — isolated, never auto-published as master data and never copied into product cost/inventory valuation **[Current]**. Do not disclose one vendor's catalogue or prices to another.
+**Restricted information.** Vendor catalogue prices are the vendor's data — kept isolated, never published as your master data automatically, and never copied into product cost or inventory valuation. Never disclose one vendor's catalogue or prices to another.
 
 **Never-do actions.**
-- Never silently change a requester's spend pool on a line — procurement may return a line or propose a reasoned, audited reclassification, never a silent change **[Current]**.
-- Never publish a vendor-proposed item as master data without review — vendor uploads stage into governed requests/mappings first.
+- Never silently change a requester's spend pool on a line — procurement may return a line, or propose a reasoned, audited reclassification, but never a silent change.
+- Never publish a vendor-proposed item as master data without review — vendor uploads land in governed requests and mappings first.
 - Never edit sealed vendor wording or prices on tender lines — normalization is a separate mapping decision.
-- Never bypass FP&A's financial-mapping step by hand-setting GL data to force a publish.
+- Never bypass FP&A's financial-mapping step by hand-setting account data to force a publish.
 
-**SoD boundaries.** No dedicated SOD-nn seed rule targets the Category Manager; the structural boundary is the split between your classification authority and FP&A's financial-mapping authority in the catalogue-request flow, plus the general rules (you cannot approve your own PR, etc.).
+**No-conflict boundaries.** No built-in no-conflict rule targets the Category Manager specifically. The structural boundary is the split between your classification authority and FP&A's financial-mapping authority in the catalogue-request flow — plus the general rules (you cannot approve your own request, and so on).
 
-**Handoffs.** Upstream: requesters (new-item requests via free text / "Apply for New Item"), vendors (workbook imports, tender-time provisional items), buyers (mapping questions). Downstream: FP&A (financial mapping of validated items), buyers (clean catalogue data feeding coverage resolution and sourcing), requesters (published items appearing in Buy Something).
+**Handoffs.** Upstream: requesters (new-item requests via free text or "Apply for New Item"), vendors (workbook imports, tender-time provisional items), buyers (mapping questions). Downstream: FP&A (financial mapping of validated items), buyers (clean catalogue data feeding coverage and sourcing), requesters (published items appearing in Buy Something).
 
-**Delegation / backup.** No CM-specific delegation record exists; membership is managed via effective-dated `beast.role.assignment` records (delegated assignments require a reason) **[Current]**.
+**Delegation / backup.** There is no Category-Manager-specific delegation record. Membership is managed through dated access assignments; a delegated assignment needs a reason.
 
 ## D. My work and navigation
 
-How work reaches you **[Current]**:
-1. **Tasks** — "My Role Workspace" (ZMYW01): provisional-item classification tasks ("Classify provisional item: …") and category-routed tasks land here; **Claim** / **Complete**.
-2. **Queues** — menu **Catalogue**: "Catalogue Workbench (ZCAT01)" (browse), "New Item Requests", "Catalogue Administration (ZCAT02)" and "Approval Queue (ZCAT03)" (the latter two gated to Category Manager/admin).
-3. **Vendor intake** — menu **Vendors ▸ "Vendor Catalogues"** and **"Catalogue Imports"** (gated to category_manager/buyer/(vendor performance owner)/admin).
-4. **Command Center** — tiles **"Procurement Cases"** and **"Suppliers & Contracts"** are visible to Category Managers; "My Work" KPIs show open tasks.
+How work reaches you:
+1. **Tasks** — "My Role Workspace": provisional-item classification tasks ("Classify provisional item: …") and category-routed tasks land here; **Claim** / **Complete**.
+2. **Queues** — menu **Catalogue**: "Catalogue Workbench" (browse), "New Item Requests", "Catalogue Administration" and "Approval Queue" (the last two are for Category Managers and administrators only).
+3. **Vendor intake** — menu **Vendors ▸ "Vendor Catalogues"** and **"Catalogue Imports"**.
+4. **Command Center** — the tiles "Procurement Cases" and "Suppliers & Contracts" are visible to you; "My Work" KPIs show your open tasks.
 
-Other CM-visible menus **[Current]**: "Sourcing" (Workbench, Framework Coverage; Call-offs list), "Events", "Award ▸ Award Center" (visibility), "Tendering" (monitor visibility), "Documents", "Reporting ▸ Reporting Center (ZREP01)", "Configuration ▸ Procurement Setup" ("Spend Classification", "Procurement Playbooks", "Evaluation Templates", "Committees").
+Other menus you can see: "Sourcing" (Workbench, Framework Coverage, Call-offs list), "Events", "Award ▸ Award Center" (visibility), "Tendering" (monitor visibility), "Documents", "Reporting", "Configuration ▸ Procurement Setup" ("Spend Classification", "Procurement Playbooks", "Evaluation Templates", "Committees").
 
-**Finding a record.** Items and requests via ZCAT01/ZCAT03; a provisional item's origin PR line is recorded on the item (`provisional_origin`); vendor import batches under Vendors ▸ Catalogue Imports.
+**Finding a record.** Items and requests via the Catalogue Workbench and Approval Queue. A provisional item records which request line or bid it came from. Vendor import batches live under Vendors ▸ Catalogue Imports.
 
-Menu visibility is not authorization — ACLs and record rules govern what you can actually change.
+Seeing a menu is not permission to act — the system checks your real access on every change.
 
 ## E. Role stage map
 
-The Category Manager works mostly *alongside* the PR spine rather than owning a stage. Rows below show where the spine touches you.
+The Category Manager works mostly *alongside* the request's journey rather than owning a stage. The rows below show where the journey touches you.
 
 | Stage | Why it reaches me | Required action | Required checks | Evidence/output | Next owner | Return/reject path | SLA/escalation |
 |---|---|---|---|---|---|---|---|
-| `draft`/`submitted` (intake) | Requester free-text line spawns a provisional item and/or a catalogue request; the PR proceeds regardless | Review request: **Start Review** → validate/merge/reject; classify provisional items | Duplicate check (merge!), correct pool, UoM, description quality | Draft item / merge / rejection with reason; `CAT-CLASSIFY` audit | FP&A (financial mapping) | **Reject** with reason via wizard; requester's PR is NOT blocked | Task SLA as configured **[Configuration-dependent]** |
-| `sourcing` | Route assessment support; classification questions on cases | Optionally **Assess Route / Re-assess Route**; answer classification queries | Pool correctness; coverage keyed off clean item data | Re-assessed case | Buyer confirms route | — | — |
-| `bidding` | Vendor adds a new line item in a bid / uploads a workbook → provisional item + catalogue request | Review vendor-added items: approve / map to existing / accept-for-this-tender-only / clarify / reject | Sealed vendor wording and price never change; mapping is separate | Mapping/decision recorded | Tender Administrator / evaluation | Clarification back to vendor via tender channels | Bid-close gate may wait on catalogue responses **[Configuration-dependent]** |
-| Any time (off-spine) | Catalogue lifecycle upkeep | **Publish** / **Archive** items; curate synonyms; review vendor imports | Availability windows, context applicability (corporate/event/both), company scope | Published/archived items; synonym rows; imported batches | Requesters (Buy Something) | — | — |
+| Draft / Submitted (intake) | A requester's free-text line creates a provisional item and/or a catalogue request; the request proceeds regardless | Review the request: **Start Review** → validate, merge or reject; classify provisional items | Duplicate check (merge!), correct pool, unit of measure, description quality | Draft item / merge / rejection with reason; the decision is audited | FP&A (financial mapping) | **Reject** with reason via the wizard; the requester's request is NOT blocked | Task deadline as configured — check with your administrator |
+| Sourcing | Route assessment support; classification questions on cases | Optionally **Assess Route / Re-assess Route**; answer classification queries | Pool correctness; coverage depends on clean item data | Re-assessed case | Buyer confirms the route | — | — |
+| Bidding | A vendor adds a new line item in a bid or uploads a workbook → provisional item plus catalogue request | Review vendor-added items: approve / map to existing / accept for this tender only / clarify / reject | Sealed vendor wording and prices never change; mapping is a separate decision | Mapping or decision recorded | Tender Administrator / evaluation | Clarification goes back to the vendor through the tender channels | Bid close may wait on catalogue responses — your site's settings decide |
+| Any time (off the journey) | Catalogue lifecycle upkeep | **Publish** / **Archive** items; curate synonyms; review vendor imports | Availability windows, context applicability (corporate, event or both), company scope | Published or archived items; synonym rows; imported batches | Requesters (Buy Something) | — | — |
 
-**Not applicable to this role:** `business_review`, `budget_check`, `awarded`, `contracted`, `po_issued`, `delivered`, `closed` — the Category Manager takes no controlled action at these stages (observation only via staff visibility).
+**Not applicable to this role:** Business Review, Budget Check, Award, Contract, Purchase Order, Delivery, Closed — the Category Manager takes no controlled action at these stages (observation only).
 
 ## F. Step-by-step operating guide
 
+The controls in this section, at a glance:
+
+![The six sourcing routes and their evaluation floors](published/assets/figures/fig_routes.svg)
+
+*Figure — The six sourcing routes and their evaluation floors.*
+
+
 ### F1. Process a catalogue request (catalogue-first intake)
 
-1. **Trigger:** a requester used free text or "Apply for New Item" ("Can't find it? Apply for a new item — it's usable immediately"), or a vendor workbook import proposed items. A `beast.catalogue.request` appears in "New Item Requests" / "Approval Queue (ZCAT03)". The requester's PR proceeds in parallel — **the request is never blocked waiting for cataloguing** **[Current]**.
-2. **Open:** Catalogue ▸ Approval Queue (ZCAT03) → the request (state `new`).
-3. Press **Start Review** (state `in_review`).
-4. **Review:** is this genuinely new? Search existing items (use synonyms/keywords); check the proposed spend pool, description, UoM, context applicability (corporate/event/both), company scope.
+1. **Trigger:** a requester used free text or "Apply for New Item" ("Can't find it? Apply for a new item — it's usable immediately"), or a vendor workbook import proposed items. A catalogue request appears in "New Item Requests" / the Approval Queue as New. The requester's request proceeds in parallel — **it is never blocked waiting for cataloguing**.
+2. **Open:** Catalogue ▸ Approval Queue → the request (state New).
+3. Press **Start Review** (state becomes In Review).
+4. **Review:** is this genuinely new? Search the existing items (use synonyms and keywords). Check the proposed spend pool, description, unit of measure, context applicability (corporate, event or both), and company scope.
 5. **Decide:**
-   - Genuinely new → **Validate → Create Draft Item**: a draft item is created and the request moves to `financial_mapping`.
-   - Duplicate/variant → **Merge Into Existing Item**: map the request to the existing item; no new master data.
-   - Not appropriate → **Reject** (reject wizard; reason mandatory).
-6. **Handoff:** in `financial_mapping`, FP&A completes GL/dimension mapping and presses **Complete Mapping → Publish Item** (or **Request Budget Exception**) — that step is the Budget Approver's, not yours **[Current]**.
-7. **System result:** state `approved` with a published item; audit trail on the request and item.
-8. **Done when:** the request is `approved` (published item) or merged/rejected with a recorded reason.
+   - Genuinely new → **Validate → Create Draft Item**: a draft item is created and the request moves to Financial Mapping.
+   - Duplicate or variant → **Merge Into Existing Item**: map the request to the existing item; no new master data.
+   - Not appropriate → **Reject** (via the wizard; a reason is mandatory).
+6. **Handoff:** in Financial Mapping, FP&A completes the account and dimension mapping and presses **Complete Mapping → Publish Item** (or **Request Budget Exception**). That step is the Budget Approver's, not yours.
+7. **System result:** state Approved with a published item; the request and item carry the full audit trail.
+8. **Done when:** the request is Approved (item published), or merged or rejected with a recorded reason.
 
-> **Control note:** the flow's whole point is that governance happens *after the fact* without stalling the business. Never "help" a requester by telling them to wait for the item — the free-text line is first-class.
+> **Control note:** the whole point of the flow is that governance happens *after the fact* without stalling the business. Never "help" a requester by telling them to wait for the item — the free-text line is first-class.
 
 ### F2. Classify provisional and one-time items
 
-1. **Trigger:** a provisional item was auto-created inline (from a PR line or a vendor bid line); a task "Classify provisional item: …" lands in your workspace. The item is already usable **[Current]**.
-2. **Open:** the item (Catalogue Administration ZCAT02 or from the task). Check `provisional_origin` for where it came from.
+1. **Trigger:** a provisional item was created automatically (from a request line or a vendor bid line); a task "Classify provisional item: …" lands in your workspace. The item is already usable.
+2. **Open:** the item (Catalogue Administration, or straight from the task). The item shows where it came from.
 3. **Decide:**
-   - Reusable specification → **Add as Standard / Reclassify** (item class becomes `standard`; fix pool/UoM/description as needed — audited `CAT-CLASSIFY`).
-   - Genuine one-off → **Mark One-Time** (class `one_time`; it will not be reused).
-   - Duplicate of an existing item → merge via the catalogue-request path / mapping rather than leaving two live items.
-4. **Publish** when the item should appear in Buy Something; leave `draft` while data is incomplete; **Archive** retired items.
-5. **Done when:** no provisional items older than your team's agreed review horizon remain unclassified (no system SLA is seeded for this **[Not evidenced]** — agree one operationally).
+   - Reusable specification → **Add as Standard / Reclassify** (the item becomes standard; fix pool, unit and description as needed — the change is audited).
+   - Genuine one-off → **Mark One-Time** (it will not be reused).
+   - Duplicate of an existing item → merge via the catalogue-request path or mapping, rather than leaving two live items.
+4. **Publish** when the item should appear in Buy Something; leave it Draft while data is incomplete; **Archive** retired items.
+5. **Done when:** no provisional items older than your team's agreed review horizon remain unclassified. The system does not set a deadline for this — agree one with your team.
 
 ### F3. Publish and maintain catalogue items
 
-1. **Open:** Catalogue Administration (ZCAT02) → item.
-2. **Review before Publish:** name/description a requester will find; primary spend classification (subcategory node); UoM; GL account (feeds the derived financial mapping proposal — "the requester never sees raw FD jargon"); context applicability; visibility window (`visible_from`/`visible_to`); company scope; evaluation-mode override only when justified — it wins by specificity but **only within the route policy floor** (an RFP/Tender keeps full scoring regardless) **[Current]**.
-3. Press **Publish** (state `published`). Press **Archive** to retire (state `archived`).
-4. **System result:** published items appear in the Buy Something kanban and the "Browse Catalogue" wizard; item data pre-fills pool, classification path, UoM, product, inherited GL and MSA coverage hints on PR lines **[Current]**.
-5. **Done when:** the item is findable by a requester who doesn't know your taxonomy — test the search.
+1. **Open:** Catalogue Administration → the item.
+2. **Review before Publish:** a name and description a requester will actually find; the primary spend classification (subcategory node); unit of measure; the ledger account (this feeds the derived financial mapping — the requester never sees the accounting detail); context applicability; the visibility window (from/to dates); company scope. Set an evaluation-mode override only when justified — it wins by being more specific, but **only within the route's policy floor** (an RFP or full tender keeps full scoring regardless).
+3. Press **Publish**. Press **Archive** to retire an item.
+4. **System result:** published items appear in the Buy Something view and the "Browse Catalogue" wizard. Item data pre-fills the pool, classification path, unit, product, inherited account and framework-coverage hints on request lines.
+5. **Done when:** the item is findable by a requester who does not know your taxonomy — test the search.
 
 ### F4. Curate keywords and synonyms
 
 1. **Trigger:** requesters report "couldn't find it"; free-text lines describe items that exist under other names.
-2. **Open:** the synonym registry (`beast.catalogue.synonym` — reachable via Catalogue administration screens) **[Current]** (exact menu label for the synonym list is not separately evidenced — navigate from Catalogue Administration) **[Not evidenced]**.
-3. Add synonym rows mapping the words people actually use to the catalogue terms; remove noisy synonyms that surface wrong items.
+2. **Open:** the synonym registry, reached from the Catalogue Administration screens. We could not confirm the exact menu label in the current system — navigate from Catalogue Administration.
+3. Add synonym rows that map the words people actually use to the catalogue's terms. Remove noisy synonyms that surface the wrong items.
 4. **Done when:** the reported search finds the right item.
 
 ### F5. Review vendor catalogue proposals and imports
 
-1. **Trigger:** a vendor maintains its catalogue via the portal (`/vendor/beast/catalogue`) and uploads a filled workbook; an import batch appears under Vendors ▸ Catalogue Imports (states `uploaded → validated → imported`), or workbook proposals arrive as structured catalogue requests **[Current]**.
-2. **Review the batch:** validation is row-addressed and all-or-nothing ("Parse & Validate" then "Import (atomic)" — the vendor-side buttons; you oversee results). Vendor items/prices remain the vendor's isolated data: versioned, immutable price history, never auto-published as your master data, never feeding product cost/AVCO **[Current]**.
-3. For each proposed mapping decide: approve mapping to an existing item / create a governed request for a new item / accept for a specific tender only / clarify with the vendor / reject.
-4. During a live tender: a vendor-added item on a bid shows "Vendor-added item — Procurement review required" and generates a Catalogue Item Request; your decision (approve / map / accept-for-this-tender-only / clarify / reject) never alters the sealed vendor wording or price **[Current]**. Note: whether workbook proposals should enter catalogue governance at import or only after bid close is an **open policy ruling** — as shipped they enter at import **[Current, ruling pending]**.
-5. **Done when:** every proposal has a recorded decision and no vendor data leaked into master data unreviewed.
+1. **Trigger:** a vendor maintains its catalogue through its portal page and uploads a filled workbook. An import batch appears under Vendors ▸ Catalogue Imports (Uploaded → Validated → Imported), or workbook proposals arrive as structured catalogue requests.
+2. **Review the batch:** validation reports errors row by row, and the import is all-or-nothing — the vendor presses "Parse & Validate" and then "Import"; you oversee the results. Vendor items and prices stay the vendor's isolated data: versioned, with an unchangeable price history, never auto-published as your master data, and never feeding product cost or inventory valuation.
+3. For each proposed mapping decide: approve the mapping to an existing item / create a governed request for a new item / accept it for a specific tender only / clarify with the vendor / reject.
+4. During a live tender: a vendor-added item on a bid shows "Vendor-added item — Procurement review required" and generates a catalogue item request. Your decision (approve / map / accept-for-this-tender-only / clarify / reject) never alters the sealed vendor wording or price. Note: whether workbook proposals should enter catalogue governance at import, or only after the bid closes, is an open policy question — as shipped, they enter at import.
+5. **Done when:** every proposal has a recorded decision and no vendor data has leaked into master data unreviewed.
 
-### F6. Spend-pool stewardship and GL defaults
+### F6. Spend-pool stewardship and account defaults
 
-1. **Trigger:** new category to set up, a pool needs a new owner, or budget/PO derivation issues trace back to pool configuration.
-2. **Open:** Configuration ▸ Procurement Setup ▸ "Spend Classification" (visible to buyer/category_manager/head_procurement/admin) **[Current]**.
-3. **Review / maintain:** each pool's `category_manager_id` (you, for your categories); the L1 spend domain's **Default GL** and hidden fallback product — an L1 cannot activate without both, descendants inherit the GL, and the effective GL on any transaction line resolves explicit value → catalogue item → L1 domain default **[Current]**. Pool-level evaluation-mode settings resolve item → node → nearest ancestor → L1, bounded by route floors.
-4. **Control checks:** structural changes to the tree and GL defaults are governance acts — coordinate with the [Head of Procurement](06_head_of_procurement.md) and FP&A; casual lower-level GL editing is prohibited by design **[Current]**.
-5. **Done when:** every active pool in your categories has an owner, a resolvable GL chain and sensible evaluation-mode settings.
+1. **Trigger:** a new category to set up, a pool needing a new owner, or budget or PO derivation issues that trace back to pool configuration.
+2. **Open:** Configuration ▸ Procurement Setup ▸ "Spend Classification".
+3. **Review / maintain:** each pool's named Category Manager (you, for your categories); the top-level spend domain's **default ledger account** and hidden fallback product. A top-level domain cannot be activated without both. Descendants inherit the account, and the effective account on any transaction line resolves in this order: an explicit value on the line → the catalogue item → the top-level domain default. Pool-level evaluation-mode settings resolve from the item, then the node, then the nearest ancestor, then the top level — always bounded by the route floors.
+4. **Control checks:** structural changes to the tree and to account defaults are governance acts — coordinate with the [Head of Procurement](06_head_of_procurement.md) and FP&A. Casual editing of lower-level account settings is deliberately not allowed.
+5. **Done when:** every active pool in your categories has an owner, a resolvable account chain and sensible evaluation-mode settings.
 
 ## G. Decision guide
 
@@ -154,24 +165,24 @@ The Category Manager works mostly *alongside* the PR spine rather than owning a 
 | Situation | Decision |
 |---|---|
 | Genuinely new, reusable specification | **Validate → Create Draft Item** → FP&A mapping → publish |
-| Exists under another name | **Merge Into Existing Item** + add a synonym so it's found next time |
-| One-off need, no reuse value | Let it live as `one_time`; don't pollute the standard catalogue |
-| Poorly described / wrong category | Clarify with the requester (comment/task) before deciding; the PR is not waiting on you |
+| Exists under another name | **Merge Into Existing Item**, and add a synonym so it is found next time |
+| One-off need, no reuse value | Let it live as one-time; do not pollute the standard catalogue |
+| Poorly described / wrong category | Clarify with the requester (comment or task) before deciding; their request is not waiting on you |
 | Out of policy / should not be purchasable | **Reject** with a clear reason |
 
 **Provisional item classification**
 
 | Signal | Decision |
 |---|---|
-| Recurs across PRs / multiple requesters | **Add as Standard / Reclassify** + publish |
+| Recurs across requests / multiple requesters | **Add as Standard / Reclassify**, then publish |
 | Single event-specific oddity | **Mark One-Time** |
-| Duplicate of a published item | Merge/map; archive the duplicate |
+| Duplicate of a published item | Merge or map; archive the duplicate |
 
-**Vendor proposal handling:** approve mapping (same thing, vendor's name for it) · create new item (genuinely new, worth standardizing) · accept-for-this-tender-only (needed for comparison, not for the catalogue) · clarify (ambiguous) · reject (non-compliant). Sealed bid wording/price never changes in any branch.
+**Vendor proposal handling:** approve the mapping (same thing, the vendor's name for it) · create a new item (genuinely new, worth standardizing) · accept for this tender only (needed for comparison, not for the catalogue) · clarify (ambiguous) · reject (non-compliant). Sealed bid wording and prices never change in any branch.
 
-**Publish vs hold:** publish only with pool + UoM + findable name + GL derivable; use visibility windows for seasonal items; archive rather than delete.
+**Publish vs hold:** publish only when the item has a pool, a unit, a findable name and a derivable account. Use visibility windows for seasonal items. Archive rather than delete.
 
-**Corporate vs event applicability:** set `context_applicability` deliberately — `both` unless the item genuinely belongs to one context; event-only items disappear from corporate searches **[Current]**.
+**Corporate vs event applicability:** set the context deliberately — "both" unless the item genuinely belongs to one context. Event-only items disappear from corporate searches.
 
 ## H. Worked examples
 
@@ -179,145 +190,145 @@ All examples are fictional.
 
 ### Example 1 — Simple BU purchase (RFQ)
 
-**Scenario facts:** A Marketing BU requester needs "roll-up banner stands, 2m, printed" — not in the catalogue. They add a free-text line (pool: Marketing Materials), and the PR proceeds; a catalogue request `new` lands in ZCAT03. The PR itself routes to an RFQ at SAR 150,000 for a broader print package.
+**Scenario facts:** A Marketing BU requester needs "roll-up banner stands, 2m, printed" — not in the catalogue. They add a free-text line (pool: Marketing Materials), and their request proceeds; a catalogue request lands in your Approval Queue as New. The purchase itself routes to an RFQ at SAR 150,000 for a broader print package.
 
-**Starting state:** catalogue request `new`; provisional item auto-created and usable; PR unblocked in its approval flow.
+**Starting state:** catalogue request New; provisional item created automatically and already usable; the requester's request unblocked in its approval flow.
 
 **Category Manager actions:**
 1. Claim the classification task in My Role Workspace.
-2. **Start Review** on the request; search the catalogue — "banner stand" exists as "display stand, roll-up" under Marketing Materials.
-3. **Merge Into Existing Item**; add synonym "banner stand" → "display stand, roll-up".
-4. Confirm the provisional item created from the line is mapped/retired via the merge (no duplicate remains).
-5. Verify the published item's UoM and GL derivation are correct so the buyer's RFQ lines and the eventual PO inherit clean data.
+2. **Start Review** on the request; search the catalogue — "banner stand" already exists as "display stand, roll-up" under Marketing Materials.
+3. **Merge Into Existing Item**; add the synonym "banner stand" → "display stand, roll-up".
+4. Confirm the provisional item created from the line is mapped and retired by the merge (no duplicate remains).
+5. Check the published item's unit and account derivation, so the buyer's RFQ lines and the eventual PO inherit clean data.
 
-**BU/event context:** corporate; no event dimension; item applicability `both`.
+**BU/event context:** corporate; no event dimension; item applies to both contexts.
 
-**Route + why:** RFQ — configured value band (buyer's decision; you only ensured clean classification feeding it).
+**Route + why:** RFQ — the configured value band (the buyer's decision; you only made sure clean classification fed it).
 
 **Handoffs:**
 
 | From | Action / evidence | To | Resulting state |
 |---|---|---|---|
-| Requester | Free-text line + auto catalogue request | Category Manager | Request `new`; PR proceeding |
+| Requester | Free-text line + automatic catalogue request | Category Manager | Request New; purchase proceeding |
 | Category Manager | **Merge Into Existing Item** + synonym | Requester (search now works) | Request closed as merged |
-| Category Manager | Clean item data | Buyer | RFQ lines carry correct pool/GL |
+| Category Manager | Clean item data | Buyer | RFQ lines carry the correct pool and account |
 
-**Exception loop:** the requester disputes the merge ("mine is double-sided"). Recovery: reopen the analysis — if genuinely distinct, process a new request via **Validate → Create Draft Item**; FP&A completes mapping; item published.
+**Exception loop:** the requester disputes the merge ("mine is double-sided"). Recovery: reopen the analysis — if it is genuinely distinct, process a new request via **Validate → Create Draft Item**; FP&A completes the mapping; the item publishes.
 
-**Confidentiality & SoD:** none sensitive here; the CM never touched the PR's approvals.
+**Confidentiality & no-conflict rules:** nothing sensitive here; the Category Manager never touched the purchase's approvals.
 
-**Final result:** requester's need proceeds untouched; catalogue gains a synonym instead of a duplicate.
+**Final result:** the requester's need proceeds untouched; the catalogue gains a synonym instead of a duplicate.
 
-**Common mistake + recovery:** creating a new item without searching first, producing duplicates that split spend history. Recovery: merge the duplicates, keep one canonical item, add synonyms for the losing names, archive the duplicate.
+**Common mistake + recovery:** creating a new item without searching first, producing duplicates that split the spend history. Recovery: merge the duplicates, keep one canonical item, add synonyms for the losing names, archive the duplicate.
 
 ### Example 2 — Event framework call-off
 
-**Scenario facts:** Event "Nightfall 26" (fictional). The site team raises an event-context PR for "waste skips — 10 yard, weekly service", covered by an MSA with BinPro (fictional). Coverage resolution keys on the covered catalogue item; the item exists but is `draft` with no event applicability set, so Buy Something doesn't show it and coverage cannot pre-fill on the line.
+**Scenario facts:** Event "Nightfall 26" (fictional). The site team raises an event-context request for "waste skips — 10 yard, weekly service", covered by a framework agreement with BinPro (fictional). Coverage matching keys on the covered catalogue item. The item exists but is Draft, with no event applicability set — so Buy Something does not show it and coverage cannot pre-fill on the line.
 
-**Starting state:** item `draft`, `context_applicability` = corporate; requester used free text; catalogue request in `new`; buyer sees the case *without* automatic coverage match on the line.
+**Starting state:** item Draft, applicability corporate-only; the requester used free text; a catalogue request sits at New; the buyer sees the case *without* an automatic coverage match on the line.
 
 **Category Manager actions:**
-1. **Start Review** → recognize the free-text line matches the draft covered item.
-2. Fix the item: set applicability to `both` (or `event`), verify pool (Site Services), UoM (skip-week), GL derivation via the L1 default.
+1. **Start Review** → recognize that the free-text line matches the draft covered item.
+2. Fix the item: set applicability to both (or event), check the pool (Site Services), the unit (skip-week), and the account derivation via the top-level default.
 3. **Publish** the item; **Merge Into Existing Item** on the request.
-4. Notify the buyer (comment on the case) that the covered item is now published — the buyer re-assesses (**Re-assess Route**), coverage matches, route becomes `framework_calloff`.
-5. Add synonyms ("skip hire", "waste container") so next event's team finds it directly.
+4. Notify the buyer (comment on the case) that the covered item is now published — the buyer presses **Re-assess Route**, the coverage matches, and the route becomes a framework call-off.
+5. Add synonyms ("skip hire", "waste container") so the next event's team finds it directly.
 
-**BU/event context:** event — the item now resolves in event context; the Event dimension and the mandatory operational addendum live on the PR/tender side, not on your item.
+**BU/event context:** event — the item now resolves in event context; the Event dimension and the mandatory operational addendum live on the request and tender side, not on your item.
 
-**Route + why:** `framework_calloff` — live MSA coverage, unlocked by correct catalogue data.
+**Route + why:** framework call-off — live coverage, unlocked by correct catalogue data.
 
 **Handoffs:**
 
 | From | Action / evidence | To | Resulting state |
 |---|---|---|---|
-| Requester | Free-text event line | Category Manager | Request `new` |
-| Category Manager | Item published + merged; buyer notified | Buyer | Case re-assessed → `framework_calloff` |
-| Buyer | Call-off **Confirm** | PO Issuer | Call-off `confirmed` → PO |
+| Requester | Free-text event line | Category Manager | Request New |
+| Category Manager | Item published + merged; buyer notified | Buyer | Case re-assessed → framework call-off |
+| Buyer | Call-off **Confirm** | PO Issuer | Call-off Confirmed → PO |
 
-**Exception loop:** coverage still doesn't match because the coverage line specifies a different UoM. Recovery: don't bend the item to fit — raise it to the buyer/Legal to correct the coverage line; UoM integrity on the item wins.
+**Exception loop:** coverage still does not match because the coverage line uses a different unit. Recovery: do not bend the item to fit — raise it to the buyer and Legal to correct the coverage line. Unit integrity on the item wins.
 
-**Confidentiality & SoD:** MSA rates are internal; the CM does not disclose contracted prices to other vendors.
+**Confidentiality & no-conflict rules:** framework rates are internal; the Category Manager does not disclose contracted prices to other vendors.
 
-**Final result:** the event team gets a same-week call-off because master data was fixed at the source.
+**Final result:** the event team gets a same-week call-off because the master data was fixed at the source.
 
-**Common mistake + recovery:** setting an item event-only when corporate teams also buy it, making it invisible to them. Recovery: applicability `both`; use pools, not context, to organize category ownership.
+**Common mistake + recovery:** setting an item event-only when corporate teams also buy it, making it invisible to them. Recovery: set applicability to both; use pools, not context, to organize category ownership.
 
 ### Example 3 — Complex: RFQ escalated to formal tender/RFP
 
-**Scenario facts:** IT infrastructure refresh escalated to a two-package sealed tender (see the [Buyer guide](04_procurement_buyer.md) Example 3). During bidding, vendor NetCore (fictional) imports the pricing workbook and adds three vendor-defined sub-items ("rack PDU — vendor spec", "smart hands — 24×7", "spare kit"); another vendor uploads a full catalogue workbook with 40 proposed items.
+**Scenario facts:** An IT infrastructure refresh escalated to a two-package sealed tender (see the [Buyer guide](04_procurement_buyer.md) Example 3). During bidding, vendor NetCore (fictional) imports the pricing workbook and adds three vendor-defined sub-items ("rack PDU — vendor spec", "smart hands — 24×7", "spare kit"); another vendor uploads a full catalogue workbook with 40 proposed items.
 
-**Starting state:** tender released; sealed RFP parent lines frozen; vendor-added items flagged "Vendor-added item — Procurement review required"; catalogue requests generated; an import batch sits `validated`.
+**Starting state:** tender released; the sealed RFP parent lines are frozen; the vendor-added items are flagged "Vendor-added item — Procurement review required"; catalogue requests generated; an import batch sits at Validated.
 
 **Category Manager actions:**
-1. Work the Approval Queue: for "smart hands — 24×7" → **Merge Into Existing Item** (exists as "on-site IT support hours"); mapping recorded for comparison — the vendor's sealed wording and price stay untouched.
-2. "Rack PDU — vendor spec" → genuinely new and reusable → **Validate → Create Draft Item**; FP&A completes mapping later; meanwhile evaluation compares via the mapped/provisional identity.
-3. "Spare kit" → ambiguous scope → clarification decision; the Tender Administrator routes the question through the tender's clarification channel (equal visibility rules) — you never contact the vendor directly about a live bid.
-4. Review the 40-item workbook batch: proposals enter governance at import (as shipped — an open ruling may move this after close **[Current, ruling pending]**); triage: 12 map to existing items, 20 become accept-for-this-tender-only, 8 rejected as out of scope.
-5. After award, reclassify the surviving provisional items: **Add as Standard / Reclassify** for the PDU; **Mark One-Time** for the spare kit.
+1. Work the Approval Queue: "smart hands — 24×7" → **Merge Into Existing Item** (it exists as "on-site IT support hours"); the mapping is recorded for comparison — the vendor's sealed wording and price stay untouched.
+2. "Rack PDU — vendor spec" → genuinely new and reusable → **Validate → Create Draft Item**; FP&A completes the mapping later; meanwhile the evaluation compares using the mapped, provisional identity.
+3. "Spare kit" → ambiguous scope → a clarification decision; the Tender Administrator routes the question through the tender's clarification channel (equal visibility for all bidders) — you never contact the vendor directly about a live bid.
+4. Review the 40-item workbook batch. Proposals enter governance at import (as shipped — an open policy question may move this to after bid close). Triage: 12 map to existing items, 20 become accept-for-this-tender-only, 8 are rejected as out of scope.
+5. After the award, reclassify the surviving provisional items: **Add as Standard / Reclassify** for the PDU; **Mark One-Time** for the spare kit.
 
 **BU/event context:** corporate; committees, sealed envelopes and the award chain run around you — your outputs feed comparability, not scores.
 
-**Route + why:** `tender` (deviation-approved by HoP on the buyer's side); full evaluation floor — which is exactly why clean item identity matters for the commercial comparison.
+**Route + why:** full tender (a deviation approved by the Head of Procurement on the buyer's side); full scoring floor — which is exactly why clean item identity matters for the commercial comparison.
 
 **Handoffs:**
 
 | From | Action / evidence | To | Resulting state |
 |---|---|---|---|
-| Vendor (portal) | Workbook import + vendor-added bid items | Category Manager | Requests `new`; batch `validated` |
+| Vendor (portal) | Workbook import + vendor-added bid items | Category Manager | Requests New; batch Validated |
 | Category Manager | Map / new item / tender-only / reject decisions | Tender Administrator / evaluation | Comparable normalized lines |
 | Category Manager | Clarification need | Tender Administrator | Published clarification (asker anonymous) |
 | Category Manager | Post-award reclassification | Requesters / future sourcing | Standard items published |
 
-**Exception loop:** an evaluator asks you to "tidy up" a vendor's line description to look like the others. Refuse: sealed content is immutable (any write to a sealed row is blocked); comparability comes from your *mapping*, never from editing the bid.
+**Exception loop:** an evaluator asks you to "tidy up" a vendor's line description to look like the others. Refuse: sealed content cannot be changed (the system blocks any edit to a sealed row); comparability comes from your *mapping*, never from editing the bid.
 
-**Confidentiality & SoD:** you can see vendor identities and content while triaging; technical evaluators must never learn prices from you before the commercial opening; vendor A's catalogue is never shown to vendor B.
+**Confidentiality & no-conflict rules:** you can see vendor identities and content while triaging. Technical evaluators must never learn prices from you before the commercial opening. Vendor A's catalogue is never shown to vendor B.
 
-**Final result:** the committee compares like-for-like; the catalogue gains only what deserves to persist.
+**Final result:** the committee compares like for like; the catalogue gains only what deserves to persist.
 
-**Common mistake + recovery:** bulk-approving a vendor's 40-item workbook into the master catalogue. Recovery: vendor catalogues stay isolated by design; unwind by archiving wrongly created items, keep the vendor mapping layer, and re-triage.
+**Common mistake + recovery:** bulk-approving a vendor's 40-item workbook into the master catalogue. Recovery: vendor catalogues stay isolated by design — archive the wrongly created items, keep the vendor mapping layer, and re-triage.
 
 ## I. Common problems and recovery
 
 | Symptom | Likely cause | Safe recovery | Owner | Never bypass |
 |---|---|---|---|---|
-| Request stuck in `financial_mapping` | Waiting on FP&A's **Complete Mapping → Publish Item** | Chase FP&A via task/comment; **Request Budget Exception** path is also FP&A's | Budget Approver | FP&A mapping step |
-| Requester can't find a published item | Missing synonyms; wrong pool; visibility window/context excludes them | Add synonyms; fix applicability/window; verify company scope | Category Manager | — |
-| Duplicate items splitting spend history | New item created without search | Merge; archive duplicate; add synonyms | Category Manager | — |
-| Provisional item backlog growing | Classification tasks unclaimed | Work ZCAT03 + workspace tasks; agree a review cadence (no seeded SLA **[Not evidenced]**) | Category Manager | — |
-| Vendor import fails validation | Row-level data errors (all-or-nothing import) | Vendor fixes rows and re-uploads; errors are row-addressed on the batch | Vendor (portal) | Atomic import — never hand-insert rows |
-| Tender release blocked by evaluation-mode conflict (APR-001) | Item-level `evaluation_mode` weaker than the route floor | Correct the item override (floor can be raised, never lowered); buyer/Tender Admin re-release | Category Manager + Buyer | Route policy floor |
-| L1 spend domain won't activate | Missing Default GL / fallback product / Category Manager | Complete the L1 fields with HoP/FP&A | Category Manager + HoP | L1 activation requirements |
-| Budget mismatch traced to item GL | Item `gl_account_id` wrong → wrong effective GL on lines | Correct the item GL; line-level corrections are governed (reason + audit) on the finance side | Category Manager / FP&A | Governed GL correction (never silent edits) |
-| Asked to edit a sealed bid line's wording | Misunderstanding of normalization | Refuse; record a mapping decision instead | Category Manager | Sealed-bid immutability |
+| Request stuck in Financial Mapping | Waiting on FP&A's **Complete Mapping → Publish Item** | Chase FP&A via a task or comment; the **Request Budget Exception** path is also FP&A's | Budget Approver | FP&A mapping step |
+| Requester cannot find a published item | Missing synonyms; wrong pool; the visibility window or context excludes them | Add synonyms; fix applicability or the window; check the company scope | Category Manager | — |
+| Duplicate items splitting the spend history | A new item was created without searching | Merge; archive the duplicate; add synonyms | Category Manager | — |
+| Provisional item backlog growing | Classification tasks unclaimed | Work the Approval Queue and workspace tasks; agree a review rhythm (the system does not set one) | Category Manager | — |
+| Vendor import fails validation | Row-level data errors (the import is all-or-nothing) | The vendor fixes the rows and re-uploads; errors are listed row by row on the batch | Vendor (portal) | All-or-nothing import — never hand-insert rows |
+| Tender release blocked by an evaluation-mode conflict | An item-level override weaker than the route's floor | Correct the item override (the floor can be raised, never lowered); the buyer or Tender Administrator re-releases | Category Manager + Buyer | Route policy floor |
+| Top-level spend domain will not activate | Missing default account, fallback product or Category Manager | Complete the top-level fields with the Head of Procurement and FP&A | Category Manager + Head of Procurement | Top-level activation requirements |
+| Budget mismatch traced to an item's account | The item's ledger account is wrong, so lines derive the wrong effective account | Correct the item's account; line-level corrections are governed on the finance side (reason plus audit) | Category Manager / FP&A | Governed account correction (never silent edits) |
+| Asked to edit a sealed bid line's wording | A misunderstanding of normalization | Refuse; record a mapping decision instead | Category Manager | Sealed bids cannot be changed |
 
 ## J. Checklists and quick reference
 
 **Start-of-task**
-- [ ] ZCAT03 Approval Queue and My Role Workspace tasks reviewed
+- [ ] Approval Queue and My Role Workspace tasks reviewed
 - [ ] Vendor import batches checked (Vendors ▸ Catalogue Imports)
 - [ ] Provisional-item classification tasks claimed
 
 **Before Validate / Publish**
-- [ ] Searched for existing items (including synonyms) — merge beats create
-- [ ] Spend pool (subcategory node), UoM, description findable by a non-specialist
-- [ ] GL derivable (item GL or L1 default); context applicability deliberate
-- [ ] Evaluation-mode override only if justified and within route floors
+- [ ] Searched for existing items (including synonyms) — merging beats creating
+- [ ] Spend pool (subcategory node), unit of measure, and a description a non-specialist can find
+- [ ] Account derivable (item account or top-level default); context applicability set deliberately
+- [ ] Evaluation-mode override only if justified, and within the route floors
 
 **Handoff checklist**
 - [ ] Validated requests moved to FP&A for financial mapping
-- [ ] Buyer notified when a fix unlocks coverage/route re-assessment
+- [ ] Buyer notified when a fix unlocks coverage or a route re-assessment
 - [ ] Tender-time decisions recorded as mappings, never as edits to sealed content
 
-**Confidentiality / SoD**
-- [ ] Vendor A's catalogue/prices never shown to vendor B
-- [ ] No price information to technical evaluators before commercial opening
+**Confidentiality / no-conflict rules**
+- [ ] Vendor A's catalogue and prices never shown to vendor B
+- [ ] No price information to technical evaluators before the commercial opening
 - [ ] No direct vendor contact about live bids — clarifications go through the tender channel
 - [ ] FP&A's mapping step respected (no self-publishing around it)
 
-**Status glossary (CM subset):** catalogue item `draft → published → archived`, class `standard / provisional / one_time`; catalogue request `new → in_review → financial_mapping → approved` (+ rejected via wizard); vendor import batch `uploaded → validated → imported`.
+**Status glossary (Category Manager subset):** catalogue item Draft → Published → Archived, with classes standard / provisional / one-time; catalogue request New → In Review → Financial Mapping → Approved (or Rejected via the wizard); vendor import batch Uploaded → Validated → Imported.
 
-**Escalation contacts (by role):** classification-tree / governance changes → Head of Procurement; financial mapping / budget exceptions → Budget Approver (FP&A); live-tender vendor questions → Tender Administrator; sourcing/route questions → Procurement Buyer; suspicious data or pressure to edit sealed content → Guardian.
+**Escalation contacts (by role):** classification-tree and governance changes → Head of Procurement; financial mapping and budget exceptions → Budget Approver (FP&A); live-tender vendor questions → Tender Administrator; sourcing and route questions → Procurement Buyer; suspicious data, or pressure to edit sealed content → Guardian.
 
 **Links:** [Procurement Buyer](04_procurement_buyer.md) · [Budget Approver (FP&A)](03_budget_approver_fpa.md) · [Head of Procurement](06_head_of_procurement.md) · [Tender Administrator](07_tender_administrator.md) · [Vendor / Supplier Portal User](21_vendor_portal_user.md)
 

@@ -22,125 +22,127 @@
 <h2 id="a-guide-identity">A. Guide identity</h2>
 <ul>
 <li><strong>Role name:</strong> Vendor / Supplier Portal User — an external supplier's named person acting for their company in MDLBEAST's vendor portal.</li>
-<li><strong>System group mapping:</strong> vendors hold the standard Odoo portal group <code>base.group_portal</code> — <strong>no internal BEAST role group</strong>. Your authority comes from an identity chain, not from a group: the BEAST vendor profile (<code>beast.vendor.profile</code>) links to your company's qualification record (<code>portal.vendor</code>, from the vendor-portal module), which names your login (<code>vendor_user_id</code>). Every vendor-facing tender invitation resolves its portal user through that chain, and every record rule then keys on <em>your</em> user — you see only your own company's records. <strong>[Current]</strong></li>
-<li><strong>How you get in:</strong> you sign in with your portal username and password (standard session login); vendor pages are reachable from <code>/vendor</code> and <code>/my</code>, and all BEAST vendor pages live under <code>/vendor/beast/…</code>. There are <strong>no tokenized links into tender pages</strong> — every BEAST vendor route requires a logged-in session. If an e-mail link doesn't work, log in first. <strong>[Current]</strong></li>
+<li><strong>System group mapping:</strong> vendors sign in as standard external portal users — there is <strong>no internal BEAST access role</strong> for vendors. Your authority comes from an identity chain, not from a role: MDLBEAST's record of your company links to your company's qualification record, which names your personal login. Every tender invitation is addressed to that login through this chain, and the system only ever shows you your own company's records.</li>
+<li><strong>How you get in:</strong> you sign in with your portal username and password. Vendor pages are reachable from /vendor and /my, and all BEAST vendor pages live under /vendor/beast/…. <strong>E-mail links never carry access by themselves</strong> — every BEAST vendor page requires you to be signed in. If a link from an e-mail doesn't work, sign in first.</li>
 <li><strong>Audience:</strong> supplier account managers, bid teams, and catalogue administrators at vendor companies.</li>
 <li><strong>Purpose:</strong> what you can do in the portal, what MDLBEAST can and cannot see of your bid before opening, and the gates (qualification, acknowledgements, deadlines) that decide whether your submission counts.</li>
 <li><strong>Current-state as of 2026-08-02.</strong> Examples are fictional.</li>
 <li><strong>Related roles:</strong> internally your counterparts are the <a href="07_tender_administrator.html">Tender Administrator</a> (runs the tender), <a href="04_procurement_buyer.html">Procurement Buyer</a> (qualification, POs), <a href="05_category_manager.html">Category Manager</a> (your catalogue proposals), <a href="20_vendor_performance_owner.html">Vendor Performance Owner</a> (your performance record). Do not confuse this role with the <a href="15_external_reviewer.html">External Reviewer</a>, an outside <em>evaluator</em> with a different portal.</li>
 </ul>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement platform. Internally it carries every purchase as <strong>one controlled record</strong> from the first request to final closure: a business need is requested and approved, funding is cleared, a sourcing route is chosen, competition is run where required, an award is approved, a contract is signed where required, a purchase order (PO) is issued, deliveries are received and certified, and the file is closed. Configuration — workflows, an approval matrix, Delegation of Authority (DoA), segregation of duties (SoD) — decides who does what; tasks, notifications, documents and an append-only audit trail make every step owned and provable.</p>
-<p>The internal lifecycle strip (for orientation — you never see these states directly) is:</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p><strong>Where you fit:</strong> vendors meet this machine at four points. (1) <strong>Competition</strong> — you are invited to tenders/RFQs/RFPs, ask questions, acknowledge addenda, and submit <strong>sealed</strong> bids through the portal; sealing means your commercial content is cryptographically fingerprinted and is not used by MDLBEAST's evaluators until a recorded, dual-controlled opening ceremony, and technical evaluators can never retrieve commercial content at all. (2) <strong>Event operational facts</strong> — for event procurements (festivals such as SoundStorm) you complete a typed <strong>Event Operational Addendum</strong> describing operational facts (shipping, crew, storage, catering…); MDLBEAST costs those facts internally with rates you never see. (3) <strong>Orders</strong> — you acknowledge issued POs in the portal. (4) <strong>Your catalogue</strong> — you maintain your own product/price catalogue and propose items; nothing you upload becomes MDLBEAST master data without internal governance.</p>
-<p>Everything you do is attributed to your named login and your company's qualification record, and it is auditable. Acting in the portal — not by e-mail — is what makes your bid valid: only portal submissions are sealed, timestamped by the BEAST server clock, and protected by the equal-treatment rules (anonymous published Q&amp;A, addenda notified to all bidders alike). A bid e-mailed to a buyer is not a bid.</p>
+<p>BEAST PROC is MDLBEAST's procurement platform. Internally it carries every purchase as <strong>one controlled record</strong> from the first request to final closure: a business need is requested and approved, funding is cleared, a sourcing route is chosen, competition is run where required, an award is approved, a contract is signed where required, a purchase order (PO) is issued, deliveries are received and certified, and the file is closed. MDLBEAST's setup — workflows, approval rules, approval authority, and no-conflict rules that stop one person holding both sides of a sensitive step — decides who does what. Tasks, notifications, documents and a permanent, uneditable history make every step owned and provable.</p>
+<p>The internal journey (for orientation — you never see these stages directly) is:</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the Vendor acts across the BEAST PROC journey" src="assets/figures/lifecycle_21.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p><strong>Where you fit:</strong> vendors meet this machine at four points. (1) <strong>Competition</strong> — you are invited to tenders, RFQs (requests for quotation) and RFPs (requests for proposal), ask questions, acknowledge addenda, and submit <strong>sealed</strong> bids through the portal. Sealing means your commercial content gets a digital fingerprint and is not used by MDLBEAST's evaluators until a recorded, two-person opening ceremony — and technical evaluators can never retrieve commercial content at all. (2) <strong>Event operational facts</strong> — for event procurements (festivals such as SoundStorm) you complete a typed <strong>Event Operational Addendum</strong> describing operational facts (shipping, crew, storage, catering…); MDLBEAST costs those facts internally with rates you never see. (3) <strong>Orders</strong> — you acknowledge issued POs in the portal. (4) <strong>Your catalogue</strong> — you maintain your own product and price catalogue and propose items; nothing you upload becomes MDLBEAST master data without internal governance.</p>
+<p>Everything you do is attributed to your named login and your company's qualification record, and it is all recorded. Acting in the portal — not by e-mail — is what makes your bid valid: only portal submissions are sealed, timestamped by the BEAST server clock, and protected by the equal-treatment rules (anonymous published Q&amp;A, addenda notified to all bidders alike). A bid e-mailed to a buyer is not a bid.</p>
 <p>The rest of this guide is written from your seat: one company, one login, only your own records.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <p><strong>Mission:</strong> represent your company in MDLBEAST competitions and orders — accurately, on time, and through the portal.</p>
 <p><strong>Authority / decision rights:</strong>
-- Accept or decline tender invitations; withdraw a bid (with a mandatory reason) before close. <strong>[Current]</strong>
-- Ask clarification questions; acknowledge addenda. <strong>[Current]</strong>
-- Author and submit your bid content: typed addendum responses, cost sheets, priced RFP lines / workbook, envelope documents. <strong>[Current]</strong>
-- Acknowledge (or raise exceptions against) issued POs. <strong>[Current]</strong>
-- Maintain your vendor catalogue and propose new items/prices. <strong>[Current]</strong>
-- Declare subcontracting on engagements. <strong>[Current]</strong></p>
+- Accept or decline tender invitations; withdraw a bid (with a mandatory reason) before close.
+- Ask clarification questions; acknowledge addenda.
+- Author and submit your bid content: typed addendum responses, cost sheets, priced RFP lines or workbook, envelope documents.
+- Acknowledge (or raise exceptions against) issued POs.
+- Maintain your vendor catalogue and propose new items and prices.
+- Declare subcontracting on engagements.</p>
 <p><strong>Required inputs:</strong> your portal login; a current qualification (see below); the tender documents, deadlines and addenda; your company's own pricing and operational data.</p>
-<p><strong>Outputs / evidence:</strong> acknowledgements, questions, typed addendum sections, sealed bid submissions with hash-verified receipts, PO acknowledgements, catalogue import receipts, subcontract declarations.</p>
-<p><strong>Visibility — what you can see:</strong> your own invitations, the tender's published clarifications (all bidders see the same answers; askers are anonymous), issued addenda for your tenders, your own submissions and receipts, your POs <strong>only once they are issued</strong> (and later acknowledged/closed), your own catalogue and imports, your own subcontract declarations. <strong>[Current]</strong></p>
-<p><strong>Restricted info — what you can never see:</strong> other vendors' anything (bids, questions as attributed, prices, invitations); MDLBEAST internal rates and the confidential Event Operational Pricelist; evaluation scores, committee records, award deliberations; budgets; internal configuration. Server-side record rules enforce this — it is not a display choice. <strong>[Current]</strong></p>
+<p><strong>Outputs / evidence:</strong> acknowledgements, questions, typed addendum sections, sealed bid submissions with fingerprint-verified receipts, PO acknowledgements, catalogue import receipts, subcontract declarations.</p>
+<p><strong>Visibility — what you can see:</strong> your own invitations, the tender's published clarifications (all bidders see the same answers; askers stay anonymous), issued addenda for your tenders, your own submissions and receipts, your POs <strong>only once they are issued</strong> (and later acknowledged or closed), your own catalogue and imports, your own subcontract declarations.</p>
+<p><strong>Restricted info — what you can never see:</strong> other vendors' anything (bids, questions as attributed, prices, invitations); MDLBEAST internal rates and the confidential event pricing data; evaluation scores, committee records, award deliberations; budgets; internal settings. The system enforces this on its own side — it is not a display choice.</p>
 <p><strong>Never do:</strong>
-- Never share your portal login or let colleagues submit under your name — every action is attributed to the named user.
+- Never share your portal login or let colleagues submit under your name — every action is attributed to the named person.
 - Never send bid content by e-mail or side channels; it will not be sealed and cannot be evaluated as a bid.
-- Never put prices in <strong>technical</strong> envelope fields — published response templates reject price content in technical fields, and mixing prices into technical material can compromise your bid's compliance. <strong>[Current]</strong>
+- Never put prices in <strong>technical</strong> envelope fields — the published response templates reject price content in technical fields, and mixing prices into technical material can compromise your bid's compliance.
 - Never rely on someone "reopening" a closed tender — after close, the only paths are a formal addendum <em>before</em> close (deadline extension) or a governed retender.
-- Never treat blank as zero: a blank price is a blocker, not a free item. <strong>[Current]</strong></p>
-<p><strong>SoD boundaries (yours to know):</strong> MDLBEAST separates preparer/opener/evaluator roles internally; your protection is that the person who released the tender can never open your sealed bid alone, opening is a two-person recorded ceremony, and non-qualified bidders' commercial envelopes are never opened at all. <strong>[Current]</strong></p>
-<p><strong>Qualification and expiry.</strong> Your company's qualification record (<code>portal.vendor</code>) has a lifecycle (new/Invited → pending → validation → approved → expired), and the BEAST profile tracks <code>unqualified / in_progress / qualified / expired</code> plus a restriction status. Consequences: <strong>[Current]</strong>
-- Tender invitations are qualification-gated — an unqualified or expired vendor is blocked at invitation (error QUO-001).
+- Never treat blank as zero: a blank price is a blocker, not a free item.</p>
+<p><strong>No-conflict rules (yours to know):</strong> MDLBEAST separates the preparer, opener and evaluator duties internally. Your protection: the person who released the tender can never open your sealed bid alone, opening is a two-person recorded ceremony, and the commercial envelopes of bidders who failed the technical stage are never opened at all.</p>
+<p><strong>Qualification and expiry.</strong> Your company's qualification record moves Invited → Pending → Validation → Approved, and can later Expire. MDLBEAST's profile of your company also tracks a status (Unqualified / In Progress / Qualified / Expired) plus a restriction status. Consequences:
+- Tender invitations are qualification-gated — an unqualified or expired vendor is blocked at the invitation step.
 - Awards require an invitable vendor; expiry discovered late can stall an award to you.
-- Restriction (<code>restricted</code>/<code>suspended</code>) is decided internally by the Head of Procurement; keep your documents current and respond to renewal requests early.</p>
-<p><strong>Handoffs.</strong> Upstream to you: invitations (Tender Administrator), addenda, POs (PO Issuer). Downstream from you: sealed bids (opened by the Bid Opener ceremony), typed addendum responses (feed MDLBEAST's internal estimation), catalogue proposals (Category Manager governance), PO acknowledgements (Buyer follow-up on exceptions).</p>
-<p><strong>Delegation/backup:</strong> additional named users for your company are an onboarding/administration matter with MDLBEAST vendor management; there is no self-service user delegation in the portal. <strong>[Not evidenced]</strong></p>
+- Restriction (Restricted / Suspended) is decided internally by the Head of Procurement. Keep your documents current and respond to renewal requests early.</p>
+<p><strong>Handoffs.</strong> Upstream to you: invitations (Tender Administrator), addenda, POs (PO Issuer). Downstream from you: sealed bids (opened only in the opening ceremony), typed addendum responses (which feed MDLBEAST's internal estimate), catalogue proposals (Category Manager governance), PO acknowledgements (Buyer follow-up on exceptions).</p>
+<p><strong>Delegation/backup:</strong> additional named logins for your company are arranged with MDLBEAST vendor management. We could not confirm any self-service way to delegate access in the portal itself.</p>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
 <p>Sign in, then use these pages (exact on-page headings quoted):</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
 <th>Page (heading)</th>
-<th>URL</th>
+<th>Where</th>
 <th>What it is</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><strong>"Tender Invitations"</strong></td>
-<td><code>/vendor/beast/invitations</code> (detail: <code>/vendor/beast/invitations/&lt;id&gt;</code>)</td>
-<td>All your invitations with per-tender <strong>required actions</strong> (acknowledge, addenda, typed addendum progress, price RFP lines, submit) <strong>[Current]</strong></td>
+<td>/vendor/beast/invitations (each invitation has its own detail page)</td>
+<td>All your invitations, with per-tender <strong>required actions</strong> (acknowledge, addenda, typed addendum progress, price RFP lines, submit)</td>
 </tr>
 <tr>
 <td><strong>"Clarifications — Tender"</strong></td>
-<td><code>/vendor/beast/tender/&lt;id&gt;/clarifications</code></td>
+<td>reached from the invitation</td>
 <td>Ask questions (<strong>Submit Question</strong>) and read published answers — equal for all bidders, askers anonymous</td>
 </tr>
 <tr>
 <td><strong>"Addenda — Tender"</strong></td>
-<td><code>/vendor/beast/tender/&lt;id&gt;/addenda</code></td>
-<td>Issued addenda; <strong>Acknowledge</strong> each (mandatory before you can submit)</td>
+<td>reached from the invitation</td>
+<td>Issued addenda; <strong>Acknowledge</strong> each one (mandatory before you can submit)</td>
 </tr>
 <tr>
 <td><strong>"Submit Bid — Tender"</strong></td>
-<td><code>/vendor/beast/tender/&lt;id&gt;/submit</code></td>
+<td>reached from the invitation</td>
 <td>Envelope submission — <strong>Validate &amp; Submit (seals on close)</strong></td>
 </tr>
 <tr>
 <td><strong>"Cost Sheet — Tender"</strong></td>
-<td><code>/vendor/beast/tender/&lt;id&gt;/costsheet</code></td>
+<td>reached from the invitation</td>
 <td>Structured cost sheet: <strong>Save Cost Sheet</strong>, <strong>Add requirement</strong>, link <strong>Fill Cost Sheet</strong></td>
 </tr>
 <tr>
 <td><strong>"Catalogue &amp; Pricing Workbook — Tender"</strong></td>
-<td><code>/vendor/beast/invitation/&lt;id&gt;/pricing</code></td>
+<td>reached from the invitation</td>
 <td>Priced RFP lines: <strong>Download Workbook (.xlsx)</strong>, <strong>Import Workbook</strong>, <strong>Confirm Catalogue Response</strong></td>
 </tr>
 <tr>
 <td><strong>"Event Operational Addendum — …"</strong></td>
-<td><code>/vendor/beast/invitation/&lt;id&gt;/addendum</code></td>
+<td>reached from the invitation</td>
 <td>Typed 13-section navigator: <strong>Save Section</strong>, <strong>Answer this section Not applicable</strong>, <strong>Submit Complete Addendum</strong></td>
 </tr>
 <tr>
 <td>Invitation actions</td>
-<td><code>/vendor/beast/invitation/&lt;id&gt;/acknowledge</code> / <code>…/decline</code></td>
-<td><strong>Acknowledge Participation</strong> / <strong>Decline</strong> (also <strong>Withdraw / Decline Participation</strong> later, with reason)</td>
+<td>on the invitation page</td>
+<td><strong>Acknowledge Participation</strong> / <strong>Decline</strong> (also <strong>Withdraw / Decline Participation</strong> later, with a reason)</td>
 </tr>
 <tr>
 <td><strong>"My Bid Submissions"</strong> / <strong>"Submission Receipt — Tender"</strong></td>
-<td><code>/vendor/beast/submissions</code></td>
+<td>/vendor/beast/submissions</td>
 <td>Read-only receipts of what you submitted, with fingerprints (link <strong>My Submission Receipts</strong>)</td>
 </tr>
 <tr>
 <td>Purchase orders</td>
-<td><code>/vendor/beast/pos</code>, <code>/vendor/beast/po/&lt;id&gt;/acknowledge</code></td>
+<td>/vendor/beast/pos</td>
 <td>Your issued POs and the acknowledgement action</td>
 </tr>
 <tr>
 <td><strong>"Vendor catalogue"</strong> / <strong>"My catalogue — …"</strong> / <strong>"Catalogue import"</strong></td>
-<td><code>/vendor/beast/catalogue</code> (+ <code>/template</code>, <code>/upload</code>, <code>/import/&lt;id&gt;</code>, <code>/import/&lt;id&gt;/confirm</code>)</td>
+<td>/vendor/beast/catalogue</td>
 <td>Your catalogue: <strong>Download Excel template</strong>, <strong>Upload filled workbook</strong>, <strong>Confirm atomic import</strong></td>
 </tr>
 </tbody>
 </table></div>
-<p>Notifications reach you as portal messages/e-mails from the tender record (e.g. when vendors are invited, when addenda are issued, when a PO is issued). <strong>[Current]</strong> There is no vendor-facing "Command Center"; the pages above are the surface.</p>
+<p>Notifications reach you as portal messages or e-mails from the tender record (for example when vendors are invited, when addenda are issued, when a PO is issued). There is no vendor-facing "Command Center"; the pages above are the surface.</p>
 <p><strong>Messages to expect (typical):</strong>
 - Invitation issued to your company (tender released).
-- Addendum issued — acknowledge before you can submit.
+- Addendum issued — acknowledge it before you can submit.
 - Clarification answers published.
-- Late-submission notice if your bid missed the deadline (stored, flagged, excluded per policy). <strong>[Current]</strong>
+- Late-submission notice if your bid missed the deadline (it is stored, flagged, and excluded per policy).
 - PO issued / transmission complete.
 - Catalogue import results and proposal outcomes.</p>
-<p><strong>Finding a record:</strong> start at <strong>"Tender Invitations"</strong> — each invitation links to all its tender pages; POs are listed on the PO page; catalogue and imports on the catalogue pages.</p>
+<p><strong>Finding a record:</strong> start at <strong>"Tender Invitations"</strong> — each invitation links to all its tender pages. POs are listed on the PO page; the catalogue and imports on the catalogue pages.</p>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
-<p>Stages below are MDLBEAST's internal PR stages; you experience them as portal states.</p>
+<p>The stages below are MDLBEAST's internal stages; you experience them as portal states.</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -156,49 +158,49 @@
 </thead>
 <tbody>
 <tr>
-<td><code>tendering</code> → tender released</td>
+<td>Tendering → tender released</td>
 <td>Invitation issued to my company</td>
-<td><strong>Acknowledge Participation</strong> or <strong>Decline</strong> (reason)</td>
-<td>My qualification is current (expired ⇒ invitation blocked, QUO-001)</td>
-<td>Invitation <code>acknowledged</code>/<code>declined</code></td>
+<td><strong>Acknowledge Participation</strong> or <strong>Decline</strong> (with a reason)</td>
+<td>My qualification is current — an expired vendor is blocked at the invitation step</td>
+<td>Invitation Acknowledged / Declined</td>
 <td>Me (bid prep)</td>
 <td>Decline ends participation</td>
 <td>Bid by the published submission deadline (BEAST server clock)</td>
 </tr>
 <tr>
-<td><code>bidding</code> (tender <code>released</code>)</td>
+<td>Bidding (tender open)</td>
 <td>Bid window open</td>
-<td>Prepare and submit: questions, addenda acks, typed addendum, cost sheet, priced lines, envelopes; <strong>Validate &amp; Submit (seals on close)</strong></td>
-<td>All issued addenda acknowledged; validation passes; no prices in technical fields; blank ≠ zero</td>
-<td>Submitted bid + <strong>Submission Receipt</strong> with hash</td>
+<td>Prepare and submit: questions, addenda acknowledgements, typed addendum, cost sheet, priced lines, envelopes; <strong>Validate &amp; Submit (seals on close)</strong></td>
+<td>All issued addenda acknowledged; validation passes; no prices in technical fields; blank is never zero</td>
+<td>Submitted bid + <strong>Submission Receipt</strong> with fingerprint</td>
 <td>MDLBEAST (close &amp; seal)</td>
-<td><strong>Withdraw / Decline Participation</strong> with reason, before close only</td>
-<td>Deadline hard; late submissions are stored but flagged late and never sealed <strong>[Current]</strong></td>
+<td><strong>Withdraw / Decline Participation</strong> with a reason, before close only</td>
+<td>Deadline is hard; late submissions are stored but flagged late and never sealed</td>
 </tr>
 <tr>
-<td>Clarification window (tender <code>clarification</code>)</td>
+<td>Clarification window (tender paused)</td>
 <td>Tender paused for Q&amp;A</td>
-<td>Read answers; note: <strong>submission is refused while the window is open</strong></td>
+<td>Read the answers; note: <strong>submission is refused while the pause is on</strong></td>
 <td>—</td>
 <td>—</td>
-<td>Tender Administrator resumes bidding</td>
+<td>The Tender Administrator resumes bidding</td>
 <td>—</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>bidding</code> close → <code>evaluation</code></td>
+<td>Bidding close → Evaluation</td>
 <td>Submissions sealed at close</td>
 <td>Nothing — wait; respond only to formal clarification requests</td>
 <td>—</td>
-<td>Sealed bid (immutable)</td>
+<td>Sealed bid (unchangeable)</td>
 <td>Bid Opener / committees</td>
 <td>No changes after close; no path back</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>awarded</code> / <code>contracted</code></td>
+<td>Award / Contract</td>
 <td>Award decided internally</td>
-<td>Contracting if you win (off-portal legal flow)</td>
+<td>Contracting if you win (an off-portal legal flow)</td>
 <td>—</td>
 <td>—</td>
 <td>Legal / Buyer</td>
@@ -206,96 +208,101 @@
 <td>—</td>
 </tr>
 <tr>
-<td><code>po_issued</code></td>
+<td>Purchase Order</td>
 <td>PO issued to my company</td>
-<td><strong>Acknowledge</strong> the PO (or raise accept/clarify/reject exceptions)</td>
-<td>PO visible only once issued</td>
-<td>PO <code>acknowledged</code></td>
+<td><strong>Acknowledge</strong> the PO (or raise an accept-with-clarification / reject exception)</td>
+<td>The PO is visible only once issued</td>
+<td>PO Acknowledged</td>
 <td>Buyer (exceptions open a follow-up task)</td>
-<td>Exception keeps the PO <code>issued</code> with Buyer follow-up <strong>[Current]</strong></td>
+<td>An exception keeps the PO issued, with Buyer follow-up</td>
 <td>—</td>
 </tr>
 <tr>
-<td><code>delivered</code></td>
-<td>I deliver; MDLBEAST receives/certifies; NCRs may be raised</td>
-<td>Deliver per PO; respond to non-conformance through your MDLBEAST contact (no portal NCR page) <strong>[Not evidenced]</strong></td>
+<td>Delivery</td>
+<td>I deliver; MDLBEAST receives and certifies; non-conformances may be raised</td>
+<td>Deliver per the PO; respond to non-conformance issues through your MDLBEAST contact (we could not confirm a portal page for this)</td>
 <td>—</td>
 <td>Delivery documents</td>
 <td>Goods Receiver</td>
-<td>NCR correction loop</td>
+<td>Non-conformance correction loop</td>
 <td>—</td>
 </tr>
 <tr>
 <td>Any time</td>
 <td>Catalogue upkeep</td>
-<td>Maintain catalogue, propose items/prices</td>
-<td>Import must validate; all-or-nothing</td>
-<td>Immutable import receipt; proposals → catalogue requests</td>
+<td>Maintain the catalogue, propose items and prices</td>
+<td>The import must validate; it is all-or-nothing</td>
+<td>Unchangeable import receipt; proposals → catalogue requests</td>
 <td>Category Manager</td>
 <td>Rejected proposals returned with reasons</td>
 <td>—</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Not applicable:</strong> every internal stage (<code>draft</code> … <code>sourcing</code>, evaluation scoring, award approval, closure). You never see or act on them.</p>
+<p><strong>Not applicable:</strong> every internal stage from Draft through Sourcing, evaluation scoring, award approval, and closure. You never see or act on them.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="The vendor journey through the portal" src="assets/figures/fig_vendor_journey.svg"></p>
+<p><em>Figure — The vendor journey through the portal.</em></p>
+<p><img alt="Sealed envelopes: technical is judged blind; commercial opens only after the technical lock, under dual control" src="assets/figures/fig_envelopes.svg"></p>
+<p><em>Figure — Sealed envelopes: technical is judged blind; commercial opens only after the technical lock, under dual control.</em></p>
 <h3 id="f0-first-time-setup-how-your-access-actually-works">F0. First-time setup — how your access actually works</h3>
 <ol>
-<li><strong>Onboarding:</strong> MDLBEAST vendor management invites your company; you complete the onboarding steps (general/business/billing/legal information) on the qualification record. Your company's record progresses <code>new (Invited) → pending → validation → approved</code>. <strong>[Current]</strong></li>
-<li><strong>Your login:</strong> a named portal user is created for your company and linked on the qualification record (<code>vendor_user_id</code>). BEAST resolves every tender invitation to that user through the identity chain (vendor profile → qualification record → your user) — which is why invitations "belong" to a specific login, not loosely to a company e-mail address. <strong>[Current]</strong></li>
-<li><strong>Sign in</strong> with username + password at the portal; your landing pages are under <code>/vendor</code> and <code>/my</code>, and all BEAST pages under <code>/vendor/beast/…</code>.</li>
+<li><strong>Onboarding:</strong> MDLBEAST vendor management invites your company; you complete the onboarding steps (general, business, billing and legal information) on the qualification record. Your company's record progresses Invited → Pending → Validation → Approved.</li>
+<li><strong>Your login:</strong> a named portal login is created for your company and linked on the qualification record. The system resolves every tender invitation to that login through the identity chain (company profile → qualification record → your login) — which is why invitations "belong" to a specific login, not loosely to a company e-mail address.</li>
+<li><strong>Sign in</strong> with your username and password at the portal; your landing pages are under /vendor and /my, and all BEAST pages under /vendor/beast/….</li>
 <li><strong>If a colleague needs access:</strong> arrange it with MDLBEAST vendor management (see Section C, delegation). Never share the existing login.</li>
-<li><strong>Done when</strong> you can open <strong>"Tender Invitations"</strong> and see your company's records (and only them).</li>
+<li><strong>Done when</strong> you can open <strong>"Tender Invitations"</strong> and see your company's records — and only them.</li>
 </ol>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> links in invitation e-mails are conveniences, not credentials. Access is granted by your session login and the identity chain — never by possessing a link. If a link fails, sign in and navigate; do not forward links expecting them to grant access to others (they can't, and sharing logins is prohibited).</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> links in invitation e-mails are conveniences, not credentials. Access is granted by your signed-in session and the identity chain — never by possessing a link. If a link fails, sign in and navigate. Do not forward links expecting them to grant access to others: they can't, and sharing logins is prohibited.</p>
 </blockquote>
 <h3 id="f1-accept-or-decline-an-invitation">F1. Accept (or decline) an invitation</h3>
 <ol>
-<li><strong>Trigger:</strong> notification that your company is invited; the invitation appears under <strong>"Tender Invitations"</strong>.</li>
-<li><strong>Where:</strong> open the invitation detail page. The <strong>required-actions</strong> list on the tender tells you exactly what is outstanding (acknowledge, addenda, typed addendum %, price RFP lines, submit). <strong>[Current]</strong></li>
-<li><strong>Review:</strong> scope, deadlines (submission and clarification), required envelopes/documents.</li>
+<li><strong>Trigger:</strong> a notification that your company is invited; the invitation appears under <strong>"Tender Invitations"</strong>.</li>
+<li><strong>Where:</strong> open the invitation detail page. The <strong>required-actions</strong> list on the tender tells you exactly what is outstanding (acknowledge, addenda, typed addendum progress, price RFP lines, submit).</li>
+<li><strong>Review:</strong> the scope, the deadlines (submission and clarification), and the required envelopes and documents.</li>
 <li><strong>Action:</strong> <strong>Acknowledge Participation</strong> — or <strong>Decline</strong> with a reason.</li>
-<li><strong>System result:</strong> invitation state moves to <code>acknowledged</code>/<code>declined</code>; MDLBEAST sees the response.</li>
+<li><strong>System result:</strong> the invitation moves to Acknowledged or Declined; MDLBEAST sees the response.</li>
 <li><strong>Done when</strong> the invitation is acknowledged and the required-actions list is your work plan.</li>
 </ol>
 <h3 id="f2-ask-questions-and-track-addenda">F2. Ask questions and track addenda</h3>
 <ol>
-<li><strong>Q&amp;A:</strong> on <strong>"Clarifications — Tender"</strong>, press <strong>Submit Question</strong> before the clarification deadline. Your identity as asker is never exposed; answers are published to <strong>all</strong> invited vendors equally. <strong>[Current]</strong></li>
-<li><strong>Addenda:</strong> every issued addendum appears on <strong>"Addenda — Tender"</strong>; press <strong>Acknowledge</strong> on each. <strong>You cannot submit a bid while any issued addendum is unacknowledged.</strong> <strong>[Current]</strong> An addendum may extend the submission deadline — always re-check dates after acknowledging.</li>
-<li><strong>Clarification window:</strong> if the tender enters a clarification pause, <strong>submission is refused until bidding resumes</strong>. <strong>[Current]</strong></li>
-<li><strong>Done when</strong> all addenda show acknowledged and your questions are answered or the deadline has passed.</li>
+<li><strong>Q&amp;A:</strong> on <strong>"Clarifications — Tender"</strong>, press <strong>Submit Question</strong> before the clarification deadline. Your identity as the asker is never exposed; answers are published to <strong>all</strong> invited vendors equally.</li>
+<li><strong>Addenda:</strong> every issued addendum appears on <strong>"Addenda — Tender"</strong>; press <strong>Acknowledge</strong> on each. <strong>You cannot submit a bid while any issued addendum is unacknowledged.</strong> An addendum may extend the submission deadline — always re-check the dates after acknowledging.</li>
+<li><strong>Clarification window:</strong> if the tender enters a clarification pause, <strong>submission is refused until bidding resumes</strong>.</li>
+<li><strong>Done when</strong> all addenda show acknowledged and your questions are answered, or the deadline has passed.</li>
 </ol>
 <h3 id="f3-complete-the-event-operational-addendum-event-tenders">F3. Complete the Event Operational Addendum (event tenders)</h3>
 <ol>
 <li><strong>Trigger:</strong> the tender is for an event; the typed addendum appears in your required actions.</li>
 <li><strong>Where:</strong> <strong>"Event Operational Addendum — …"</strong> (from the invitation).</li>
-<li><strong>What it is:</strong> a typed, sectioned form (13 sections: Event → Supplier → shipping (both directions) → Storage → Crew → Transport → Catering → Onsite → Plant → Insurance → HSE → Additional) capturing <strong>operational facts</strong> — what you need, what you bring, headcounts, weights, dates. Event and supplier details are prefilled read-only; you never re-enter them, and the bid never silently updates your master data. <strong>[Current]</strong></li>
-<li><strong>Action per section:</strong> fill the typed rows and <strong>Save Section</strong>, or press <strong>Answer this section Not applicable</strong>. Progress (%) shows on your required actions.</li>
-<li><strong>Control notes:</strong> this is <strong>not</strong> your price. Mark each supplier-provided item's commercial treatment honestly (included / separately priced / excluded / unsure); "separately priced" items must then appear in your commercial envelope. MDLBEAST costs the operational facts internally with <strong>confidential rates you never see</strong>. <strong>[Current]</strong></li>
+<li><strong>What it is:</strong> a typed, sectioned form (13 sections: Event → Supplier → shipping in both directions → Storage → Crew → Transport → Catering → Onsite → Plant → Insurance → HSE → Additional) capturing <strong>operational facts</strong> — what you need, what you bring, headcounts, weights, dates. Event and supplier details are prefilled and read-only; you never re-enter them, and the bid never silently updates your master data.</li>
+<li><strong>Action per section:</strong> fill the typed rows and <strong>Save Section</strong>, or press <strong>Answer this section Not applicable</strong>. Your progress (%) shows on the required actions.</li>
+<li><strong>Control notes:</strong> this is <strong>not</strong> your price. Mark each supplier-provided item's commercial treatment honestly (included / separately priced / excluded / unsure); anything "separately priced" must then appear in your commercial envelope. MDLBEAST costs the operational facts internally with <strong>confidential rates you never see</strong>.</li>
 </ol>
 <blockquote class="bp-callout"><p><strong>Confidentiality:</strong> the addendum flows one way. Your operational facts go in; MDLBEAST's internal rates, estimates and the resulting operational cost never come back out to you. Do not ask buyers for "the internal number" — they are barred from sharing it, and the request is noted.
 6. <strong>Action:</strong> <strong>Submit Complete Addendum</strong> when every section is saved or marked not applicable.
-7. <strong>System result:</strong> your submission feeds MDLBEAST's internal operational estimate (their side, invisible to you). <strong>[Current]</strong>
-8. <strong>Done when</strong> the addendum shows complete in required actions.</p>
+7. <strong>System result:</strong> your submission feeds MDLBEAST's internal operational estimate (their side, invisible to you).
+8. <strong>Done when</strong> the addendum shows complete in the required actions.</p>
 </blockquote>
 <h3 id="f4-price-the-bid-cost-sheet-andor-workbook">F4. Price the bid — cost sheet and/or workbook</h3>
 <ol>
-<li><strong>Cost sheet:</strong> on <strong>"Cost Sheet — Tender"</strong>, enter structured cost lines (quantity × duration × unit cost); <strong>Add requirement</strong> for items the sheet doesn't list; <strong>Save Cost Sheet</strong> as you go. The cost sheet is fingerprinted and becomes <strong>immutable once the tender leaves its open states</strong> — finish before close. <strong>[Current]</strong></li>
-<li><strong>Priced RFP lines (workbook):</strong> on <strong>"Catalogue &amp; Pricing Workbook — Tender"</strong>: <strong>Download Workbook (.xlsx)</strong> (one worksheet per spend pool; MDLBEAST's requested lines are sealed/locked cells you cannot alter), fill your prices, <strong>Import Workbook</strong>. Import is <strong>all-or-nothing</strong>: any error is reported row-by-row and nothing partial is saved; fix and re-import. <strong>[Current]</strong></li>
-<li><strong>New items:</strong> rows you add that aren't in your catalogue become structured <strong>catalogue proposals</strong> routed into MDLBEAST's governance — they never publish themselves. <strong>[Current]</strong></li>
-<li><strong>Catalogue-response gate:</strong> some tenders require your catalogue response before close — a complete import satisfies it automatically, or press <strong>Confirm Catalogue Response</strong> explicitly. <strong>[Configuration-dependent]</strong> (per-tender toggle).</li>
-<li><strong>Comparison semantics:</strong> every requested line should end up priced / included elsewhere / excluded / no-bid / clarification required — <strong>a blank is never treated as zero</strong>. Unanswered lines currently surface as a required action rather than hard-blocking submission — do not rely on that; answer everything. <strong>[Current]</strong></li>
-<li><strong>Done when</strong> the cost sheet is saved, the workbook imported cleanly, and required actions show pricing complete.</li>
+<li><strong>Cost sheet:</strong> on <strong>"Cost Sheet — Tender"</strong>, enter structured cost lines (quantity × duration × unit cost); use <strong>Add requirement</strong> for items the sheet doesn't list; <strong>Save Cost Sheet</strong> as you go. The cost sheet gets a digital fingerprint and <strong>can no longer be changed once the tender leaves its open states</strong> — finish before close.</li>
+<li><strong>Priced RFP lines (workbook):</strong> on <strong>"Catalogue &amp; Pricing Workbook — Tender"</strong>: <strong>Download Workbook (.xlsx)</strong> (one worksheet per spend pool; MDLBEAST's requested lines are locked cells you cannot alter), fill in your prices, <strong>Import Workbook</strong>. The import is <strong>all-or-nothing</strong>: any error is reported row by row and nothing partial is saved; fix and re-import.</li>
+<li><strong>New items:</strong> rows you add that aren't in your catalogue become structured <strong>catalogue proposals</strong> routed into MDLBEAST's governance — they never publish themselves.</li>
+<li><strong>Catalogue-response gate:</strong> some tenders require your catalogue response before close — a complete import satisfies it automatically, or press <strong>Confirm Catalogue Response</strong> explicitly. Whether this gate applies is set per tender.</li>
+<li><strong>Comparison semantics:</strong> every requested line should end up priced / included elsewhere / excluded / no-bid / clarification required — <strong>a blank is never treated as zero</strong>. Unanswered lines currently show as a required action rather than hard-blocking submission — do not rely on that; answer everything.</li>
+<li><strong>Done when</strong> the cost sheet is saved, the workbook imported cleanly, and the required actions show pricing complete.</li>
 </ol>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> the requested lines you price come from MDLBEAST's sealed RFP parent lines — you cannot change their wording, quantity or identity, only respond to them. Anything extra you offer goes in as <em>your</em> sub-item or requirement, flagged for MDLBEAST review; your original wording and price are preserved verbatim through any internal normalisation. <strong>[Current]</strong></p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> the requested lines you price come from MDLBEAST's sealed tender lines — you cannot change their wording, quantity or identity, only respond to them. Anything extra you offer goes in as <em>your</em> sub-item or requirement, flagged for MDLBEAST review; your original wording and price are preserved word-for-word through any internal tidying on their side.</p>
 </blockquote>
 <h3 id="f5-submit-the-sealed-bid">F5. Submit the sealed bid</h3>
 <ol>
 <li><strong>Where:</strong> <strong>"Submit Bid — Tender"</strong>.</li>
-<li><strong>Pre-checks the server enforces:</strong> tender must be in its open bidding state (not paused for clarification, not closed); <strong>all issued addenda acknowledged</strong>; envelope payload validation passes (violations are collected and reported; the validation report is retained). <strong>[Current]</strong></li>
+<li><strong>Pre-checks the system enforces:</strong> the tender must be open for bidding (not paused for clarification, not closed); <strong>all issued addenda acknowledged</strong>; your envelope content must pass validation (problems are collected and reported, and the validation report is kept).</li>
 <li><strong>Action:</strong> press <strong>Validate &amp; Submit (seals on close)</strong>.</li>
-<li><strong>What sealing means for you:</strong> your submission is fingerprinted (SHA-256) and versioned; if you submit again before close, the new version supersedes the old per envelope; at the close of submissions your bid is <strong>sealed</strong> and the seal is verified again at opening — any mismatch aborts the opening and is investigated, so your content cannot be altered undetected. <strong>[Current]</strong></li>
-<li><strong>What MDLBEAST sees before opening:</strong> your bid is not evaluated until closing and the ceremony. Technical content is evaluated first by technical evaluators who <strong>cannot access your commercial envelope at all</strong> (attempts are audit-logged); your <strong>commercial envelope and pricing are used only after a recorded, two-person opening ceremony</strong>, and <strong>only if you passed the technical threshold — a non-qualified bidder's commercial envelope is never opened, ever</strong>. <strong>[Current]</strong></li>
+<li><strong>What sealing means for you:</strong> your submission gets a digital fingerprint and a version number. If you submit again before close, the new version replaces the old one per envelope. At the close of submissions your bid is <strong>sealed</strong>, and the seal is verified again at opening — any mismatch stops the opening and is investigated, so your content cannot be altered undetected.</li>
+<li><strong>What MDLBEAST sees before opening:</strong> your bid is not evaluated until closing and the ceremony. Technical content is evaluated first, by technical evaluators who <strong>cannot access your commercial envelope at all</strong> (attempts are logged). Your <strong>commercial envelope and pricing are used only after a recorded, two-person opening ceremony</strong>, and <strong>only if you passed the technical threshold — the commercial envelope of a bidder who failed the technical stage is never opened, ever</strong>.</li>
 </ol>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -315,7 +322,7 @@
 </tr>
 <tr>
 <td>Technical lock + recorded qualification confirmation</td>
-<td>List of technically qualified bidders</td>
+<td>The list of technically qualified bidders</td>
 </tr>
 <tr>
 <td>Opening ceremony (two different Bid Openers, seals re-verified)</td>
@@ -327,32 +334,32 @@
 </tr>
 </tbody>
 </table></div>
-<blockquote class="bp-callout"><p><strong>SoD (their side, your protection):</strong> the person who released the tender is barred from opening bids; the opening needs a prior authorization by one Bid Opener and execution by a <em>different</em> one; every opening writes an immutable audit event with your bid's fingerprint. <strong>[Current]</strong>
-6. <strong>Timing:</strong> lateness is judged by the <strong>BEAST server clock</strong> against the published deadline. Late submissions are stored and flagged <code>late</code>, are never sealed, and are excluded per policy (you are notified). <strong>[Current]</strong>
+<blockquote class="bp-callout"><p><strong>No-conflict rules (their side, your protection):</strong> the person who released the tender is barred from opening bids; an opening needs prior authorization by one Bid Opener and execution by a <em>different</em> one; and every opening writes a permanent record that includes your bid's fingerprint.
+6. <strong>Timing:</strong> lateness is judged by the <strong>BEAST server clock</strong> against the published deadline. Late submissions are stored and flagged late, are never sealed, and are excluded per policy (you are notified).
 7. <strong>Receipts:</strong> <strong>"My Bid Submissions"</strong> / <strong>"Submission Receipt — Tender"</strong> show exactly what was received, when, and its fingerprint — keep these.
-8. <strong>Withdraw:</strong> before close only, <strong>Withdraw / Decline Participation</strong> with a mandatory reason; withdrawn bids are never sealed or opened. After close, withdrawal is refused. <strong>[Current]</strong>
+8. <strong>Withdraw:</strong> before close only, <strong>Withdraw / Decline Participation</strong> with a mandatory reason. Withdrawn bids are never sealed or opened. After close, withdrawal is refused.
 9. <strong>Done when</strong> your receipt exists, no required actions remain, and the deadline hasn't passed.</p>
 </blockquote>
 <h3 id="f6-acknowledge-a-purchase-order">F6. Acknowledge a purchase order</h3>
 <ol>
-<li><strong>Trigger:</strong> notification that a PO was issued; it appears at <code>/vendor/beast/pos</code> (POs are visible to you only from issuance onward). <strong>[Current]</strong></li>
-<li><strong>Review:</strong> lines, prices, dates, terms against your bid/award.</li>
-<li><strong>Action:</strong> acknowledge via the PO page. If something is wrong, use the exception path (accept with clarification / reject) — the PO stays issued and a Buyer follow-up task is created (16-hour follow-up). <strong>[Current]</strong></li>
+<li><strong>Trigger:</strong> a notification that a PO was issued; it appears at /vendor/beast/pos (POs are visible to you only from issuance onward).</li>
+<li><strong>Review:</strong> lines, prices, dates and terms against your bid or award.</li>
+<li><strong>Action:</strong> acknowledge via the PO page. If something is wrong, use the exception path (accept with clarification, or reject) — the PO stays issued and a Buyer follow-up task is created (a 16-hour follow-up).</li>
 <li><strong>Done when</strong> the PO shows acknowledged (or your exception is with the Buyer).</li>
 </ol>
 <h3 id="f7-maintain-your-catalogue">F7. Maintain your catalogue</h3>
 <ol>
-<li><strong>Where:</strong> <strong>"Vendor catalogue"</strong> pages.</li>
-<li><strong>Action:</strong> <strong>Download Excel template</strong> → fill → <strong>Upload filled workbook</strong> → review validation → <strong>Confirm atomic import</strong>. Imports are staged, validated, and all-or-nothing with an immutable receipt. <strong>[Current]</strong></li>
-<li><strong>Control notes:</strong> your catalogue is yours — isolated, versioned, prices immutable per version. It is <strong>never auto-published</strong> into MDLBEAST master data; proposals go through Category Manager governance. <strong>[Current]</strong></li>
-<li><strong>Done when</strong> the import shows imported and your items/prices are current.</li>
+<li><strong>Where:</strong> the <strong>"Vendor catalogue"</strong> pages.</li>
+<li><strong>Action:</strong> <strong>Download Excel template</strong> → fill it in → <strong>Upload filled workbook</strong> → review the validation → <strong>Confirm atomic import</strong>. Imports are staged, validated, and all-or-nothing, with a permanent receipt.</li>
+<li><strong>Control notes:</strong> your catalogue is yours — separate from everyone else's, versioned, with prices that cannot be changed within a version. It is <strong>never published automatically</strong> into MDLBEAST master data; proposals go through Category Manager governance.</li>
+<li><strong>Done when</strong> the import shows imported and your items and prices are current.</li>
 </ol>
 <h3 id="f8-declare-subcontracting">F8. Declare subcontracting</h3>
 <ol>
 <li><strong>Trigger:</strong> you intend to subcontract part of an engagement.</li>
-<li><strong>Where:</strong> subcontract declarations are portal-writable records on your engagements (own-records only). <strong>[Current]</strong> The exact page entry point is not evidenced — if you cannot find it, ask your MDLBEAST contact. <strong>[Not evidenced]</strong></li>
-<li><strong>Why it matters:</strong> MDLBEAST enforces cumulative subcontracting thresholds internally (30% / 50% bands with committee approvals; second-tier subcontracting is prohibited by policy); an undeclared or over-threshold subcontract can block the award/PO on their side. Declare early and accurately. <strong>[Current]</strong> (thresholds are governed policy values)</li>
-<li><strong>Done when</strong> the declaration is recorded and any MDLBEAST approval outcome communicated.</li>
+<li><strong>Where:</strong> subcontract declarations are records you can write on your own engagements through the portal. We could not confirm the exact page entry point in the current system — if you cannot find it, ask your MDLBEAST contact.</li>
+<li><strong>Why it matters:</strong> MDLBEAST enforces cumulative subcontracting limits internally (30% and 50% bands with committee approvals; second-tier subcontracting is prohibited by policy). An undeclared or over-limit subcontract can block the award or PO on their side. Declare early and accurately.</li>
+<li><strong>Done when</strong> the declaration is recorded and any MDLBEAST approval outcome is communicated.</li>
 </ol>
 <h2 id="g-decision-guide">G. Decision guide</h2>
 <p><strong>Participate or decline:</strong></p>
@@ -366,7 +373,7 @@
 <tbody>
 <tr>
 <td>In scope, deliverable, deadline feasible</td>
-<td><strong>Acknowledge Participation</strong> and plan against required actions</td>
+<td><strong>Acknowledge Participation</strong> and plan against the required actions</td>
 </tr>
 <tr>
 <td>Out of scope / no capacity</td>
@@ -374,11 +381,11 @@
 </tr>
 <tr>
 <td>Qualification expiring during the window</td>
-<td>Renew immediately with vendor management — expiry blocks you (QUO-001)</td>
+<td>Renew immediately with vendor management — expiry blocks invitations to you</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Question vs assumption:</strong> never price an ambiguity — <strong>Submit Question</strong> before the clarification deadline; answers are published to everyone, so you lose no advantage by asking.</p>
+<p><strong>Question vs assumption:</strong> never price an ambiguity — <strong>Submit Question</strong> before the clarification deadline. Answers are published to everyone, so you lose no advantage by asking.</p>
 <p><strong>Invitation states and your move:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -390,28 +397,28 @@
 </thead>
 <tbody>
 <tr>
-<td><code>invited</code></td>
+<td>Invited</td>
 <td>Invitation issued, unanswered</td>
 <td><strong>Acknowledge Participation</strong> or <strong>Decline</strong> promptly</td>
 </tr>
 <tr>
-<td><code>acknowledged</code></td>
+<td>Acknowledged</td>
 <td>You are in</td>
 <td>Work the required-actions list</td>
 </tr>
 <tr>
-<td><code>declined</code></td>
+<td>Declined</td>
 <td>You are out</td>
-<td>Nothing further (reason recorded)</td>
+<td>Nothing further (your reason is recorded)</td>
 </tr>
 <tr>
 <td>Pre-bid vetting pending</td>
-<td>MDLBEAST reviewing your participation</td>
-<td>Wait; respond to any information requests <strong>[Current]</strong></td>
+<td>MDLBEAST is reviewing your participation</td>
+<td>Wait; respond to any information requests</td>
 </tr>
 <tr>
-<td><code>cancelled</code></td>
-<td>Invitation withdrawn (e.g. tender cancelled/retendered)</td>
+<td>Cancelled</td>
+<td>Invitation withdrawn (e.g. the tender was cancelled or re-run)</td>
 <td>Watch for a successor tender invitation</td>
 </tr>
 </tbody>
@@ -439,11 +446,11 @@
 </tr>
 <tr>
 <td>Item you provide within your price</td>
-<td>Addendum: treatment <code>included</code></td>
+<td>Addendum: treatment "included"</td>
 </tr>
 <tr>
 <td>Item you provide at extra cost</td>
-<td>Addendum: <code>separately priced</code> <strong>and</strong> priced commercially</td>
+<td>Addendum: "separately priced" <strong>and</strong> priced commercially</td>
 </tr>
 </tbody>
 </table></div>
@@ -458,11 +465,11 @@
 <tbody>
 <tr>
 <td>Found an error before close</td>
-<td>Fix and submit again — versioning supersedes the prior envelope</td>
+<td>Fix it and submit again — the new version replaces the old envelope</td>
 </tr>
 <tr>
 <td>Cannot honour the bid</td>
-<td><strong>Withdraw / Decline Participation</strong> with reason, before close</td>
+<td><strong>Withdraw / Decline Participation</strong> with a reason, before close</td>
 </tr>
 <tr>
 <td>After close</td>
@@ -494,7 +501,7 @@
 <tr>
 <td>First thing you see</td>
 <td>Invitation notification</td>
-<td>The issued PO at <code>/vendor/beast/pos</code></td>
+<td>The issued PO on the PO page</td>
 </tr>
 <tr>
 <td>Your key control</td>
@@ -509,17 +516,17 @@
 </tbody>
 </table></div>
 <h2 id="h-worked-examples">H. Worked examples</h2>
-<p>All examples are fictional (fictional vendor "Falcon Supplies Example LLC", user <code>bids@falconexample.test</code>).</p>
+<p>All examples are fictional (fictional vendor "Falcon Supplies Example LLC", a named bids login at that company).</p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> MDLBEAST's IT BU (corporate context) runs an RFQ for 200 monitors. Falcon is invited. Fictional refs: tender TND/2026/9101, PO P09920.</p>
-<p><strong>Starting state:</strong> invitation visible under <strong>"Tender Invitations"</strong>; required actions: acknowledge, price lines, submit.</p>
+<p><strong>Scenario facts:</strong> MDLBEAST's IT Business Unit (corporate context) runs an RFQ for 200 monitors. Falcon is invited. Fictional refs: tender TND/2026/9101, PO P09920.</p>
+<p><strong>Starting state:</strong> the invitation is visible under <strong>"Tender Invitations"</strong>; required actions: acknowledge, price the lines, submit.</p>
 <p><strong>My actions (vendor):</strong>
 1. <strong>Acknowledge Participation.</strong>
-2. <strong>"Clarifications — Tender"</strong> → <strong>Submit Question</strong> on delivery staging; the published answer is visible to all bidders, my name to none.
-3. <strong>Download Workbook (.xlsx)</strong>, price the requested lines (sealed cells untouched), <strong>Import Workbook</strong>. First import fails on one row (unit-of-measure mismatch) — the row-addressed error report names it; I fix and re-import (all-or-nothing, so nothing partial was saved).
-4. <strong>"Submit Bid — Tender"</strong> → <strong>Validate &amp; Submit (seals on close)</strong>. Receipt with fingerprint appears under <strong>"My Bid Submissions"</strong>.
-5. Weeks later, Falcon wins; PO P09920 appears at <code>/vendor/beast/pos</code> once issued; I acknowledge it.</p>
-<p><strong>BU/event context:</strong> corporate — no operational addendum required. <strong>Route &amp; why (their side):</strong> RFQ per MDLBEAST's configured value bands <strong>[Configuration-dependent]</strong>.</p>
+2. <strong>"Clarifications — Tender"</strong> → <strong>Submit Question</strong> about delivery staging; the published answer is visible to all bidders, my name to none.
+3. <strong>Download Workbook (.xlsx)</strong>, price the requested lines (locked cells untouched), <strong>Import Workbook</strong>. The first import fails on one row (a unit-of-measure mismatch) — the error report names the row; I fix it and re-import (all-or-nothing, so nothing partial was saved).
+4. <strong>"Submit Bid — Tender"</strong> → <strong>Validate &amp; Submit (seals on close)</strong>. A receipt with a fingerprint appears under <strong>"My Bid Submissions"</strong>.
+5. Weeks later, Falcon wins; PO P09920 appears on the PO page once issued; I acknowledge it.</p>
+<p><strong>BU/event context:</strong> corporate — no operational addendum required. <strong>Route &amp; why (their side):</strong> RFQ, per MDLBEAST's configured value ranges.</p>
 <p><strong>Handoffs:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -535,40 +542,40 @@
 <td>Tender Administrator</td>
 <td>Invitation</td>
 <td>Me</td>
-<td>Invitation <code>invited</code></td>
+<td>Invitation Invited</td>
 </tr>
 <tr>
 <td>Me</td>
 <td><strong>Acknowledge Participation</strong></td>
 <td>MDLBEAST</td>
-<td><code>acknowledged</code></td>
+<td>Acknowledged</td>
 </tr>
 <tr>
 <td>Me</td>
-<td>Priced workbook + sealed submission (receipt hash)</td>
+<td>Priced workbook + sealed submission (receipt fingerprint)</td>
 <td>MDLBEAST close/seal</td>
-<td>Bid <code>submitted</code> → <code>sealed</code> at close</td>
+<td>Bid Submitted → Sealed at close</td>
 </tr>
 <tr>
 <td>MDLBEAST (award/PO chain)</td>
 <td>PO issued</td>
 <td>Me</td>
-<td>PO visible, then <code>acknowledged</code></td>
+<td>PO visible, then Acknowledged</td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Exception loop:</strong> the failed workbook import (fixed and re-imported).
-<strong>Confidentiality &amp; SoD:</strong> my prices stayed sealed until MDLBEAST's recorded opening; I never saw competitors' data; my question was published anonymously.
-<strong>Final result:</strong> compliant bid, award, acknowledged PO.
-<strong>Common mistake + recovery:</strong> e-mailing the priced workbook to the buyer "as backup" — it is not a bid and leaks your price outside the sealed channel; recovery: import and submit through the portal before the deadline, and flag the e-mail to MDLBEAST.</p>
+<strong>Confidentiality &amp; fairness:</strong> my prices stayed sealed until MDLBEAST's recorded opening; I never saw competitors' data; my question was published anonymously.
+<strong>Final result:</strong> a compliant bid, an award, an acknowledged PO.
+<strong>Common mistake + recovery:</strong> e-mailing the priced workbook to the buyer "as backup" — it is not a bid and leaks your price outside the sealed channel. Recovery: import and submit through the portal before the deadline, and flag the e-mail to MDLBEAST.</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> Falcon holds a framework agreement (MSA) with MDLBEAST for equipment rental. For a SoundStorm-style event, MDLBEAST executes a <strong>call-off</strong> under the framework — no competition, no invitation, no bidding for me this time. Fictional ref: PO P09931.</p>
-<p><strong>Starting state:</strong> nothing in <strong>"Tender Invitations"</strong> — correctly, because a valid call-off skips competition only; MDLBEAST's internal approvals, budget and PO authority all still ran on their side. <strong>[Current]</strong></p>
+<p><strong>Scenario facts:</strong> Falcon holds a framework agreement (MSA — a standing master contract) with MDLBEAST for equipment rental. For a SoundStorm-style event, MDLBEAST executes a <strong>call-off</strong> under the framework — no competition, no invitation, no bidding for me this time. Fictional ref: PO P09931.</p>
+<p><strong>Starting state:</strong> nothing in <strong>"Tender Invitations"</strong> — correctly, because a valid call-off skips competition only; MDLBEAST's internal approvals, budget and PO authority all still ran on their side.</p>
 <p><strong>My actions (vendor):</strong>
-1. Notification: PO issued. At <code>/vendor/beast/pos</code> I open P09931, check items against the framework's contracted prices and the event dates, and acknowledge.
+1. Notification: PO issued. On the PO page I open P09931, check the items against the framework's contracted prices and the event dates, and acknowledge.
 2. One line's delivery window clashes with site access; I raise it via the exception path instead of acknowledging blind — MDLBEAST's Buyer gets a follow-up task, the date is amended through their change control, and I then acknowledge.
-3. Separately, I keep my <strong>vendor catalogue</strong> current (template → upload → <strong>Confirm atomic import</strong>) so future frameworks and tenders reference accurate items — my prices remain versioned and are never auto-published as MDLBEAST master data.</p>
-<p><strong>BU/event context:</strong> event — the PO carries the event engagement; my portal experience is order-side only. Had this been an event <em>tender</em>, an Event Operational Addendum would have been mandatory for every bidder. <strong>[Current]</strong></p>
+3. Separately, I keep my <strong>vendor catalogue</strong> current (template → upload → <strong>Confirm atomic import</strong>) so future frameworks and tenders reference accurate items — my prices remain versioned and are never published automatically as MDLBEAST master data.</p>
+<p><strong>BU/event context:</strong> event — the PO carries the event engagement; my portal experience is order-side only. Had this been an event <em>tender</em>, an Event Operational Addendum would have been mandatory for every bidder.</p>
 <p><strong>Handoffs:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -582,7 +589,7 @@
 <tbody>
 <tr>
 <td>MDLBEAST call-off/PO chain</td>
-<td>PO issued under framework</td>
+<td>PO issued under the framework</td>
 <td>Me</td>
 <td>PO visible</td>
 </tr>
@@ -590,7 +597,7 @@
 <td>Me</td>
 <td>Exception (date clash)</td>
 <td>Buyer</td>
-<td>PO stays <code>issued</code>, follow-up task</td>
+<td>PO stays issued, follow-up task</td>
 </tr>
 <tr>
 <td>MDLBEAST change control</td>
@@ -602,29 +609,29 @@
 <td>Me</td>
 <td>Acknowledge</td>
 <td>MDLBEAST</td>
-<td>PO <code>acknowledged</code></td>
+<td>PO Acknowledged</td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Exception loop:</strong> the PO exception instead of a blind acknowledgement.
-<strong>Confidentiality &amp; SoD:</strong> framework prices are contractual; no competition data existed to protect; my catalogue stayed isolated.
-<strong>Final result:</strong> clean call-off delivery footing with an accurate acknowledgement.
-<strong>Common mistake + recovery:</strong> acknowledging a wrong PO to "keep things moving" and renegotiating by phone — the acknowledged record then contradicts reality; recovery: tell the Buyer immediately so the PO change-control path corrects it formally.</p>
+<strong>Confidentiality &amp; fairness:</strong> framework prices are contractual; no competition data existed to protect; my catalogue stayed isolated.
+<strong>Final result:</strong> a clean call-off delivery footing with an accurate acknowledgement.
+<strong>Common mistake + recovery:</strong> acknowledging a wrong PO to "keep things moving" and renegotiating by phone — the acknowledged record then contradicts reality. Recovery: tell the Buyer immediately so the PO change-control path corrects it formally.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> MDLBEAST escalates an event staging package from RFQ to a formal sealed tender (multi-package, committees, dual-control opening). Falcon bids. Fictional refs: tender TND/2026/9140, addendum ADD-2, subcontract declaration for a crane operator.</p>
-<p><strong>Starting state:</strong> invitation with a long required-actions list: acknowledge, typed Event Operational Addendum, cost sheet, priced RFP lines, addenda, submit.</p>
+<p><strong>Scenario facts:</strong> MDLBEAST escalates an event staging package from RFQ to a formal sealed tender (multi-package, committees, two-person opening). Falcon bids. Fictional refs: tender TND/2026/9140, addendum ADD-2, a subcontract declaration for a crane operator.</p>
+<p><strong>Starting state:</strong> an invitation with a long required-actions list: acknowledge, typed Event Operational Addendum, cost sheet, priced RFP lines, addenda, submit.</p>
 <p><strong>My actions (vendor):</strong>
 1. <strong>Acknowledge Participation</strong>; assemble the bid team.
-2. <strong>Event Operational Addendum:</strong> complete all 13 sections — crew counts, shipping weights, storage needs; mark generator supply <code>separately priced</code> (so it must also appear in my commercial pricing) and catering <code>Not applicable</code>. <strong>Save Section</strong> each time; finally <strong>Submit Complete Addendum</strong>.
-3. <strong>Q&amp;A:</strong> two questions submitted; answers published to all bidders.
-4. <strong>ADD-2 issued</strong> (spec change + deadline extension): <strong>Acknowledge</strong> it — until I do, submission is blocked; the new deadline replaces the old.
-5. <strong>Cost sheet:</strong> structured lines (qty × days × unit cost), <strong>Add requirement</strong> for the separately-priced generator; <strong>Save Cost Sheet</strong> — finished before close, after which it is immutable.
-6. <strong>Subcontracting:</strong> declare the crane-operator subcontract (well under 30%); MDLBEAST's thresholds are checked internally.
+2. <strong>Event Operational Addendum:</strong> complete all 13 sections — crew counts, shipping weights, storage needs; mark the generator supply "separately priced" (so it must also appear in my commercial pricing) and catering "Not applicable". <strong>Save Section</strong> each time; finally <strong>Submit Complete Addendum</strong>.
+3. <strong>Q&amp;A:</strong> two questions submitted; the answers are published to all bidders.
+4. <strong>ADD-2 issued</strong> (a spec change plus a deadline extension): <strong>Acknowledge</strong> it — until I do, submission is blocked; the new deadline replaces the old.
+5. <strong>Cost sheet:</strong> structured lines (quantity × days × unit cost), <strong>Add requirement</strong> for the separately-priced generator; <strong>Save Cost Sheet</strong> — finished before close, after which it can no longer be changed.
+6. <strong>Subcontracting:</strong> declare the crane-operator subcontract (well under 30%); MDLBEAST checks its limits internally.
 7. <strong>Technical envelope:</strong> methodology and HSE documents — no prices anywhere in technical fields (the template enforces this).
-8. <strong>Submit:</strong> <strong>Validate &amp; Submit (seals on close)</strong>. Two days later we correct a staffing table and submit again — the new version supersedes, receipt updated.
-9. <strong>Close:</strong> bid sealed. Silence is normal: technical evaluation happens first; my commercial envelope is untouched until the recorded two-person opening — and would never be opened at all if we scored below the technical threshold. <strong>[Current]</strong>
-10. Falcon qualifies technically; commercial envelopes are opened in the ceremony; award follows internally.</p>
-<p><strong>BU/event context:</strong> event — the operational addendum was mandatory because it is an event procurement; my operational facts were costed internally with rates I never see, and that internal cost affects ranking without ever being shown to me. <strong>[Current]</strong></p>
+8. <strong>Submit:</strong> <strong>Validate &amp; Submit (seals on close)</strong>. Two days later we correct a staffing table and submit again — the new version replaces the old, and the receipt updates.
+9. <strong>Close:</strong> the bid is sealed. Silence is normal: technical evaluation happens first; my commercial envelope stays untouched until the recorded two-person opening — and would never be opened at all if we scored below the technical threshold.
+10. Falcon qualifies technically; commercial envelopes are opened in the ceremony; the award follows internally.</p>
+<p><strong>BU/event context:</strong> event — the operational addendum was mandatory because it is an event procurement. My operational facts were costed internally with rates I never see, and that internal cost affects the ranking without ever being shown to me.</p>
 <p><strong>Handoffs:</strong></p>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -652,13 +659,13 @@
 <td>Me</td>
 <td>Cost sheet + technical envelope + declaration</td>
 <td>Sealed submission</td>
-<td><code>submitted</code>, v2 supersedes v1</td>
+<td>Submitted; version 2 replaces version 1</td>
 </tr>
 <tr>
 <td>MDLBEAST close</td>
-<td>Seal + verify at ceremony</td>
-<td>Bid Opener (dual control)</td>
-<td><code>sealed</code> → opened (qualified bidders only)</td>
+<td>Seal + verify at the ceremony</td>
+<td>Bid Opener (two-person control)</td>
+<td>Sealed → opened (qualified bidders only)</td>
 </tr>
 <tr>
 <td>MDLBEAST award chain</td>
@@ -668,10 +675,10 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception loop:</strong> the superseding resubmission after the staffing correction; plus the blocked-submit until ADD-2 was acknowledged.
-<strong>Confidentiality &amp; SoD:</strong> sealed envelopes with hash receipts; technical evaluators structurally cut off from my prices; preparer ≠ opener on MDLBEAST's side; my competitors invisible to me and I to them.
+<p><strong>Exception loop:</strong> the replacing resubmission after the staffing correction, plus the blocked submit until ADD-2 was acknowledged.
+<strong>Confidentiality &amp; fairness:</strong> sealed envelopes with fingerprint receipts; technical evaluators structurally cut off from my prices; the preparer never the opener on MDLBEAST's side; my competitors invisible to me and I to them.
 <strong>Final result:</strong> a compliant, versioned, sealed bid evaluated under recorded controls.
-<strong>Common mistake + recovery:</strong> leaving requested RFP lines blank assuming "blank means included" — blank is never zero and unanswered lines surface as an outstanding required action; recovery before close: mark each line priced / included elsewhere / excluded / no-bid explicitly and re-import.</p>
+<strong>Common mistake + recovery:</strong> leaving requested RFP lines blank, assuming "blank means included" — blank is never zero, and unanswered lines show as an outstanding required action. Recovery before close: mark each line priced / included elsewhere / excluded / no-bid explicitly and re-import.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -686,77 +693,77 @@
 <tbody>
 <tr>
 <td>E-mail link doesn't open the tender</td>
-<td>All BEAST vendor pages require a logged-in session; there are no token links</td>
-<td>Log in at the portal, then navigate from <strong>"Tender Invitations"</strong></td>
+<td>Every BEAST vendor page requires you to be signed in; links carry no access by themselves</td>
+<td>Sign in at the portal, then navigate from <strong>"Tender Invitations"</strong></td>
 <td>You</td>
 <td>Never ask for "a direct link that skips login"</td>
 </tr>
 <tr>
 <td>Can't see an expected invitation</td>
-<td>Invitation addressed to a different user of your company, or qualification blocked it (QUO-001)</td>
-<td>Confirm with MDLBEAST vendor management which login the invitation resolves to; renew qualification</td>
+<td>The invitation is addressed to a different login at your company, or your qualification blocked it</td>
+<td>Confirm with MDLBEAST vendor management which login the invitation went to; renew your qualification</td>
 <td>You + vendor management</td>
 <td>Don't share logins to "see it"</td>
 </tr>
 <tr>
 <td>Submit refused</td>
-<td>Unacknowledged addendum; tender paused in clarification; or past deadline</td>
+<td>An unacknowledged addendum; the tender paused in clarification; or the deadline passed</td>
 <td>Acknowledge all addenda; wait for bidding to resume; deadlines are final (server clock)</td>
 <td>You</td>
 <td>No side-channel submissions</td>
 </tr>
 <tr>
 <td>Validation errors on submit</td>
-<td>Payload violations (missing/invalid fields; prices in technical fields)</td>
-<td>Read the retained validation report; fix each named violation; resubmit</td>
+<td>Content problems (missing or invalid fields; prices in technical fields)</td>
+<td>Read the kept validation report; fix each named problem; resubmit</td>
 <td>You</td>
 <td>Don't relocate prices into technical text to "pass"</td>
 </tr>
 <tr>
 <td>Workbook import fails</td>
-<td>Row-level errors; sealed cells altered</td>
+<td>Row-level errors; locked cells altered</td>
 <td>Fix the named rows in the .xlsx; re-import (all-or-nothing)</td>
 <td>You</td>
-<td>Never edit locked/sealed cells</td>
+<td>Never edit locked cells</td>
 </tr>
 <tr>
 <td>Bid marked late</td>
-<td>Deadline passed on the BEAST server clock</td>
-<td>It is stored, flagged late, never sealed, excluded per policy</td>
+<td>The deadline passed on the BEAST server clock</td>
+<td>It is stored, flagged late, never sealed, and excluded per policy</td>
 <td>MDLBEAST</td>
 <td>No exceptions by phone</td>
 </tr>
 <tr>
 <td>Need to change a submitted bid</td>
 <td>Before close: allowed</td>
-<td>Submit again — versioning supersedes</td>
+<td>Submit again — the new version replaces the old</td>
 <td>You</td>
 <td>After close: nothing changes; never ask for reopening</td>
 </tr>
 <tr>
 <td>Must exit the tender</td>
-<td>Commercial/capacity reasons</td>
-<td><strong>Withdraw / Decline Participation</strong> with reason, before close</td>
+<td>Commercial or capacity reasons</td>
+<td><strong>Withdraw / Decline Participation</strong> with a reason, before close</td>
 <td>You</td>
 <td>After close, withdrawal is refused</td>
 </tr>
 <tr>
 <td>PO not visible</td>
 <td>POs appear only once issued</td>
-<td>Wait for issuance notification</td>
+<td>Wait for the issuance notification</td>
 <td>MDLBEAST PO Issuer</td>
 <td>—</td>
 </tr>
 <tr>
 <td>PO wrong</td>
-<td>Content mismatch vs award</td>
+<td>Content mismatch against the award</td>
 <td>Exception path on acknowledgement → Buyer follow-up task</td>
 <td>Buyer</td>
 <td>Don't acknowledge-then-dispute</td>
 </tr>
 <tr>
 <td>Catalogue upload rejected</td>
-<td>Template/validation errors</td>
+<td>Template or validation errors</td>
 <td>Fix per the staged validation report; <strong>Confirm atomic import</strong> only when clean</td>
 <td>You</td>
 <td>—</td>
@@ -771,21 +778,21 @@
 <tr>
 <td>Cost sheet suddenly read-only</td>
 <td>The tender left its open states — cost sheets freeze</td>
-<td>If a genuine correction is essential, request it formally: corrections after freeze need MDLBEAST Head-of-Procurement authority and are audit-flagged <strong>[Current]</strong></td>
+<td>If a genuine correction is essential, request it formally: corrections after the freeze need MDLBEAST Head-of-Procurement authority and are flagged in their records</td>
 <td>MDLBEAST</td>
 <td>Never ask a buyer to "quickly edit" it</td>
 </tr>
 <tr>
 <td>My proposed new item vanished</td>
 <td>It became a catalogue proposal in MDLBEAST governance</td>
-<td>Track outcomes via your catalogue pages / your contact; approval, mapping or rejection comes with reasons</td>
+<td>Track outcomes via your catalogue pages or your contact; approval, mapping or rejection comes with reasons</td>
 <td>Category Manager</td>
 <td>—</td>
 </tr>
 <tr>
 <td>Two colleagues need to work the same bid</td>
-<td>Single named login per the identity chain</td>
-<td>Arrange additional named users via vendor management; coordinate internally meanwhile</td>
+<td>One named login per person, through the identity chain</td>
+<td>Arrange additional named logins via vendor management; coordinate internally meanwhile</td>
 <td>Vendor management</td>
 <td>Never share credentials</td>
 </tr>
@@ -793,48 +800,48 @@
 </table></div>
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <p><strong>Start of each tender:</strong>
-- Invitation acknowledged (or declined with reason)
+- Invitation acknowledged (or declined with a reason)
 - Deadlines diarised: clarification + submission (BEAST server clock)
 - Required-actions list reviewed — it is the definitive to-do
 - Qualification valid through the tender window</p>
 <p><strong>Before submitting a bid:</strong>
 - Every issued addendum acknowledged
-- Typed Event Operational Addendum complete (event tenders): every section saved or Not applicable
+- Typed Event Operational Addendum complete (event tenders): every section saved or marked Not applicable
 - Cost sheet saved; workbook imported with zero errors
-- Every requested line answered — nothing blank (blank ≠ zero)
+- Every requested line answered — nothing blank (blank is never zero)
 - No prices anywhere in technical content
 - Subcontracting declared
 - <strong>Validate &amp; Submit (seals on close)</strong> pressed; receipt saved from <strong>"My Bid Submissions"</strong></p>
 <p><strong>Handoff checklist (post-award/PO):</strong>
-- PO checked line-by-line against the award before acknowledging
+- PO checked line by line against the award before acknowledging
 - Exceptions raised formally, not verbally
 - Delivery documentation ready for MDLBEAST's receiving process</p>
-<p><strong>Confidentiality / SoD:</strong>
+<p><strong>Confidentiality / fair play:</strong>
 - Login personal, never shared; all actions attributed to me
 - Bid content only via the portal — nothing by e-mail
 - No attempts to learn competitors' content or evaluation internals
-- Operational addendum contains facts, not hidden pricing games</p>
+- The operational addendum contains facts, not hidden pricing games</p>
 <p><strong>Sealed-envelope facts (memorise):</strong>
-- Submit any number of times before close — each version supersedes the last per envelope; the final one seals.
-- The seal is a SHA-256 fingerprint taken at close and re-verified at opening; a mismatch aborts the opening. <strong>[Current]</strong>
-- Technical evaluators can never reach your commercial content; attempts are audit-logged. <strong>[Current]</strong>
-- Fail the technical threshold → your commercial envelope is never opened, by anyone, ever. <strong>[Current]</strong>
-- Late = server clock past deadline: stored, flagged, never sealed, excluded per policy. <strong>[Current]</strong>
-- Withdrawn before close = never sealed, never opened. <strong>[Current]</strong></p>
+- Submit any number of times before close — each version replaces the last per envelope; the final one seals.
+- The seal is a digital fingerprint taken at close and re-verified at opening; a mismatch stops the opening.
+- Technical evaluators can never reach your commercial content; attempts are logged.
+- Fail the technical threshold → your commercial envelope is never opened, by anyone, ever.
+- Late = server clock past the deadline: stored, flagged, never sealed, excluded per policy.
+- Withdrawn before close = never sealed, never opened.</p>
 <p><strong>Status glossary (what you'll see or infer):</strong>
-- Invitation: <code>invited → acknowledged / declined</code> (later cancelled if withdrawn)
-- Submission: <code>draft → submitted → sealed</code> (or <code>late</code>, <code>withdrawn</code>)
-- Tender (their side): released → clarification (pause) → submissions closed → evaluation → awarded
-- PO: visible from <code>issued</code>; then <code>acknowledged</code>, eventually <code>closed</code>
-- Catalogue import: <code>uploaded → validated → imported</code>
-- Qualification: <code>unqualified / in_progress / qualified / expired</code>; restriction <code>none / restricted / suspended</code></p>
+- Invitation: Invited → Acknowledged / Declined (later Cancelled if withdrawn)
+- Submission: Draft → Submitted → Sealed (or Late, Withdrawn)
+- Tender (their side): released → clarification pause → submissions closed → evaluation → awarded
+- PO: visible from Issued; then Acknowledged, eventually Closed
+- Catalogue import: Uploaded → Validated → Imported
+- Qualification: Unqualified / In Progress / Qualified / Expired; restriction None / Restricted / Suspended</p>
 <p><strong>Deadlines quick card:</strong>
-- Clarification deadline: last moment to <strong>Submit Question</strong>.
+- Clarification deadline: the last moment to <strong>Submit Question</strong>.
 - Submission deadline: judged by the <strong>BEAST server clock</strong> — not your clock, not your e-mail timestamp.
 - Addendum with a new deadline: the extension applies only once the addendum is issued — and you must still <strong>Acknowledge</strong> it to submit.
 - Clarification pause: submission refused until bidding resumes.
 - After close: sealed; no edits, no withdrawal, no reopening.</p>
-<p><strong>Escalation contacts (by role, via your MDLBEAST contact points):</strong> tender content/deadlines/addenda → Tender Administrator; qualification and onboarding → Procurement Buyer / vendor management; PO issues → Procurement Buyer; catalogue proposals → Category Manager; performance/improvement matters → Vendor Performance Owner.</p>
+<p><strong>Escalation contacts (by role, via your MDLBEAST contact points):</strong> tender content, deadlines and addenda → Tender Administrator; qualification and onboarding → Procurement Buyer / vendor management; PO issues → Procurement Buyer; catalogue proposals → Category Manager; performance and improvement matters → Vendor Performance Owner.</p>
 <p><strong>Links:</strong> <a href="07_tender_administrator.html">Tender Administrator</a> · <a href="04_procurement_buyer.html">Procurement Buyer</a> · <a href="05_category_manager.html">Category Manager</a> · <a href="20_vendor_performance_owner.html">Vendor Performance Owner</a> · <a href="15_external_reviewer.html">External Reviewer</a></p>
 <hr>
 <p><strong>Guide pack:</strong> <a href="index.html">Index</a> · <a href="00_ROLE_AND_STAGE_MATRIX.html">Role &amp; Stage Matrix</a> · <a href="90_CROSS_ROLE_SCENARIOS.html">Cross-Role Scenarios</a> · <a href="91_GLOSSARY_AND_STATUS_REFERENCE.html">Glossary &amp; Status Reference</a> · <a href="99_COVERAGE_AND_EVIDENCE_REPORT.html">Coverage &amp; Evidence Report</a>

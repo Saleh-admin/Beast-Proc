@@ -21,48 +21,50 @@
   <main class="bp-card">
 <h2 id="a-guide-identity">A. Guide identity</h2>
 <ul>
-<li><strong>Role name:</strong> Exception Authority (Overrider). System display name: <strong>Overrider</strong>.</li>
-<li><strong>System group:</strong> <code>beast_proc_core.group_role_overrider</code> (implies <code>beast_proc_core.group_beast_user</code>). <strong>[Current]</strong></li>
-<li><strong>Audience:</strong> the small set of senior users authorised to record a <strong>governed override</strong> — a documented, audited exception to a system-derived value or restriction.</li>
-<li><strong>Purpose of this guide:</strong> explain when an override is legitimate, exactly how to record one, what the system writes on your behalf, and — just as important — what can <strong>never</strong> be overridden.</li>
+<li><strong>Role name:</strong> Exception Authority (Overrider). The system displays it as <strong>Overrider</strong>.</li>
+<li><strong>Your access role:</strong> your access role in the system is called <strong>Overrider</strong>. An administrator assigns it.</li>
+<li><strong>Audience:</strong> the small set of senior users allowed to record a <strong>governed override</strong> — a documented, audited exception to a value or restriction the system worked out on its own.</li>
+<li><strong>Purpose of this guide:</strong> when an override is legitimate, exactly how to record one, what the system writes on your behalf, and — just as important — what can <strong>never</strong> be overridden.</li>
 <li><strong>Current-state as of 2026-08-02.</strong> Examples are fictional.</li>
-<li><strong>Related roles/aliases:</strong> "Exception Authority" and "Overrider" are the same role. Do not confuse it with the <a href="06_head_of_procurement.html">Head of Procurement</a> (who approves route deviations, restriction lifts and fast tracks under separate authority keys) or with the <a href="09_fasttrack_user.html">Fast-Track User</a> (who requests emergency stage skips through the Emergency Procurement Authorization, not through overrides). Guardian oversight of your work is described in the <a href="23_guardian_compliance.html">Guardian guide</a>.</li>
+<li><strong>Related roles/aliases:</strong> "Exception Authority" and "Overrider" are the same role. Do not confuse it with the <a href="06_head_of_procurement.html">Head of Procurement</a>, who approves route deviations, restriction lifts and fast tracks under separate authority. Do not confuse it with the <a href="09_fasttrack_user.html">Fast-Track User</a>, who requests emergency stage skips through the emergency path, not through overrides. Guardian oversight of your work is described in the <a href="23_guardian_compliance.html">Guardian guide</a>.</li>
 </ul>
-<p>A defining fact about this role: the Overrider group has <strong>no access-control rows of its own</strong> — it grants no extra screens and no extra data. Your entire authority is a single server-side Python gate: the governed-override service <code>beast.override.log.record()</code>, which refuses to run unless the acting user holds the Overrider role (or is a BEAST administrator) <strong>and</strong> supplies a documented reason. <strong>[Current]</strong></p>
+<p>A defining fact about this role: the Overrider role opens <strong>no extra screens and no extra data</strong>. Your entire authority is a single check the server runs when you record an override. The override service refuses to run unless you hold the Overrider role (or are a system administrator) <strong>and</strong> you give a documented reason.</p>
 <h2 id="b-what-beast-proc-is">B. What BEAST PROC is</h2>
-<p>BEAST PROC is MDLBEAST's procurement platform. It runs every purchase as <strong>one controlled record from need to closure</strong>: a Business Unit (BU) employee raises a Purchase Request (PR), the request is approved on business merit, funded against an exact budget line, sourced by the route the configuration recommends, competed where policy demands competition, evaluated by committees under sealed-envelope discipline, awarded, contracted where value or duration requires a contract, turned into a Purchase Order (PO), delivered, receipted and closed. Nothing important happens by e-mail or memory — every decision is taken in the system, attributed to a named user, and written to an append-only audit trail.</p>
-<p>The typical corporate PR journey is:</p>
-<p><code>draft -&gt; submitted -&gt; business_review -&gt; budget_check -&gt; approved -&gt; sourcing -&gt; tendering -&gt; bidding -&gt; evaluation -&gt; awarded -&gt; contracted -&gt; po_issued -&gt; delivered -&gt; closed</code></p>
-<p>with <code>returned</code>, <code>rejected</code> and <code>cancelled</code> as the correction and exit loops. Route-dependent stages are skipped automatically: a direct or framework call-off purchase passes through tendering/bidding/evaluation without stopping, and event-context PRs may run a differently configured workflow <strong>[Configuration-dependent]</strong>. Delegation of Authority (DoA) is not a stage of its own — it is resolved at approval time by the Approval Matrix.</p>
-<p>What makes the platform trustworthy is that its rules are <strong>configuration, not habit</strong>: a workflow engine is the only thing allowed to move a record between states; an approval matrix decides who approves at each value band; a Segregation of Duties (SoD) engine blocks conflicted actions (a requester can never approve their own request; a tender preparer can never open their own sealed bids); tasks with SLAs route the work; documents and notifications ride along with every record.</p>
-<p>Key vocabulary: the <strong>PR</strong> is the requester's hub document; a <strong>sourcing case</strong> is the buyer's execution record; a <strong>tender</strong> (or RFQ/RFP) is the competition; the <strong>award</strong>, <strong>contract</strong>, <strong>PO</strong>, <strong>receipt</strong> and <strong>closeout</strong> complete the chain. A request is either <strong>corporate</strong> (BU) context or <strong>event</strong> context (tied to a festival such as a fictional flagship event) — exactly one per request.</p>
-<p>For you specifically, BEAST PROC's design means exceptions are a first-class, governed object — not a favour done in a back office. When a system-derived value is genuinely wrong and the normal correction path cannot fix it, the platform provides one sanctioned door: the governed override. It demands your role, your reason, the old and the new value, and it tells the Guardians what you did. Everything else — sealed bids, scores, the audit trail, protected stages — stays shut, even to you.</p>
+<p>BEAST PROC is MDLBEAST's procurement platform. It runs every purchase as <strong>one controlled record from need to closure</strong>. A Business Unit (BU) employee raises a Purchase Request (PR — a request to buy). The request is approved on business merit and funded against an exact budget line. It is then sourced by the route the configuration recommends, competed where policy demands competition, evaluated by committees under sealed-envelope discipline, awarded, contracted where value or duration requires a contract, turned into a Purchase Order (PO), delivered, receipted and closed. Nothing important happens by e-mail or memory. Every decision is taken in the system, attributed to a named user, and written to an audit trail that can only grow — never be edited.</p>
+<p>The typical corporate request journey is:</p>
+<p>Draft → Submitted → Business Review → Budget Check → Approved → Sourcing → Tendering → Bidding → Evaluation → Award → Contract → Purchase Order → Delivery → Closed</p>
+<p><img alt="Where the Exception Authority (Overrider) acts across the BEAST PROC journey" src="assets/figures/lifecycle_22.svg"></p>
+<p><em>Figure — where you act across the journey (purple = you act, tinted = you watch or are consulted).</em></p>
+<p>Returned, Rejected and Cancelled are the correction and exit loops. Stages that do not apply to a route are skipped automatically: a direct purchase, or a call-off under a framework agreement, passes through Tendering, Bidding and Evaluation without stopping. Event-context requests may follow a differently configured journey — your site's settings decide this. Approval authority — who is allowed to approve at each value — is not a stage of its own; the system resolves it at approval time from the approval matrix.</p>
+<p>What makes the platform trustworthy is that its rules are <strong>configuration, not habit</strong>. Only the workflow engine can move a record between stages. The approval matrix decides who approves at each value band. No-conflict rules — the system never lets one person hold both sides of a sensitive step — block conflicted actions: a requester can never approve their own request; a tender preparer can never open their own sealed bids. Tasks with deadlines route the work, and documents and notifications travel with every record.</p>
+<p>Key vocabulary: the <strong>PR</strong> is the requester's hub document. A <strong>sourcing case</strong> is the buyer's execution record. A <strong>tender</strong> — or RFQ (request for quotation) or RFP (request for proposal) — is the competition. The <strong>award</strong>, <strong>contract</strong>, <strong>PO</strong>, <strong>receipt</strong> and <strong>closeout</strong> complete the chain. A request is either <strong>corporate</strong> (BU) context or <strong>event</strong> context (tied to a festival such as a fictional flagship event) — exactly one per request.</p>
+<p>For you specifically: exceptions are a governed, first-class act — not a favour done in a back office. When a system-derived value is genuinely wrong and the normal correction path cannot fix it, the platform provides one sanctioned door: the governed override. It demands your role, your reason, the old and the new value — and it tells the Guardians what you did. Everything else — sealed bids, scores, the audit trail, protected stages — stays shut, even to you.</p>
 <h2 id="c-role-definition">C. Role definition</h2>
 <ul>
-<li><strong>Mission:</strong> keep the platform honest under exceptional circumstances — record legitimate, documented exceptions through the sanctioned override service so that work can proceed <strong>without</strong> anyone editing data outside governance.</li>
-<li><strong>Authority / decision rights:</strong> you may execute a governed override where a wired override surface exists and configuration permits it. Every override requires <strong>all</strong> of: (1) your role (checked server-side, not by menu visibility), (2) an explicit action code (what was overridden), (3) a documented reason — a blank reason is refused with error THR-001, (4) the old and new value where applicable. <strong>[Current]</strong></li>
+<li><strong>Mission:</strong> keep the platform honest under exceptional circumstances. Record legitimate, documented exceptions through the sanctioned override service, so work proceeds <strong>without</strong> anyone editing data outside governance.</li>
+<li><strong>Authority / decision rights:</strong> you may record an override only where the system provides an override button and your site's settings permit it. Every override requires <strong>all</strong> of: (1) your role — the server checks it, regardless of what menus show; (2) a note of what was overridden; (3) a documented reason — a blank reason is refused with a message (it mentions THR-001) saying an override needs a documented reason; (4) the old and new value where applicable.</li>
 <li><strong>Required inputs:</strong> the affected record, the business justification (who asked, why the normal path fails), and evidence that the normal correction path was considered.</li>
-<li><strong>Outputs / evidence:</strong> an <strong>append-only</strong> row in the Override Log (<code>beast.override.log</code>) carrying model, record, action code, old/new value, reason, your identity and a timestamp — plus a <strong>guardian-flagged <code>OVERRIDE</code> audit event</strong>. Override log rows can never be edited or deleted; attempting either raises APR-001 ("the override log is append-only"). <strong>[Current]</strong></li>
-<li><strong>Visibility:</strong> the Overrider group adds no data visibility. You see what your other roles let you see. The Override Log register menu itself sits under <strong>Configuration ▸ Platform &amp; Integrations ▸ "Override Log"</strong>, which is visible to administrators and auditors — not to the Overrider group by default <strong>[Current]</strong>; you work from the record you are overriding, not from the register.</li>
-<li><strong>Restricted information:</strong> an override never grants access. Sealed commercial envelopes, evaluation scores in progress and confidential internal rate cards remain invisible to you unless another role you hold allows them.</li>
-<li><strong>Never-do actions:</strong> never edit a record's state (the workflow engine is the sole state mutator — direct state writes raise APR-001); never bypass a sealed-bid, scoring or COI control; never override "as admin" to avoid documenting a reason; never approve anything by e-mail or on someone's behalf.</li>
-<li><strong>SoD boundaries:</strong> the override gate is deliberately explicit — it is one of the few gates <em>not</em> routed through the configurable authority resolver, because it must work on arbitrary records <strong>[Current]</strong>. Guardian oversight is the compensating control: every override is guardian-flagged, and Guardians review the Override Log and audit trail.</li>
+<li><strong>Outputs / evidence:</strong> a permanent row in the <strong>Override Log</strong> — the record, what was overridden, the old and new value, your reason, your identity and a timestamp — plus an automatic alert entry that Guardians review. Override Log rows can never be edited or deleted; trying shows a message (it mentions APR-001) saying the log can only grow.</li>
+<li><strong>Visibility:</strong> the Overrider role adds no data visibility. You see what your other roles let you see. The Override Log register itself sits in the configuration area and is visible to administrators and auditors — not to Overriders by default. You work from the record you are overriding, not from the register.</li>
+<li><strong>Restricted information:</strong> an override never grants access. Sealed commercial envelopes, evaluation scores in progress and confidential internal rate cards stay invisible to you unless another role you hold allows them.</li>
+<li><strong>Never-do actions:</strong> never edit a record's stage directly — only the workflow engine moves records, and the system refuses a direct edit; never bypass a sealed-bid, scoring or conflict-of-interest control; never override "as admin" to avoid documenting a reason; never approve anything by e-mail or on someone's behalf.</li>
+<li><strong>No-conflict boundaries:</strong> the override check is deliberately simple and self-contained, because it must work on any record. The compensating control is Guardian oversight: every override alerts the Guardians, and Guardians review the Override Log and the audit trail.</li>
 <li><strong>Upstream handoffs:</strong> requesters, buyers or FP&amp;A escalate to you when a derived value is wrong and the governed correction paths (return for correction, governed reclassification, configuration change) cannot fix it.</li>
-<li><strong>Downstream handoffs:</strong> the <a href="23_guardian_compliance.html">Guardian</a> reviews the flagged event; the <a href="24_auditor.html">Auditor</a> can trace it forever; the record's normal owner continues the lifecycle.</li>
-<li><strong>Delegation/backup:</strong> there is no override-specific delegation mechanism. Backup coverage is achieved by granting the role to another user via the role assignment register (ZROL01) — a granted assignment is itself audited. <strong>[Current]</strong></li>
+<li><strong>Downstream handoffs:</strong> the <a href="23_guardian_compliance.html">Guardian</a> reviews the flagged entry; the <a href="24_auditor.html">Auditor</a> can trace it forever; the record's normal owner continues the lifecycle.</li>
+<li><strong>Delegation/backup:</strong> there is no override-specific delegation. For backup coverage, an administrator grants the role to another user through the role assignment screen — the grant itself is audited.</li>
 </ul>
-<blockquote class="bp-callout"><p><strong>Control note:</strong> Menu visibility is not authorisation. Even if a screen or button is visible to you, the server re-checks the Overrider role and the reason inside <code>beast.override.log.record()</code>. Conversely, hiding the button from others does not protect anything — the Python gate does.</p>
+<blockquote class="bp-callout"><p><strong>Control note:</strong> seeing a screen or button is not authorisation. Even if a button is visible to you, the server re-checks your role and your reason before anything happens. And hiding the button from others protects nothing on its own — the server check does.</p>
 </blockquote>
 <h2 id="d-my-work-and-navigation">D. My work and navigation</h2>
-<p>Work does not queue for this role: overrides are demand-driven. You will typically be pulled in by a task, a comment or a direct request from the record owner.</p>
+<p>Work does not queue for this role: overrides are demand-driven. You will usually be pulled in by a task, a comment or a direct request from the record owner.</p>
 <ol>
-<li><strong>"My Role Workspace"</strong> (BEAST PROC root menu) — tasks assigned or escalated to you appear here with <strong>Claim</strong> / <strong>Complete</strong> buttons. <strong>[Current]</strong></li>
-<li><strong>"My Notifications"</strong> — in-app notifications from the notification rule engine. <strong>[Current]</strong></li>
-<li><strong>The affected record itself</strong> — the wired override surface today is on the Purchase Request line: the line icon button <strong>"Override Dimension (governed)"</strong>, which opens the wizard <strong>"Override Financial Dimension"</strong> with an <strong>"Apply Override"</strong> button. <strong>[Current]</strong></li>
-<li><strong>Override Log register</strong> — under <strong>Configuration ▸ Platform &amp; Integrations</strong>, visible to administrators and auditors. If you need to review your own past overrides and cannot see this menu, ask an administrator or work from the record's Audit stat button. <strong>[Current]</strong></li>
+<li><strong>"My Role Workspace"</strong> (BEAST PROC root menu) — tasks assigned or escalated to you appear here, with <strong>Claim</strong> and <strong>Complete</strong> buttons.</li>
+<li><strong>"My Notifications"</strong> — your in-app notifications.</li>
+<li><strong>The affected record itself</strong> — today the override button lives on the Purchase Request line: the line icon <strong>"Override Dimension (governed)"</strong>, which opens the <strong>"Override Financial Dimension"</strong> window with an <strong>"Apply Override"</strong> button.</li>
+<li><strong>Override Log register</strong> — in the configuration area, visible to administrators and auditors. If you need to review your own past overrides and cannot see this menu, ask an administrator, or use the Audit button on the record itself.</li>
 </ol>
-<p>The override service itself is generic — its action code can describe a stage skip, an approver substitution, a field value or a gate bypass — but each use needs a wired surface or a sanctioned system caller. The financial-dimension override (and the governed line-GL correction flow, which records through the same service) are the production-wired surfaces evidenced today; do not expect a generic "override anything" button. <strong>[Current]</strong></p>
-<p>Finding a record: use <strong>"Purchase Requests (ZPR04)"</strong> or the global search on the <strong>Command Center</strong> page (Reporting ▸ "Command Center (ZHOME)").</p>
+<p>The override service is generic — it can describe a stage skip, an approver substitution, a field value or a gate bypass — but each use needs a button the system actually provides. Today, the financial-dimension override (and the governed line GL correction, which records through the same service) are the overrides wired into the system. Do not expect a generic "override anything" button.</p>
+<p>Finding a record: use the <strong>Purchase Requests</strong> list, or the global search on the <strong>Command Center</strong> page (under Reporting).</p>
 <h2 id="e-role-stage-map">E. Role stage map</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -79,19 +81,19 @@
 </thead>
 <tbody>
 <tr>
-<td>draft / returned</td>
-<td>A system-derived financial dimension on a PR line is wrong and the requester cannot correct it through normal entry</td>
+<td>Draft / Returned</td>
+<td>A system-derived financial dimension on a request line is wrong and the requester cannot correct it through normal entry</td>
 <td>Record a governed dimension override via <strong>"Override Dimension (governed)"</strong></td>
-<td>Route/config permits dimension override; value genuinely derived (not user-entered); reason documented</td>
-<td>Override Log row + guardian-flagged <code>OVERRIDE</code> audit</td>
+<td>Your site's settings permit dimension overrides; the value is genuinely system-derived (not typed by a person); reason documented</td>
+<td>Override Log row + Guardian alert</td>
 <td>Requester continues to <strong>Submit</strong></td>
-<td>If config forbids override: route to configuration change instead</td>
-<td>None fixed; act promptly so the PR is not blocked</td>
+<td>If settings forbid the override: route to a configuration change instead</td>
+<td>None fixed; act promptly so the request is not blocked</td>
 </tr>
 <tr>
-<td>submitted → budget_check</td>
+<td>Submitted → Budget Check</td>
 <td>FP&amp;A or the approver flags a derived value that blocks clearance and cannot be reclassified</td>
-<td>Assess; prefer the governed correction paths (Correct GL / Correct Dims / reclassification) owned by FP&A; override only if those cannot apply</td>
+<td>Assess; prefer FP&amp;A's governed correction paths (Correct GL / Correct Dims / reclassification); override only if those cannot apply</td>
 <td>Same as above</td>
 <td>Same</td>
 <td>FP&amp;A / approver</td>
@@ -99,69 +101,72 @@
 <td>None fixed</td>
 </tr>
 <tr>
-<td>sourcing → evaluation</td>
+<td>Sourcing → Evaluation</td>
 <td>Someone asks you to "unblock" a gate (sealed envelope, score, protected stage)</td>
 <td><strong>Refuse</strong> and redirect to the governed alternative (retender, moderation, fast track)</td>
-<td>Confirm the target is on the never-override list (§G)</td>
+<td>Confirm the target is on the never-override list (§F.3)</td>
 <td>A comment on the record documenting the refusal and redirect</td>
 <td>Record owner / Head of Procurement</td>
 <td>n/a</td>
 <td>Escalate pressure to the Guardian</td>
 </tr>
 <tr>
-<td>awarded → closed</td>
+<td>Award → Closed</td>
 <td>Rare governed exceptions surfaced by system flows (e.g. governed GL corrections recorded through the override service)</td>
-<td>Record only through the wired surface, with reason</td>
+<td>Record only through the button the system provides, with a reason</td>
 <td>Authority + reason + old/new value</td>
-<td>Override Log + audit</td>
+<td>Override Log + audit entry</td>
 <td>Record owner</td>
 <td>n/a</td>
 <td>None fixed</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Not applicable stages:</strong> you own no lifecycle stage. <code>business_review</code>, <code>tendering</code>, <code>bidding</code>, <code>evaluation</code>, <code>contracted</code>, <code>po_issued</code>, <code>delivered</code>, <code>closed</code> never <em>require</em> an Overrider action; rows above describe the exceptional pulls only.</p>
+<p><strong>Not applicable stages:</strong> you own no lifecycle stage. Business Review, Tendering, Bidding, Evaluation, Contract, Purchase Order, Delivery and Closed never <em>require</em> an Overrider action; the rows above describe the exceptional pulls only.</p>
 <h2 id="f-step-by-step-operating-guide">F. Step-by-step operating guide</h2>
-<h3 id="f1-record-a-governed-financial-dimension-override-pr-line">F.1 Record a governed financial-dimension override (PR line)</h3>
+<p>The controls in this section, at a glance:</p>
+<p><img alt="Exceptions are fast but never dark: guardian alerts and an append-only audit trail" src="assets/figures/fig_oversight.svg"></p>
+<p><em>Figure — Exceptions are fast but never dark: guardian alerts and an audit trail that can only grow.</em></p>
+<h3 id="f1-record-a-governed-financial-dimension-override-request-line">F.1 Record a governed financial-dimension override (request line)</h3>
 <ol>
-<li><strong>Trigger:</strong> a requester, buyer or FP&amp;A reviewer reports that a <strong>system-derived</strong> dimension value on a PR line is wrong (for example, a defaulted cost centre that does not match reality), and normal data entry cannot change it. Remember: ordinary draft data entry by the requester is <em>not</em> an override — only changing a system-derived value is. <strong>[Current]</strong></li>
-<li><strong>Where:</strong> open the PR (<strong>"Purchase Requests (ZPR04)"</strong> or a link from the requester), open the affected line, and click the line icon <strong>"Override Dimension (governed)"</strong>.</li>
+<li><strong>Trigger:</strong> a requester, buyer or FP&amp;A reviewer reports that a <strong>system-derived</strong> dimension value on a request line is wrong (for example, a defaulted cost centre that does not match reality), and normal data entry cannot change it. Remember: ordinary data entry by the requester in Draft is <em>not</em> an override — only changing a system-derived value is.</li>
+<li><strong>Where:</strong> open the request (from the <strong>Purchase Requests</strong> list or a link from the requester), open the affected line, and click the line icon <strong>"Override Dimension (governed)"</strong>.</li>
 <li><strong>What to review before acting:</strong>
-   - Is the value genuinely derived (from the dimension rule engine, a catalogue item or a GL default) rather than typed by a person? A human-entered value is never overwritten by the system and should be corrected by its owner, not overridden. <strong>[Current]</strong>
-   - Could a governed correction do the job instead — a targeted return to the requester, FP&amp;A's <strong>"Correct GL"</strong> / <strong>"Correct Dims"</strong> clearance actions, or a configuration fix to the dimension defaults? Prefer those: they fix the cause, not the symptom.
-   - Does configuration permit the override? Dimension overrides require the workflow route to allow dimension override, or the global parameter default which ships permissive. <strong>[Configuration-dependent]</strong></li>
-<li><strong>Control checks the system performs for you:</strong> Overrider role (or administrator) — otherwise APR-001 "Overriding a system restriction requires the Overrider role"; a non-blank reason — otherwise THR-001 "An override requires a documented reason". <strong>[Current]</strong></li>
-<li><strong>Exact action:</strong> in the wizard <strong>"Override Financial Dimension"</strong>, enter the new value and a full reason (who requested it, why the derived value is wrong, why no correction path applies), then click <strong>"Apply Override"</strong>.</li>
-<li><strong>System result + audit:</strong> the dimension value changes; an append-only Override Log row is written (model, record, action code, old value, new value, reason, you, timestamp); a guardian-flagged <code>OVERRIDE</code> audit event is logged on the record. Guardians will see it. <strong>[Current]</strong></li>
+   - Is the value genuinely derived — from a dimension rule, a catalogue item or a GL (general ledger) account default — rather than typed by a person? The system never silently overwrites a human-entered value, and neither should you: its owner corrects it.
+   - Could a governed correction do the job instead — a targeted return to the requester, FP&amp;A's <strong>"Correct GL"</strong> / <strong>"Correct Dims"</strong> clearance actions, or a fix to the dimension defaults in configuration? Prefer those: they fix the cause, not the symptom.
+   - Do your site's settings permit the override? The workflow route must allow dimension overrides; the standard setting allows them, but your site may differ — check with your administrator.</li>
+<li><strong>Control checks the system performs for you:</strong> it checks you hold the Overrider role (or are an administrator) — otherwise it shows a message (it mentions APR-001) saying an override needs the Overrider role. It checks your reason is not blank — otherwise it shows a message (it mentions THR-001) saying an override needs a documented reason.</li>
+<li><strong>Exact action:</strong> in the <strong>"Override Financial Dimension"</strong> window, enter the new value and a full reason (who requested it, why the derived value is wrong, why no correction path applies), then click <strong>"Apply Override"</strong>.</li>
+<li><strong>System result + audit:</strong> the dimension value changes. A permanent Override Log row is written (record, what was overridden, old value, new value, reason, you, timestamp), and a Guardian alert entry is logged on the record. Guardians will see it.</li>
 <li><strong>Next owner:</strong> the requester (or whoever owns the record's current stage) continues the normal flow.</li>
-<li><strong>Correction/refusal:</strong> if the wizard blocks because configuration forbids the override, do <strong>not</strong> look for another door — hand the case to an administrator as a configuration-change request, or to FP&amp;A for a governed reclassification.</li>
-<li><strong>Done when</strong> the line shows the corrected value, the Override Log row exists, and the record owner has been told they can proceed.</li>
+<li><strong>Correction/refusal:</strong> if the window blocks because your site's settings forbid the override, do <strong>not</strong> look for another door. Hand the case to an administrator as a configuration-change request, or to FP&amp;A for a governed reclassification.</li>
+<li><strong>Done when</strong> the line shows the corrected value, the Override Log row exists, and the record owner knows they can proceed.</li>
 </ol>
 <h3 id="f2-handle-a-request-to-override-something-else">F.2 Handle a request to override something else</h3>
 <ol>
-<li><strong>Trigger:</strong> anyone asks you to "override", "force through" or "unblock" something that is not a wired override surface — a stage gate, an approval, a sealed envelope, a score.</li>
+<li><strong>Trigger:</strong> anyone asks you to "override", "force through" or "unblock" something the system provides no override button for — a stage gate, an approval, a sealed envelope, a score.</li>
 <li><strong>Where:</strong> the record in question, plus this guide's §G table.</li>
-<li><strong>What to review:</strong> identify what actually blocks them. Every BEAST PROC block names an error code, a reason, a required action and an owner (BUD-001, FD-001, APR-001, TND-001, THR-001, QUO-001 …). The required action in the error message is almost always the right path. <strong>[Current]</strong></li>
-<li><strong>Decision:</strong> if the block is on the never-override list (§G), refuse. If a governed alternative exists (fast track for genuine emergencies, retender by the Head of Procurement, moderation for a wrong score, a budget transfer for a shortfall, a configuration version for a wrong rule), redirect to it and name the owning role.</li>
-<li><strong>Exact action:</strong> record your assessment as a comment on the record so the redirect is traceable. Do not perform ad-hoc data edits — even where your other roles' permissions would technically allow a write, an undocumented edit is an ungoverned change and will surface in audit.</li>
+<li><strong>What to review:</strong> identify what actually blocks them. Every block in BEAST PROC shows a message with a reason, a required action and an owner. The required action in the message is almost always the right path.</li>
+<li><strong>Decision:</strong> if the block is on the never-override list (§F.3), refuse. If a governed alternative exists — a fast track for genuine emergencies, a retender by the Head of Procurement, moderation for a wrong score, a budget transfer for a shortfall, a configuration change for a wrong rule — redirect to it and name the owning role.</li>
+<li><strong>Exact action:</strong> record your assessment as a comment on the record, so the redirect is traceable. Do not make ad-hoc data edits. Even where your other roles would technically let you write, an undocumented edit is an ungoverned change and will surface in audit.</li>
 <li><strong>System result:</strong> no override row — and that is the correct outcome.</li>
 <li><strong>Next owner:</strong> the role you redirected to.</li>
-<li><strong>Escalation:</strong> if you are pressured to bypass a control, flag it to a Guardian; guardian review of exceptional activity is the standing compensating control.</li>
+<li><strong>Escalation:</strong> if you are pressured to bypass a control, flag it to a Guardian. Guardian review of exceptional activity is the standing compensating control.</li>
 <li><strong>Done when</strong> the requesting party knows the governed path and its owner.</li>
 </ol>
 <h3 id="f3-what-can-never-be-overridden">F.3 What can NEVER be overridden</h3>
-<p>These are protected invariants with <strong>no configuration bypass and no override path</strong> — refuse every request that touches them: <strong>[Current]</strong></p>
+<p>These are protected by design, with <strong>no configuration bypass and no override path</strong> — refuse every request that touches them:</p>
 <ul>
-<li><strong>Sealed-envelope separation</strong> — technical evaluators never see commercial content before the technical lock; access attempts are themselves audited.</li>
-<li><strong>Preparer-never-opens (SOD-02)</strong> — the tender releaser can never open its sealed bids; opening also requires dual control (authorizer ≠ executor).</li>
+<li><strong>Sealed-envelope separation</strong> — technical evaluators never see commercial content before the technical lock; even attempts to look are recorded.</li>
+<li><strong>The preparer never opens</strong> — the person who released a tender can never open its sealed bids; opening also needs two different people (one authorises, another executes).</li>
 <li><strong>Non-qualified bidders' commercial envelopes stay sealed forever.</strong></li>
-<li><strong>Quorum (≥3) and COI declarations before committee access.</strong></li>
-<li><strong>Score immutability</strong> — the only change path is chair-requested moderation resolved by the original evaluator.</li>
-<li><strong>Policy floors can be raised, never lowered</strong> (e.g. the 70/100 technical pass floor).</li>
-<li><strong>The audit trail, timeline and Override Log are append-only</strong> — even for administrators.</li>
-<li><strong>Record states</strong> — only the workflow engine writes them; a direct state edit raises APR-001.</li>
-<li><strong>Protected workflow stages</strong> — cannot be skipped, even by an approved emergency Fast Track.</li>
-<li><strong>Requester-approves-own-request and the other blocking SoD rules</strong> — the SoD engine always runs; rules can be tuned in configuration, but the engine cannot be switched off. <strong>[Current]</strong> (Rule tuning is a governed configuration act — see the <a href="25_system_administrator.html">System Administrator guide</a>.)</li>
+<li><strong>Committee discipline</strong> — at least 3 voting members, and conflict-of-interest declarations before anyone gets access.</li>
+<li><strong>Scores cannot be changed once saved</strong> — the only change path is moderation, requested by the chair and resolved by the original evaluator.</li>
+<li><strong>Policy floors can be raised, never lowered</strong> (for example the 70/100 technical pass floor).</li>
+<li><strong>The audit trail, timeline and Override Log can only grow</strong> — even administrators cannot edit or delete entries.</li>
+<li><strong>Record stages</strong> — only the workflow engine moves them; the system refuses a direct edit.</li>
+<li><strong>Protected workflow stages</strong> — cannot be skipped, even by an approved emergency fast track.</li>
+<li><strong>The requester-never-approves rule and the other blocking no-conflict rules</strong> — the no-conflict engine always runs. Administrators can tune the rules in configuration, but the engine cannot be switched off. (Rule tuning is a governed configuration act — see the <a href="25_system_administrator.html">System Administrator guide</a>.)</li>
 </ul>
 <h2 id="g-decision-guide">G. Decision guide</h2>
 <h3 id="g1-override-correct-reconfigure-or-refuse">G.1 Override, correct, reconfigure or refuse?</h3>
@@ -175,29 +180,29 @@
 </thead>
 <tbody>
 <tr>
-<td>Derived dimension value wrong on one record; config permits override</td>
-<td><strong>Override</strong> (F.1) with full reason</td>
+<td>Derived dimension value wrong on one record; settings permit an override</td>
+<td><strong>Override</strong> (F.1) with a full reason</td>
 <td>The sanctioned purpose of the role</td>
 </tr>
 <tr>
 <td>Value wrong because the requester typed it wrong</td>
-<td><strong>Return for correction</strong> (record owner fixes it)</td>
+<td><strong>Return for correction</strong> (the record owner fixes it)</td>
 <td>Human-entered values are corrected by their owner, not overridden</td>
 </tr>
 <tr>
 <td>The same derived value is wrong on <em>every</em> record</td>
-<td><strong>Configuration change</strong> (dimension registry / GL Account Defaults, via the System Administrator)</td>
+<td><strong>Configuration change</strong> (dimension registry / GL account defaults, via the System Administrator)</td>
 <td>Fix the cause once; overrides are per-record symptoms</td>
 </tr>
 <tr>
 <td>Budget shortfall or "no exact budget line" verdict</td>
-<td><strong>Redirect to FP&amp;A</strong> — transfer, materialize destination, correct dims</td>
-<td>Budget has its own governed remedy set (BUD-001 verdicts)</td>
+<td><strong>Redirect to FP&amp;A</strong> — transfer, create the destination line, correct dimensions</td>
+<td>Budget has its own governed remedy set</td>
 </tr>
 <tr>
 <td>"Skip the tender, it's urgent"</td>
-<td><strong>Redirect to Fast Track</strong> (Emergency Procurement Authorization, HoP-approved, guardian-supervised)</td>
-<td>Emergency is a governed exception, never an override — and even Fast Track cannot skip protected stages</td>
+<td><strong>Redirect to Fast Track</strong> (the emergency path — approved by the Head of Procurement, supervised by Guardians)</td>
+<td>Emergency is a governed exception, never an override — and even a fast track cannot skip protected stages</td>
 </tr>
 <tr>
 <td>"Reopen the sealed bids / show me the prices"</td>
@@ -207,31 +212,31 @@
 <tr>
 <td>"Change that evaluator's score"</td>
 <td><strong>Refuse</strong>; redirect the chair to request moderation</td>
-<td>Score immutability; SOD-04</td>
+<td>Scores cannot be changed once saved</td>
 </tr>
 <tr>
 <td>"Approve it for him, he's on leave"</td>
-<td><strong>Refuse</strong>; use the standing DoA delegate or the per-decision <strong>"Delegate this decision"</strong> wizard</td>
-<td>Approvals are identity-bound; delegation is the governed substitute</td>
+<td><strong>Refuse</strong>; use the standing delegate arrangement or the per-decision <strong>"Delegate this decision"</strong> window</td>
+<td>Approvals are tied to the named person; delegation is the governed substitute</td>
 </tr>
 </tbody>
 </table></div>
 <h3 id="g2-is-the-reason-good-enough">G.2 Is the reason good enough?</h3>
-<p>A reason that will survive audit states: <em>what</em> was wrong, <em>who</em> verified it, <em>why</em> the normal path failed, and <em>what</em> the new value is based on. "Requested by manager" is not a reason; "Cost centre derived from GL default 640210 refers to the closed venue project; Finance (fictional J. Analyst) confirmed the active cost centre is CC-EVENTS-02; reclassification unavailable because the line is not yet reserved" is.</p>
+<p>A reason that will survive audit states: <em>what</em> was wrong, <em>who</em> verified it, <em>why</em> the normal path failed, and <em>what</em> the new value is based on. "Requested by manager" is not a reason. This is: "Cost centre derived from GL account default 640210 refers to the closed venue project; Finance (fictional J. Analyst) confirmed the active cost centre is CC-EVENTS-02; reclassification unavailable because the line is not yet reserved."</p>
 <h2 id="h-worked-examples">H. Worked examples</h2>
 <p>All examples are fictional.</p>
 <h3 id="example-1-simple-bu-purchase-rfq">Example 1 — Simple BU purchase (RFQ)</h3>
-<p><strong>Scenario facts:</strong> the Marketing BU raises a corporate PR for promotional print (fictional PR/26/00901, two lines, RFQ-band value). The GL default derives cost centre "CC-MKT-OLD" onto line 2 — a cost centre Finance retired last quarter. The requester cannot change it: the value is system-derived.</p>
-<p><strong>Starting state:</strong> PR in <code>draft</code>, line 2 carrying the wrong derived cost centre.</p>
+<p><strong>Scenario facts:</strong> the Marketing BU raises a corporate request for promotional print (fictional PR/26/00901, two lines, RFQ-band value). The GL account default derives cost centre "CC-MKT-OLD" onto line 2 — a cost centre Finance retired last quarter. The requester cannot change it: the value is system-derived.</p>
+<p><strong>Starting state:</strong> request in Draft, line 2 carrying the wrong derived cost centre.</p>
 <p><strong>Your actions:</strong>
-1. Confirm with the requester and an FP&amp;A contact that the value is derived and factually wrong (screenshot of the GL default, Finance's confirmation).
-2. Check that a configuration fix is queued: the GL Account Defaults row will be corrected by the administrator, but today's PR cannot wait. One-record symptom + cause being fixed = legitimate override.
-3. Open PR/26/00901 → line 2 → <strong>"Override Dimension (governed)"</strong> → wizard <strong>"Override Financial Dimension"</strong>.
-4. New value: CC-MKT-02. Reason: derived cost centre retired; confirmed by Finance; GL-default correction requested separately (reference the master-data request).
+1. Confirm with the requester and an FP&amp;A contact that the value is derived and factually wrong (screenshot of the GL account default, Finance's confirmation).
+2. Check that a configuration fix is queued: the administrator will correct the GL account default, but today's request cannot wait. One-record symptom, with the cause being fixed — a legitimate override.
+3. Open PR/26/00901 → line 2 → <strong>"Override Dimension (governed)"</strong> → the <strong>"Override Financial Dimension"</strong> window.
+4. New value: CC-MKT-02. Reason: derived cost centre retired; confirmed by Finance; correction of the GL account default requested separately (reference the master-data request).
 5. Click <strong>"Apply Override"</strong>.</p>
 <p><strong>BU/event context:</strong> corporate; no event controls run.
 <strong>Route + why:</strong> RFQ by value band — untouched by your action; the override concerns financial coding only.
-<strong>Input/output artifacts:</strong> Finance confirmation (input); Override Log row + guardian-flagged <code>OVERRIDE</code> audit (output).</p>
+<strong>Input/output artifacts:</strong> Finance confirmation (input); Override Log row + Guardian alert entry (output).</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -246,19 +251,19 @@
 <td>Requester</td>
 <td>Reports blocked line, evidence of wrong derivation</td>
 <td>Overrider</td>
-<td>PR still <code>draft</code></td>
+<td>Request still in Draft</td>
 </tr>
 <tr>
 <td>Overrider</td>
-<td><strong>Apply Override</strong> + reason → Override Log + <code>OVERRIDE</code> audit</td>
+<td><strong>Apply Override</strong> + reason → Override Log + Guardian alert</td>
 <td>Requester</td>
-<td>Line corrected, PR still <code>draft</code></td>
+<td>Line corrected, request still in Draft</td>
 </tr>
 <tr>
 <td>Requester</td>
 <td><strong>Submit</strong></td>
 <td>Business Approver</td>
-<td><code>submitted</code></td>
+<td>Submitted</td>
 </tr>
 <tr>
 <td>Guardian</td>
@@ -268,21 +273,21 @@
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception/correction loop:</strong> your first wizard attempt is refused with THR-001 because you left the reason blank while gathering the Finance reference — you complete the reason and re-apply. Nothing was written by the failed attempt.
-<strong>Confidentiality &amp; SoD:</strong> you saw only the PR line coding — no vendor or price data. The override is attributed to you personally, not to "the system".
-<strong>Final result:</strong> the PR proceeds; the Guardian saw exactly one flagged override with a complete reason.
-<strong>Common mistake + recovery:</strong> overriding a value the requester <em>typed</em>. Correct recovery: don't — ask the requester to fix their own entry in <code>draft</code>, or have the approver return the PR with instructions.</p>
+<p><strong>Exception/correction loop:</strong> your first attempt is refused — the message (it mentions THR-001) says an override needs a documented reason, because you left the reason blank while gathering the Finance reference. You complete the reason and re-apply. The failed attempt wrote nothing.
+<strong>Confidentiality &amp; no-conflict:</strong> you saw only the request line's coding — no vendor or price data. The override is attributed to you personally, not to "the system".
+<strong>Final result:</strong> the request proceeds; the Guardian saw exactly one flagged override with a complete reason.
+<strong>Common mistake + recovery:</strong> overriding a value the requester <em>typed</em>. Correct recovery: don't — ask the requester to fix their own entry in Draft, or have the approver return the request with instructions.</p>
 <h3 id="example-2-event-framework-call-off">Example 2 — Event framework call-off</h3>
-<p><strong>Scenario facts:</strong> during the build-up of a fictional festival, an event-context PR calls off cleaning services under an active framework (MSA). The Event dimension derives correctly, but a derived sub-dimension default points at last year's sub-event structure. FP&amp;A cannot clear the line: the budget verdict says the signature has no exact budget line.</p>
-<p><strong>Starting state:</strong> PR in <code>budget_check</code>; FP&amp;A's per-line clearance workspace shows the line <code>blocked</code>.</p>
+<p><strong>Scenario facts:</strong> during the build-up of a fictional festival, an event-context request calls off cleaning services under an active framework agreement (MSA — a master services agreement). The Event dimension derives correctly, but a derived sub-dimension default points at last year's sub-event structure. FP&amp;A cannot clear the line: the budget verdict says there is no exact budget line for this coding.</p>
+<p><strong>Starting state:</strong> request in Budget Check; FP&amp;A's per-line clearance workspace shows the line blocked.</p>
 <p><strong>Your actions:</strong>
-1. <strong>First, do nothing.</strong> FP&amp;A owns the budget remedies: <strong>"Correct GL"</strong>, <strong>"Correct Dims"</strong>, <strong>"Request Budget Transfer…"</strong>, materialize destination. Confirm with FP&amp;A that they attempted "Correct Dims" and it cannot apply here because the value is config-derived, not a per-line entry. Only then is an override in scope.
-2. Verify the workflow route in force allows dimension override <strong>[Configuration-dependent]</strong> — if the route forbids it, hand the case to the System Administrator as a configuration change and stop.
-3. Route allows it: open the PR line → <strong>"Override Dimension (governed)"</strong> → set the current-year sub-event value → reason (FP&amp;A verdict quoted, config-derivation explained, FP&amp;A contact named) → <strong>"Apply Override"</strong>.
+1. <strong>First, do nothing.</strong> FP&amp;A owns the budget remedies: <strong>"Correct GL"</strong>, <strong>"Correct Dims"</strong>, <strong>"Request Budget Transfer…"</strong>, create the destination line. Confirm with FP&amp;A that they attempted "Correct Dims" and it cannot apply here, because the value comes from configuration, not from a per-line entry. Only then is an override in scope.
+2. Verify the workflow route in force allows dimension overrides — your site's settings decide this. If the route forbids it, hand the case to the System Administrator as a configuration change and stop.
+3. The route allows it: open the request line → <strong>"Override Dimension (governed)"</strong> → set the current-year sub-event value → write the reason (FP&amp;A verdict quoted, the configuration source explained, FP&amp;A contact named) → <strong>"Apply Override"</strong>.
 4. Tell FP&amp;A to click <strong>"Refresh Rows"</strong> in the clearance workspace and re-clear.</p>
-<p><strong>BU/event context:</strong> event context — the Event dimension is mandatory and the PR carries event controls (the operational addendum obligation belongs to the tender path, not to your action).
-<strong>Route + why:</strong> <code>framework_calloff</code> — active MSA coverage wins the route assessment. The call-off skips competition only; budget clearance and DoA still apply, which is exactly why the blocked dimension mattered.
-<strong>Input/output artifacts:</strong> FP&amp;A's blocked-verdict text (input); Override Log row + <code>OVERRIDE</code> audit; re-run clearance producing a <code>cleared</code> reservation (downstream output).</p>
+<p><strong>BU/event context:</strong> event context — the Event dimension is mandatory and the request carries event controls (the operational addendum obligation belongs to the tender path, not to your action).
+<strong>Route + why:</strong> framework call-off — active framework coverage wins the route assessment. The call-off skips competition only; budget clearance and approval authority still apply, which is exactly why the blocked dimension mattered.
+<strong>Input/output artifacts:</strong> FP&amp;A's blocked-verdict text (input); Override Log row + Guardian alert; a re-run clearance producing a cleared reservation (downstream output).</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -297,44 +302,44 @@
 <td>FP&amp;A</td>
 <td>Blocked verdict "no exact budget line", remedies exhausted</td>
 <td>Overrider</td>
-<td>PR <code>budget_check</code>, line blocked</td>
+<td>Request in Budget Check, line blocked</td>
 </tr>
 <tr>
 <td>Overrider</td>
 <td>Governed dimension override + reason</td>
 <td>FP&amp;A</td>
-<td>Line signature corrected</td>
+<td>Line coding corrected</td>
 </tr>
 <tr>
 <td>FP&amp;A</td>
-<td><strong>Refresh Rows</strong> → clear → reservation <code>cleared</code></td>
+<td><strong>Refresh Rows</strong> → clear → reservation cleared</td>
 <td>Approval chain</td>
-<td><code>budget_check</code> approval proceeds</td>
+<td>Budget Check approval proceeds</td>
 </tr>
 <tr>
 <td>Buyer</td>
-<td>Executes the call-off after <code>approved</code></td>
+<td>Executes the call-off after Approved</td>
 <td>PO Issuer</td>
 <td>Call-off confirmed, draft PO control</td>
 </tr>
 </tbody>
 </table></div>
-<p><strong>Exception/correction loop:</strong> had the route forbidden the override, the correct loop is: administrator creates a new configuration version fixing the L2 per-GL dimension row (maker-checker applies), FP&amp;A re-resolves — slower, but it repairs every future PR.
-<strong>Confidentiality &amp; SoD:</strong> you never saw framework pricing or internal rate cards; the override touched a coding value only. FP&amp;A — not you — performs the clearance (SOD-08 keeps requesters away from clearing their own PRs; your override does not touch that control).
-<strong>Final result:</strong> call-off executed on a correct financial signature; one guardian-flagged override on record.
-<strong>Common mistake + recovery:</strong> overriding <em>before</em> FP&amp;A exhausts the clearance remedies. Recovery: none needed if caught early — withdraw from the case and let FP&amp;A run "Correct Dims"; if you already overrode, the log stands (append-only) — add a comment noting the preferred path for next time.</p>
+<p><strong>Exception/correction loop:</strong> had the route forbidden the override, the correct loop is: the administrator fixes the per-GL dimension row through a new configuration version (one person makes the change, a different person approves it), and FP&amp;A re-runs the derivation — slower, but it repairs every future request.
+<strong>Confidentiality &amp; no-conflict:</strong> you never saw framework pricing or internal rate cards; the override touched a coding value only. FP&amp;A — not you — performs the clearance; a no-conflict rule keeps requesters away from clearing their own requests, and your override does not touch that control.
+<strong>Final result:</strong> call-off executed on a correct financial coding; one Guardian-flagged override on record.
+<strong>Common mistake + recovery:</strong> overriding <em>before</em> FP&amp;A exhausts the clearance remedies. Recovery: none needed if caught early — withdraw from the case and let FP&amp;A run "Correct Dims". If you already overrode, the log row stands (it can only grow) — add a comment noting the preferred path for next time.</p>
 <h3 id="example-3-complex-rfq-escalated-to-formal-tenderrfp">Example 3 — Complex: RFQ escalated to formal tender/RFP</h3>
-<p><strong>Scenario facts:</strong> a fictional stage-infrastructure requirement starts as an RFQ, is re-assessed above the RFP band and escalates to a formal tender with technical and commercial committees, sealed envelopes and a dual-control opening ceremony. After the technical lock, vendor "NorthBuild" scores 64/100 — below the 70 floor — and is not confirmed as qualified. The buyer's director asks you to "override the qualification so we can at least see NorthBuild's price".</p>
-<p><strong>Starting state:</strong> tender in <code>evaluation</code>; technical locked; <strong>"Confirm Qualified"</strong> recorded without NorthBuild; opening ceremony pending.</p>
+<p><strong>Scenario facts:</strong> a fictional stage-infrastructure requirement starts as an RFQ, is re-assessed above the RFP band, and escalates to a formal tender with technical and commercial committees, sealed envelopes and a two-person opening ceremony. After the technical lock, vendor "NorthBuild" scores 64/100 — below the 70 floor — and is not confirmed as qualified. The buyer's director asks you to "override the qualification so we can at least see NorthBuild's price".</p>
+<p><strong>Starting state:</strong> tender in Evaluation; technical scores locked; the qualified list confirmed without NorthBuild; opening ceremony pending.</p>
 <p><strong>Your actions:</strong>
-1. Identify what is being asked: opening a <strong>non-qualified bidder's commercial envelope</strong>. That is on the never-override list — non-qualified commercial envelopes stay sealed <strong>forever</strong>, and the opening ceremony itself would block on a qualified-set divergence with a guardian alert. <strong>[Current]</strong>
-2. <strong>Refuse</strong>, in writing, on the record: state the invariant and that no role — Overrider or administrator — has a bypass.
-3. Redirect to the governed alternatives, each with its owner: if the requirement was mis-specified, the Head of Procurement can <strong>"Retender"</strong> (governed supersession with lineage); if a score is believed wrong, the Committee Chair can request <strong>moderation</strong>, resolved only by the original evaluator; if the concern is market price levels, the buyer can open a <strong>BAFO round</strong> with the qualified bidders.
-4. Flag the pressure to a Guardian — an attempted circumvention of envelope discipline is exactly what guardian oversight exists for.
-5. Separately, a <em>legitimate</em> override does arise in the same case: a governed line-GL correction is needed on one PR line before award readiness, and the correction flow records through the override service with your reason. You perform that one properly (reason, old/new value). <strong>[Current]</strong></p>
-<p><strong>BU/event context:</strong> corporate, multi-package; committees constituted with COI declarations; envelope separation in force.
-<strong>Route + why:</strong> escalated <code>rfp</code>/<code>tender</code> — value band re-assessment on the sourcing case; competitive route drives sealed envelopes and committees.
-<strong>Input/output artifacts:</strong> the director's request (input); your written refusal + guardian flag; one legitimate override log row for the GL correction (output).</p>
+1. Identify what is being asked: opening a <strong>non-qualified bidder's commercial envelope</strong>. That is on the never-override list — non-qualified commercial envelopes stay sealed <strong>forever</strong>, and the opening ceremony itself would refuse to run if the opening set differed from the confirmed qualified list, alerting the Guardians.
+2. <strong>Refuse</strong>, in writing, on the record: state the rule, and that no role — Overrider or administrator — has a bypass.
+3. Redirect to the governed alternatives, each with its owner: if the requirement was mis-specified, the Head of Procurement can <strong>"Retender"</strong> (a governed restart with full lineage); if a score is believed wrong, the Committee Chair can request <strong>moderation</strong>, resolved only by the original evaluator; if the concern is market price levels, the buyer can open a best-and-final-offer round with the qualified bidders.
+4. Flag the pressure to a Guardian — an attempted circumvention of envelope discipline is exactly what Guardian oversight exists for.
+5. Separately, a <em>legitimate</em> override does arise in the same case: one request line needs a governed GL correction before the award can proceed, and that correction flow records through the override service with your reason. You perform that one properly (reason, old and new value).</p>
+<p><strong>BU/event context:</strong> corporate, multi-package; committees constituted with conflict-of-interest declarations; envelope separation in force.
+<strong>Route + why:</strong> escalated to a formal tender/RFP — the value band re-assessment on the sourcing case drives the competitive route, sealed envelopes and committees.
+<strong>Input/output artifacts:</strong> the director's request (input); your written refusal + Guardian flag; one legitimate override log row for the GL correction (output).</p>
 <div class="bp-tablewrap"><table>
 <thead>
 <tr>
@@ -353,7 +358,7 @@
 </tr>
 <tr>
 <td>Overrider</td>
-<td>Written refusal citing the sealed-forever invariant; guardian flagged</td>
+<td>Written refusal citing the sealed-forever rule; Guardian flagged</td>
 <td>Guardian / Head of Procurement</td>
 <td>No change — control held</td>
 </tr>
@@ -365,16 +370,16 @@
 </tr>
 <tr>
 <td>Bid Opener ×2</td>
-<td><strong>Authorize Opening</strong> then <strong>Open Commercial Envelopes</strong> (qualified set only)</td>
+<td><strong>Authorize Opening</strong>, then <strong>Open Commercial Envelopes</strong> (qualified set only)</td>
 <td>Committee</td>
 <td>Ranking computed</td>
 </tr>
 </tbody>
 </table></div>
 <p><strong>Exception/correction loop:</strong> the refusal <em>is</em> the loop — the case proceeds correctly without the demanded exception. NorthBuild's envelope remains sealed permanently.
-<strong>Confidentiality &amp; SoD:</strong> you never viewed any envelope content; dual control on the opening (authorizer ≠ executor ≠ preparer) stayed intact; your one legitimate override was reasoned and flagged.
-<strong>Final result:</strong> award recommended from qualified bidders; audit shows one refusal trail and one clean override.
-<strong>Common mistake + recovery:</strong> treating administrator access as an override path ("admin can write anything"). Recovery: it cannot — envelope discipline, append-only logs and the opening ceremony's server-side checks are not ACL matters; an admin write attempt would still be blocked or permanently visible. Route the business problem to its governed owner instead.</p>
+<strong>Confidentiality &amp; no-conflict:</strong> you never viewed any envelope content; the two-person opening control (authoriser ≠ executor ≠ preparer) stayed intact; your one legitimate override was reasoned and flagged.
+<strong>Final result:</strong> award recommended from qualified bidders; the audit trail shows one refusal and one clean override.
+<strong>Common mistake + recovery:</strong> treating administrator access as an override path ("admin can write anything"). Recovery: it cannot — envelope discipline, the grow-only logs and the opening ceremony's server checks bind administrators too; an admin attempt would be blocked or permanently visible. Route the business problem to its governed owner instead.</p>
 <h2 id="i-common-problems-and-recovery">I. Common problems and recovery</h2>
 <div class="bp-tablewrap"><table>
 <thead>
@@ -388,51 +393,51 @@
 </thead>
 <tbody>
 <tr>
-<td>APR-001 "Overriding a system restriction requires the Overrider role"</td>
-<td>Acting user lacks the role (menu visibility misled them)</td>
-<td>Route the override to an authorised Overrider; or grant the role via ZROL01 (audited)</td>
+<td>Message (mentions APR-001): an override needs the Overrider role</td>
+<td>The acting user lacks the role (a visible menu misled them)</td>
+<td>Route the override to an authorised Overrider; or have an administrator grant the role through the role assignment screen (audited)</td>
 <td>System Administrator</td>
-<td>The role gate itself</td>
+<td>The role check itself</td>
 </tr>
 <tr>
-<td>THR-001 "An override requires a documented reason"</td>
-<td>Blank/whitespace reason</td>
+<td>Message (mentions THR-001): an override needs a documented reason</td>
+<td>Blank reason</td>
 <td>Write the full reason and re-apply</td>
 <td>Overrider</td>
 <td>Reason requirement</td>
 </tr>
 <tr>
-<td>Dimension override wizard refuses</td>
-<td>Route/config disallows dimension override <strong>[Configuration-dependent]</strong></td>
-<td>Configuration change (new config version, maker-checker) or FP&amp;A reclassification</td>
+<td>The dimension override window refuses</td>
+<td>Your site's route settings disallow dimension overrides</td>
+<td>Configuration change (new version, made by one person and approved by another) or FP&amp;A reclassification</td>
 <td>System Administrator / FP&amp;A</td>
 <td>Do not hunt for an unwired edit path</td>
 </tr>
 <tr>
-<td>APR-001 on editing the Override Log</td>
-<td>The log is append-only by design</td>
+<td>Message (mentions APR-001) when editing the Override Log</td>
+<td>The log can only grow, by design</td>
 <td>Record a <em>new</em> override if a prior one was wrong; the old row stands as evidence</td>
 <td>Overrider</td>
-<td>Append-only log</td>
+<td>Grow-only log</td>
 </tr>
 <tr>
-<td>APR-001 on a direct state write</td>
-<td>Only the workflow engine mutates states</td>
-<td>Use the record's own buttons; for stuck stages, the stage owner advances or a Fast Track (governed) skips</td>
+<td>Message (mentions APR-001) on a direct stage edit</td>
+<td>Only the workflow engine moves records</td>
+<td>Use the record's own buttons; for stuck stages, the stage owner advances, or a governed fast track skips</td>
 <td>Stage owner / Fast-Track User</td>
-<td>Engine-only state writes; protected stages</td>
+<td>Engine-only stage moves; protected stages</td>
 </tr>
 <tr>
-<td>Asked to override a budget verdict (BUD-001)</td>
+<td>Asked to override a budget verdict</td>
 <td>Misrouted request — budget has its own remedies</td>
 <td>FP&amp;A clearance workspace: Reserve / Correct GL / Correct Dims / Create Line / Transfer</td>
 <td>Budget Approver (FP&amp;A)</td>
-<td>Exact-signature budget matching</td>
+<td>Exact budget-line matching</td>
 </tr>
 <tr>
-<td>Asked to override vendor qualification (QUO-001)</td>
+<td>Asked to override vendor qualification</td>
 <td>Misrouted — qualification is a vendor-master control</td>
-<td>Buyer runs qualification; restrictions lift only by Head of Procurement decision</td>
+<td>The buyer runs qualification; restrictions lift only by Head of Procurement decision</td>
 <td>Buyer / Head of Procurement</td>
 <td>Qualification gate</td>
 </tr>
@@ -441,16 +446,16 @@
 <h2 id="j-checklists-and-quick-reference">J. Checklists and quick reference</h2>
 <h3 id="start-of-task-checklist">Start-of-task checklist</h3>
 <ul>
-<li>Is the value <strong>system-derived</strong> (not human-entered)?</li>
+<li>Is the value <strong>system-derived</strong> (not typed by a person)?</li>
 <li>Has the normal correction path (return / correct / reclassify / reconfigure) been attempted or ruled out?</li>
 <li>Is this a one-record symptom (override) or a systemic defect (configuration change)?</li>
 <li>Is the target on the never-override list (§F.3)? If yes — refuse now.</li>
 </ul>
 <h3 id="before-apply-checklist">Before-apply checklist</h3>
 <ul>
-<li>Reason states what was wrong, who verified, why normal paths failed, basis of the new value</li>
+<li>Reason states what was wrong, who verified it, why normal paths failed, and the basis of the new value</li>
 <li>Old and new values captured</li>
-<li>Configuration permits this override <strong>[Configuration-dependent]</strong></li>
+<li>Your site's settings permit this override (check with your administrator if unsure)</li>
 <li>The record owner knows an override is being recorded</li>
 </ul>
 <h3 id="handoff-checklist">Handoff checklist</h3>
@@ -460,11 +465,11 @@
 <li>Configuration-change request raised where the cause is systemic</li>
 <li>Refusals documented on the record with the governed alternative named</li>
 </ul>
-<h3 id="confidentiality-sod-checklist">Confidentiality / SoD checklist</h3>
+<h3 id="confidentiality-no-conflict-checklist">Confidentiality / no-conflict checklist</h3>
 <ul>
 <li>No sealed or commercial content viewed or requested</li>
 <li>Override attributed to you personally (never shared logins)</li>
-<li>Guardian flag accepted as normal — never ask for it to be suppressed</li>
+<li>Guardian visibility accepted as normal — never ask for a flag to be suppressed</li>
 <li>Pressure to bypass a control reported to a Guardian</li>
 </ul>
 <h3 id="status-glossary-role-relevant">Status glossary (role-relevant)</h3>
@@ -478,27 +483,27 @@
 <tbody>
 <tr>
 <td>Governed override</td>
-<td>Documented exception via <code>beast.override.log.record()</code> — role + reason + append-only log + guardian flag</td>
+<td>A documented exception recorded through the override service — role + reason + grow-only log + Guardian alert</td>
 </tr>
 <tr>
-<td><code>OVERRIDE</code> audit event</td>
-<td>Guardian-flagged audit row written for every override</td>
+<td>Guardian alert</td>
+<td>The automatic entry Guardians review for every override</td>
 </tr>
 <tr>
-<td>APR-001</td>
-<td>Authorization/lifecycle error — wrong role, wrong state, or append-only violation</td>
+<td>APR-001 (in a message)</td>
+<td>The system refused: wrong role, wrong stage, or an attempt to edit a grow-only log</td>
 </tr>
 <tr>
-<td>THR-001</td>
-<td>Threshold/justification error — here: missing override reason</td>
+<td>THR-001 (in a message)</td>
+<td>The system refused: a required justification is missing — here, the override reason</td>
 </tr>
 <tr>
 <td>Protected stage</td>
-<td>Workflow stage that cannot be skipped, even by Fast Track</td>
+<td>A workflow stage that cannot be skipped, even by a fast track</td>
 </tr>
 <tr>
-<td>Fast Track (EPA)</td>
-<td>The governed <em>emergency</em> path — HoP-approved stage skipping; not an override</td>
+<td>Fast Track</td>
+<td>The governed <em>emergency</em> path — stage skipping approved by the Head of Procurement; not an override</td>
 </tr>
 </tbody>
 </table></div>
