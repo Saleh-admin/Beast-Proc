@@ -813,6 +813,56 @@
     </record>
 
     <!-- ============================================================
+         My Moderations — the ORIGINAL evaluator's editable surface.
+         The Moderation tab on the evaluation form is read-only for
+         evaluators (they cannot write the evaluation), so without this
+         action a flagged evaluator could see the moderation but never
+         fill the revised score / reason (live finding).
+         ============================================================ -->
+    <record id="view_beast_moderation_record_tree" model="ir.ui.view">
+        <field name="name">beast.moderation.record.tree</field>
+        <field name="model">beast.moderation.record</field>
+        <field name="arch" type="xml">
+            <tree decoration-warning="state == 'open'">
+                <field name="evaluation_id"/>
+                <field name="score_id"/>
+                <field name="requested_by_id"/>
+                <field name="reason"/>
+                <field name="state"/>
+            </tree>
+        </field>
+    </record>
+
+    <record id="action_beast_my_moderations" model="ir.actions.act_window">
+        <field name="name">My Moderations</field>
+        <field name="res_model">beast.moderation.record</field>
+        <field name="view_mode">tree,form</field>
+        <field name="domain">[('score_id.assignment_id.evaluator_id', '=', uid)]</field>
+        <field name="context">{'search_default_open': 1}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Nothing to moderate</p>
+            <p>Moderations on YOUR scores land here — open one, enter the
+               revised score with its reason, and Resolve. Only you can
+               revise your own score; no one else ever writes it.</p>
+        </field>
+    </record>
+
+    <record id="view_beast_moderation_record_search" model="ir.ui.view">
+        <field name="name">beast.moderation.record.search</field>
+        <field name="model">beast.moderation.record</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="evaluation_id"/>
+                <field name="score_id"/>
+                <filter name="open" string="Open"
+                        domain="[('state', '=', 'open')]"/>
+                <filter name="resolved" string="Resolved"
+                        domain="[('state', '=', 'resolved')]"/>
+            </search>
+        </field>
+    </record>
+
+    <!-- ============================================================
          Menus
          ============================================================ -->
     <menuitem id="menu_beast_evaluation" name="Evaluation"
@@ -821,6 +871,10 @@
               parent="menu_beast_evaluation" action="action_beast_my_scoring"
               sequence="5"
               groups="beast_proc_core.group_role_technical_evaluator,beast_proc_core.group_role_commercial_evaluator,beast_proc_core.group_role_committee_chair,beast_proc_core.group_beast_admin"/>
+    <menuitem id="menu_beast_my_moderations" name="My Moderations"
+              parent="menu_beast_evaluation"
+              action="action_beast_my_moderations" sequence="7"
+              groups="beast_proc_core.group_role_technical_evaluator,beast_proc_core.group_role_commercial_evaluator,beast_proc_core.group_beast_admin"/>
     <menuitem id="menu_beast_evaluation_center" name="Evaluation Center"
               parent="menu_beast_evaluation" action="action_zeval01"
               sequence="10"/>
