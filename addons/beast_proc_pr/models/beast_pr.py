@@ -2309,15 +2309,19 @@ class BeastProcRequestLine(models.Model):
                                       'it).'),
                     reference=line.request_id.reference)
             top = line.spend_pool_id.top_domain()
-            ready = getattr(top, 'default_gl_account_id', False) and \
-                getattr(top, 'fallback_product_id', True)
-            if not ready:
+            missing = []
+            if not getattr(top, 'default_gl_account_id', False):
+                missing.append(_('default GL'))
+            if not getattr(top, 'fallback_product_id', True):
+                missing.append(_('fallback product'))
+            if missing:
                 Err.raise_error(
                     'FD-001',
                     reason=_('spend domain "%s" is not financially ready — '
-                             'it carries no default GL, so line "%s" '
-                             'cannot resolve its accounting.')
-                           % (top.display_name, line.name or line.id),
+                             'it is missing its %s, so line "%s" cannot '
+                             'resolve its accounting.')
+                           % (top.display_name, _(' and ').join(missing),
+                              line.name or line.id),
                     required_action=_('Configure the domain\'s Financial '
                                       'Control (default GL + fallback '
                                       'product), then submit.'),

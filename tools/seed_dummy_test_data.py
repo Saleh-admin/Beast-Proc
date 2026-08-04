@@ -77,6 +77,29 @@ have = domains.filtered('default_gl_account_id')
 print('L1 domains: %d, GL newly set on %d, all covered: %s'
       % (len(domains), set_gl, len(have) == len(domains)))
 
+# Financial readiness needs BOTH the default GL and an L1 fallback
+# product (used as the PO line product) — create a dummy service
+# product per domain that lacks one, expensed to the domain's GL.
+Product = env['product.product'].sudo()
+set_fb = 0
+for dom in domains:
+    if dom.fallback_product_id:
+        continue
+    pname = 'Procured — %s (DUMMY)' % (dom.name or dom.code)
+    prod = Product.search([('name', '=', pname)], limit=1)
+    if not prod:
+        prod = Product.create({
+            'name': pname, 'type': 'service', 'purchase_ok': True,
+            'sale_ok': False,
+            'property_account_expense_id':
+                dom.default_gl_account_id.id or False})
+    dom.fallback_product_id = prod
+    set_fb += 1
+ready = domains.filtered(
+    lambda d: d.default_gl_account_id and d.fallback_product_id)
+print('L1 fallback products: %d newly set, financially ready: %d/%d'
+      % (set_fb, len(ready), len(domains)))
+
 # ----------------------------------------------------------------------
 # 3. Catalogue items (varied GLs; half inherit the domain default)
 # ----------------------------------------------------------------------
