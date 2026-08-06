@@ -145,3 +145,100 @@ clearance path) is **removed entirely — one process for all budgets.**
 
 Each batch ships as module-grouped commits on the staging repo
 (`carryover-by-module` precedent) for the dev team's per-commit review.
+
+---
+
+## Migration & cutover plan
+
+Two databases run this code and BOTH must survive every batch:
+**staging3** (dev team's production-fitted DB — external mode, real config
+around it) and **beast_dev** (local; internal mode, seeded budgets/test
+data). All migrations ship as versioned `migrations/<version>/` scripts in
+the owning module (manifest version bump triggers them on `-u`), written
+idempotent and guarded (check column/constraint existence before acting).
+
+**Standing rules**
+- Never rewrite posted accounting (JEs, bills). Enforcement applies to NEW
+  documents; history is grandfathered.
+- Every destructive step writes an audit note (who/what/why) before acting.
+- Each batch = one migration boundary: the DB is consistent after every
+  merged commit (the auto-deploy upgrades per commit — no cross-commit
+  hanging state).
+- ⚠ Coordinate with the dev team: confirm the staging3 deploy actually runs
+  `-u <touched modules>` (migrations only fire on upgrade). If it only
+  restarts, add the upgrade step to the workflow first.
+
+### Per-batch migrations
+
+**B1 — registry & merged model**
+- Pre-migrate: drop `beast_fd_dimension.level_uniq` SQL constraint; add
+  `context_applicability` (default `'both'` — preserves current behavior
+  exactly). Uniqueness becomes a Python constraint ("both" conflicts with
+  any same-level row) — no SQL constraint can express it.
+- Data: fold existing `beast.fd.dimension` + `beast.fd.gl.dimension` +
+  `account.analytic.default` rows into the merged model, preserving
+  external IDs (views/tests reference them). Zero data loss — every current
+  rule must resolve identically post-merge (assert: for every GL in use,
+  old `resolve_schema` == new `resolve_schema(context)` for both contexts).
+- Frozen PR snapshots (`dimension_rules_snapshot`) are historical contract:
+  the new resolver must keep READING old snapshot shapes; snapshots are
+  never rewritten.
+
+**B2 — budget core (mode removal, Master, allocations+positions)**
+- Delete `beast_budget.mode` + `beast_budget.key_levels`-adjacent mode
+  params, all `beast.budget.mode.rule` records, then the model
+  (ir.model/ir.model.data cleanup + table drop in post-migrate).
+- **External clearances: discarded** (ruling). Migration unlinks
+  reservations carrying external attestation fields, with an audit log line
+  per record. PRs that passed Budget Check on an external clearance KEEP
+  their stage but show unfunded; any still pre-PO must be re-reserved
+  against the Master before PO issuance (report listed at migration end).
+  On beast_dev this is a no-op guard (internal reservations untouched).
+- `budget_owner_id` added nullable; required only at activate (existing
+  active versions on beast_dev get a migration default = admin, flagged for
+  FP&A reassignment).
+- Positions backfill: one budgetary position per EXISTING budget line
+  (beast_dev's seeded budgets), so realization works retroactively. New
+  dependency `account_budget` — verify presence in the enterprise addons
+  before the batch lands.
+- **Cutover step (staging3, manual, before users create PRs):** FP&A
+  creates + activates the Master version (lineless is valid) — the PR-create
+  precondition makes this mandatory Day-1.
+
+**B3 — reservation lifecycle**
+- Pre-migrate SQL: `state 'cleared' → 'reserved'` (label + value rename).
+- Reconciliation pass: reservations whose PR already has a confirmed PO →
+  `committed`; already billed → `consumed` (derived from the PO/bill links,
+  via budgetary positions where present). Ambiguous rows (partial chains)
+  are listed in a migration report, not guessed.
+- Renames (Clear→Reserve) are XML/label only — no data.
+
+**B4 — revision flow**
+- Additive (new model, `revision_amount` column default 0) — no destructive
+  migration. Seed one default revision approval-matrix template with the
+  CEO band as a ROLE placeholder (admin maps the user; config-first).
+- If the PR revision stage is enabled: workflow-definition data update must
+  not disturb in-flight workflow instances — stage inserts apply to NEW
+  instances only (existing instances keep their spawned stage chain).
+
+**B5 — vendor checkpoint**
+- Enforcement is forward-only: existing recommendations/invitations that
+  point at partners with no approved `portal.vendor` are grandfathered
+  read-only and listed in a migration report (no stub vendors are created,
+  nothing breaks retroactively). New selections hit the approved-only
+  domain.
+
+**B6 — estimate gate**
+- Forward-only. Migration report lists in-flight PRs with 0-value lines
+  (they block at their NEXT budget-phase transition, not retroactively).
+
+**B7 — enforcement**
+- Migrations TBD by the investigation. Hard rule regardless: posted
+  JEs/bills are never rewritten; enforcement binds at post/confirm time for
+  new documents.
+
+### Validation per batch
+- beast_dev: green-by-diff suite run (same baseline discipline as always) +
+  the batch's migration executed against a pg_dump-restored copy FIRST.
+- staging3: after deploy, the migration report (each destructive migration
+  prints one) is reviewed by the user before the next batch merges.
