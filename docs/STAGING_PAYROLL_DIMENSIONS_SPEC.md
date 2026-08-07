@@ -1,70 +1,74 @@
-# BEAST PROC — Payroll Dimensions: Trigger/Bridge Design (2026-08-07)
+# BEAST PROC — Payroll Dimension Context + Auto-Detect (rulings locked, 2026-08-07)
 
-**Status:** RULED (user, live-testing side discussion + main-thread
-confirmation). Supersedes the side-thread draft on two points: the
-eligibility rule is the trigger/bridge formulation below (not
-"res.partner-linked models"), and line scoping is the per-RULE
-"TAG in payroll" checkbox (not per-journal).
+**Status:** READY TO FORK — trigger/bridge architecture, group-homogeneity
+invariant, and "TAG in payroll" scoping all ruled in side discussion.
+Three open decisions remain (marked at the end).
+**Supersedes:** the legacy payslip tag-distribution walk in
+`multilevel_analytic_accounting/hr_payslip.py` (B7 investigation on
+record: KeyErrors on non-contiguous distributions, never fills levels
+9-10, dead tag-only constraint — the reason payroll journals sit on
+`enforce_je_exclude_journals` today).
+**House rule:** the vendor module stays untouched — all overrides live in
+a BEAST module (same pattern as the sanctioned bill hooks).
 
-## The model
+## PAY-1 — Payroll as a primary context
+The dimension registry gains a **Payroll** context alongside
+Corporate/Event (rides the R2 context machinery). Semantics: PR-context
+dimensions are GL-granular (schema per GL, user-picked domained values);
+payroll dimensions are NOT — a set applies against the payroll posting,
+no per-GL granularity, values NEVER user-selected: static per posting,
+derived by auto-detect.
 
-- **Trigger = the employee** — the thing that varies per payslip line.
-- **A payroll dimension = a path from the trigger to an analytic
-  account** through a BRIDGE model. Eligible bridge = reachable from
-  hr.employee AND carrying a filled analytic-account m2o:
-  - Department Cost Center: employee → department → department's AA
-    (**field does not exist yet — to create**; verified 2026-08-07:
-    no AA field on hr.department anywhere in the staging tree);
-  - Function: employee → job position → its AA (**field to create**);
-  - Employee: employee → own AA (**exists by construction**: the
-    multilevel module auto-creates every employee's AA in the dedicated
-    group `analytic_group_employee` at create).
-- **Group homogeneity is a MUST**: all AAs set on a bridge model share
-  ONE analytic group — that group IS the dimension's value set (aligns
-  with the tree invariant "every enabled dimension links to a group").
-  Enforcement by data validation:
-  - at configuration: selecting a bridge validates every filled AA
-    belongs to one group (mixed → refused, offenders listed; AAs
-    without a group → "Connect group" remedial action);
-  - ongoing: guard on the bridge (or at payslip time) against
-    later-added out-of-group AAs;
-  - precedent: the Employee bridge is homogeneous BY CONSTRUCTION
-    (auto-create in a fixed group) — preferred pattern for the new
-    department/function AA fields.
+## PAY-2 — The auto-detect engine (trigger/bridge architecture)
+- **Trigger = the employee.** Every payroll dimension is a path from the
+  employee to an analytic account.
+- **Eligible bridge models** (validated at configuration time):
+  1. reachable from the employee record;
+  2. carry an AA m2o filled on EVERY record — else refused with the
+     "Connect group" remedy (create/assign the group; link the model's
+     AA records);
+  3. **group homogeneity (MUST):** all the bridge's AAs share ONE
+     analytic group — mixed groups refused naming offenders; picking the
+     model DETECTS the dimension's value group (tree invariant
+     satisfied); ongoing validation guards later records.
+- **Seeded dimensions:** Department Cost Center (bridge = department —
+  AA field must be created there, auto-create-in-dedicated-group per the
+  employee precedent); Function (bridge = function/job — AA field must
+  be created; home = open decision 1); Employee (terminal — AA on the
+  CONTRACT, native v14 field; note the employee already auto-creates its
+  own AA in analytic_group_employee — group-homogeneous by construction,
+  the precedent pattern).
+- **Output scoping:** "TAG in payroll" checkbox on salary rules — flagged
+  rules get the auto-detected values stamped on their move lines;
+  unflagged (employer contributions, clearing) stay dimension-free.
+  (Formalizes today's per-rule analytic_tag_ids concept.)
+- **Retirement:** payslip JE generation overridden BEAST-side; legacy
+  tag-distribution walk retired. Migration = open decision 2.
+- **Endgame:** payroll journals off enforce_je_exclude_journals;
+  enforce_je_post rides like everything else.
 
-## Output side — "TAG in payroll" per salary rule
+## PAY-3 — Expense reports
+Default rules at expense level from the selected GL (canonical
+resolve_schema); at submit the user fills the mandated dimensions
+(user-picked domained values — expenses ARE GL-granular, unlike
+payroll); hard block vs prompt = open decision 3 (hard block
+recommended, consistent with the enforce-everything posture); business
+labels everywhere via the relabeler; expense JEs flow into the direct
+detect-and-consume logic downstream.
 
-Verified 2026-08-07 — what actually exists today (the user's memory
-maps to two real artifacts, neither literally named "TAG in payroll"):
-- `account.analytic.default.is_payroll_rule` Boolean — constrained to
-  AT MOST ONE rule database-wide (the "employee rule" the legacy
-  employee wizard reads);
-- `hr.salary.rule.analytic_tag_ids` + a constraint demanding tags
-  whenever `account_credit` is set; the payslip JE stamps EMPLOYEE tags
-  on debit lines and RULE tags on credit lines.
+## Build notes for the fork
+Modules: registry/context + engine config in beast_proc_mof; payslip
+override in a BEAST module extending hr_payslip (vendor untouched);
+expense surfaces wherever hr_expense extensions live; relabeler wiring
+per pattern. Scope ruling: a configured field-path resolver SCOPED to
+the three seeded dimensions — not a generic framework (hardcoded
+per-employee rejected: silent drift). Tests: config-time validations
+(unfilled AA refused, mixed groups refused, Connect-group remedy),
+per-bridge resolution, TAG-scoped stamping, homogeneity guard, expense
+prompt/block, relabeled labels.
 
-Ruling: a **"TAG in payroll" checkbox on the salary rule** is the line
-scoping — flagged rules get the auto-detected dimension values stamped
-on their move lines; unflagged rules (employer contributions, clearing
-lines, …) stay dimension-free. Per-rule beats per-journal.
-
-## Retire the previous logic
-
-`multilevel_analytic_accounting/models/hr_payslip.py` (verified, matches
-the B7 investigation): `_create_account_move` walks the employee's tag
-distribution into `{int(levels): account}` and iterates
-`range(1, len+1)` — **KeyErrors on non-contiguous distributions, never
-fills levels 9–10, ignores the registry/schema entirely**;
-`_prepare_line_values` does the debit/credit tag split. Retirement =
-override the payslip JE generation in a BEAST module (vendor file
-untouched — same sanctioned-extension pattern as the bill hooks), with
-a migration path for employees carrying legacy tag distributions. Once
-live and verified, remove the payroll journal from
-`beast_mof.enforce_je_exclude_journals` so payroll JEs ride the same
-R7 enforcement as everything else.
-
-## Open decisions before build
-
-1. Function AA field's home: hr.job (natural) — confirm.
-2. Legacy tag-distribution migration: convert to the new bridge values,
-   or start clean and backfill from department/contract?
+## Open decisions (attach on execute)
+1. Function→AA field home: **Job Position (hr.job) recommended.**
+2. Legacy tag distributions: migrate into bridge values vs start clean
+   with a department/contract backfill vs dual-run until cutover.
+3. Expense submit: **hard block recommended** vs prefill-and-confirm.
